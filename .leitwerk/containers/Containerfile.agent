@@ -1,0 +1,29 @@
+# Leitwerk-managed minimal base image for isolated agent runs (Rootless Podman).
+# Do NOT add product language toolchains here; put them in Containerfile.toolchain
+# so 'leitwerk upgrade' can update this base image without conflicts.
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/home/agent \
+    PATH=/opt/tools/bin:/usr/local/bin:/usr/bin:/bin
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      curl \
+      dbus \
+      gnome-keyring \
+      jq \
+      libsecret-1-0 \
+      python3 \
+      ripgrep \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /home/agent /workspace /opt/tools/bin \
+    && chmod 0777 /home/agent /workspace
+
+COPY containers/entrypoint.sh /usr/local/bin/factory-entrypoint
+RUN chmod 0755 /usr/local/bin/factory-entrypoint
+
+WORKDIR /workspace
+ENTRYPOINT ["/usr/local/bin/factory-entrypoint"]

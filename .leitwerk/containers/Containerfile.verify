@@ -1,0 +1,23 @@
+# Leitwerk-managed minimal verification base image (no AI, runs product checks and Exit Gate).
+# Do NOT add product language toolchains here; put them in Containerfile.toolchain
+# so 'leitwerk upgrade' can update this base image without conflicts.
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/home/verify \
+    PATH=/opt/tools/bin:/usr/local/bin:/usr/bin:/bin
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      curl \
+      git \
+      jq \
+      python3 \
+      ripgrep \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /home/verify /workspace /opt/tools/bin \
+    && chmod 0777 /home/verify /workspace
+
+WORKDIR /workspace

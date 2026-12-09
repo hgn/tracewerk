@@ -1,0 +1,27 @@
+name: Exit Gate and Human Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      milestone:
+        description: "Baseline milestone (e.g. baseline-1)"
+        required: true
+        type: string
+      release_tag:
+        description: "SemVer release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  issues: read
+
+jobs:
+  release:
+    uses: hgn/leitwerk/.github/workflows/reusable-release.yml@v0.7.0
+    with:
+      leitwerk_repo: hgn/leitwerk
+      leitwerk_ref: v0.7.0
+      git_hash: sha256
+      milestone: ${{ inputs.milestone }}
+      release_tag: ${{ inputs.release_tag }}

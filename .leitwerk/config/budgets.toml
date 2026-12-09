@@ -1,0 +1,40 @@
+# Hard execution, container, and anti-rot limits.
+
+[loop]
+max_strikes_same_finding = 3
+max_iterations_per_ticket = 6
+max_runtime_seconds_per_run = 1800
+max_tokens_per_ticket = 250000
+
+[container]
+# Execution backend: podman (rootless container), bwrap (Linux kernel sandbox), unboxed (unsafe host).
+runtime = "bwrap"
+image_agent = "localhost/tracewerk-agent:latest"
+image_verify = "localhost/tracewerk-verify:latest"
+memory_limit = "4g"
+cpu_limit = "2.0"
+pids_limit = 256
+
+[line_limits]
+agents_md = 80
+readme_md = 50
+rule_md = 50
+role_md = 40
+skill_md = 150
+adr_md = 60
+
+[flight]
+# Flight level: manual (1 ticket on demand), queue (sequential DAG runner), fleet (parallel worktrees).
+level = "manual"
+max_parallel = 1
+auto_merge = false
+check_path_disjoint = true
+max_concurrent_reviews = 1
+poll_interval_seconds = 30
+
+[fast_track]
+# Guardrails for one-shot maintenance tasks ('leitwerk task').
+max_changed_files = 8
+max_diff_lines = 300
+max_iterations = 2
+require_human_merge = true

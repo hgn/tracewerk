@@ -1,0 +1,46 @@
+# AGENTS.md: tracewerk (Managed by Leitwerk)
+
+Mandatory entry point for all agents. Short, strict, and machine-checked.
+
+## Layout and Boundaries
+- `specs/`: Contract (HLR, requirements, glossary, spec, ADRs, baseline lock). Read-only for implementers.
+- `product/`: Application code and unit tests (writable for implementers).
+- `tests/component/`: Independent black-box component tests (read-only for implementers, executable).
+- `.leitwerk/`: Project factory config, registries, containers, and version pin.
+- `.agents/`: Rules (`rules/`), role cards (`roles/`), skills (`skills/`).
+- Branch `holdout/main`: Locked E2E acceptance tests (orphan branch, hidden from implementers).
+
+## Conflict Precedence
+`specs/hlr.yaml` > `specs/requirements.yaml` > `specs/adr/` > `specs/spec.md` > GitHub Issue > Plan.
+
+On any contradiction: **stop immediately** (`HALT`) and open a `clarification` issue. Never resolve conflicts alone.
+
+## Hard Rules
+1. **Author != Verifier != Merger.** Never review your own code. Builder model family must differ from verifier and test-author model family.
+2. **Fresh context per step.** State lives in files and GitHub, never in chat history.
+3. **Ticket-level test-first.** Write failing ticket tests from acceptance criteria before writing code.
+4. **Glossary discipline.** Use only terms defined in `specs/glossary.yaml`.
+5. **Immutability.** Never edit accepted ADRs or frozen baselines. Supersede an ADR or freeze a new baseline.
+6. **Zero rot.** No run logs or snapshots in Git. Obey all `.agents/` line caps, hyphenated filenames in factory paths, and plain English (~80% ASD-STE100).
+7. **Targeted double fix.** Every escaped defect requires a product regression test and escape analysis; change shared rules only when analysis proves a shared process or harness gap.
+
+## Standard Commands
+- Check project status: `leitwerk status`
+- Open HTML Mission Control: `leitwerk dashboard --open`
+- Show factory KPIs: `leitwerk kpi`
+- Bootstrap stack skills: `leitwerk bootstrap-skills`
+- Select execution runtime (`podman` / `bwrap` / `unboxed`): `leitwerk runtime`
+- Set or inspect flight level (`manual` / `queue` / `fleet`): `leitwerk flight-level`
+- Run DAG queue or parallel fleet: `leitwerk fly --dry-run`
+- Build layered project containers: `leitwerk build-containers`
+- Run polyglot product checks: `leitwerk product-check --in-container`
+- Run fast-track bugfix/maintenance task: `leitwerk task "Short task description"`
+- Run architectural fitness and secret checks: `leitwerk fitness`
+- Validate repo: `leitwerk validate`
+- Run factory selftest: `leitwerk selftest`
+- Check host setup: `leitwerk doctor`
+- Upgrade factory shell: `leitwerk upgrade`
+
+## References
+- Leitwerk guide: https://github.com/hgn/leitwerk
+- Rules, roles, and skills: `.agents/rules/`, `.agents/roles/`, `.agents/skills/`
