@@ -16,6 +16,8 @@ pub struct Cli {
 pub enum Command {
     /// Run the source adapters and write the canonical intermediate file.
     Extract(commands::extract::ExtractArgs),
+    /// Generate Tracewerk IDs and optional policy files.
+    Id(commands::id::IdArgs),
 }
 
 fn main() {
