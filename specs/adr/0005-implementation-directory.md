@@ -2,6 +2,7 @@
 id: ADR-0005
 status: accepted
 date: 2026-12-10
+supersedes: ADR-0001
 ---
 
 # ADR-0005: Implementation Directory Name
@@ -15,6 +16,8 @@ Tracewerk is open source, and the directory holds whatever implements the
 specs. Leitwerk has no setting for the old name.
 
 ## Decision
+This ADR supersedes `ADR-0001` while retaining all its other decisions, as
+`ADR-0004` did for `ADR-0003`.
 1. The Rust workspace lives under `implementation/`. Every path that
    `ADR-0001` and `ADR-0004` give under `product/` now reads `implementation/`
    with the same remainder, for example `implementation/crates/tracewerk-core`.
