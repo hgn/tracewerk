@@ -2,8 +2,8 @@
 
 CARGO ?= cargo
 PYTHON ?= python3
-MANIFEST := product/Cargo.toml
-BIN := product/target/release/tracewerk
+MANIFEST := implementation/Cargo.toml
+BIN := implementation/target/release/tracewerk
 
 .DEFAULT_GOAL := all
 .DELETE_ON_ERROR:
