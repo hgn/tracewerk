@@ -1,24 +1,21 @@
-# Polyglot product build, test, and staging profile.
-# Populate after the tech-stack ADR is accepted (single or multiple languages).
-# Each command accepts either one command (["cargo", "test"]) or a list of commands
-# ([["cargo", "test"], ["npm", "--prefix", "product/web", "test"]]).
+# Polyglot product build, test, and staging profile for Tracewerk (Rust workspace).
 
 [product]
 name = "tracewerk"
-languages = []
-artifact = ""
+languages = ["rust"]
+artifact = "product/target/release/tracewerk"
 
 [staging]
-# Extra build/cache directory names to skip when staging containers
-# (common defaults like node_modules, target, .venv, .gradle are built in).
 exclude_dirs = []
-# Optional: keep a built-in excluded directory if your project genuinely needs it staged.
 keep_dirs = []
 
 [commands]
 setup = []
-lint = []
-build = []
-unit_test = []
-component_test = []
+lint = [
+  ["cargo", "fmt", "--manifest-path", "product/Cargo.toml", "--all", "--", "--check"],
+  ["cargo", "clippy", "--manifest-path", "product/Cargo.toml", "--workspace", "--all-targets", "--", "-D", "warnings"],
+]
+build = ["cargo", "build", "--manifest-path", "product/Cargo.toml", "--release", "--bin", "tracewerk"]
+unit_test = ["cargo", "test", "--manifest-path", "product/Cargo.toml", "--workspace"]
+component_test = ["python3", "-m", "unittest", "discover", "-s", "tests/component", "-v"]
 holdout_test = []

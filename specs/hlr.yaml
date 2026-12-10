@@ -10,9 +10,10 @@ hlr:
       selecting files via include and exclude glob patterns) containing
       structured Markdown and YAML files, extract trace tokens from matched
       plain-text files, and extract test outcomes from JUnit XML reports without
-      modifying any project source file. Normalize all extracted artifacts and
-      links into a versioned plain-text JSON intermediate format (schema defined
-      in specs/spec.md), and accept one or more pre-built intermediate files
+      modifying any project source file. Normalize all extracted artifacts,
+      metadata (title, description, note, attributes), and links into a
+      versioned plain-text JSON intermediate format (schema defined in
+      specs/spec.md), and accept one or more pre-built intermediate files
       directly via the CLI without invoking built-in source adapters.
 
   - id: HLR-0002
@@ -22,26 +23,27 @@ hlr:
       unique IDs printed to standard output without a central counter or
       database, with negligible collision probability under concurrent local
       generation (exact alphabet, length, bytewise ordering, and analytic
-      collision bound defined in specs/spec.md). Define self-describing trace
-      tokens carrying a reserved Tracewerk prefix, link role (definition,
-      refinement, implementation, verification), and target ID (supporting both
-      generated IDs and human-assigned IDs as defined in specs/spec.md), and
-      extract them from matched plain-text files, structured Markdown and YAML
-      fields, and JUnit XML testcase name, properties, and system-out fields.
+      collision bound defined in specs/spec.md), and optionally initialize a
+      new per-requirement policy file carrying title and note metadata. Define
+      self-describing trace tokens carrying a reserved Tracewerk prefix, link
+      role (definition, refinement, architecture, implementation, verification),
+      and Tracewerk unique ID (grammar defined in specs/spec.md), and extract
+      them from matched plain-text files, structured Markdown and YAML fields,
+      and JUnit XML testcase name, properties, and system-out fields.
 
   - id: HLR-0003
     title: Plain-Text Configuration and Conflict-Free Parallel Branches
     statement: >-
       Store global project settings and source roots in a plain-text UTF-8
-      manifest, and store per-requirement statuses, waivers, and coverage rules
-      in requirement artifact fields or one-file-per-entry plain-text policy
-      files with zero binary databases or SQL stores. Read only local
-      working-tree files without invoking Git at runtime. Two parallel Git
-      branches that each add distinct requirement files, policy files, and trace
-      tokens without editing the same existing manifest line merge with zero
-      textual conflicts in Tracewerk-owned files, and post-merge validation
-      detects any duplicate ID with exact workspace-relative file path and line
-      number.
+      manifest, and store per-requirement statuses, rationales, notes,
+      attributes, and coverage rules in requirement artifact fields or
+      one-file-per-entry plain-text policy files with zero binary databases or
+      SQL stores. Read only local working-tree files without invoking Git at
+      runtime. Two parallel Git branches that each add distinct requirement
+      files, policy files, and trace tokens without editing the same existing
+      manifest line merge with zero textual conflicts in Tracewerk-owned files,
+      and post-merge validation detects any duplicate ID with exact
+      workspace-relative file path and line number.
 
   - id: HLR-0004
     title: Complete Graph Integrity and Input Validation
@@ -53,39 +55,40 @@ hlr:
       unreadable matched files, invalid UTF-8, lone-CR line endings, malformed
       YAML, Markdown, or pre-built intermediate JSON, 0-byte or unparsable JUnit
       XML, source roots or symlinks escaping the workspace, symlink loops,
-      waived requirements lacking a non-empty rationale, or unknown IDs in
-      impact queries. Treat a missing JUnit report path or a well-formed JUnit
-      report containing zero testcases as a warning with zero passing
-      verifications rather than exit code 2. For valid inputs, scan all matched
-      sources, collect and report all graph violations in deterministic sorted
-      order with workspace-relative path and line number, and exit with code 1
-      on duplicate ID definitions, unresolved target references, malformed
-      tokens starting with the reserved Tracewerk prefix, cycles in refinement
-      chains, any reference from an active or waived requirement, source file,
-      or test to a deprecated requirement (deprecated-to-deprecated references
-      are allowed), or any failed or errored linked JUnit test case.
+      waived or deprecated requirements lacking a non-empty rationale, or
+      unknown IDs in impact queries. Treat a missing JUnit report path or a
+      well-formed JUnit report containing zero testcases as a warning with zero
+      passing verifications rather than exit code 2. For valid inputs, scan all
+      matched sources, collect and report all graph violations in deterministic
+      sorted order with workspace-relative path and line number, and exit with
+      code 1 on duplicate ID definitions, unresolved target references,
+      malformed tokens matching the reserved Tracewerk token syntax, cycles in
+      refinement chains, any reference from an active or waived requirement,
+      source file, or test to a deprecated requirement (deprecated-to-deprecated
+      references are allowed), or any failed or errored linked JUnit test case.
 
   - id: HLR-0005
     title: Configurable Transitive Coverage and Bidirectional Impact Analysis
     statement: >-
       Compute downstream coverage and transitive upstream and downstream impact
-      for any requirement ID or list of IDs. Identify JUnit testcases by
-      classname plus name, distinguish statically linked test code and skipped
-      JUnit testcases from passing JUnit verifications (skipped tests never fail
-      integrity validation and do not satisfy coverage; duplicate testcase
-      occurrences pass only when every occurrence passes). Support active
-      (default), deprecated (excluded from coverage denominator), and waived
-      (counts as covered with non-empty rationale, while failed linked tests
-      still exit 1) requirement statuses. Mark an active leaf requirement
-      covered when backed by at least one implementation link and one passing
-      JUnit verification with zero failed or errored linked tests. Compute
-      parent coverage transitively using all (default, every non-deprecated
-      refining child covered) or per-requirement any (at least one
-      non-deprecated refining child covered) rules, treating a parent with zero
-      non-deprecated children as a leaf. Compute coverage percentage across all
-      non-deprecated requirements (0/0 yields 100 percent with a warning) and
-      enforce a manifest threshold (default 100 percent) in strict mode (exit
-      code 1 below threshold) or advisory mode (exit code 0 with warning).
+      (including architecture links) for any requirement ID or list of IDs.
+      Identify JUnit testcases by classname plus name, distinguish statically
+      linked test code and skipped JUnit testcases from passing JUnit
+      verifications (skipped tests never fail integrity validation and do not
+      satisfy coverage; duplicate testcase occurrences pass only when every
+      occurrence passes). Support active (default), deprecated (excluded from
+      coverage denominator, requires non-empty rationale), and waived (counts
+      as covered with non-empty rationale, while failed linked tests still exit
+      1) requirement statuses. Mark an active leaf requirement covered when
+      backed by at least one implementation link and one passing JUnit
+      verification with zero failed or errored linked tests. Compute parent
+      coverage transitively using all (default, every non-deprecated refining
+      child covered) or per-requirement any (at least one non-deprecated
+      refining child covered) rules, treating a parent with zero non-deprecated
+      children as a leaf. Compute coverage percentage across all non-deprecated
+      requirements (0/0 yields 100 percent with a warning) and enforce a
+      manifest threshold (default 100 percent) in strict mode (exit code 1 below
+      threshold) or advisory mode (exit code 0 with warning).
 
   - id: HLR-0006
     title: Headless CLI, Deterministic Outputs, and Decoupled Core Library
@@ -112,21 +115,22 @@ hlr:
       reports. Produce bit-identical JSON and Markdown outputs and identical
       diagnostic line numbers across repeated runs, checkout locations, and
       identical repositories encoded with LF, CRLF, or mixed LF and CRLF line
-      endings for extract, validate, coverage, impact, and report commands
-      (exempting ID generation, which depends only on system clock and local
-      entropy). Using parallel scanning, complete the single CLI command that
-      extracts, validates, computes coverage, and writes both JSON and Markdown
-      reports on a fixed-seed synthetic reference repository of 10,000
-      requirements and 5,000 source and test files (dataset layout and reference
-      machine class defined in specs/spec.md) in a median end-to-end wall-clock
-      time under 3 seconds across 5 warm runs (1 discarded warmup run using OS
-      page cache only, zero tool-level caching).
+      endings for extract, check, and impact commands (exempting ID generation,
+      which depends only on system clock and local entropy). Using parallel
+      scanning, complete the single CLI command that extracts, validates,
+      computes coverage, and writes both JSON and Markdown reports on a
+      fixed-seed synthetic reference repository of 10,000 requirements and 5,000
+      source and test files (dataset layout and reference machine class defined
+      in specs/spec.md) in a median end-to-end wall-clock time under 3 seconds
+      across 5 warm runs (1 discarded warmup run using OS page cache only, zero
+      tool-level caching).
 
 non_goals:
-  - No interactive desktop GUI or web server in Baseline 1 (cross-platform native desktop GUI is planned for Baseline 2 on top of the decoupled core library).
+  - No interactive desktop GUI or web server in Baseline 1 (cross-platform single-binary native desktop GUI is planned for Baseline 2 on top of the decoupled core library).
   - No cross-repository resolution, remote fetching, or Artifactory, Git, or ALM network access in Baseline 1 (external CI pipelines may gather and convert remote data into local intermediate files).
   - No Git CLI invocation, Git history inspection, or branch analysis at runtime in Baseline 1.
-  - No requirement authoring or in-place modification of project source, specification, or test files (printing generated IDs to standard output is not authoring).
+  - No built-in user authentication, authorization, or change-history audit log (authorship and change history are delegated to Git).
+  - No requirement authoring or in-place modification of project source, specification, or test files (printing generated IDs to standard output or initializing a new Tracewerk policy file is not source-file authoring).
   - No external or proprietary tool connectors in Baseline 1 (no ReqIF, Word, Excel, PDF, DOORS, Polarion, Jira, Simulink, or CAD adapters; planned for Baseline 2 and later).
   - No test result formats other than JUnit XML in Baseline 1.
   - No text encodings other than UTF-8 and no localized diagnostics (English only) in Baseline 1.

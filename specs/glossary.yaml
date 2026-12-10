@@ -1,2 +1,60 @@
-# Approved domain glossary. Only these terms are allowed in specs, code, and tests.
-terms: []
+# Project domain glossary.
+# Canonical terms and forbidden aliases enforced across specs/ by leitwerk validate.
+
+terms:
+  - term: workspace
+    definition: Single local root directory containing the manifest, configured source roots, and optional policy files.
+    forbidden_aliases:
+      - project database
+      - traceability database
+
+  - term: manifest
+    definition: Plain-text UTF-8 TOML file (tracewerk.toml) defining global settings, coverage gate rules, and source roots.
+    forbidden_aliases:
+      - rqtf
+      - project config db
+
+  - term: source root
+    definition: Directory inside the workspace configured in the manifest with a source type and include/exclude glob patterns.
+    forbidden_aliases:
+      - coupling
+      - connector pack
+
+  - term: policy file
+    definition: Optional one-file-per-requirement TOML file under .tracewerk/policies/<ID>.toml storing status, rationale, coverage rule, note, or attributes.
+    forbidden_aliases:
+      - override db
+
+  - term: trace token
+    definition: Self-describing ASCII marker carrying the TW prefix, one of five link roles (DEF, REF, ARCH, IMPL, VER), and a 16-character uppercase hex Tracewerk ID.
+    forbidden_aliases:
+      - magic tag
+      - traceability comment
+
+  - term: intermediate file
+    definition: Versioned plain-text JSON document (schema_version 1) holding normalized requirements, links, and test outcomes decoupled from built-in source parsers.
+    forbidden_aliases:
+      - rqtfimage
+      - staging blob
+
+  - term: leaf requirement
+    definition: Non-deprecated requirement that has zero non-deprecated refining child requirements.
+    forbidden_aliases:
+      - terminal spec
+
+  - term: parent requirement
+    definition: Non-deprecated requirement that has at least one non-deprecated refining child requirement.
+    forbidden_aliases:
+      - super requirement
+
+  - term: deprecated
+    definition: Requirement status indicating the requirement is retired with a mandatory non-empty rationale and excluded from coverage denominators.
+    forbidden_aliases:
+      - obsolete
+      - retired req
+
+  - term: waived
+    definition: Requirement status indicating the requirement counts as covered based on a mandatory non-empty rationale while still failing on linked failed tests.
+    forbidden_aliases:
+      - exempted
+      - ignored req
