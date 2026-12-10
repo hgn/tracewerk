@@ -15,6 +15,7 @@ setup = [
   ["cargo", "fetch", "--manifest-path", "product/Cargo.toml", "--locked"],
 ]
 lint = [
+  ["cargo", "fmt", "--manifest-path", "product/Cargo.toml", "--all", "--", "--check"],
   ["cargo", "clippy", "--manifest-path", "product/Cargo.toml", "--workspace", "--all-targets", "--", "-D", "warnings"],
 ]
 build = ["cargo", "build", "--manifest-path", "product/Cargo.toml", "--release", "--bin", "tracewerk"]
