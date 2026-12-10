@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import decimal
 import json
 import os
 import re
@@ -51,9 +52,22 @@ def read_checks(path):
     return checks
 
 
+def reject_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
 def read_json(path):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=reject_duplicate_keys,
+            parse_float=decimal.Decimal,
+        )
     except ValueError as error:
         raise ValueError(f"{path.name}: {error}") from error
 
@@ -93,7 +107,7 @@ def run_check(binary, check, workspace, expected_dir):
         check=False,
     )
     if result.returncode != check["exit_code"]:
-        stderr = result.stderr.strip().splitlines()
+        stderr = result.stderr.replace(str(workspace), "<workspace>").strip().splitlines()
         detail = f" ({stderr[0]})" if stderr else ""
         raise ValueError(f"exit {result.returncode}, expected {check['exit_code']}{detail}")
 
