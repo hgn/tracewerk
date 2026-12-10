@@ -1,15 +1,16 @@
 {
-  "baseline": "baseline-1",
-  "frozen_at": "2026-12-10T10:29:16Z",
+  "baseline": "baseline-1.1",
+  "frozen_at": "2026-12-10T20:25:31Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
     "specs/adr/0003-plain-text-manifest-policies-and-intermediate-format.md": "888be1d2b81ff7bc27401eb5160b6c24a3b0af75b715dce173916ff3f6d47bed",
     "specs/adr/0004-manifest-defaults-and-core-isolation.md": "ad710702637624a996e0ebafd394deb2a11d05bb7fe005b5fc1017c038027b66",
+    "specs/adr/0005-implementation-directory.md": "e256c0bb0ce8f490f3aaf087e3a710156eafc79a590a885e63b5ebf0b3126718",
     "specs/adr/README.md": "5215cb7da178a8de9fedc0fbfd8484cda5a9e8c9baf14818f9d19a280f61d9c7",
     "specs/glossary.yaml": "4d9109d1282775947dc0caef39b601fd665ca40ab2fdc67a4dcb2b8f56af4656",
     "specs/hlr.yaml": "0ef8798abdfcf7a678b9162cb9edc1a1c6ef1f1109422315299e93c95d7017a8",
-    "specs/requirements.yaml": "7bd82772188348352137f3a200fa5fe2fb8c9b46bffb96ddf651d16f2df793c4",
-    "specs/spec.md": "c00172efcb0c46d030b96633d45397802bb81fa6e3252aa17b837bd85d943b9d"
+    "specs/requirements.yaml": "28badfc63f0715ca588a55e5b8f78bace2b4e1b6744e4e8b275f8ef407858e4b",
+    "specs/spec.md": "184062f1873c7ba611494098745bead0828fcf1bb54e740d7c2134a063c59c28"
   }
 }

@@ -52,7 +52,7 @@ adapter = "codex"
 model = "gpt-6.2-sol"
 family = "openai"
 effort = "medium"
-timeout_seconds = 450
+timeout_seconds = 900
 
 [roles.component-test-author]
 adapter = "codex"

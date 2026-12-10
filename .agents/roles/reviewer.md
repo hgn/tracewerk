@@ -1,7 +1,7 @@
 ---
 role: reviewer
 trigger: Pull request created or updated
-mount_ro: [specs, product, tests/component, tests/scenarios]
+mount_ro: [specs, implementation, tests/component, tests/scenarios]
 mount_rw: []
 hidden: [holdout]
 network: unrestricted
