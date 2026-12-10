@@ -77,7 +77,7 @@ class ManifestAndPolicies(TracewerkTest):
         ):
             with self.subTest(content=content):
                 policy = self.workspace.write(file, content)
-                result = self.stable_cli("extract", code=2)
+                result = self.stable_cli("check", code=2)
                 self.assert_diagnostic(result, "E_POLICY_CONFLICT", mentions=(PARENT,))
                 self.assertRegex(
                     result.stderr.decode("utf-8"),
@@ -85,20 +85,14 @@ class ManifestAndPolicies(TracewerkTest):
                 )
                 self.assertEqual(policy.read_bytes(), content.encode("utf-8"))
 
-    def test_invalid_policy_file(self):
-        """REQ-0012"""
+    def test_invalid_and_orphaned_policy_files(self):
+        """REQ-0012 REQ-0017"""
         self.workspace.manifest(source("text", "src", "*.txt"), coverage_threshold=0)
         self.workspace.write("src/defs.txt", f"TW:DEF:{PARENT}\n")
         file = f".tracewerk/policies/{UNKNOWN}.toml"
         self.workspace.write(file, "note = [\n")
-        invalid = self.stable_cli("extract", code=2)
+        invalid = self.stable_cli("check", code=2)
         self.assert_diagnostic(invalid, "E_PARSE", file=file)
-
-    def test_orphaned_policy_file(self):
-        """REQ-0017"""
-        self.workspace.manifest(source("text", "src", "*.txt"), coverage_threshold=0)
-        self.workspace.write("src/defs.txt", f"TW:DEF:{PARENT}\n")
-        file = f".tracewerk/policies/{UNKNOWN}.toml"
         self.workspace.write(file, 'note = "No matching definition"\n')
         orphan = self.stable_cli("check", code=1)
         self.assert_diagnostic(orphan, "E_UNRESOLVED_REF", file=file, mentions=(UNKNOWN,))
