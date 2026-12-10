@@ -1,12 +1,14 @@
 //! Policy file creation for `tracewerk id --init-policy`.
 
-use std::fs::{self, OpenOptions};
-use std::io::{ErrorKind, Write};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::error::{Diagnostic, E_IO};
+use crate::error::{Diagnostic, E_IO, E_WORKSPACE_ESCAPE};
+use crate::policy_dir::ResolvedDir;
+use crate::policy_verify::{Created, Failure, Lookup, create_checked, kernel_path, roll_back};
 
 #[derive(Serialize)]
 struct PolicyFile<'a> {
@@ -33,92 +35,141 @@ fn label(shown_dir: &str, name: &str) -> String {
     }
 }
 
-fn io_error(file: &str, id: Option<&str>, detail: &str) -> Diagnostic {
-    let message = match id {
-        Some(id) => format!("{detail} for Tracewerk ID {id}"),
+/// The ID text of a message: the ID, then `("<title>")` when a title is defined.
+fn subject(id: &str, title: Option<&str>) -> String {
+    match title {
+        Some(title) => format!("Tracewerk ID {id} (\"{title}\")"),
+        None => format!("Tracewerk ID {id}"),
+    }
+}
+
+fn io_error(file: &str, subject: Option<&str>, detail: &str) -> Diagnostic {
+    let message = match subject {
+        Some(subject) => format!("{detail} for {subject}"),
         None => detail.to_string(),
     };
     Diagnostic::error(E_IO, Some(file), None, message)
 }
 
-/// Creates one new `<ID>.toml` per ID in `dir`, all or nothing.
+/// Creates one new `<ID>.toml` per ID in `dir.path`, all or nothing.
 ///
 /// An existing target is never overwritten. Any existing target is reported before the
 /// first change. A failure after that removes the files this call created.
 ///
-/// `dir` is where files go. `shown_dir` is the workspace-relative form of `dir`. Diagnostics
-/// use it, so they never carry an absolute path.
+/// The kernel path of each created file handle must lie below `dir.root`. If the kernel path is
+/// not readable, the canonical path must name the same file and lie below the canonical root.
+/// A file that does not is not written. The empty file just made is removed, and the run fails with
+/// `E_WORKSPACE_ESCAPE`. Each file is closed right after it is written and checked. Rollback
+/// removes a created file by its verified workspace-relative path, and only while the path still
+/// has the device and inode of that file.
+///
+/// `dir.relative` is the workspace-relative form of `dir.path`. Diagnostics use it, so they
+/// never carry an absolute path. A defined `title` is named in every message about an ID.
 pub fn init_policies(
-    dir: &Path,
-    shown_dir: &str,
+    dir: &ResolvedDir,
     ids: &[String],
     title: Option<&str>,
     note: Option<&str>,
 ) -> Result<Vec<PathBuf>, Diagnostic> {
-    let targets: Vec<PathBuf> = ids.iter().map(|id| policy_path(dir, id)).collect();
+    init_policies_with(dir, ids, title, note, |_| {})
+}
+
+/// `init_policies` with a seam. `before_create` gets the index of the next file just before
+/// it is created, so a test can change the directory in the gap the final check covers.
+pub(crate) fn init_policies_with(
+    dir: &ResolvedDir,
+    ids: &[String],
+    title: Option<&str>,
+    note: Option<&str>,
+    before_create: impl FnMut(usize),
+) -> Result<Vec<PathBuf>, Diagnostic> {
+    init_policies_using(dir, ids, title, note, before_create, &kernel_path)
+}
+
+/// `init_policies_with` and a second seam. `lookup` finds the kernel path of an open file, so a
+/// test can model a system without procfs.
+pub(crate) fn init_policies_using(
+    dir: &ResolvedDir,
+    ids: &[String],
+    title: Option<&str>,
+    note: Option<&str>,
+    mut before_create: impl FnMut(usize),
+    lookup: Lookup<'_>,
+) -> Result<Vec<PathBuf>, Diagnostic> {
+    let shown_dir = dir.relative.as_str();
+    let targets: Vec<PathBuf> = ids.iter().map(|id| policy_path(&dir.path, id)).collect();
     let shown = |id: &str| label(shown_dir, &format!("{id}.toml"));
     for (id, target) in ids.iter().zip(&targets) {
+        let subject = subject(id, title);
         match fs::symlink_metadata(target) {
-            Ok(_) => return Err(io_error(&shown(id), Some(id), "policy file already exists")),
-            Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => {
+            Ok(_) => {
                 return Err(io_error(
                     &shown(id),
-                    Some(id),
-                    &format!("cannot inspect policy file: {e}"),
+                    Some(&subject),
+                    "policy file already exists",
                 ));
+            }
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
+            Err(e) => {
+                let detail = format!("cannot inspect policy file: {e}");
+                return Err(io_error(&shown(id), Some(&subject), &detail));
             }
         }
     }
-    fs::create_dir_all(dir).map_err(|e| {
+    fs::create_dir_all(&dir.path).map_err(|e| {
         let detail = format!("cannot create policies directory: {e}");
         io_error(shown_dir, None, &detail)
     })?;
     let text = render_policy(title, note);
-    let mut created: Vec<&PathBuf> = Vec::new();
-    for (id, target) in ids.iter().zip(&targets) {
-        // `created` only holds files this call made, so a rollback never touches others.
-        let outcome = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(target)
-            .map_err(|e| match e.kind() {
-                ErrorKind::AlreadyExists => "policy file already exists".to_string(),
-                _ => format!("cannot create policy file: {e}"),
-            })
-            .and_then(|mut file| {
-                created.push(target);
-                file.write_all(text.as_bytes())
-                    .and_then(|()| file.sync_all())
-                    .map_err(|e| format!("cannot write policy file: {e}"))
-            });
-        if let Err(detail) = outcome {
-            created.iter().for_each(|path| {
-                let _ = fs::remove_file(path);
-            });
-            return Err(io_error(&shown(id), Some(id), &detail));
+    // `created` only holds files this call made, so a rollback never touches others.
+    let mut created: Vec<Created> = Vec::new();
+    for (index, (id, target)) in ids.iter().zip(&targets).enumerate() {
+        before_create(index);
+        match create_checked(&dir.root, target, &text, lookup) {
+            Ok(file) => created.push(file),
+            Err(failure) => {
+                roll_back(&dir.root, &created);
+                let subject = subject(id, title);
+                return Err(match failure {
+                    Failure::Io { detail } => io_error(&shown(id), Some(&subject), &detail),
+                    Failure::Escape => {
+                        let message =
+                            format!("policy file resolves outside the workspace for {subject}");
+                        Diagnostic::error(E_WORKSPACE_ESCAPE, Some(&shown(id)), None, message)
+                    }
+                });
+            }
         }
     }
     Ok(targets)
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn temp_dir(name: &str) -> PathBuf {
+    pub(crate) fn temp_dir(name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("tracewerk-policy-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("create dir");
-        dir
+        fs::canonicalize(&dir).expect("canonical")
     }
 
-    fn ids(count: usize) -> Vec<String> {
+    /// `path` as a resolved policies directory of the workspace `root`.
+    pub(crate) fn at(root: &Path, path: &Path, relative: &str) -> ResolvedDir {
+        ResolvedDir {
+            root: root.to_path_buf(),
+            path: path.to_path_buf(),
+            relative: relative.to_string(),
+        }
+    }
+
+    pub(crate) fn ids(count: usize) -> Vec<String> {
         (1..=count).map(|n| format!("{n:016X}")).collect()
     }
 
-    fn names(dir: &Path) -> Vec<String> {
+    pub(crate) fn names(dir: &Path) -> Vec<String> {
         let mut found: Vec<_> = fs::read_dir(dir)
             .expect("list")
             .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
@@ -128,12 +179,12 @@ mod tests {
     }
 
     #[derive(serde::Deserialize, Debug, PartialEq)]
-    struct Back {
-        title: Option<String>,
-        note: Option<String>,
+    pub(crate) struct Back {
+        pub(crate) title: Option<String>,
+        pub(crate) note: Option<String>,
     }
 
-    fn back(text: &str) -> Back {
+    pub(crate) fn back(text: &str) -> Back {
         toml::from_str(text).expect("valid toml")
     }
 
@@ -159,7 +210,8 @@ mod tests {
         let dir = temp_dir("create");
         let target = dir.join("a/b");
         let ids = ids(3);
-        let paths = init_policies(&target, "a/b", &ids, Some("T"), Some("N")).expect("create");
+        let paths =
+            init_policies(&at(&dir, &target, "a/b"), &ids, Some("T"), Some("N")).expect("create");
         assert_eq!(paths.len(), 3);
         assert_eq!(
             names(&target),
@@ -179,12 +231,12 @@ mod tests {
     fn req_0009_existing_target_is_e_io_and_nothing_changes() {
         let dir = temp_dir("exists");
         fs::write(dir.join("0000000000000002.toml"), "# Keep this\n").expect("write");
-        let error = init_policies(&dir, "p", &ids(3), Some("T"), None).expect_err("must fail");
+        let error =
+            init_policies(&at(&dir, &dir, "p"), &ids(3), Some("T"), None).expect_err("must fail");
         assert_eq!(error.code, E_IO);
-        assert!(
-            error.message.contains("0000000000000002"),
-            "{}",
-            error.message
+        assert_eq!(
+            error.message,
+            "policy file already exists for Tracewerk ID 0000000000000002 (\"T\")"
         );
         assert_eq!(names(&dir), ["0000000000000002.toml"]);
         assert_eq!(
@@ -204,7 +256,8 @@ mod tests {
             fs::create_dir(&target).expect("dir");
             std::os::unix::fs::symlink("nowhere", target.join("0000000000000001.toml"))
                 .expect("link");
-            let error = init_policies(&target, "p", &ids(1), None, None).expect_err("must fail");
+            let error =
+                init_policies(&at(&dir, &target, "p"), &ids(1), None, None).expect_err("must fail");
             assert_eq!(error.code, E_IO);
             assert!(fs::symlink_metadata(target.join("0000000000000001.toml")).is_ok());
             assert!(!target.join("nowhere").exists());
@@ -218,7 +271,8 @@ mod tests {
         let dir = temp_dir("blocked");
         let blocked = dir.join("policy");
         fs::write(&blocked, "Existing file\n").expect("write");
-        let error = init_policies(&blocked, "policy", &ids(2), None, None).expect_err("must fail");
+        let error = init_policies(&at(&dir, &blocked, "policy"), &ids(2), None, None)
+            .expect_err("must fail");
         assert_eq!(error.code, E_IO);
         assert_eq!(fs::read(&blocked).expect("read"), b"Existing file\n");
         assert_eq!(names(&dir), ["policy"]);
@@ -233,9 +287,85 @@ mod tests {
             "0000000000000001".to_string(),
             "0000000000000001".to_string(),
         ];
-        let error = init_policies(&dir, "p", &batch, None, None).expect_err("must fail");
+        let error = init_policies(&at(&dir, &dir, "p"), &batch, None, None).expect_err("must fail");
         assert_eq!(error.code, E_IO);
         assert!(names(&dir).is_empty(), "{:?}", names(&dir));
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// REQ-0009: the title is part of an ID-bearing message only when it is defined.
+    #[test]
+    fn req_0009_collision_message_names_the_title_only_when_defined() {
+        let dir = temp_dir("untitled");
+        fs::write(dir.join("0000000000000001.toml"), "# Keep this\n").expect("write");
+        let error =
+            init_policies(&at(&dir, &dir, "p"), &ids(1), None, Some("N")).expect_err("must fail");
+        assert_eq!(
+            error.message,
+            "policy file already exists for Tracewerk ID 0000000000000001"
+        );
+        let error =
+            init_policies(&at(&dir, &dir, "p"), &ids(1), Some(""), None).expect_err("must fail");
+        assert!(error.message.ends_with(" (\"\")"), "{}", error.message);
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// Number of open handles of `dir` or of files below it, read from `/proc/self/fd`.
+    #[cfg(target_os = "linux")]
+    fn open_handles_below(dir: &Path) -> usize {
+        fs::read_dir("/proc/self/fd")
+            .expect("list fds")
+            .filter_map(|entry| fs::read_link(entry.ok()?.path()).ok())
+            .filter(|target| target.starts_with(dir))
+            .count()
+    }
+
+    /// REQ-0009: the batch closes each file after it is written and checked. No policy file
+    /// handle is open when the next file is created, so a batch of any size needs one
+    /// descriptor at a time. `--count 100` must pass under a soft limit of 64 open files.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn req_0009_batch_of_100_keeps_no_policy_file_handle_open() {
+        let dir = temp_dir("many");
+        let target = dir.join("p");
+        let mut open = Vec::new();
+        let paths = init_policies_with(&at(&dir, &target, "p"), &ids(100), None, Some("N"), |_| {
+            open.push(open_handles_below(&dir));
+        })
+        .expect("create");
+        assert_eq!(paths.len(), 100);
+        assert_eq!(open.len(), 100);
+        assert!(open.iter().all(|&count| count == 0), "{open:?}");
+        assert_eq!(names(&target).len(), 100);
+        assert_eq!(open_handles_below(&dir), 0);
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// REQ-0009: a failure late in a large batch removes every file made before it.
+    #[test]
+    fn req_0009_rollback_of_a_large_batch_removes_all_created_files() {
+        let dir = temp_dir("many-rollback");
+        let mut batch = ids(100);
+        batch.push(batch[0].clone());
+        let error = init_policies(&at(&dir, &dir, "p"), &batch, None, None).expect_err("must fail");
+        assert_eq!(error.code, E_IO);
+        assert!(names(&dir).is_empty(), "{:?}", names(&dir));
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// REQ-0009: without a swap, the seam changes nothing.
+    #[test]
+    fn req_0009_files_inside_the_workspace_pass_the_final_check() {
+        let dir = temp_dir("inside");
+        let target = dir.join("p");
+        let mut seen = Vec::new();
+        let paths = init_policies_with(&at(&dir, &target, "p"), &ids(2), None, None, |i| {
+            seen.push(i);
+        })
+        .expect("create");
+        assert_eq!(seen, [0, 1]);
+        assert_eq!(paths.len(), 2);
+        assert_eq!(names(&target).len(), 2);
         fs::remove_dir_all(&dir).expect("cleanup");
     }
 }

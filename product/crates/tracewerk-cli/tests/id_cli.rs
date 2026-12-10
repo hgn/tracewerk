@@ -11,9 +11,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
-use tracewerk_cli::commands::id::run_with;
+use tracewerk_cli::commands::id::{exit_code, run_with};
 use tracewerk_cli::{Cli, Command as CliCommand};
-use tracewerk_core::error::Diagnostic;
+use tracewerk_core::error::{Diagnostic, E_CLI, E_CLOCK, E_IO};
 use tracewerk_core::id::{EPOCH_2020_UNIX, EXIT_CODE_CLOCK, MAX_HOUR};
 
 /// A temp directory holding a `workspace`.
@@ -261,4 +261,89 @@ fn req_0007_clock_error_creates_no_policy_file() {
     );
     assert_eq!(run.code, EXIT_CODE_CLOCK, "{}", run.stderr);
     assert!(!sandbox.workspace.join("policies").exists());
+}
+
+// ---- F5: the process exit status (REQ-0007) ----
+
+/// REQ-0007: `main` returns what `main_code` returns. `E_CLOCK` and `E_IO` both map to 2.
+#[test]
+fn req_0007_diagnostic_codes_map_to_exit_status_2() {
+    for code in [E_CLOCK, E_IO, E_CLI] {
+        let diagnostic = Diagnostic::error(code, None, None, "message");
+        assert_eq!(exit_code(&diagnostic), 2, "{code}");
+    }
+}
+
+/// REQ-0007: a clock error and a success take the same path as `main`, up to the exit status.
+#[test]
+fn req_0007_run_with_returns_2_for_clock_and_io_and_0_for_success() {
+    let run = run_at(&[], at(EPOCH_2020_UNIX - 1), &[1]);
+    assert_eq!(
+        (run.code, run.stderr.starts_with("ERROR: E_CLOCK: ")),
+        (2, true)
+    );
+    let run = run_at(&[], at(EPOCH_2020_UNIX), &[1]);
+    assert_eq!(
+        (run.code, run.stderr.is_empty()),
+        (0, true),
+        "{}",
+        run.stderr
+    );
+    // A failed stdout write is E_IO.
+    struct Broken;
+    impl std::io::Write for Broken {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("closed"))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut stderr = Vec::new();
+    let entropy = || -> Result<u64, Diagnostic> { Ok(1) };
+    let code = run_with(
+        &parse(&[]),
+        at(EPOCH_2020_UNIX),
+        entropy,
+        &mut Broken,
+        &mut stderr,
+    );
+    assert_eq!(code, 2);
+    assert!(String::from_utf8_lossy(&stderr).starts_with("ERROR: E_IO: "));
+}
+
+/// REQ-0007: `main_code` is the function `main` wraps. A bad command line is `E_CLI`, exit 2.
+#[test]
+fn req_0007_main_code_returns_2_for_a_bad_command_line() {
+    let mut stderr = Vec::new();
+    let code = tracewerk_cli::main_code(["tracewerk", "id", "--count", "0"], &mut stderr);
+    assert_eq!(code, 2);
+    let text = String::from_utf8(stderr).expect("utf8");
+    assert!(text.starts_with("ERROR: E_CLI: "), "{text}");
+    assert_eq!(text.lines().count(), 1, "{text}");
+}
+
+/// REQ-0007: the real process exit status for the same three outcomes.
+#[test]
+fn req_0007_process_exit_status_for_success_io_and_usage() {
+    let sandbox = Sandbox::new();
+    let ok = sandbox.id(&[]);
+    assert_eq!(ok.status.code(), Some(0));
+    sandbox.manifest("policies");
+    fs::write(sandbox.workspace.join("policies"), "A file\n").expect("write");
+    let io = sandbox.id(&["--manifest", "tracewerk.toml", "--init-policy"]);
+    assert_eq!(
+        io.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&io.stderr)
+    );
+    assert!(String::from_utf8_lossy(&io.stderr).starts_with("ERROR: E_IO: "));
+    let usage = sandbox.id(&["--count", "0"]);
+    assert_eq!(usage.status.code(), Some(2));
+    let version = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+        .arg("--version")
+        .output()
+        .expect("run");
+    assert_eq!(version.status.code(), Some(0));
 }

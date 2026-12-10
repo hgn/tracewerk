@@ -523,7 +523,7 @@ fn req_0009_existing_policy_file_exits_2_and_stays_unchanged() {
     assert_eq!(
         run.stderr,
         "ERROR: E_IO: policies/0000000000000002.toml: policy file already exists for \
-         Tracewerk ID 0000000000000002\n"
+         Tracewerk ID 0000000000000002 (\"T\")\n"
     );
     assert_eq!(fs::read(&existing).expect("read"), b"# Keep this\n");
     assert_eq!(listing(&dir), ["0000000000000002.toml"]);
