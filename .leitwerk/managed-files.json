@@ -1,5 +1,5 @@
 {
-  "leitwerk_version": "0.7.3",
+  "leitwerk_version": "0.7.4",
   "files": {
     ".agents/roles/component-test-author.md": "ca457db22f057be289bf9e424c8593b92a3c167cd962adffafc91991e28fa479",
     ".agents/roles/defect-analyst.md": "fa193866e063592610658b66d3b2fb82231b69f5cd586c41950007448bcefd0f",
@@ -16,7 +16,7 @@
     ".agents/rules/01-terminology-and-traceability.md": "5b4dc4e0f4f03a93306134cf3a7ed134aefe1679bdc482a11d2e7ebdf4261e0d",
     ".agents/rules/02-handoff-contract.md": "f047ec236937c2a94d5346c302aa30a41911911117223b8d609c1b6c17557990",
     ".agents/rules/03-style-and-conventions.md": "5687f704f5c73b7af06e5f81da3036faf4ff8bea09a053bb90a2c564c588bf5d",
-    ".agents/skills/bootstrap-skills/SKILL.md": "71170c3fca60bb22c9467b23a620d87654b86c33667ea4e609a441a70857c1d0",
+    ".agents/skills/bootstrap-skills/SKILL.md": "0cafbe69857a90ac9a548feabaa6df89675afb911b113478403029afa97fcbb1",
     ".agents/skills/consistency-check/SKILL.md": "ac6f51dc7b6b26ec3968ab43e031c5306157c9c9a9a1eace2acd5ac348b85204",
     ".agents/skills/consistency-check/schema.json": "c17fd512f4990942aeed39b9624de1e51943dbae6376be337860f1d416f17896",
     ".agents/skills/derive-requirements/SKILL.md": "95e9c354444d3ac063ac4656dda7add92a96db9b8ac15b726b894a50145cd12e",
@@ -55,15 +55,15 @@
     ".github/ISSUE_TEMPLATE/defect.yml": "4795eafe7079a1b24206db9571f8e5c4a7174827719f70cc7ddf745aff0808d7",
     ".github/ISSUE_TEMPLATE/slice.yml": "059258144087bffcb7a9d64d92c5f5874aa80db8b53277d8a7067a5428118053",
     ".github/PULL_REQUEST_TEMPLATE.md": "e276f48ca8b5996e18d78a041188c182c4a2e1702c4ada3744a81fb181727e46",
-    ".github/workflows/ci.yml": "ce1f004c92a725705f390d5948d605d8619b8979b3b76a8fc212d059bbca3444",
-    ".github/workflows/dispatch.yml": "8fd479215a5cb742af11d7213ee1a81671034c229f7871732db0411eb9e9f9ef",
-    ".github/workflows/nightly.yml": "29c086eb8fd2564ac4152deedf9a5863a8d3354194f967422f75de44864aee9a",
-    ".github/workflows/pr-gate.yml": "5aeefe4b42ae43f092eda049237239f9f14c9ede4b617893d505f81303271748",
-    ".github/workflows/release.yml": "fdd93caf4b057749c06c50bbe29add4b6311a20cd15acdc4f27182b0a79be2a9",
+    ".github/workflows/ci.yml": "15df1736f813c62524ac2ea33f2a1af6f35bab31ea733d5c5f7e8354c0babaf2",
+    ".github/workflows/dispatch.yml": "2b0fb915558566108e1cbfe1369d123d01dae6440ca57ee2ffdc313266256d6f",
+    ".github/workflows/nightly.yml": "8d32687b150169ce7c2fe06152b3eda21c8a049dd506f6969f9727bb01698176",
+    ".github/workflows/pr-gate.yml": "0059ceee7e9ed79437621a0cd847f15a9647f7f3196b7147d24eced5a6ff35ba",
+    ".github/workflows/release.yml": "5b5522f5d3af305223f5ffc52c24dfbc1c6e346a70956da5eae004a6b2246958",
     ".leitwerk/config/diagram-palette.yaml": "ba2e3793924a0c728dea2854c931961f2f0b967251b26b2b9123c1e13dad0346",
     ".leitwerk/containers/Containerfile.agent": "4429b3321d9943d2875db404403f0e7a7f74ade99c999b613e74886296b8921a",
     ".leitwerk/containers/Containerfile.verify": "46168d1778903adcf307b43baf9056bc8897c2e60f601560e90779b3ac0473ef",
     ".leitwerk/containers/entrypoint.sh": "97ac79f0c8430bed8dd57493aef09782bd375cfd3bdbae14788cbccb0b95aab1",
-    "AGENTS.md": "bca1b94d532f6536011981b949ac8a65172673c92aebac1b04193258929f697b"
+    "AGENTS.md": "4a8b04aebc498def551bfd65ca7605a56904685b4600ba63e521760c5889ac83"
   }
 }
