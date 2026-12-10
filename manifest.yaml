@@ -1,1 +1,91 @@
-tests: []
+tests:
+  - test_id: HOLD-0001
+    req_ids: [REQ-0001, REQ-0002, REQ-0003, REQ-0004, REQ-0005, REQ-0006]
+    hlr_only: true
+    description: HLR-0001 extracts local sources intact and checks separate intermediate files.
+    command: [python3, -m, unittest, testflows.UserFlows.test_extract_and_replay]
+  - test_id: HOLD-0002
+    req_ids: [REQ-0007, REQ-0008]
+    hlr_only: true
+    description: HLR-0002 issues distinct ASCII IDs to concurrent contributors.
+    command: [python3, -m, unittest, testflows.UserFlows.test_parallel_ids]
+  - test_id: HOLD-0003
+    req_ids: [REQ-0009, REQ-0011, REQ-0012]
+    hlr_only: true
+    description: HLR-0002 and HLR-0003 initialize separate policies and apply plain-text edits.
+    command: [python3, -m, unittest, testflows.UserFlows.test_policy_files]
+  - test_id: HOLD-0004
+    req_ids: [REQ-0014, REQ-0017]
+    hlr_only: true
+    description: HLR-0004 reports both invalid inputs before enforcing graph integrity.
+    command: [python3, -m, unittest, testflows.UserFlows.test_input_errors_take_precedence]
+  - test_id: HOLD-0005
+    req_ids: [REQ-0020, REQ-0021, REQ-0024, REQ-0027]
+    hlr_only: true
+    description: HLR-0005 follows coverage and impact across three refinement levels.
+    command: [python3, -m, unittest, testflows.UserFlows.test_transitive_coverage_and_impact]
+  - test_id: HOLD-0006
+    req_ids: [REQ-0026, REQ-0029, REQ-0030]
+    hlr_only: true
+    description: HLR-0006 emits an advisory warning and writes both requested reports.
+    command: [python3, -m, unittest, testflows.UserFlows.test_report_streams]
+  - test_id: HOLD-0007
+    req_ids: [REQ-0030, REQ-0031, REQ-0034, REQ-0035]
+    hlr_only: true
+    description: HLR-0007 preserves report bytes and line numbers across checkouts and line endings.
+    command: [python3, -m, unittest, testflows.UserFlows.test_relocated_reports]
+  - test_id: HOLD-0008
+    req_ids: [REQ-0013]
+    hlr_only: false
+    description: Merge diverging Git branches and locate a colliding definition after merge.
+    command: [python3, -m, unittest, testrelease.Release.test_parallel_merge]
+  - test_id: HOLD-0009
+    req_ids: [REQ-0032]
+    hlr_only: false
+    description: Check offline with Git absent and confirm that all descendants exit.
+    command: [python3, -m, unittest, testrelease.Release.test_offline]
+  - test_id: HOLD-0010
+    req_ids: [REQ-0033]
+    hlr_only: false
+    description: Inspect the native x86_64 executable and resolve its OS libraries with ldd.
+    command: [python3, -m, unittest, testrelease.Release.test_linux_linkage]
+  - test_id: HOLD-0011
+    req_ids: [REQ-0036]
+    hlr_only: false
+    description: Time five warm checks of 10000 requirements and compare both reports on every run.
+    command: [python3, -m, unittest, testbenchmark.Benchmark.test_reference_workspace]
+  - test_id: HOLD-0012
+    req_ids: [REQ-0007, REQ-0008]
+    hlr_only: false
+    description: Issue timestamped architecture tokens with title and note and reject a zero count.
+    command: [python3, -m, unittest, testcontracts.Contracts.test_id_output]
+  - test_id: HOLD-0013
+    req_ids: [REQ-0005, REQ-0014]
+    hlr_only: false
+    description: Reject a matched symlink that escapes the workspace or links to itself.
+    command: [python3, -m, unittest, testcontracts.Contracts.test_workspace_boundary]
+  - test_id: HOLD-0014
+    req_ids: [REQ-0010, REQ-0017]
+    hlr_only: false
+    description: Collect four graph violations in one advisory check and ignore an unrelated macro.
+    command: [python3, -m, unittest, testcontracts.Contracts.test_structural_violations]
+  - test_id: HOLD-0015
+    req_ids: [REQ-0012, REQ-0015]
+    hlr_only: false
+    description: Detect conflicting titles, a missing rationale, and an unknown impact ID.
+    command: [python3, -m, unittest, testcontracts.Contracts.test_policy_conflict_and_rationale]
+  - test_id: HOLD-0016
+    req_ids: [REQ-0022, REQ-0023, REQ-0024]
+    hlr_only: false
+    description: Apply all and any parent rules as child statuses change.
+    command: [python3, -m, unittest, testcontracts.Contracts.test_coverage_rules]
+  - test_id: HOLD-0017
+    req_ids: [REQ-0004, REQ-0018, REQ-0019, REQ-0022]
+    hlr_only: false
+    description: Preserve waiver coverage and report failed tests and deprecated JUnit targets.
+    command: [python3, -m, unittest, testcontracts.Contracts.test_junit_and_waiver]
+  - test_id: HOLD-0018
+    req_ids: [REQ-0016, REQ-0021, REQ-0025, REQ-0026]
+    hlr_only: false
+    description: Enforce strict coverage as an empty workspace gains a requirement and evidence.
+    command: [python3, -m, unittest, testcontracts.Contracts.test_empty_coverage]
