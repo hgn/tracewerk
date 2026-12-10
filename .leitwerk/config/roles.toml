@@ -1,8 +1,8 @@
 # Model and adapter assignment per role (11 consolidated roles).
-# Zero Codex models. Heavy authoring/planning/implementation roles run on
-# Claude Code CLI (claude / sonnet) to conserve AGY weekly quota; independent
-# second-family verification and blind test authoring run on lightweight
-# Google Gemini 4 (agy / gemini-4-hydrogen-high).
+# Zero AGY usage (conserving AGY weekly quota). Combines Anthropic Claude Code
+# (opus for deep planning/spec/architecture work, sonnet for implementation)
+# with OpenAI Codex CLI (gpt-6.2-astra and gpt-6.2-sol) for independent
+# second-family review, spec auditing, and blind test authoring.
 
 [independence]
 distinct_pairs = [
@@ -14,16 +14,16 @@ distinct_pairs = [
 
 [roles.specifier]
 adapter = "claude"
-model = "sonnet"
+model = "opus"
 family = "claude"
 effort = "high"
 timeout_seconds = 600
 
 [roles.spec-auditor]
-adapter = "agy"
-model = "gemini-4-hydrogen-high"
-family = "gemini"
-effort = "medium"
+adapter = "codex"
+model = "gpt-6.2-astra"
+family = "openai"
+effort = "high"
 timeout_seconds = 600
 
 [roles.ticket-slicer]
@@ -35,7 +35,7 @@ timeout_seconds = 450
 
 [roles.planner]
 adapter = "claude"
-model = "sonnet"
+model = "opus"
 family = "claude"
 effort = "high"
 timeout_seconds = 450
@@ -48,36 +48,36 @@ effort = "high"
 timeout_seconds = 900
 
 [roles.reviewer]
-adapter = "agy"
-model = "gemini-4-hydrogen-high"
-family = "gemini"
+adapter = "codex"
+model = "gpt-6.2-astra"
+family = "openai"
 effort = "medium"
 timeout_seconds = 450
 
 [roles.component-test-author]
-adapter = "agy"
-model = "gemini-4-hydrogen-high"
-family = "gemini"
-effort = "medium"
+adapter = "codex"
+model = "gpt-6.2-sol"
+family = "openai"
+effort = "high"
 timeout_seconds = 600
 
 [roles.holdout-test-author]
-adapter = "agy"
-model = "gemini-4-hydrogen-high"
-family = "gemini"
-effort = "medium"
+adapter = "codex"
+model = "gpt-6.2-astra"
+family = "openai"
+effort = "high"
 timeout_seconds = 600
 
 [roles.defect-analyst]
 adapter = "claude"
-model = "sonnet"
+model = "opus"
 family = "claude"
 effort = "medium"
 timeout_seconds = 450
 
 [roles.role-auditor]
 adapter = "claude"
-model = "sonnet"
+model = "opus"
 family = "claude"
 effort = "medium"
 timeout_seconds = 600
