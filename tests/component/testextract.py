@@ -162,7 +162,7 @@ class YamlExtraction(TracewerkTest):
         ):
             with self.subTest(content=content):
                 self.workspace.write("specs/invalid.yaml", content)
-                result = self.stable_cli("check", code=2)
+                result = self.stable_cli("extract", code=2)
                 self.assert_diagnostic(result, "E_PARSE", file="specs/invalid.yaml")
 
     def test_malformed_trace_tokens_in_yaml_fields(self):
