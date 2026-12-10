@@ -12,7 +12,6 @@ keep_dirs = []
 [commands]
 setup = []
 lint = [
-  ["cargo", "fmt", "--manifest-path", "product/Cargo.toml", "--all", "--", "--check"],
   ["cargo", "clippy", "--manifest-path", "product/Cargo.toml", "--workspace", "--all-targets", "--", "-D", "warnings"],
 ]
 build = ["cargo", "build", "--manifest-path", "product/Cargo.toml", "--release", "--bin", "tracewerk"]

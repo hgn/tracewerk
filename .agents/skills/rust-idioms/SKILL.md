@@ -24,5 +24,5 @@ description: >-
 - Run targeted checks first to save tokens:
   - `cargo test --manifest-path product/Cargo.toml --workspace -q`
   - `cargo clippy --manifest-path product/Cargo.toml --workspace --all-targets -- -D warnings`
-  - `cargo fmt --manifest-path product/Cargo.toml --all -- --check`
+  - `cargo fmt --manifest-path product/Cargo.toml --all -- --check` (run when `rustfmt` is installed)
 - Review changes against `ADR-0001`, `ADR-0002`, and `ADR-0004` before handoff.
