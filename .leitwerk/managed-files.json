@@ -1,5 +1,5 @@
 {
-  "leitwerk_version": "0.8.0",
+  "leitwerk_version": "0.8.1",
   "files": {
     ".agents/roles/component-test-author.md": "ca457db22f057be289bf9e424c8593b92a3c167cd962adffafc91991e28fa479",
     ".agents/roles/defect-analyst.md": "31d452e8f7bbeabedb464b08c099381ce7ed3ad6cce8aeb5d43e03876db1dee3",
@@ -57,15 +57,16 @@
     ".github/ISSUE_TEMPLATE/defect.yml": "4795eafe7079a1b24206db9571f8e5c4a7174827719f70cc7ddf745aff0808d7",
     ".github/ISSUE_TEMPLATE/slice.yml": "e3ee6aea76c078da6e75ffcef549d0518c819b53ee96f6eb9bf4c6e474b8bcdf",
     ".github/PULL_REQUEST_TEMPLATE.md": "e276f48ca8b5996e18d78a041188c182c4a2e1702c4ada3744a81fb181727e46",
-    ".github/workflows/ci.yml": "a558bdb31e12d1cb477ac582e3273a58ba45b876a5a165dbf6b452f0bf9a056f",
-    ".github/workflows/dispatch.yml": "94cc2259f483d303435771a88df64683df76d3ddb638813268428a91766dffdd",
-    ".github/workflows/nightly.yml": "c46b120c75fe09e4b22edb54d2a22fd5b7cc4debb59482c04b36c37f9501361f",
-    ".github/workflows/pr-gate.yml": "6e391cf76cb4b8c7a2a90c2fa5cc4d280c52c8f3ad98b892f306608adecf3658",
-    ".github/workflows/release.yml": "16d69453362463fa00981588131a1fcff4f0ed4ed272272813d602e16b7ac4da",
+    ".github/workflows/ci.yml": "d844631b2eb3395d69a94f2c344725619a4128ef21f36d67dcf5a44189017062",
+    ".github/workflows/dispatch.yml": "d9312426bad0352eda256567aa92e8d69585894429b6a1fa9f786a934dec86d6",
+    ".github/workflows/nightly.yml": "5a7743cd22df3404d49e825bc5eb7a768e4211a1e47c4d1ce298e7d33cbdf81c",
+    ".github/workflows/pr-gate.yml": "3f6dd1946dda44be962a5a6e20d2469c91a8a6fbc2bd2670212f4dc9f5425562",
+    ".github/workflows/release.yml": "62bed48cf595110f0751176c513a6cbfa5a46894ef10b92670e7720e3b22bea6",
     ".leitwerk/config/diagram-palette.yaml": "684156a2a53c72ef5336cb96c4d410ad70e6ba80c3809927d862880412b32dde",
     ".leitwerk/containers/Containerfile.agent": "fe8b245855e3f7ea0cb47b020ad41b2c2eb244b2856d63180f68260fc7491ded",
     ".leitwerk/containers/Containerfile.verify": "1ea94361cb3fd0fc5fc4478c86d4eaef9b98b51e0a2f6589dd88028079abb79d",
     ".leitwerk/containers/entrypoint.sh": "97ac79f0c8430bed8dd57493aef09782bd375cfd3bdbae14788cbccb0b95aab1",
-    "AGENTS.md": "4a8b04aebc498def551bfd65ca7605a56904685b4600ba63e521760c5889ac83"
+    "AGENTS.md": "4a8b04aebc498def551bfd65ca7605a56904685b4600ba63e521760c5889ac83",
+    "CLAUDE.md": "a54ff182c7e8acf56acfd6e4b9c3ff41e2c41a31c9b211b2deb9df75d9a478f9"
   }
 }
