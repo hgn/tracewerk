@@ -1,24 +1,8 @@
 //! `tracewerk` command line. Thin shell over `tracewerk-core`.
 #![forbid(unsafe_code)]
 
-mod commands;
-
-use clap::{Parser, Subcommand};
-
-#[derive(Debug, Parser)]
-#[command(name = "tracewerk", version, about = "Git-native traceability engine")]
-pub struct Cli {
-    #[command(subcommand)]
-    pub command: Command,
-}
-
-#[derive(Debug, Subcommand)]
-pub enum Command {
-    /// Run the source adapters and write the canonical intermediate file.
-    Extract(commands::extract::ExtractArgs),
-    /// Generate Tracewerk IDs and optional policy files.
-    Id(commands::id::IdArgs),
-}
+use clap::Parser;
+use tracewerk_cli::{Cli, commands};
 
 fn main() {
     let cli = match Cli::try_parse() {

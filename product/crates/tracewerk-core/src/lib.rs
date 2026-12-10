@@ -9,5 +9,6 @@ pub mod intermediate;
 pub mod manifest;
 pub mod model;
 pub mod policy;
+pub mod policy_dir;
 pub mod tokens;
 pub mod walker;

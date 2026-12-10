@@ -25,44 +25,55 @@ pub fn policy_path(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.toml"))
 }
 
-fn label(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
+/// The name shown for a file in `shown_dir`. `.` is the workspace root, so it adds no prefix.
+fn label(shown_dir: &str, name: &str) -> String {
+    match shown_dir {
+        "." | "" => name.to_string(),
+        dir => format!("{}/{name}", dir.trim_end_matches('/')),
+    }
 }
 
-fn io_error(path: &Path, id: Option<&str>, detail: &str) -> Diagnostic {
+fn io_error(file: &str, id: Option<&str>, detail: &str) -> Diagnostic {
     let message = match id {
         Some(id) => format!("{detail} for Tracewerk ID {id}"),
         None => detail.to_string(),
     };
-    Diagnostic::error(E_IO, Some(&label(path)), None, message)
+    Diagnostic::error(E_IO, Some(file), None, message)
 }
 
 /// Creates one new `<ID>.toml` per ID in `dir`, all or nothing.
 ///
 /// An existing target is never overwritten. Any existing target is reported before the
 /// first change. A failure after that removes the files this call created.
+///
+/// `dir` is where files go. `shown_dir` is the workspace-relative form of `dir`. Diagnostics
+/// use it, so they never carry an absolute path.
 pub fn init_policies(
     dir: &Path,
+    shown_dir: &str,
     ids: &[String],
     title: Option<&str>,
     note: Option<&str>,
 ) -> Result<Vec<PathBuf>, Diagnostic> {
     let targets: Vec<PathBuf> = ids.iter().map(|id| policy_path(dir, id)).collect();
+    let shown = |id: &str| label(shown_dir, &format!("{id}.toml"));
     for (id, target) in ids.iter().zip(&targets) {
         match fs::symlink_metadata(target) {
-            Ok(_) => return Err(io_error(target, Some(id), "policy file already exists")),
+            Ok(_) => return Err(io_error(&shown(id), Some(id), "policy file already exists")),
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) => {
                 return Err(io_error(
-                    target,
+                    &shown(id),
                     Some(id),
                     &format!("cannot inspect policy file: {e}"),
                 ));
             }
         }
     }
-    fs::create_dir_all(dir)
-        .map_err(|e| io_error(dir, None, &format!("cannot create policies directory: {e}")))?;
+    fs::create_dir_all(dir).map_err(|e| {
+        let detail = format!("cannot create policies directory: {e}");
+        io_error(shown_dir, None, &detail)
+    })?;
     let text = render_policy(title, note);
     let mut created: Vec<&PathBuf> = Vec::new();
     for (id, target) in ids.iter().zip(&targets) {
@@ -85,7 +96,7 @@ pub fn init_policies(
             created.iter().for_each(|path| {
                 let _ = fs::remove_file(path);
             });
-            return Err(io_error(target, Some(id), &detail));
+            return Err(io_error(&shown(id), Some(id), &detail));
         }
     }
     Ok(targets)
@@ -148,7 +159,7 @@ mod tests {
         let dir = temp_dir("create");
         let target = dir.join("a/b");
         let ids = ids(3);
-        let paths = init_policies(&target, &ids, Some("T"), Some("N")).expect("create");
+        let paths = init_policies(&target, "a/b", &ids, Some("T"), Some("N")).expect("create");
         assert_eq!(paths.len(), 3);
         assert_eq!(
             names(&target),
@@ -168,7 +179,7 @@ mod tests {
     fn req_0009_existing_target_is_e_io_and_nothing_changes() {
         let dir = temp_dir("exists");
         fs::write(dir.join("0000000000000002.toml"), "# Keep this\n").expect("write");
-        let error = init_policies(&dir, &ids(3), Some("T"), None).expect_err("must fail");
+        let error = init_policies(&dir, "p", &ids(3), Some("T"), None).expect_err("must fail");
         assert_eq!(error.code, E_IO);
         assert!(
             error.message.contains("0000000000000002"),
@@ -193,7 +204,7 @@ mod tests {
             fs::create_dir(&target).expect("dir");
             std::os::unix::fs::symlink("nowhere", target.join("0000000000000001.toml"))
                 .expect("link");
-            let error = init_policies(&target, &ids(1), None, None).expect_err("must fail");
+            let error = init_policies(&target, "p", &ids(1), None, None).expect_err("must fail");
             assert_eq!(error.code, E_IO);
             assert!(fs::symlink_metadata(target.join("0000000000000001.toml")).is_ok());
             assert!(!target.join("nowhere").exists());
@@ -207,7 +218,7 @@ mod tests {
         let dir = temp_dir("blocked");
         let blocked = dir.join("policy");
         fs::write(&blocked, "Existing file\n").expect("write");
-        let error = init_policies(&blocked, &ids(2), None, None).expect_err("must fail");
+        let error = init_policies(&blocked, "policy", &ids(2), None, None).expect_err("must fail");
         assert_eq!(error.code, E_IO);
         assert_eq!(fs::read(&blocked).expect("read"), b"Existing file\n");
         assert_eq!(names(&dir), ["policy"]);
@@ -222,7 +233,7 @@ mod tests {
             "0000000000000001".to_string(),
             "0000000000000001".to_string(),
         ];
-        let error = init_policies(&dir, &batch, None, None).expect_err("must fail");
+        let error = init_policies(&dir, "p", &batch, None, None).expect_err("must fail");
         assert_eq!(error.code, E_IO);
         assert!(names(&dir).is_empty(), "{:?}", names(&dir));
         fs::remove_dir_all(&dir).expect("cleanup");
