@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "gate_mode": "strict",
+  "coverage_threshold": 60.0,
+  "summary": {
+    "total": 5,
+    "active": 5,
+    "waived": 0,
+    "deprecated": 0,
+    "covered": 3,
+    "uncovered": 2,
+    "coverage_percent": 60.0
+  },
+  "requirements": [
+    {
+      "id": "0EDC04B9D2F718AC",
+      "title": "Print a pickup label",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": false,
+      "verification_state": "skipped",
+      "note": "The pilot will use one label printer.",
+      "attributes": {},
+      "file": "requirements/counter.md",
+      "line": 18,
+      "parent_ids": ["0EDC0E932C45A18B"],
+      "child_ids": [],
+      "arch_links": [],
+      "impl_links": [{"file": "src/pickup.py", "line": 9}],
+      "ver_static_links": [{"file": "tests/test_pickup.py", "line": 12}],
+      "ver_tests": [
+        {
+          "classname": "tests.test_pickup",
+          "name": "test_number_on_label_TW_VER_0EDC04B9D2F718AC",
+          "outcome": "skipped"
+        }
+      ]
+    },
+    {
+      "id": "0EDC07A3F0C516DE",
+      "title": "Show a pickup deadline",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": false,
+      "verification_state": "unverified",
+      "note": "The bakery sets aside paid orders for two hours.",
+      "attributes": {},
+      "file": "requirements/counter.md",
+      "line": 13,
+      "parent_ids": ["0EDC0E932C45A18B"],
+      "child_ids": [],
+      "arch_links": [],
+      "impl_links": [{"file": "src/pickup.py", "line": 14}],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EDC0C18B6E2407D",
+      "title": "Mark paid orders ready",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "verified",
+      "note": "Staff use the readiness check on the counter screen.",
+      "attributes": {},
+      "file": "requirements/counter.md",
+      "line": 8,
+      "parent_ids": ["0EDC0E932C45A18B"],
+      "child_ids": [],
+      "arch_links": [],
+      "impl_links": [{"file": "src/pickup.py", "line": 4}],
+      "ver_static_links": [{"file": "tests/test_pickup.py", "line": 6}],
+      "ver_tests": [
+        {
+          "classname": "tests.test_pickup",
+          "name": "test_paid_order_ready_TW_VER_0EDC0C18B6E2407D",
+          "outcome": "passed"
+        }
+      ]
+    },
+    {
+      "id": "0EDC0D4A91B7062F",
+      "title": "Support prepaid pickup",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "transitive",
+      "note": "The pilot starts at one bakery.",
+      "attributes": {"area": "pickup"},
+      "file": "requirements/pickup.yaml",
+      "line": 2,
+      "parent_ids": [],
+      "child_ids": ["0EDC0E932C45A18B"],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EDC0E932C45A18B",
+      "title": "Manage prepaid orders at the counter",
+      "status": "active",
+      "coverage_rule": "any",
+      "covered": true,
+      "verification_state": "transitive",
+      "note": "Start with the readiness check while the team adds counter features.",
+      "attributes": {},
+      "file": "requirements/counter.md",
+      "line": 3,
+      "parent_ids": ["0EDC0D4A91B7062F"],
+      "child_ids": ["0EDC04B9D2F718AC", "0EDC07A3F0C516DE", "0EDC0C18B6E2407D"],
+      "arch_links": [{"file": "architecture/pickup.md", "line": 3}],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    }
+  ],
+  "violations": [],
+  "warnings": []
+}

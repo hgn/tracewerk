@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites name="pytest tests">
+  <testsuite name="pytest" errors="0" failures="0" skipped="1" tests="2">
+    <testcase classname="tests.test_pickup" name="test_paid_order_ready_TW_VER_0EDC0C18B6E2407D" />
+    <testcase classname="tests.test_pickup" name="test_number_on_label_TW_VER_0EDC04B9D2F718AC">
+      <skipped type="pytest.skip" message="The label printer is due next week.">
+        tests/test_pickup.py:11: The label printer is due next week.
+      </skipped>
+    </testcase>
+  </testsuite>
+</testsuites>
