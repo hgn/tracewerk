@@ -13,3 +13,6 @@ ENV CARGO_HOME=/usr/local/cargo \
     RUSTUP_HOME=/usr/local/rustup \
     PATH=/usr/local/cargo/bin:${PATH}
 RUN rustup component add clippy rustfmt
+# Product checks run as the calling non-root user, so the root-owned CARGO_HOME is read-only.
+# Keep the crate registry cache in a location every user can write.
+ENV CARGO_HOME=/tmp/cargo-home

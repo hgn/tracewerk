@@ -10,7 +10,10 @@ exclude_dirs = []
 keep_dirs = []
 
 [commands]
-setup = []
+# A non-empty setup stage gives the verify container network access to fetch crates.
+setup = [
+  ["cargo", "fetch", "--manifest-path", "product/Cargo.toml", "--locked"],
+]
 lint = [
   ["cargo", "clippy", "--manifest-path", "product/Cargo.toml", "--workspace", "--all-targets", "--", "-D", "warnings"],
 ]
