@@ -108,3 +108,57 @@ fn req_0002_continuation_then_blank_line() {
     let note = format!("\"a\\\n\n    \\x54W:VER:{ID}\"");
     assert_eq!(found(&note), ver(5));
 }
+
+/// A tag or an anchor before a double-quoted scalar moves the parser span to the property. The
+/// escape-made token still reports its own source line.
+#[test]
+fn req_0002_double_quoted_after_tag_or_anchor() {
+    for props in ["!!str", "&a", "!!str &a", "&a !!str"] {
+        let note = format!("{props} \"\\r\\n\n    \\x54W:VER:{ID}\"");
+        assert_eq!(found(&note), ver(4), "properties: {props}");
+    }
+}
+
+/// Properties on a line of their own, with a comment, before the quoted scalar.
+#[test]
+fn req_0002_double_quoted_after_properties_on_own_lines() {
+    let note = format!("!!str &a # why\n    # more\n    \"\\r\\n\n    \\x54W:VER:{ID}\"");
+    assert_eq!(found(&note), ver(6));
+}
+
+/// A tag and a continuation backslash: the properties do not change the fold.
+#[test]
+fn req_0002_double_quoted_tag_with_continuation() {
+    let note = format!("&a \"one \\\n      \\x54W:VER:{ID}\"");
+    assert_eq!(found(&note), ver(4));
+}
+
+/// A single-quoted scalar after a tag or an anchor. An anchor name is not scalar text, so a
+/// token in it is not a token of the scalar.
+#[test]
+fn req_0002_single_quoted_after_tag_or_anchor() {
+    for props in ["!!str", "&a", &format!("&TW:VER:{ID}")] {
+        let note = format!("{props} 'it''s\n    TW:VER:{ID}'");
+        assert_eq!(found(&note), ver(4), "properties: {props}");
+    }
+}
+
+/// A plain scalar after a tag or an anchor.
+#[test]
+fn req_0002_plain_after_tag_or_anchor() {
+    for props in ["!!str", "&a", &format!("&TW:VER:{ID}")] {
+        let note = format!("{props} first\n    TW:VER:{ID}");
+        assert_eq!(found(&note), ver(4), "properties: {props}");
+    }
+}
+
+/// A block scalar after a tag or an anchor: the header and the properties are not content.
+#[test]
+fn req_0002_block_after_tag_or_anchor() {
+    for props in ["!!str", "&a", &format!("&TW:VER:{ID}")] {
+        for header in ["|", ">", "|-", ">+"] {
+            let note = format!("{props} {header}\n    TW:VER:{ID}\n");
+            assert_eq!(found(&note), ver(4), "properties: {props} {header}");
+        }
+    }
+}

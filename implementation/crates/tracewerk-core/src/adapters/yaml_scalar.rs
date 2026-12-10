@@ -2,7 +2,7 @@
 
 use saphyr_parser::{ScalarStyle, Span, Tag};
 
-use super::yaml_origin::{double_quoted_origins, line_at};
+use super::yaml_origin::{double_quoted_origins, line_at, properties_len};
 use crate::tokens::{TokenMatch, scan_line, scan_line_at};
 
 /// What a scalar is by the YAML core schema. Only `Text` is a string.
@@ -83,6 +83,8 @@ pub(super) fn line_of(span: Span) -> u32 {
 }
 
 /// Source text of every line a scalar covers, cut to the scalar on its first and last line.
+/// The tag and the anchor of the scalar are cut off too, also when they are on lines before it:
+/// the first line starts at the quote, the `|` or `>`, or the first char of a plain scalar.
 /// `Marker` columns count chars, so they are converted to byte offsets.
 fn scalar_lines<'a>(lines: &[&'a str], span: Span) -> Vec<(u32, &'a str)> {
     let (start, end) = (span.start, span.end);
@@ -103,8 +105,15 @@ fn scalar_lines<'a>(lines: &[&'a str], span: Span) -> Vec<(u32, &'a str)> {
                 .nth(chars)
                 .map_or(text.len(), |(i, _)| i)
         };
-        let begin = cut(from);
+        let mut begin = cut(from);
         let stop = to.map_or(text.len(), cut).max(begin);
+        if found.is_empty() {
+            // Only properties so far: skip them and the blanks and comments around them.
+            begin += properties_len(&text[begin..stop]);
+            if begin == stop {
+                continue;
+            }
+        }
         found.push((
             u32::try_from(number).unwrap_or(u32::MAX),
             &text[begin..stop],

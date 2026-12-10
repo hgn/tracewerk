@@ -140,8 +140,27 @@ fn walk(lines: &[(u32, &str)]) -> Option<Decoder> {
     Some(decoder)
 }
 
+/// Byte length of the blanks, tags and anchors that start `text`, up to the scalar indicator.
+/// A tag is `!` and an anchor is `&`, each followed by chars up to the next blank. A comment
+/// ends the properties of a line, and then the whole rest of it is skipped. The parser span of a
+/// scalar starts at its first property, not at its quote, `|`, `>` or first plain char.
+pub(super) fn properties_len(text: &str) -> usize {
+    let mut rest = text;
+    loop {
+        rest = rest.trim_start_matches(is_blank_char);
+        if rest.starts_with('#') {
+            return text.len();
+        }
+        if !rest.starts_with(['!', '&']) {
+            return text.len() - rest.len();
+        }
+        rest = rest.trim_start_matches(|c| !is_blank_char(c));
+    }
+}
+
 /// The origins of `decoded`, or `None` when this decoder does not reproduce `decoded` exactly.
 /// `lines` are the source lines the scalar covers, from its opening quote to its closing quote.
+/// The properties of the scalar are not part of them: see `properties_len`.
 pub(super) fn double_quoted_origins(lines: &[(u32, &str)], decoded: &str) -> Option<Origins> {
     let Decoder { out, origins, .. } = walk(lines)?;
     if out == decoded {
@@ -174,4 +193,39 @@ pub(super) fn line_at(origins: &Origins, offset: usize) -> Option<u32> {
         .rev()
         .find(|(start, _)| *start <= offset)
         .map(|&(_, line)| line)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::properties_len;
+
+    #[test]
+    fn skips_tags_anchors_and_the_blanks_after_them() {
+        for (text, rest) in [
+            ("\"x\"", "\"x\""),
+            ("!!str \"x\"", "\"x\""),
+            ("&a  \t'x'", "'x'"),
+            ("&a !!str | ", "| "),
+            ("!local &a >-", ">-"),
+            ("!<tag:yaml.org,2002:str> plain text", "plain text"),
+            ("! \"x\"", "\"x\""),
+            ("    &a \"x\"", "\"x\""),
+        ] {
+            assert_eq!(&text[properties_len(text)..], rest, "text: {text:?}");
+        }
+    }
+
+    #[test]
+    fn properties_only_or_comment_skips_the_whole_text() {
+        for text in ["!!str", "&a ", "!!str &a # why", "  # comment", ""] {
+            assert_eq!(properties_len(text), text.len(), "text: {text:?}");
+        }
+    }
+
+    #[test]
+    fn does_not_skip_marks_inside_the_scalar() {
+        for text in ["a !b", "\"&a\"", "x # y"] {
+            assert_eq!(properties_len(text), 0, "text: {text:?}");
+        }
+    }
 }
