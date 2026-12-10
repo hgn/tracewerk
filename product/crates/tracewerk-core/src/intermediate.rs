@@ -1,0 +1,67 @@
+//! Open intermediate file, `schema_version = 1`, with canonical ordering.
+
+use serde::{Deserialize, Serialize};
+
+use crate::adapters::Extraction;
+use crate::model::{Link, MalformedToken, Requirement, TestResult, Warning};
+
+pub const SCHEMA_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IntermediateFile {
+    pub schema_version: u32,
+    pub requirements: Vec<Requirement>,
+    pub links: Vec<Link>,
+    pub test_results: Vec<TestResult>,
+    #[serde(default)]
+    pub malformed_tokens: Vec<MalformedToken>,
+    #[serde(default)]
+    pub warnings: Vec<Warning>,
+}
+
+impl Default for IntermediateFile {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl IntermediateFile {
+    pub fn new() -> Self {
+        IntermediateFile {
+            schema_version: SCHEMA_VERSION,
+            requirements: Vec::new(),
+            links: Vec::new(),
+            test_results: Vec::new(),
+            malformed_tokens: Vec::new(),
+            warnings: Vec::new(),
+        }
+    }
+
+    pub fn absorb(&mut self, extraction: Extraction) {
+        self.requirements.extend(extraction.requirements);
+        self.links.extend(extraction.links);
+        self.malformed_tokens.extend(extraction.malformed_tokens);
+    }
+
+    /// Sorts every array by its canonical key from `specs/spec.md`.
+    pub fn canonicalize(&mut self) {
+        self.requirements
+            .sort_by(|a, b| (&a.id, &a.file, a.line).cmp(&(&b.id, &b.file, b.line)));
+        self.links.sort();
+        self.test_results.sort_by(|a, b| {
+            (&a.classname, &a.name, &a.file, a.line).cmp(&(&b.classname, &b.name, &b.file, b.line))
+        });
+        self.malformed_tokens
+            .sort_by(|a, b| (&a.file, a.line, &a.raw).cmp(&(&b.file, b.line, &b.raw)));
+        self.warnings
+            .sort_by(|a, b| (&a.code, &a.file, &a.message).cmp(&(&b.code, &b.file, &b.message)));
+    }
+
+    /// Pretty JSON with a final newline. Call `canonicalize` first for stable order.
+    pub fn to_canonical_json(&self) -> String {
+        // Serialization cannot fail: every map key is a string and no value is a float.
+        let mut json = serde_json::to_string_pretty(self).unwrap_or_default();
+        json.push('\n');
+        json
+    }
+}
