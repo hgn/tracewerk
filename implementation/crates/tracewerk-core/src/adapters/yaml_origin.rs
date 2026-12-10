@@ -1,139 +1,149 @@
 //! Source lines of decoded text in double-quoted YAML scalars.
 //!
 //! A double-quoted scalar folds line breaks and decodes escapes, so a token made by an escape is
-//! not in the source text. This module decodes the source again, line by line, and records the
-//! source line that each part of the decoded text comes from.
+//! not in the source text. This module decodes the raw source again, escape by escape, and records
+//! the source line that each part of the decoded text comes from.
 
 /// `(offset in the decoded text, source line)` for each source line that adds text.
 pub(super) type Origins = Vec<(usize, u32)>;
-
-/// One source line of the scalar, cut to its content.
-struct Part {
-    line: u32,
-    text: String,
-    /// The line ends with an escaped line break (`\` before the break).
-    joined: bool,
-}
-
-/// Number of `\` right before the end of `text`.
-fn trailing_backslashes(text: &str) -> usize {
-    text.bytes().rev().take_while(|&b| b == b'\\').count()
-}
 
 fn is_blank_char(c: char) -> bool {
     c == ' ' || c == '\t'
 }
 
-/// Applies the line rules: no leading blanks after the first line, no trailing blanks before a
-/// break (unless an escape makes them content).
-fn parts(lines: &[(u32, &str)]) -> Vec<Part> {
-    let count = lines.len();
-    let mut found = Vec::new();
-    for (index, &(line, raw)) in lines.iter().enumerate() {
-        let mut text = raw;
-        if index == 0 {
-            text = text.strip_prefix('"').unwrap_or(text);
-        } else {
-            text = text.trim_start_matches(is_blank_char);
+type Chars<'a> = std::str::Chars<'a>;
+
+/// `count` hex digits as one char. `None` for a bad digit or a value that is not a char.
+fn hex_char(chars: &mut Chars, count: usize) -> Option<char> {
+    let hex: String = chars.by_ref().take(count).collect();
+    let valid = hex.len() == count && hex.bytes().all(|b| b.is_ascii_hexdigit());
+    u32::from_str_radix(&hex, 16)
+        .ok()
+        .filter(|_| valid)
+        .and_then(char::from_u32)
+}
+
+/// The char of the escape that follows a `\`. `None` for an escape this decoder does not know.
+fn escape_char(chars: &mut Chars) -> Option<char> {
+    Some(match chars.next()? {
+        '0' => '\0',
+        'a' => '\u{7}',
+        'b' => '\u{8}',
+        't' | '\t' => '\t',
+        'n' => '\n',
+        'v' => '\u{b}',
+        'f' => '\u{c}',
+        'r' => '\r',
+        'e' => '\u{1b}',
+        ' ' => ' ',
+        '"' => '"',
+        '/' => '/',
+        '\\' => '\\',
+        'N' => '\u{85}',
+        '_' => '\u{a0}',
+        'L' => '\u{2028}',
+        'P' => '\u{2029}',
+        'x' => hex_char(chars, 2)?,
+        'u' => hex_char(chars, 4)?,
+        'U' => hex_char(chars, 8)?,
+        _ => return None,
+    })
+}
+
+/// The decoded text so far, and the source line of each part of it.
+#[derive(Default)]
+struct Decoder {
+    out: String,
+    origins: Origins,
+    /// Blanks of the current line that are not yet content: they are dropped before a line break.
+    blanks: String,
+}
+
+impl Decoder {
+    /// Makes the pending blanks content. They are on source line `line`.
+    fn flush(&mut self, line: u32) {
+        for blank in std::mem::take(&mut self.blanks).chars() {
+            self.push(line, blank);
         }
-        let last = index + 1 == count;
-        if last && text.ends_with('"') && trailing_backslashes(&text[..text.len() - 1]) % 2 == 0 {
-            text = &text[..text.len() - 1];
+    }
+
+    /// Adds a char that is written on source line `line`.
+    fn push(&mut self, line: u32, c: char) {
+        if self.origins.last().is_none_or(|&(_, last)| last != line) {
+            self.origins.push((self.out.len(), line));
+        }
+        self.out.push(c);
+    }
+
+    /// Adds the text a line break folds to. It has no source line of its own.
+    fn fold(&mut self, text: &str) {
+        self.blanks.clear();
+        self.out.push_str(text);
+    }
+}
+
+/// Walks the raw source of a double-quoted scalar and decodes it escape by escape, so that each
+/// decoded char has its source line. `None` for an escape this decoder does not know.
+fn walk(lines: &[(u32, &str)]) -> Option<Decoder> {
+    let mut decoder = Decoder::default();
+    let mut index = 0;
+    // The line starts after a line break: its leading blanks are not content.
+    let mut after_break = false;
+    while let Some(&(line, raw)) = lines.get(index) {
+        let mut chars = raw.chars();
+        if index == 0 {
+            chars.next();
         }
         let mut joined = false;
-        if !last {
-            if trailing_backslashes(text) % 2 == 1 {
-                joined = true;
-                text = &text[..text.len() - 1];
-            } else {
-                while text.ends_with(is_blank_char)
-                    && trailing_backslashes(&text[..text.len() - 1]) % 2 == 0
-                {
-                    text = &text[..text.len() - 1];
+        while let Some(c) = chars.next() {
+            match c {
+                _ if after_break && is_blank_char(c) => {}
+                '"' => {
+                    decoder.flush(line);
+                    return Some(decoder);
+                }
+                '\\' => {
+                    after_break = false;
+                    decoder.flush(line);
+                    if chars.as_str().is_empty() {
+                        joined = true;
+                    } else {
+                        let decoded = escape_char(&mut chars)?;
+                        decoder.push(line, decoded);
+                    }
+                }
+                _ if is_blank_char(c) => decoder.blanks.push(c),
+                _ => {
+                    after_break = false;
+                    decoder.flush(line);
+                    decoder.push(line, c);
                 }
             }
         }
-        found.push(Part {
-            line,
-            text: text.to_string(),
-            joined,
-        });
-    }
-    found
-}
-
-/// Decodes the escapes of one line. `None` for an escape this decoder does not know.
-fn unescape(text: &str) -> Option<String> {
-    let mut out = String::new();
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            out.push(c);
-            continue;
+        index += 1;
+        after_break = true;
+        let mut blank_lines = 0;
+        while lines
+            .get(index)
+            .is_some_and(|(_, text)| text.chars().all(is_blank_char))
+        {
+            blank_lines += 1;
+            index += 1;
         }
-        let digits = |chars: &mut std::str::Chars, count: usize| {
-            let hex: String = chars.by_ref().take(count).collect();
-            let valid = hex.len() == count && hex.bytes().all(|b| b.is_ascii_hexdigit());
-            u32::from_str_radix(&hex, 16)
-                .ok()
-                .filter(|_| valid)
-                .and_then(char::from_u32)
-        };
-        out.push(match chars.next()? {
-            '0' => '\0',
-            'a' => '\u{7}',
-            'b' => '\u{8}',
-            't' | '\t' => '\t',
-            'n' => '\n',
-            'v' => '\u{b}',
-            'f' => '\u{c}',
-            'r' => '\r',
-            'e' => '\u{1b}',
-            ' ' => ' ',
-            '"' => '"',
-            '/' => '/',
-            '\\' => '\\',
-            'N' => '\u{85}',
-            '_' => '\u{a0}',
-            'L' => '\u{2028}',
-            'P' => '\u{2029}',
-            'x' => digits(&mut chars, 2)?,
-            'u' => digits(&mut chars, 4)?,
-            'U' => digits(&mut chars, 8)?,
-            _ => return None,
-        });
+        // An unescaped break folds to one space, or to one `\n` for each blank line after it. An
+        // escaped break adds nothing itself.
+        match (joined, blank_lines) {
+            (false, 0) => decoder.fold(" "),
+            (_, count) => decoder.fold(&"\n".repeat(count)),
+        }
     }
-    Some(out)
+    Some(decoder)
 }
 
 /// The origins of `decoded`, or `None` when this decoder does not reproduce `decoded` exactly.
 /// `lines` are the source lines the scalar covers, from its opening quote to its closing quote.
 pub(super) fn double_quoted_origins(lines: &[(u32, &str)], decoded: &str) -> Option<Origins> {
-    let parts = parts(lines);
-    let mut out = String::new();
-    let mut origins = Vec::new();
-    let mut index = 0;
-    while index < parts.len() {
-        let part = parts.get(index)?;
-        if !part.text.is_empty() {
-            origins.push((out.len(), part.line));
-            out.push_str(&unescape(&part.text)?);
-        }
-        if index + 1 == parts.len() {
-            break;
-        }
-        // Blank lines up to the next line with text, or the closing line.
-        let mut next = index + 1;
-        while next + 1 < parts.len() && parts.get(next)?.text.is_empty() {
-            next += 1;
-        }
-        let blanks = next - index - 1;
-        match (part.joined, blanks) {
-            (false, 0) => out.push(' '),
-            (_, count) => out.push_str(&"\n".repeat(count)),
-        }
-        index = next;
-    }
+    let Decoder { out, origins, .. } = walk(lines)?;
     if out == decoded {
         return Some(origins);
     }
