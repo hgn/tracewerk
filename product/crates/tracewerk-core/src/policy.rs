@@ -65,19 +65,28 @@ fn kernel_path(file: &File) -> io::Result<PathBuf> {
     fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()))
 }
 
-/// Removes the file behind `file` only while its kernel path is below `root` and the path still
-/// names the same file as the handle. It never deletes anything outside `root`.
-fn remove_inside(root: &Path, file: &File) {
-    let Ok(path) = kernel_path(file) else {
-        return;
-    };
-    if !path.starts_with(root) {
-        return;
-    }
-    if let (Ok(seen), Ok(held)) = (fs::symlink_metadata(&path), file.metadata()) {
-        if seen.dev() == held.dev() && seen.ino() == held.ino() {
-            let _ = fs::remove_file(&path);
+/// A file this call made and checked. It holds no open handle, so a batch needs one descriptor
+/// at a time. `relative` is the verified kernel path of the file below the workspace root.
+struct Created {
+    relative: PathBuf,
+    dev: u64,
+    ino: u64,
+}
+
+/// Removes `path` only while it still names the file with this `dev` and `ino`.
+fn remove_same(path: &Path, dev: u64, ino: u64) {
+    if let Ok(seen) = fs::symlink_metadata(path) {
+        if seen.dev() == dev && seen.ino() == ino {
+            let _ = fs::remove_file(path);
         }
+    }
+}
+
+/// Removes the files in `created`, each only while its path below `root` names the same file.
+/// It never deletes anything else.
+fn roll_back(root: &Path, created: &[Created]) {
+    for file in created {
+        remove_same(&root.join(&file.relative), file.dev, file.ino);
     }
 }
 
@@ -86,8 +95,11 @@ fn remove_inside(root: &Path, file: &File) {
 /// The directory check in `resolve_policies_dir` runs before this call, so a directory
 /// component could change in between. The check here reads the kernel path of the handle that
 /// `create_new` returned. That handle is the file that gets written, so the check cannot name a
-/// different file. A file outside `root` is not written and not removed.
-fn create_checked(root: &Path, target: &Path, text: &str) -> Result<File, Failure> {
+/// different file. The handle is closed when this function returns.
+///
+/// A file outside `root` is not written. It is empty and this call just made it, so it is
+/// removed through its verified kernel path, and only while that path still names the handle.
+fn create_checked(root: &Path, target: &Path, text: &str) -> Result<Created, Failure> {
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -101,19 +113,30 @@ fn create_checked(root: &Path, target: &Path, text: &str) -> Result<File, Failur
     let real = kernel_path(&file).map_err(|e| Failure::Io {
         detail: format!("cannot verify policy file: {e}"),
     })?;
-    if !real.starts_with(root) {
+    let held = file.metadata().map_err(|e| Failure::Io {
+        detail: format!("cannot verify policy file: {e}"),
+    })?;
+    // Accepted risk (decision in issue #16): a directory swap between this check and the write
+    // or a later removal is a known TOCTOU window. It is not hardened further.
+    let Ok(relative) = real.strip_prefix(root) else {
+        remove_same(&real, held.dev(), held.ino());
         return Err(Failure::Escape);
-    }
+    };
+    let created = Created {
+        relative: relative.to_path_buf(),
+        dev: held.dev(),
+        ino: held.ino(),
+    };
     if let Err(e) = file
         .write_all(text.as_bytes())
         .and_then(|()| file.sync_all())
     {
-        remove_inside(root, &file);
+        remove_same(&real, created.dev, created.ino);
         return Err(Failure::Io {
             detail: format!("cannot write policy file: {e}"),
         });
     }
-    Ok(file)
+    Ok(created)
 }
 
 /// Creates one new `<ID>.toml` per ID in `dir.path`, all or nothing.
@@ -122,8 +145,10 @@ fn create_checked(root: &Path, target: &Path, text: &str) -> Result<File, Failur
 /// first change. A failure after that removes the files this call created.
 ///
 /// The kernel path of each created file handle must lie below `dir.root`. A file that does not
-/// is not written, is not removed, and is reported as `E_WORKSPACE_ESCAPE`. Rollback removes a
-/// created file only through the kernel path of its handle, and only below `dir.root`.
+/// is not written. The empty file just made is removed, and the run fails with
+/// `E_WORKSPACE_ESCAPE`. Each file is closed right after it is written and checked. Rollback
+/// removes a created file by its verified workspace-relative path, and only while the path still
+/// has the device and inode of that file.
 ///
 /// `dir.relative` is the workspace-relative form of `dir.path`. Diagnostics use it, so they
 /// never carry an absolute path. A defined `title` is named in every message about an ID.
@@ -170,16 +195,14 @@ fn init_policies_with(
         io_error(shown_dir, None, &detail)
     })?;
     let text = render_policy(title, note);
-    // `created` only holds handles of files this call made, so a rollback never touches others.
-    let mut created: Vec<File> = Vec::new();
+    // `created` only holds files this call made, so a rollback never touches others.
+    let mut created: Vec<Created> = Vec::new();
     for (index, (id, target)) in ids.iter().zip(&targets).enumerate() {
         before_create(index);
         match create_checked(&dir.root, target, &text) {
             Ok(file) => created.push(file),
             Err(failure) => {
-                created
-                    .iter()
-                    .for_each(|file| remove_inside(&dir.root, file));
+                roll_back(&dir.root, &created);
                 let subject = subject(id, title);
                 return Err(match failure {
                     Failure::Io { detail } => io_error(&shown(id), Some(&subject), &detail),
@@ -372,8 +395,8 @@ mod tests {
     }
 
     /// REQ-0009: a directory swapped for an escaping link after the containment check is caught
-    /// from the kernel path of the opened handle. The run fails before it writes, and it deletes
-    /// nothing outside the workspace, so the empty file `create_new` made stays in `out`.
+    /// from the kernel path of the opened handle. The run fails before it writes, and it removes
+    /// the empty file `create_new` just made, so no file stays in `out`.
     #[cfg(unix)]
     #[test]
     fn req_0009_directory_swapped_before_create_is_workspace_escape() {
@@ -396,17 +419,14 @@ mod tests {
             error.message,
             "policy file resolves outside the workspace for Tracewerk ID 0000000000000001 (\"T\")"
         );
-        assert_eq!(names(&out), ["0000000000000001.toml"]);
-        assert_eq!(
-            fs::read(out.join("0000000000000001.toml")).expect("read"),
-            b""
-        );
+        assert!(names(&out).is_empty(), "{:?}", names(&out));
         fs::remove_dir_all(&base).expect("cleanup");
     }
 
-    /// REQ-0009: a swap in the middle of a batch stops the run. The rollback removes the file
-    /// made earlier, which now lives in `moved`. It does not delete the unrelated outside file
-    /// that has the name of that earlier policy file.
+    /// REQ-0009: a swap in the middle of a batch stops the run. The run removes the empty file
+    /// it just made in `out`. The rollback finds the earlier file by its workspace-relative
+    /// path, and that path now leads to the unrelated outside file with another inode, so both
+    /// outside files stay as they are.
     #[cfg(unix)]
     #[test]
     fn req_0009_directory_swapped_mid_batch_keeps_outside_files() {
@@ -427,26 +447,58 @@ mod tests {
             error.file.as_deref(),
             Some("policies/0000000000000002.toml")
         );
-        // Workspace: the original directory is now `moved` and holds no policy file. The link
-        // `policies` is the only other entry.
         assert_eq!(names(&ws), ["moved", "policies"]);
-        assert!(names(&moved).is_empty(), "{:?}", names(&moved));
         assert!(fs::symlink_metadata(&policies).expect("link").is_symlink());
-        // Outside: the unrelated file is intact. The empty file for the second ID stays, because
-        // the run never deletes outside the workspace.
-        assert_eq!(
-            names(&out),
-            ["0000000000000001.toml", "0000000000000002.toml"]
-        );
+        // Outside: only the unrelated file is left, intact. The empty file for the second ID is gone.
+        assert_eq!(names(&out), ["0000000000000001.toml"]);
         assert_eq!(
             fs::read(out.join("0000000000000001.toml")).expect("read"),
             b"# Other\n"
         );
-        assert_eq!(
-            fs::read(out.join("0000000000000002.toml")).expect("read"),
-            b""
-        );
         fs::remove_dir_all(&base).expect("cleanup");
+    }
+
+    /// Number of open handles of `dir` or of files below it, read from `/proc/self/fd`.
+    #[cfg(target_os = "linux")]
+    fn open_handles_below(dir: &Path) -> usize {
+        fs::read_dir("/proc/self/fd")
+            .expect("list fds")
+            .filter_map(|entry| fs::read_link(entry.ok()?.path()).ok())
+            .filter(|target| target.starts_with(dir))
+            .count()
+    }
+
+    /// REQ-0009: the batch closes each file after it is written and checked. No policy file
+    /// handle is open when the next file is created, so a batch of any size needs one
+    /// descriptor at a time. `--count 100` must pass under a soft limit of 64 open files.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn req_0009_batch_of_100_keeps_no_policy_file_handle_open() {
+        let dir = temp_dir("many");
+        let target = dir.join("p");
+        let mut open = Vec::new();
+        let paths = init_policies_with(&at(&dir, &target, "p"), &ids(100), None, Some("N"), |_| {
+            open.push(open_handles_below(&dir));
+        })
+        .expect("create");
+        assert_eq!(paths.len(), 100);
+        assert_eq!(open.len(), 100);
+        assert!(open.iter().all(|&count| count == 0), "{open:?}");
+        assert_eq!(names(&target).len(), 100);
+        assert_eq!(open_handles_below(&dir), 0);
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// REQ-0009: a failure late in a large batch removes every file made before it.
+    #[test]
+    fn req_0009_rollback_of_a_large_batch_removes_all_created_files() {
+        let dir = temp_dir("many-rollback");
+        let mut batch = ids(100);
+        batch.push(batch[0].clone());
+        let error = init_policies(&at(&dir, &dir, "p"), &batch, None, None).expect_err("must fail");
+        assert_eq!(error.code, E_IO);
+        assert!(names(&dir).is_empty(), "{:?}", names(&dir));
+        fs::remove_dir_all(&dir).expect("cleanup");
     }
 
     /// REQ-0009: without a swap, the seam changes nothing.
