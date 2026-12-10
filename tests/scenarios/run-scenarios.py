@@ -61,15 +61,17 @@ def reject_duplicate_keys(pairs):
     return result
 
 
-def read_json(path):
+def read_json(path, report):
     try:
         return json.loads(
             path.read_text(encoding="utf-8"),
             object_pairs_hook=reject_duplicate_keys,
             parse_float=decimal.Decimal,
         )
+    except decimal.InvalidOperation as error:
+        raise ValueError(f"{report}: JSON number is out of range") from error
     except ValueError as error:
-        raise ValueError(f"{path.name}: {error}") from error
+        raise ValueError(f"{report}: {error}") from error
 
 
 def json_difference(actual, expected, location="$"):
@@ -107,30 +109,28 @@ def run_check(binary, check, workspace, expected_dir):
         check=False,
     )
     if result.returncode != check["exit_code"]:
-        stderr = result.stderr.replace(str(workspace), "<workspace>").strip().splitlines()
+        stderr = result.stderr.strip().splitlines()
         detail = f" ({stderr[0]})" if stderr else ""
         raise ValueError(f"exit {result.returncode}, expected {check['exit_code']}{detail}")
 
     for output, reference in check["reports"].items():
         if not (workspace / output).is_file():
             raise ValueError(f"missing JSON report {output}")
-        actual = read_json(workspace / output)
-        expected = read_json(expected_dir / reference)
+        actual = read_json(workspace / output, output)
+        expected = read_json(expected_dir / reference, f"expected/{reference}")
         difference = json_difference(actual, expected)
         if difference:
             raise ValueError(f"{output} differs from expected/{reference}: {difference}")
 
 
-def run_scenario(binary, scenario):
+def run_scenario(binary, scenario, workspace):
     checks = read_checks(scenario / "scenario.toml")
-    with tempfile.TemporaryDirectory(prefix="tracewerk-scenario-") as directory:
-        workspace = Path(directory) / "workspace"
-        shutil.copytree(scenario / "workspace", workspace)
-        for check in checks:
-            try:
-                run_check(binary, check, workspace, scenario / "expected")
-            except (OSError, ValueError) as error:
-                raise ValueError(f"{check['name']}: {error}") from error
+    shutil.copytree(scenario / "workspace", workspace)
+    for check in checks:
+        try:
+            run_check(binary, check, workspace, scenario / "expected")
+        except (OSError, ValueError) as error:
+            raise ValueError(f"{check['name']}: {error}") from error
     return len(checks)
 
 
@@ -155,10 +155,18 @@ def main():
 
     failed = False
     for scenario in scenarios:
+        workspace = None
         try:
-            count = run_scenario(binary, scenario)
+            with tempfile.TemporaryDirectory(prefix="tracewerk-scenario-") as directory:
+                workspace = Path(directory).resolve() / "workspace"
+                count = run_scenario(binary, scenario, workspace)
         except (OSError, ValueError) as error:
-            detail = " ".join(str(error).splitlines())
+            detail = str(error)
+            if workspace is not None:
+                path = str(workspace)
+                for spelling in (path, repr(path)[1:-1], json.dumps(path)[1:-1]):
+                    detail = detail.replace(spelling, "<workspace>")
+            detail = " ".join(detail.splitlines())
             print(f"{scenario.name}: FAIL ({detail})")
             failed = True
         else:
