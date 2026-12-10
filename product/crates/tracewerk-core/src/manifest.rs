@@ -59,7 +59,12 @@ fn default_policies_dir() -> String {
 
 fn invalid(file: &str, detail: &str) -> Diagnostic {
     let flat = detail.split_whitespace().collect::<Vec<_>>().join(" ");
-    Diagnostic::error(E_MANIFEST, Some(file), None, format!("invalid manifest: {flat}"))
+    Diagnostic::error(
+        E_MANIFEST,
+        Some(file),
+        None,
+        format!("invalid manifest: {flat}"),
+    )
 }
 
 /// `file` is only used to label diagnostics.

@@ -15,11 +15,16 @@ const PARENT: &str = "A000000000000001";
 const CHILD: &str = "A000000000000002";
 
 fn valid(role: LinkRole, id: &str) -> TokenMatch {
-    TokenMatch::Valid { role, id: id.to_string() }
+    TokenMatch::Valid {
+        role,
+        id: id.to_string(),
+    }
 }
 
 fn malformed(raw: &str) -> TokenMatch {
-    TokenMatch::Malformed { raw: raw.to_string() }
+    TokenMatch::Malformed {
+        raw: raw.to_string(),
+    }
 }
 
 struct TempDir {
@@ -73,16 +78,26 @@ fn manifest(root: &str, include: &str, exclude: &[&str]) -> Manifest {
 }
 
 fn codes(outcome: &ExtractOutcome) -> Vec<(&'static str, Option<String>)> {
-    outcome.diagnostics.iter().map(|d| (d.code, d.file.clone())).collect()
+    outcome
+        .diagnostics
+        .iter()
+        .map(|d| (d.code, d.file.clone()))
+        .collect()
 }
 
 /// REQ-0010 (F3): Unicode word boundaries, ASCII role and ID grammar.
 #[test]
 fn req_0010_non_breaking_space_separates_malformed_from_next_token() {
     let line = format!("TW:BAD:xx\u{a0}TW:IMPL:{CHILD}");
-    assert_eq!(scan_line(&line), vec![malformed("TW:BAD:xx"), valid(LinkRole::Impl, CHILD)]);
+    assert_eq!(
+        scan_line(&line),
+        vec![malformed("TW:BAD:xx"), valid(LinkRole::Impl, CHILD)]
+    );
     let line = format!("TW:DEF:short\u{2003}TW:REF:{PARENT}");
-    assert_eq!(scan_line(&line), vec![malformed("TW:DEF:short"), valid(LinkRole::Ref, PARENT)]);
+    assert_eq!(
+        scan_line(&line),
+        vec![malformed("TW:DEF:short"), valid(LinkRole::Ref, PARENT)]
+    );
 }
 
 /// REQ-0010 (F3)
@@ -95,8 +110,14 @@ fn req_0010_non_ascii_letter_before_token_is_not_a_word_boundary() {
     ] {
         assert_eq!(scan_line(&text), Vec::<TokenMatch>::new(), "{text:?}");
     }
-    assert_eq!(scan_line(&format!("\u{e9} TW:DEF:{PARENT}")), [valid(LinkRole::Def, PARENT)]);
-    assert_eq!(scan_line(&format!("\u{ab}TW:DEF:{PARENT}\u{bb}")), [valid(LinkRole::Def, PARENT)]);
+    assert_eq!(
+        scan_line(&format!("\u{e9} TW:DEF:{PARENT}")),
+        [valid(LinkRole::Def, PARENT)]
+    );
+    assert_eq!(
+        scan_line(&format!("\u{ab}TW:DEF:{PARENT}\u{bb}")),
+        [valid(LinkRole::Def, PARENT)]
+    );
 }
 
 /// REQ-0010 (F3)
@@ -252,13 +273,28 @@ fn unreadable_dir_outcome(exclude: &[&str]) -> Option<ExtractOutcome> {
 #[test]
 fn req_0005_partial_exclude_does_not_suppress_unreadable_directory() {
     let partial = [
-        "locked/x", "locked/x.txt", "**/locked/x", "locked/*.log", "other/**", "locked", "**/locked",
-        "locked/*", "*", "*.txt", "**/*.log",
+        "locked/x",
+        "locked/x.txt",
+        "**/locked/x",
+        "locked/*.log",
+        "other/**",
+        "locked",
+        "**/locked",
+        "locked/*",
+        "*",
+        "*.txt",
+        "**/*.log",
     ];
     for exclude in partial {
-        let Some(outcome) = unreadable_dir_outcome(&[exclude]) else { return };
+        let Some(outcome) = unreadable_dir_outcome(&[exclude]) else {
+            return;
+        };
         assert_eq!(outcome.exit_code, 2, "{exclude}");
-        assert_eq!(codes(&outcome), [("E_IO", Some("src/locked".to_string()))], "{exclude}");
+        assert_eq!(
+            codes(&outcome),
+            [("E_IO", Some("src/locked".to_string()))],
+            "{exclude}"
+        );
     }
 }
 
@@ -266,7 +302,9 @@ fn req_0005_partial_exclude_does_not_suppress_unreadable_directory() {
 #[test]
 fn req_0005_whole_subtree_exclude_suppresses_unreadable_directory() {
     for exclude in ["locked/**", "**/locked/**", "**"] {
-        let Some(outcome) = unreadable_dir_outcome(&[exclude]) else { return };
+        let Some(outcome) = unreadable_dir_outcome(&[exclude]) else {
+            return;
+        };
         assert_eq!(outcome.exit_code, 0, "{exclude}: {:?}", outcome.diagnostics);
     }
 }
@@ -281,7 +319,9 @@ fn req_0005_star_exclude_matches_readable_and_unreadable_semantics() {
     let found = readable.intermediate.expect("intermediate").requirements;
     let files: Vec<_> = found.iter().map(|r| r.file.as_str()).collect();
     assert_eq!(files, ["src/locked/test.txt"]);
-    let Some(outcome) = locked_outcome(&["*"], true) else { return };
+    let Some(outcome) = locked_outcome(&["*"], true) else {
+        return;
+    };
     assert_eq!(outcome.exit_code, 2, "{:?}", outcome.diagnostics);
     assert_eq!(codes(&outcome), [("E_IO", Some("src/locked".to_string()))]);
     assert!(outcome.intermediate.is_none());
@@ -290,7 +330,9 @@ fn req_0005_star_exclude_matches_readable_and_unreadable_semantics() {
 /// REQ-0010 (F3, ADR-0002): connector punctuation joins words, so it is no boundary.
 #[test]
 fn req_0010_connector_punctuation_is_a_word_character() {
-    for connector in ['\u{203F}', '\u{2040}', '\u{2054}', '\u{FE33}', '\u{FE4D}', '\u{FF3F}'] {
+    for connector in [
+        '\u{203F}', '\u{2040}', '\u{2054}', '\u{FE33}', '\u{FE4D}', '\u{FF3F}',
+    ] {
         let before = format!("x{connector}TW:DEF:{PARENT}");
         assert_eq!(scan_line(&before), Vec::<TokenMatch>::new(), "{before:?}");
         let after = format!("TW:DEF:{PARENT}{connector}y");
@@ -329,12 +371,21 @@ fn req_0010_combining_mark_after_token_makes_it_malformed() {
 fn req_0010_enclosing_mark_next_to_underscore_token_is_a_boundary() {
     let token = format!("TW_VER_{PARENT}");
     for mark in ['\u{20dd}', '\u{301}'] {
-        assert_eq!(scan_line(&format!("{token}{mark}")), [valid(LinkRole::Ver, PARENT)]);
-        assert_eq!(scan_line(&format!("{mark}{token}")), [valid(LinkRole::Ver, PARENT)]);
+        assert_eq!(
+            scan_line(&format!("{token}{mark}")),
+            [valid(LinkRole::Ver, PARENT)]
+        );
+        assert_eq!(
+            scan_line(&format!("{mark}{token}")),
+            [valid(LinkRole::Ver, PARENT)]
+        );
     }
     let colon = format!("TW:DEF:{PARENT}\u{20dd}");
     assert_eq!(scan_line(&colon), vec![malformed(&colon)]);
-    assert_eq!(scan_line(&format!("\u{20dd}TW:DEF:{PARENT}")), Vec::<TokenMatch>::new());
+    assert_eq!(
+        scan_line(&format!("\u{20dd}TW:DEF:{PARENT}")),
+        Vec::<TokenMatch>::new()
+    );
 }
 
 fn lone_cr_outcome(content: &[u8]) -> ExtractOutcome {
@@ -355,7 +406,11 @@ fn req_0003_lone_cr_is_rejected_including_at_end_of_file() {
     ] {
         let outcome = lone_cr_outcome(content.as_bytes());
         assert_eq!(outcome.exit_code, 2, "{content:?}");
-        assert_eq!(codes(&outcome), [("E_LONE_CR", Some("src/a.txt".to_string()))], "{content:?}");
+        assert_eq!(
+            codes(&outcome),
+            [("E_LONE_CR", Some("src/a.txt".to_string()))],
+            "{content:?}"
+        );
         assert!(outcome.intermediate.is_none());
     }
 }

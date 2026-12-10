@@ -42,7 +42,10 @@ impl Workspace {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(2), "{stderr}");
         assert!(stderr.contains("ERROR: E_IO:"), "{stderr}");
-        assert_eq!(fs::read_to_string(self.root.join("src/a.txt")).expect("read"), SOURCE);
+        assert_eq!(
+            fs::read_to_string(self.root.join("src/a.txt")).expect("read"),
+            SOURCE
+        );
     }
 }
 
@@ -64,7 +67,11 @@ fn req_0003_out_naming_source_through_symlink_is_rejected() {
     let ws = Workspace::new();
     std::os::unix::fs::symlink("src/a.txt", ws.root.join("alias.json")).expect("symlink");
     ws.assert_rejected(Path::new("alias.json"));
-    assert!(fs::symlink_metadata(ws.root.join("alias.json")).expect("meta").is_symlink());
+    assert!(
+        fs::symlink_metadata(ws.root.join("alias.json"))
+            .expect("meta")
+            .is_symlink()
+    );
 }
 
 /// REQ-0003
@@ -83,7 +90,10 @@ fn req_0003_out_naming_source_that_is_itself_a_symlink_is_rejected() {
     std::os::unix::fs::symlink("../real.txt", ws.root.join("src/b.txt")).expect("symlink");
     let output = ws.extract(Path::new("real.txt"));
     assert_eq!(output.status.code(), Some(2));
-    assert_eq!(fs::read_to_string(ws.root.join("real.txt")).expect("read"), SOURCE);
+    assert_eq!(
+        fs::read_to_string(ws.root.join("real.txt")).expect("read"),
+        SOURCE
+    );
 }
 
 /// REQ-0003
@@ -97,8 +107,35 @@ fn req_0003_out_naming_source_root_is_rejected() {
 fn req_0003_out_to_unrelated_file_still_works() {
     let ws = Workspace::new();
     let output = ws.extract(Path::new("out.json"));
-    assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let json = fs::read_to_string(ws.root.join("out.json")).expect("out");
     assert!(json.contains("\"schema_version\": 1"));
-    assert_eq!(fs::read_to_string(ws.root.join("src/a.txt")).expect("read"), SOURCE);
+    assert_eq!(
+        fs::read_to_string(ws.root.join("src/a.txt")).expect("read"),
+        SOURCE
+    );
+}
+
+/// REQ-0003: a dangling link stays a link and the output lands at its target.
+#[test]
+fn req_0003_out_through_dangling_symlink_keeps_link_and_writes_target() {
+    let ws = Workspace::new();
+    fs::create_dir(ws.root.join("dist")).expect("dir");
+    std::os::unix::fs::symlink("dist/out.json", ws.root.join("link.json")).expect("symlink");
+    let output = ws.extract(Path::new("link.json"));
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let meta = fs::symlink_metadata(ws.root.join("link.json")).expect("meta");
+    assert!(meta.is_symlink(), "the link must stay a link");
+    let json = fs::read_to_string(ws.root.join("dist/out.json")).expect("target");
+    assert!(json.contains("\"schema_version\": 1"));
 }

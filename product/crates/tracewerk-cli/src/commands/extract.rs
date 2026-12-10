@@ -41,7 +41,10 @@ fn write_failed(path: &Path, error: &io::Error) -> Diagnostic {
 /// True when the handle is known and is none of the sources. Unknown identities fail closed.
 fn is_safe_target(file: &fs::File, sources: &[Option<FileIdentity>]) -> bool {
     let target = FileIdentity::of(file);
-    target.is_some() && sources.iter().all(|source| source.is_some() && *source != target)
+    target.is_some()
+        && sources
+            .iter()
+            .all(|source| source.is_some() && *source != target)
 }
 
 /// Checks the destination handle, not the name, against the identities read from the sources.
@@ -57,7 +60,11 @@ fn check_destination(path: &Path, sources: &[Option<FileIdentity>]) -> Result<()
         return Err(refuse(path));
     }
     let file = fs::File::open(path).map_err(|e| write_failed(path, &e))?;
-    if is_safe_target(&file, sources) { Ok(()) } else { Err(refuse(path)) }
+    if is_safe_target(&file, sources) {
+        Ok(())
+    } else {
+        Err(refuse(path))
+    }
 }
 
 /// Creates a new sibling file, so the final rename stays on one file system.
@@ -67,14 +74,24 @@ fn create_temp(destination: &Path) -> io::Result<(PathBuf, fs::File)> {
         _ => Path::new("."),
     };
     for attempt in 0..100 {
-        let candidate = dir.join(format!(".tracewerk-out-{}-{attempt}.tmp", std::process::id()));
-        match fs::OpenOptions::new().write(true).create_new(true).open(&candidate) {
+        let candidate = dir.join(format!(
+            ".tracewerk-out-{}-{attempt}.tmp",
+            std::process::id()
+        ));
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
             Ok(file) => return Ok((candidate, file)),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e),
         }
     }
-    Err(io::Error::new(io::ErrorKind::AlreadyExists, "no free temporary file name"))
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "no free temporary file name",
+    ))
 }
 
 /// Writes all output to a temporary sibling, then renames it over `destination`.
@@ -88,6 +105,22 @@ fn replace_atomically<F>(
 where
     F: FnOnce(&mut fs::File) -> io::Result<()>,
 {
+    replace_atomically_with(destination, permissions, sources, fill, || {})
+}
+
+/// Same as `replace_atomically`. `before_check` runs after the write and before the last
+/// identity check, so a test can change the destination at that moment.
+fn replace_atomically_with<F, H>(
+    destination: &Path,
+    permissions: Option<fs::Permissions>,
+    sources: &[Option<FileIdentity>],
+    fill: F,
+    before_check: H,
+) -> Result<(), Diagnostic>
+where
+    F: FnOnce(&mut fs::File) -> io::Result<()>,
+    H: FnOnce(),
+{
     check_destination(destination, sources)?;
     let (temp_path, mut temp) =
         create_temp(destination).map_err(|e| write_failed(destination, &e))?;
@@ -100,11 +133,14 @@ where
         temp.sync_all()
     })();
     drop(temp);
+    before_check();
     let outcome = written
         .map_err(|e| write_failed(destination, &e))
         // The name may have been swapped while writing, so check again just before the rename.
         .and_then(|()| check_destination(destination, sources))
-        .and_then(|()| fs::rename(&temp_path, destination).map_err(|e| write_failed(destination, &e)));
+        .and_then(|()| {
+            fs::rename(&temp_path, destination).map_err(|e| write_failed(destination, &e))
+        });
     if outcome.is_err() {
         let _ = fs::remove_file(&temp_path);
     }
@@ -112,7 +148,11 @@ where
 }
 
 /// Special files, such as `/dev/null`, cannot be replaced. They are written in place.
-fn write_special<F>(path: &Path, sources: &[Option<FileIdentity>], fill: F) -> Result<(), Diagnostic>
+fn write_special<F>(
+    path: &Path,
+    sources: &[Option<FileIdentity>],
+    fill: F,
+) -> Result<(), Diagnostic>
 where
     F: FnOnce(&mut fs::File) -> io::Result<()>,
 {
@@ -143,13 +183,38 @@ where
             replace_atomically(&target, Some(meta.permissions()), sources, fill)
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            replace_atomically(path, None, sources, fill)
+            // A dangling link stays a link. The new file is created at its target.
+            let target = resolve_dangling(path).map_err(|e| write_failed(path, &e))?;
+            replace_atomically(&target, None, sources, fill)
         }
         Err(e) => Err(write_failed(path, &e)),
     }
 }
 
-fn write_output(out: Option<&Path>, json: &str, sources: &[Option<FileIdentity>]) -> Result<(), Diagnostic> {
+/// Follows links that point to nothing and returns the path where the chain ends.
+/// A plain missing name returns itself. A link loop or a long chain is an error.
+fn resolve_dangling(path: &Path) -> io::Result<PathBuf> {
+    const MAX_LINKS: usize = 40;
+    let mut current = path.to_path_buf();
+    for _ in 0..MAX_LINKS {
+        if !fs::symlink_metadata(&current).is_ok_and(|meta| meta.is_symlink()) {
+            return Ok(current);
+        }
+        let link = fs::read_link(&current)?;
+        // A relative link target starts at the directory that holds the link.
+        current = match current.parent() {
+            Some(parent) => parent.join(link),
+            None => link,
+        };
+    }
+    Err(io::Error::other("too many levels of symbolic links"))
+}
+
+fn write_output(
+    out: Option<&Path>,
+    json: &str,
+    sources: &[Option<FileIdentity>],
+) -> Result<(), Diagnostic> {
     match out {
         Some(path) => publish(path, sources, |file| file.write_all(json.as_bytes())),
         None => std::io::stdout()
@@ -175,7 +240,8 @@ pub fn run(args: &ExtractArgs) -> u8 {
     outcome.diagnostics.iter().for_each(report);
     if let Some(intermediate) = &outcome.intermediate {
         let json = intermediate.to_canonical_json();
-        if let Err(diagnostic) = write_output(args.out.as_deref(), &json, &outcome.source_identities) {
+        let sources = &outcome.source_identities;
+        if let Err(diagnostic) = write_output(args.out.as_deref(), &json, sources) {
             report(&diagnostic);
             return 2;
         }
@@ -224,7 +290,10 @@ mod tests {
         fs::write(&source, "other").expect("write");
         let error = write_json(&dir.join("out.json"), &[read]).expect_err("must refuse");
         assert_eq!(error.code, E_IO);
-        assert_eq!(fs::read_to_string(dir.join("out.json")).expect("read"), "keep");
+        assert_eq!(
+            fs::read_to_string(dir.join("out.json")).expect("read"),
+            "keep"
+        );
         assert_eq!(names(&dir), ["a.txt", "out.json"]);
         fs::remove_dir_all(&dir).expect("cleanup");
     }
@@ -236,10 +305,16 @@ mod tests {
         fs::write(dir.join("out.json"), "old").expect("write");
         let error = write_json(&dir.join("out.json"), &[None]).expect_err("must refuse");
         assert_eq!(error.code, E_IO);
-        assert_eq!(fs::read_to_string(dir.join("out.json")).expect("read"), "old");
+        assert_eq!(
+            fs::read_to_string(dir.join("out.json")).expect("read"),
+            "old"
+        );
         fs::remove_file(dir.join("out.json")).expect("remove");
         write_json(&dir.join("out.json"), &[None]).expect_err("must refuse");
-        assert!(names(&dir).is_empty(), "a refusal must not create the output");
+        assert!(
+            names(&dir).is_empty(),
+            "a refusal must not create the output"
+        );
         fs::remove_dir_all(&dir).expect("cleanup");
     }
 
@@ -251,9 +326,15 @@ mod tests {
         fs::write(&source, "keep").expect("write");
         fs::write(dir.join("out.json"), "old old old").expect("write");
         write_json(&dir.join("out.json"), &[identity(&source)]).expect("write");
-        assert_eq!(fs::read_to_string(dir.join("out.json")).expect("read"), "new");
+        assert_eq!(
+            fs::read_to_string(dir.join("out.json")).expect("read"),
+            "new"
+        );
         write_json(&dir.join("fresh.json"), &[identity(&source)]).expect("write new");
-        assert_eq!(fs::read_to_string(dir.join("fresh.json")).expect("read"), "new");
+        assert_eq!(
+            fs::read_to_string(dir.join("fresh.json")).expect("read"),
+            "new"
+        );
         assert_eq!(names(&dir), ["a.txt", "fresh.json", "out.json"]);
         fs::remove_dir_all(&dir).expect("cleanup");
     }
@@ -281,12 +362,69 @@ mod tests {
 
     /// REQ-0003 (F13): a special file is written in place after the identity check.
     #[test]
+    #[cfg(unix)]
     fn req_0003_special_output_file_is_written_in_place() {
         let dir = temp_dir("special");
         let source = dir.join("a.txt");
         fs::write(&source, "keep").expect("write");
-        publish(Path::new("/dev/null"), &[identity(&source)], |file| file.write_all(b"x"))
-            .expect("write");
+        publish(Path::new("/dev/null"), &[identity(&source)], |file| {
+            file.write_all(b"x")
+        })
+        .expect("write");
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// REQ-0003 (R-01): a dangling link, also a chain of links, stays a link.
+    #[cfg(unix)]
+    #[test]
+    fn req_0003_dangling_symlink_output_is_published_to_the_target() {
+        use std::os::unix::fs::symlink;
+        let dir = temp_dir("dangling");
+        let source = dir.join("a.txt");
+        fs::write(&source, "keep").expect("write");
+        fs::create_dir(dir.join("sub")).expect("dir");
+        symlink("sub/out.json", dir.join("link")).expect("link");
+        symlink("link", dir.join("chain")).expect("chain");
+        write_json(&dir.join("chain"), &[identity(&source)]).expect("write");
+        for name in ["link", "chain"] {
+            let meta = fs::symlink_metadata(dir.join(name)).expect("meta");
+            assert!(meta.is_symlink(), "{name} must stay a link");
+        }
+        assert_eq!(
+            fs::read_to_string(dir.join("sub/out.json")).expect("read"),
+            "new"
+        );
+        assert_eq!(names(&dir.join("sub")), ["out.json"]);
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// REQ-0003 (R-05): a destination swapped before the rename is refused. The temporary
+    /// file is removed and the swapped-in file keeps its content.
+    #[cfg(unix)]
+    #[test]
+    fn req_0003_swap_before_rename_is_refused_and_removes_temp_file() {
+        let dir = temp_dir("swap");
+        let source = dir.join("a.txt");
+        fs::write(&source, "keep").expect("write");
+        let destination = dir.join("out.json");
+        let sources = [identity(&source)];
+        let error = replace_atomically_with(
+            &destination,
+            None,
+            &sources,
+            |file| file.write_all(b"new"),
+            || fs::hard_link(&source, &destination).expect("swap in the source"),
+        )
+        .expect_err("must refuse");
+        assert_eq!(error.code, E_IO);
+        assert!(error.message.contains(REFUSED), "{}", error.message);
+        assert_eq!(fs::read_to_string(&destination).expect("read"), "keep");
+        assert_eq!(fs::read_to_string(&source).expect("read"), "keep");
+        assert_eq!(
+            names(&dir),
+            ["a.txt", "out.json"],
+            "no temporary file may remain"
+        );
         fs::remove_dir_all(&dir).expect("cleanup");
     }
 }

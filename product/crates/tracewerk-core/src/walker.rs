@@ -114,13 +114,22 @@ fn display_path(path: &Path) -> String {
 }
 
 fn not_utf8(path: &Path) -> Diagnostic {
-    let message = "path is not valid UTF-8, so it cannot be reported (invalid bytes shown as \\xNN)";
+    let message =
+        "path is not valid UTF-8, so it cannot be reported (invalid bytes shown as \\xNN)";
     Diagnostic::error(E_IO, Some(&display_path(path)), None, message)
 }
 
 fn bad_glob(source: &SourceRoot, pattern: &str, e: &globset::Error) -> Diagnostic {
-    let message = format!("source \"{}\" has invalid glob \"{pattern}\": {e}", source.name);
-    Diagnostic::error(crate::error::E_MANIFEST, Some("tracewerk.toml"), None, message)
+    let message = format!(
+        "source \"{}\" has invalid glob \"{pattern}\": {e}",
+        source.name
+    );
+    Diagnostic::error(
+        crate::error::E_MANIFEST,
+        Some("tracewerk.toml"),
+        None,
+        message,
+    )
 }
 
 fn build_glob(source: &SourceRoot, pattern: &str) -> Result<Glob, Diagnostic> {
@@ -235,17 +244,18 @@ fn needs_report(globs: &Globs, path: &Path, relative_to_root: &Path) -> bool {
     if !path.is_dir() {
         return globs.matches(relative_to_root);
     }
-    relative_to_root.as_os_str().is_empty() || !globs.subtree.iter().any(|m| m.is_match(relative_to_root))
+    relative_to_root.as_os_str().is_empty()
+        || !globs.subtree.iter().any(|m| m.is_match(relative_to_root))
 }
 
 /// Selects the files of one source root. Never reads file content.
 ///
 /// Symlinks are followed only when their final target stays inside the workspace.
-pub fn select_files(
-    workspace: &Path,
-    source: &SourceRoot,
-) -> Selection {
-    let failed = |d| Selection { files: Vec::new(), errors: vec![d] };
+pub fn select_files(workspace: &Path, source: &SourceRoot) -> Selection {
+    let failed = |d| Selection {
+        files: Vec::new(),
+        errors: vec![d],
+    };
     let globs = match build_globs(source) {
         Ok(globs) => globs,
         Err(d) => return failed(d),

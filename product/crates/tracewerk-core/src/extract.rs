@@ -22,7 +22,10 @@ impl FileIdentity {
     pub fn of(file: &std::fs::File) -> Option<Self> {
         use std::os::unix::fs::MetadataExt;
         let meta = file.metadata().ok()?;
-        Some(FileIdentity { device: meta.dev(), inode: meta.ino() })
+        Some(FileIdentity {
+            device: meta.dev(),
+            inode: meta.ino(),
+        })
     }
 
     #[cfg(not(unix))]
@@ -51,15 +54,30 @@ fn read_text(
     let mut handle = file.open()?;
     let identity = FileIdentity::of(&handle);
     handle.read_to_end(&mut bytes).map_err(|e| {
-        Diagnostic::error(E_IO, Some(&file.relative), None, format!("cannot read file: {e}"))
+        Diagnostic::error(
+            E_IO,
+            Some(&file.relative),
+            None,
+            format!("cannot read file: {e}"),
+        )
     })?;
     let text = String::from_utf8(bytes).map_err(|_| {
-        Diagnostic::error(E_UTF8, Some(&file.relative), None, "file is not valid UTF-8")
+        Diagnostic::error(
+            E_UTF8,
+            Some(&file.relative),
+            None,
+            "file is not valid UTF-8",
+        )
     })?;
     match lone_cr_line(&text) {
         Some(line) => {
             let message = "lone CR line ending";
-            Err(Diagnostic::error(E_LONE_CR, Some(&file.relative), Some(line), message))
+            Err(Diagnostic::error(
+                E_LONE_CR,
+                Some(&file.relative),
+                Some(line),
+                message,
+            ))
         }
         None => Ok((text, identity)),
     }
@@ -79,7 +97,11 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
     let mut intermediate = IntermediateFile::new();
     let mut errors = Vec::new();
     let mut source_identities = Vec::new();
-    for source in manifest.sources.iter().filter(|s| s.kind == SourceKind::Text) {
+    for source in manifest
+        .sources
+        .iter()
+        .filter(|s| s.kind == SourceKind::Text)
+    {
         let selection = select_files(workspace, source);
         errors.extend(selection.errors);
         for file in &selection.files {
@@ -95,7 +117,12 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
     if !errors.is_empty() {
         errors.sort();
         let diagnostics = errors;
-        return ExtractOutcome { intermediate: None, diagnostics, exit_code: 2, source_identities };
+        return ExtractOutcome {
+            intermediate: None,
+            diagnostics,
+            exit_code: 2,
+            source_identities,
+        };
     }
     intermediate.canonicalize();
     let diagnostics: Vec<Diagnostic> = intermediate
@@ -103,9 +130,19 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
         .iter()
         .map(|token| {
             let message = format!("malformed trace token \"{}\"", token.raw);
-            Diagnostic::error(E_MALFORMED_TOKEN, Some(&token.file), Some(token.line), message)
+            Diagnostic::error(
+                E_MALFORMED_TOKEN,
+                Some(&token.file),
+                Some(token.line),
+                message,
+            )
         })
         .collect();
     let exit_code = u8::from(!diagnostics.is_empty());
-    ExtractOutcome { intermediate: Some(intermediate), diagnostics, exit_code, source_identities }
+    ExtractOutcome {
+        intermediate: Some(intermediate),
+        diagnostics,
+        exit_code,
+        source_identities,
+    }
 }

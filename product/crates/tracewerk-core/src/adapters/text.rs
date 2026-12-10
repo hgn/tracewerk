@@ -19,7 +19,9 @@ pub fn extract_text(relative: &str, content: &str) -> Extraction {
             match token {
                 TokenMatch::Valid { role, id } => {
                     if role == LinkRole::Def {
-                        found.requirements.push(Requirement::new(&id, relative, number));
+                        found
+                            .requirements
+                            .push(Requirement::new(&id, relative, number));
                     }
                     found.links.push(Link {
                         role,

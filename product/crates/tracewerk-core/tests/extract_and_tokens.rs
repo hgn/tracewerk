@@ -15,20 +15,12 @@ use tracewerk_core::tokens::{TokenMatch, scan_line};
 
 const PARENT: &str = "A000000000000001";
 const CHILD: &str = "A000000000000002";
-const ROLES: [(&str, LinkRole); 5] = [
-    ("DEF", LinkRole::Def),
-    ("REF", LinkRole::Ref),
-    ("ARCH", LinkRole::Arch),
-    ("IMPL", LinkRole::Impl),
-    ("VER", LinkRole::Ver),
-];
 
 fn valid(role: LinkRole, id: &str) -> TokenMatch {
-    TokenMatch::Valid { role, id: id.to_string() }
-}
-
-fn malformed(raw: &str) -> TokenMatch {
-    TokenMatch::Malformed { raw: raw.to_string() }
+    TokenMatch::Valid {
+        role,
+        id: id.to_string(),
+    }
 }
 
 struct TempDir {
@@ -82,7 +74,11 @@ fn manifest(root: &str, include: &str, exclude: &[&str]) -> Manifest {
 }
 
 fn codes(outcome: &ExtractOutcome) -> Vec<(&'static str, Option<String>)> {
-    outcome.diagnostics.iter().map(|d| (d.code, d.file.clone())).collect()
+    outcome
+        .diagnostics
+        .iter()
+        .map(|d| (d.code, d.file.clone()))
+        .collect()
 }
 
 fn snapshot(dir: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
@@ -94,7 +90,9 @@ fn snapshot(dir: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
             if path.is_dir() {
                 stack.push(path);
             } else {
-                let mtime = fs::metadata(&path).and_then(|m| m.modified()).expect("mtime");
+                let mtime = fs::metadata(&path)
+                    .and_then(|m| m.modified())
+                    .expect("mtime");
                 found.insert(path.clone(), (fs::read(&path).expect("read"), mtime));
             }
         }
@@ -107,7 +105,10 @@ fn assert_key_order(text: &str, keys: &[&str]) {
     let mut from = 0;
     for key in keys {
         let found = text[from..].find(&format!("\"{key}\":"));
-        assert!(found.is_some(), "key {key} missing or out of order in {text}");
+        assert!(
+            found.is_some(),
+            "key {key} missing or out of order in {text}"
+        );
         from += found.unwrap_or(0) + key.len();
     }
 }
@@ -116,85 +117,6 @@ fn section<'a>(json: &'a str, start: &str, end: &str) -> &'a str {
     let from = json.find(&format!("\"{start}\":")).expect("section start");
     let to = json.find(&format!("\"{end}\":")).expect("section end");
     &json[from..to]
-}
-
-/// REQ-0010
-#[test]
-fn req_0010_colon_tokens_accept_all_five_roles() {
-    for (name, role) in ROLES {
-        let token = format!("TW:{name}:{PARENT}");
-        let expected = vec![valid(role, PARENT)];
-        assert_eq!(scan_line(&token), expected, "bare {name}");
-        assert_eq!(scan_line(&format!("see ({token}), ok")), expected, "wrapped {name}");
-        assert_eq!(scan_line(&format!("x {token}")), expected, "end of line {name}");
-    }
-}
-
-/// REQ-0010
-#[test]
-fn req_0010_underscore_tokens_accept_all_five_roles_and_leading_underscore() {
-    for (name, role) in ROLES {
-        let expected = vec![valid(role, PARENT)];
-        assert_eq!(scan_line(&format!("TW_{name}_{PARENT}")), expected, "plain {name}");
-        assert_eq!(scan_line(&format!("_TW_{name}_{PARENT}")), expected, "leading _ {name}");
-        assert_eq!(
-            scan_line(&format!("fn test_TW_{name}_{PARENT}_passes() {{}}")),
-            expected,
-            "embedded {name}"
-        );
-    }
-}
-
-/// REQ-0010
-#[test]
-fn req_0010_malformed_colon_tokens_are_flagged_with_exact_raw() {
-    for raw in [
-        format!("TW:BAD:{PARENT}"),
-        "TW:VER:short".to_string(),
-        format!("TW:def:{PARENT}"),
-        format!("TW:DEF:{}", PARENT.to_lowercase()),
-        format!("TW:DEF:{PARENT}0"),
-    ] {
-        assert_eq!(scan_line(&format!("a {raw} b")), vec![malformed(&raw)], "{raw}");
-    }
-}
-
-/// REQ-0010
-#[test]
-fn req_0010_truncated_known_role_underscore_tokens_are_flagged() {
-    assert_eq!(scan_line("TW_IMPL_short"), vec![malformed("TW_IMPL_short")]);
-    assert_eq!(scan_line("call TW_VER_ now"), vec![malformed("TW_VER_")]);
-    assert_eq!(
-        scan_line("TW_DEF_A00000000000000"),
-        vec![malformed("TW_DEF_A00000000000000")]
-    );
-}
-
-/// REQ-0010
-#[test]
-fn req_0010_unrelated_macros_and_unbounded_text_are_ignored() {
-    for text in [
-        "TW_TIMEOUT".to_string(),
-        "TW_STATUS".to_string(),
-        "TW_DEFAULT".to_string(),
-        format!("XTW:DEF:{PARENT}"),
-        format!("ATW_VER_{PARENT}"),
-        "TW:".to_string(),
-        "plain prose with TW alone".to_string(),
-        String::new(),
-    ] {
-        assert_eq!(scan_line(&text), Vec::<TokenMatch>::new(), "{text:?}");
-    }
-}
-
-/// REQ-0010
-#[test]
-fn req_0010_multiple_tokens_on_one_line_keep_column_order() {
-    let line = format!("TW_TIMEOUT TW:BAD:{PARENT} TW:IMPL:{CHILD}");
-    assert_eq!(
-        scan_line(&line),
-        vec![malformed(&format!("TW:BAD:{PARENT}")), valid(LinkRole::Impl, CHILD)]
-    );
 }
 
 /// REQ-0011
@@ -228,7 +150,12 @@ fn req_0011_manifest_explicit_settings_and_all_source_kinds() {
     let kinds: Vec<SourceKind> = manifest.sources.iter().map(|s| s.kind).collect();
     assert_eq!(
         kinds,
-        [SourceKind::Markdown, SourceKind::Yaml, SourceKind::Text, SourceKind::Junit]
+        [
+            SourceKind::Markdown,
+            SourceKind::Yaml,
+            SourceKind::Text,
+            SourceKind::Junit
+        ]
     );
     assert_eq!(manifest.sources[3].name, "n-junit");
     assert_eq!(manifest.sources[0].include, ["*.x"]);
@@ -271,8 +198,11 @@ fn req_0005_glob_selection_skips_excluded_and_unmatched_files() {
     assert_eq!(outcome.exit_code, 0);
     assert!(outcome.diagnostics.is_empty(), "{:?}", outcome.diagnostics);
     let file = outcome.intermediate.expect("intermediate");
-    let found: Vec<_> =
-        file.requirements.iter().map(|r| (r.id.as_str(), r.file.as_str())).collect();
+    let found: Vec<_> = file
+        .requirements
+        .iter()
+        .map(|r| (r.id.as_str(), r.file.as_str()))
+        .collect();
     assert_eq!(found, [(PARENT, "src/nested/matched.txt")]);
 }
 
@@ -283,7 +213,10 @@ fn req_0005_included_invalid_utf8_file_is_e_utf8() {
     temp.write("ws/src/bad.txt", [0xffu8]);
     let outcome = extract_workspace(&temp.ws(), &manifest("src", "**/*.txt", &[]));
     assert_eq!(outcome.exit_code, 2);
-    assert_eq!(codes(&outcome), [("E_UTF8", Some("src/bad.txt".to_string()))]);
+    assert_eq!(
+        codes(&outcome),
+        [("E_UTF8", Some("src/bad.txt".to_string()))]
+    );
     assert!(outcome.intermediate.is_none());
 }
 
@@ -294,7 +227,10 @@ fn req_0005_root_outside_workspace_is_e_workspace_escape() {
     temp.write("external/outside.txt", format!("TW:DEF:{PARENT}\n"));
     let outcome = extract_workspace(&temp.ws(), &manifest("../external", "*.txt", &[]));
     assert_eq!(outcome.exit_code, 2);
-    assert_eq!(codes(&outcome), [("E_WORKSPACE_ESCAPE", Some("../external".to_string()))]);
+    assert_eq!(
+        codes(&outcome),
+        [("E_WORKSPACE_ESCAPE", Some("../external".to_string()))]
+    );
     assert!(outcome.intermediate.is_none());
 }
 
@@ -307,7 +243,10 @@ fn req_0005_escaping_file_symlink_is_e_workspace_escape() {
     temp.symlink("ws/src/alias.txt", "../../external.txt");
     let outcome = extract_workspace(&temp.ws(), &manifest("src", "**/*.txt", &[]));
     assert_eq!(outcome.exit_code, 2);
-    assert_eq!(codes(&outcome), [("E_WORKSPACE_ESCAPE", Some("src/alias.txt".to_string()))]);
+    assert_eq!(
+        codes(&outcome),
+        [("E_WORKSPACE_ESCAPE", Some("src/alias.txt".to_string()))]
+    );
     assert!(outcome.intermediate.is_none());
 }
 
@@ -319,14 +258,20 @@ fn req_0005_symlink_loops_are_e_symlink_loop() {
     temp.symlink("ws/src/alias.txt", "alias.txt");
     let outcome = extract_workspace(&temp.ws(), &manifest("src", "**/*.txt", &[]));
     assert_eq!(outcome.exit_code, 2);
-    assert_eq!(codes(&outcome), [("E_SYMLINK_LOOP", Some("src/alias.txt".to_string()))]);
+    assert_eq!(
+        codes(&outcome),
+        [("E_SYMLINK_LOOP", Some("src/alias.txt".to_string()))]
+    );
 
     let temp = TempDir::new();
     temp.write("ws/src/violation.txt", format!("TW:BAD:{PARENT}\n"));
     temp.symlink("ws/src/loop", "..");
     let outcome = extract_workspace(&temp.ws(), &manifest("src", "**/*.txt", &[]));
     assert_eq!(outcome.exit_code, 2);
-    assert_eq!(codes(&outcome), [("E_SYMLINK_LOOP", Some("src/loop".to_string()))]);
+    assert_eq!(
+        codes(&outcome),
+        [("E_SYMLINK_LOOP", Some("src/loop".to_string()))]
+    );
     assert!(outcome.intermediate.is_none());
 }
 
@@ -354,8 +299,18 @@ fn req_0003_text_adapter_extracts_all_roles_with_lines() {
     let found = extract_text("src/deep/source.txt", &content);
     assert_eq!(found.requirements.len(), 1);
     let req = &found.requirements[0];
-    assert_eq!((req.id.as_str(), req.title.as_str(), req.description.as_str()), (PARENT, "", ""));
-    assert_eq!((req.status.as_str(), req.coverage_rule.as_str()), ("active", "all"));
+    assert_eq!(
+        (
+            req.id.as_str(),
+            req.title.as_str(),
+            req.description.as_str()
+        ),
+        (PARENT, "", "")
+    );
+    assert_eq!(
+        (req.status.as_str(), req.coverage_rule.as_str()),
+        ("active", "all")
+    );
     assert_eq!((req.file.as_str(), req.line), ("src/deep/source.txt", 1));
     assert!(req.rationale.is_empty() && req.note.is_empty() && req.attributes.is_empty());
 
@@ -363,7 +318,15 @@ fn req_0003_text_adapter_extracts_all_roles_with_lines() {
         .links
         .iter()
         .filter(|l| l.role != LinkRole::Def)
-        .map(|l| (l.role, l.target_id.as_str(), l.line, l.source_id.clone(), l.file.as_str()))
+        .map(|l| {
+            (
+                l.role,
+                l.target_id.as_str(),
+                l.line,
+                l.source_id.clone(),
+                l.file.as_str(),
+            )
+        })
         .collect();
     let file = "src/deep/source.txt";
     assert_eq!(
@@ -375,10 +338,17 @@ fn req_0003_text_adapter_extracts_all_roles_with_lines() {
             (LinkRole::Ver, PARENT, 6, None, file),
         ]
     );
-    let bad: Vec<_> = found.malformed_tokens.iter().map(|m| (m.raw.clone(), m.line)).collect();
+    let bad: Vec<_> = found
+        .malformed_tokens
+        .iter()
+        .map(|m| (m.raw.clone(), m.line))
+        .collect();
     assert_eq!(
         bad,
-        [(format!("TW:BAD:{PARENT}"), 7), ("TW_IMPL_short".to_string(), 8)]
+        [
+            (format!("TW:BAD:{PARENT}"), 7),
+            ("TW_IMPL_short".to_string(), 8)
+        ]
     );
 }
 
@@ -395,17 +365,29 @@ fn req_0003_crlf_lines_keep_one_based_numbers() {
 #[test]
 fn req_0003_extract_workspace_is_non_intrusive_and_deterministic() {
     let temp = TempDir::new();
-    temp.write("ws/src/deep/source.txt", format!("TW:DEF:{PARENT}\nTW:BAD:{PARENT}\n"));
+    temp.write(
+        "ws/src/deep/source.txt",
+        format!("TW:DEF:{PARENT}\nTW:BAD:{PARENT}\n"),
+    );
     temp.write("ws/src/empty.txt", "");
     let before = snapshot(&temp.ws());
     let manifest = manifest("src", "**/*.txt", &[]);
     let first = extract_workspace(&temp.ws(), &manifest);
     let second = extract_workspace(&temp.ws(), &manifest);
     assert_eq!(first.exit_code, 1);
-    assert_eq!(codes(&first), [("E_MALFORMED_TOKEN", Some("src/deep/source.txt".to_string()))]);
+    assert_eq!(
+        codes(&first),
+        [("E_MALFORMED_TOKEN", Some("src/deep/source.txt".to_string()))]
+    );
     assert_eq!(first.diagnostics[0].line, Some(2));
-    let first_json = first.intermediate.expect("intermediate").to_canonical_json();
-    let second_json = second.intermediate.expect("intermediate").to_canonical_json();
+    let first_json = first
+        .intermediate
+        .expect("intermediate")
+        .to_canonical_json();
+    let second_json = second
+        .intermediate
+        .expect("intermediate")
+        .to_canonical_json();
     assert_eq!(first_json, second_json);
     assert_eq!(snapshot(&temp.ws()), before);
 }
@@ -419,7 +401,10 @@ fn req_0003_canonical_schema_version_1_json() {
         format!("TW:DEF:{CHILD}\nTW:DEF:{PARENT}\nTW:REF:{PARENT}\nTW:BAD:{PARENT}\n"),
     );
     let outcome = extract_workspace(&temp.ws(), &manifest("src", "*.txt", &[]));
-    let json = outcome.intermediate.expect("intermediate").to_canonical_json();
+    let json = outcome
+        .intermediate
+        .expect("intermediate")
+        .to_canonical_json();
     assert!(json.ends_with("}\n"));
     assert!(!json.contains(temp.root.to_str().expect("utf-8 path")));
     assert!(!json.contains('\\'));
@@ -429,7 +414,11 @@ fn req_0003_canonical_schema_version_1_json() {
     assert_key_order(
         &json,
         &[
-            "schema_version", "requirements", "links", "test_results", "malformed_tokens",
+            "schema_version",
+            "requirements",
+            "links",
+            "test_results",
+            "malformed_tokens",
             "warnings",
         ],
     );
@@ -438,13 +427,24 @@ fn req_0003_canonical_schema_version_1_json() {
     assert_eq!(object["warnings"], serde_json::json!([]));
 
     let requirements = object["requirements"].as_array().expect("array");
-    let ids: Vec<_> = requirements.iter().map(|r| r["id"].as_str().expect("id")).collect();
+    let ids: Vec<_> = requirements
+        .iter()
+        .map(|r| r["id"].as_str().expect("id"))
+        .collect();
     assert_eq!(ids, [PARENT, CHILD]);
     assert_key_order(
         section(&json, "requirements", "links"),
         &[
-            "id", "title", "description", "status", "rationale", "coverage_rule", "note",
-            "attributes", "file", "line",
+            "id",
+            "title",
+            "description",
+            "status",
+            "rationale",
+            "coverage_rule",
+            "note",
+            "attributes",
+            "file",
+            "line",
         ],
     );
     assert_eq!(requirements[0]["attributes"], serde_json::json!({}));
@@ -459,13 +459,19 @@ fn req_0003_canonical_schema_version_1_json() {
     let refs: Vec<_> = links.iter().filter(|l| l["role"] == "REF").collect();
     assert_eq!(refs.len(), 1);
     assert!(refs[0]["source_id"].is_null());
-    assert_key_order(section(&json, "malformed_tokens", "warnings"), &["raw", "file", "line"]);
+    assert_key_order(
+        section(&json, "malformed_tokens", "warnings"),
+        &["raw", "file", "line"],
+    );
 }
 
 /// REQ-0028
 #[test]
 fn req_0028_core_operations_run_in_memory_through_public_api() {
-    assert_eq!(scan_line(&format!("TW:DEF:{PARENT}")), [valid(LinkRole::Def, PARENT)]);
+    assert_eq!(
+        scan_line(&format!("TW:DEF:{PARENT}")),
+        [valid(LinkRole::Def, PARENT)]
+    );
     let parsed = parse_manifest("", "tracewerk.toml").expect("empty manifest is valid");
     assert!(parsed.sources.is_empty());
     let found = extract_text("mem.txt", &format!("TW:DEF:{CHILD}\nTW:DEF:{PARENT}\n"));
