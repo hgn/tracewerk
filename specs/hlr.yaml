@@ -3,33 +3,33 @@
 
 hlr:
   - id: HLR-0001
-    title: Non-Intrusive Multi-Source Extraction and Open Intermediate Format
+    title: Non-Intrusive Multi-Source Extraction and Open Intermediate File
     statement: >-
       Within a single local workspace directory, extract requirements from
       multiple configured source roots (each resolving inside the workspace and
       selecting files via include and exclude glob patterns) containing
       structured Markdown and YAML files, extract trace tokens from matched
-      plain-text files, and extract test outcomes from JUnit XML reports without
+      plain-text files, and extract test outcomes from JUnit reports without
       modifying any project source file. Normalize all extracted artifacts,
       metadata (title, description, note, attributes), and links into a
-      versioned plain-text JSON intermediate format (schema defined in
+      versioned plain-text JSON intermediate file (schema defined in
       specs/spec.md), and accept one or more pre-built intermediate files
       directly via the CLI without invoking built-in source adapters.
 
   - id: HLR-0002
-    title: Decentralized Unique IDs and Typed Trace Tokens
+    title: Decentralized Tracewerk IDs and Typed Trace Tokens
     statement: >-
       Provide offline generation of compact, ASCII alphanumeric, time-ordered
-      unique IDs printed to standard output without a central counter or
+      Tracewerk IDs printed to standard output without a central counter or
       database, with negligible collision probability under concurrent local
       generation (exact alphabet, length, bytewise ordering, and analytic
       collision bound defined in specs/spec.md), and optionally initialize a
       new per-requirement policy file carrying title and note metadata. Define
       self-describing trace tokens carrying a reserved Tracewerk prefix, link
       role (definition, refinement, architecture, implementation, verification),
-      and Tracewerk unique ID (grammar defined in specs/spec.md), and extract
+      and Tracewerk ID (grammar defined in specs/spec.md), and extract
       them from matched plain-text files, structured Markdown and YAML fields,
-      and JUnit XML testcase name, properties, and system-out fields.
+      and JUnit report testcase name, properties, and system-out fields.
 
   - id: HLR-0003
     title: Plain-Text Configuration and Conflict-Free Parallel Branches

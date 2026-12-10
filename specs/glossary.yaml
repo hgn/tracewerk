@@ -9,16 +9,26 @@ terms:
       - traceability database
 
   - term: manifest
-    definition: Plain-text UTF-8 TOML file (tracewerk.toml) defining global gate settings, policies directory, and source roots.
+    definition: Plain-text UTF-8 TOML file (tracewerk.toml) defining global gate settings (coverage_threshold, gate_mode), policies_dir, and source roots.
     forbidden_aliases:
       - rqtf
       - project config db
 
   - term: source root
-    definition: Directory inside the workspace configured in the manifest with a source kind and include/exclude glob patterns.
+    definition: Directory inside the workspace configured in the manifest with a source kind (markdown, yaml, text, or junit) and include/exclude glob patterns.
     forbidden_aliases:
       - coupling
       - connector pack
+
+  - term: source file
+    definition: Project file inside a configured source root matched by include and exclude glob patterns and read non-intrusively by a source adapter.
+    forbidden_aliases:
+      - tracked blob
+
+  - term: source adapter
+    definition: Built-in parser component (markdown, yaml, text, or junit) that reads matched source files and emits normalized records into the intermediate file schema.
+    forbidden_aliases:
+      - extractor plugin
 
   - term: policy file
     definition: Optional one-file-per-requirement TOML file under <policies_dir>/<HEX16>.toml (default .tracewerk/policies/<HEX16>.toml) storing optional title, note, status, rationale, coverage rule, or attributes.
@@ -26,7 +36,7 @@ terms:
       - override db
 
   - term: requirement
-    definition: Tracked engineering artifact identified by a Tracewerk ID and defined via a DEF marker in Markdown, YAML, or plain-text sources.
+    definition: Tracked engineering artifact identified by a Tracewerk ID and defined via a DEF trace token or a structured YAML id entry.
     forbidden_aliases:
       - work item db
 
@@ -46,6 +56,11 @@ terms:
       - magic tag
       - traceability comment
 
+  - term: malformed token
+    definition: Text matching the reserved Tracewerk colon syntax (TW:<ALPHA>:<NON_SPACE>) or known-role underscore prefix (TW_<ROLE>_) that fails the trace token grammar and triggers E_MALFORMED_TOKEN.
+    forbidden_aliases:
+      - broken marker
+
   - term: intermediate file
     definition: Versioned plain-text JSON document (schema_version 1) holding normalized requirements, links, test results, and optional malformed token and warning arrays decoupled from built-in source adapters.
     forbidden_aliases:
@@ -53,7 +68,7 @@ terms:
       - staging blob
 
   - term: refinement
-    definition: Directed REF link from a child requirement to a parent requirement.
+    definition: Directed REF link from a refining child requirement to a parent requirement.
     forbidden_aliases:
       - sub-item link
 
@@ -61,6 +76,26 @@ terms:
     definition: Requirement that declares a REF link targeting a parent requirement.
     forbidden_aliases:
       - child spec
+
+  - term: architecture link
+    definition: Directed ARCH link from a source file location to a target Tracewerk ID recording architectural or design traceability.
+    forbidden_aliases:
+      - design pointer
+
+  - term: implementation link
+    definition: Directed IMPL link from a source file location to a target Tracewerk ID recording code implementation traceability.
+    forbidden_aliases:
+      - code pointer
+
+  - term: static verification link
+    definition: Directed VER trace token found in a matched text, Markdown, or YAML source file without dynamic JUnit execution status.
+    forbidden_aliases:
+      - unexecuted test ref
+
+  - term: verification
+    definition: Evidence linking a test artifact or JUnit report testcase to a requirement via a VER trace token.
+    forbidden_aliases:
+      - validation proof
 
   - term: leaf requirement
     definition: Non-deprecated requirement that has zero non-deprecated refining child requirements.
@@ -110,12 +145,12 @@ terms:
       - enforcement level
 
   - term: impact
-    definition: Transitive upstream, downstream, or bidirectional set of requirements, architecture links, implementation links, and verification tests affected by one or more Tracewerk IDs.
+    definition: Transitive upstream, downstream, or bidirectional set of requirements, architecture links, implementation links, and verification links affected by one or more Tracewerk IDs.
     forbidden_aliases:
       - blast graph
 
   - term: violation
-    definition: Graph integrity error or failed linked test detected during check that causes exit code 1.
+    definition: Graph integrity error or failed linked testcase detected during check that causes exit code 1.
     forbidden_aliases:
       - graph fault
 

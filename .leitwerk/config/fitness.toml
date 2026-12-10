@@ -19,7 +19,7 @@ forbid_patterns = [
 ]
 
 [[boundary_rules]]
-id = "ADR-0003-core-no-subprocess-or-network"
+id = "ADR-0004-core-no-subprocess-or-network"
 description = "tracewerk-core must run strictly offline without spawning subprocesses (such as git) or opening network sockets."
 paths = ["product/crates/tracewerk-core/src/**/*.rs"]
 forbid_patterns = [

@@ -4,46 +4,47 @@
 requirements:
   - id: REQ-0001
     parent_id: HLR-0001
-    title: Extract requirements, tokens, and malformed markers from Markdown sources
+    title: Extract requirements, trace tokens, and malformed tokens from Markdown sources
     statement: >-
-      Parse Markdown files in configured markdown source roots to extract
-      requirement definitions headed by TW:DEF:<HEX16>, optional title and
-      LF-normalized description, metadata lines (status, rationale, coverage,
-      note, attr.<key>), all five trace token roles (DEF, REF, ARCH, IMPL, VER),
-      and malformed trace tokens.
+      Parse Markdown source files in configured markdown source roots to
+      extract requirement definitions headed by TW:DEF:<HEX16>, optional title
+      and LF-normalized description, metadata lines (status, rationale,
+      coverage, note, attr.<key>), all five link roles (DEF, REF, ARCH, IMPL,
+      VER), and malformed tokens.
     verification: component
     criterion: >-
-      Markdown fixtures with valid blocks, REF/ARCH/IMPL/VER tokens, metadata
-      lines, and malformed tokens produce exact normalized records with
-      workspace-relative paths and 1-based line numbers.
+      Markdown fixtures with valid blocks, REF/ARCH/IMPL/VER trace tokens,
+      metadata lines, and malformed tokens produce exact normalized records
+      with workspace-relative paths and 1-based line numbers.
 
   - id: REQ-0002
     parent_id: HLR-0001
-    title: Extract requirements, tokens, and malformed markers from YAML sources
+    title: Extract requirements, trace tokens, and malformed tokens from YAML sources
     statement: >-
-      Parse YAML files in configured yaml source roots to extract requirement
-      entries (id, title, and optional LF-normalized description, refines,
-      status, rationale, coverage, note, attributes) plus any trace tokens and
-      malformed trace tokens embedded in structured YAML fields.
+      Parse YAML source files in configured yaml source roots to extract
+      requirement entries (id, title, and optional LF-normalized description,
+      refines, status, rationale, coverage, note, attributes) plus trace tokens
+      and malformed tokens embedded in structured YAML fields.
     verification: component
     criterion: >-
       YAML fixtures produce exact normalized records and token extractions,
-      malformed TW: tokens trigger exit code 1, and invalid YAML syntax or
-      missing required id/title fields trigger exit code 2.
+      malformed TW: tokens trigger E_MALFORMED_TOKEN (exit 1), and invalid YAML
+      syntax or missing required id/title fields trigger E_PARSE (exit 2).
 
   - id: REQ-0003
     parent_id: HLR-0001
-    title: Extract trace tokens from matched plain-text files non-intrusively
+    title: Extract trace tokens from matched plain-text source files non-intrusively
     statement: >-
-      Scan all files matched by configured text source roots for valid and
-      malformed trace tokens across all five link roles (DEF, REF, ARCH, IMPL,
+      Scan all matched source files in configured text source roots for valid
+      and malformed tokens across all five link roles (DEF, REF, ARCH, IMPL,
       VER) with workspace-relative path and 1-based line number without
-      modifying any project source file.
+      modifying any source file.
     verification: component
     criterion: >-
       All matched source files retain identical SHA-256 digests before and
       after execution, TW:DEF tokens define empty-title requirements, and all
-      ARCH/IMPL/VER links record source_id as null with exact line numbers.
+      ARCH, IMPL, VER, and standalone REF links record source_id as null with
+      exact line numbers.
 
   - id: REQ-0004
     parent_id: HLR-0001
@@ -69,9 +70,10 @@ requirements:
       forming a symlink loop with exit code 2.
     verification: component
     criterion: >-
-      Unmatched binary files are never opened, and fixtures with out-of-root
-      paths, escaping symlinks, or symlink loops exit with code 2 and path
-      diagnostics on stderr.
+      An excluded invalid-UTF-8 or unreadable binary file does not trigger exit
+      code 2, and fixtures with out-of-workspace roots, escaping symlinks, or
+      symlink loops emit E_WORKSPACE_ESCAPE or E_SYMLINK_LOOP on stderr and
+      exit 2.
 
   - id: REQ-0006
     parent_id: HLR-0001
@@ -100,55 +102,84 @@ requirements:
       predates 2020-01-01T00:00:00Z.
     verification: unit
     criterion: >-
-      Unit tests verify generated IDs match ^[0-9A-F]{16}$, leading 5 hex
-      characters equal the UTC hour offset, IDs across distinct hours sort in
-      ascending bytewise ASCII order, injected-entropy bit packing is exact,
-      and pre-2020 timestamps return an error mapped to exit code 2.
+      Unit tests verify generated Tracewerk IDs match ^[0-9A-F]{16}$, leading 5
+      hex characters equal the UTC hour offset, IDs across distinct hours sort
+      in ascending bytewise ASCII order, injected-entropy bit packing is exact,
+      and pre-2020 timestamps return E_CLOCK mapped to exit code 2.
 
   - id: REQ-0008
     parent_id: HLR-0002
-    title: Support tracewerk id CLI formatting flags and policy file creation
+    title: Format generated Tracewerk IDs and tokens on stdout
     statement: >-
-      Support --count N, --role (DEF, REF, ARCH, IMPL, VER), --title, --note,
-      --manifest, and --init-policy on tracewerk id, printing generated IDs or
-      tokens to stdout and creating a new policy file at
-      <policies_dir>/<HEX16>.toml only when absent.
+      Support --count N (N >= 1), --role (DEF, REF, ARCH, IMPL, VER), --title,
+      and --note on tracewerk id, printing N generated Tracewerk IDs or
+      formatted colon trace tokens with optional title and note comments to
+      stdout.
     verification: component
     criterion: >-
-      CLI tests confirm tracewerk id emits N lines matching role formatting,
-      creates <policies_dir>/<HEX16>.toml on --init-policy using default or
-      manifest policies_dir, and exits 2 without overwriting an existing file.
+      CLI tests confirm tracewerk id emits N lines matching exact role, title,
+      and note formatting on stdout and exits 2 when --count 0 is passed.
 
   - id: REQ-0009
     parent_id: HLR-0002
-    title: Parse colon and identifier trace token forms without macro false alarms
+    title: Initialize per-requirement policy files from tracewerk id
+    statement: >-
+      Support --init-policy and optional --manifest on tracewerk id to create a
+      new policy file at <policies_dir>/<HEX16>.toml for each generated
+      Tracewerk ID only when absent, exiting with code 2 without overwriting if
+      a target policy file already exists.
+    verification: component
+    criterion: >-
+      CLI tests confirm tracewerk id --init-policy creates one TOML policy file
+      per generated ID (for count 1 and count N > 1) using default or manifest
+      policies_dir, populates title and note, and exits 2 without modifying an
+      existing file.
+
+  - id: REQ-0010
+    parent_id: HLR-0002
+    title: Parse colon and identifier trace tokens without macro false alarms
     statement: >-
       Accept word-bounded colon trace tokens TW:<ROLE>:<HEX16> across all five
       link roles (flagging any word-bounded TW:<ALPHA>:<NON_SPACE> violating
-      the grammar as malformed) and accept identifier trace tokens
-      TW_<ROLE>_<HEX16> only for the five known role prefixes so unrelated
-      macros such as TW_TIMEOUT are ignored.
+      the grammar as a malformed token) and accept identifier trace tokens
+      TW_<ROLE>_<HEX16> bounded by non-alphanumeric characters (allowing a
+      leading underscore immediately before TW_) for the five known role
+      prefixes (flagging truncated or invalid known-role underscore tokens as
+      malformed while ignoring unrelated macros such as TW_TIMEOUT).
     verification: unit
     criterion: >-
-      Unit test matrix verifies all five valid roles in both forms, flags
+      Unit test matrix verifies all five valid link roles in both colon and
+      underscore forms (including leading underscore before TW_), flags
       malformed colon tokens and truncated known-role underscore tokens, and
       emits zero errors for TW_TIMEOUT and TW_STATUS.
 
-  - id: REQ-0010
+  - id: REQ-0011
     parent_id: HLR-0003
-    title: Load plain-text manifest and merge per-requirement policy files
+    title: Load global settings and source roots from tracewerk.toml
     statement: >-
-      Load global gate settings, policies_dir, and source roots from UTF-8
-      tracewerk.toml and merge optional one-file-per-requirement policy files
-      under <policies_dir>/<HEX16>.toml, exiting with code 2 when source and
-      policy files define conflicting non-empty values for the same field.
+      Load coverage_threshold, gate_mode, optional policies_dir, and source
+      roots from plain-text UTF-8 tracewerk.toml with zero binary databases,
+      SQL stores, or runtime Git invocations.
     verification: component
     criterion: >-
-      Valid manifest and policy fixtures merge deterministically, and
-      conflicting title, status, rationale, coverage, note, or attribute values
-      exit with code 2 and path diagnostics on stderr.
+      Valid tracewerk.toml fixtures populate exact global settings and source
+      root definitions, applying defaults when optional keys are omitted.
 
-  - id: REQ-0011
+  - id: REQ-0012
+    parent_id: HLR-0003
+    title: Merge per-requirement policy files and detect field conflicts
+    statement: >-
+      Merge optional one-file-per-requirement policy files under
+      <policies_dir>/<HEX16>.toml with extracted requirement records and exit
+      with code 2 (E_POLICY_CONFLICT) when source and policy files define
+      conflicting non-empty values for the same field.
+    verification: component
+    criterion: >-
+      Non-conflicting policy files enrich requirements deterministically, and
+      conflicting title, status, rationale, coverage, note, or attribute values
+      emit E_POLICY_CONFLICT on stderr and exit 2.
+
+  - id: REQ-0013
     parent_id: HLR-0003
     title: Merge parallel Git branches cleanly and detect post-merge ID collisions
     statement: >-
@@ -160,39 +191,45 @@ requirements:
     verification: acceptance
     criterion: >-
       Acceptance harness runs git merge across two diverging branches with zero
-      textual conflicts in Tracewerk-owned files and confirms exit code 1 plus
-      exact file and line diagnostics when a colliding Tracewerk ID exists.
+      textual conflicts in Tracewerk-owned files and confirms exit code 1 with
+      E_DUPLICATE_DEF plus exact workspace-relative path and 1-based line
+      number when a colliding Tracewerk ID exists.
 
-  - id: REQ-0012
+  - id: REQ-0014
     parent_id: HLR-0004
     title: Reject file-level input and encoding errors with exit code 2 precedence
     statement: >-
-      Collect and emit all file-level input errors to stderr, skip graph
-      checks, and exit with code 2 on unreadable matched files, invalid UTF-8,
-      lone-CR line endings, malformed YAML or Markdown metadata syntax,
-      malformed intermediate JSON, 0-byte or unparsable JUnit XML, missing
-      non-junit source roots, workspace escapes, or symlink loops even when
-      graph violations exist in other files.
+      Collect and emit all file-level input errors to stderr in canonical
+      format, skip graph checks, and exit with code 2 on unreadable matched
+      source files, invalid UTF-8, lone-CR line endings, malformed YAML or
+      Markdown metadata syntax, malformed intermediate files, 0-byte or
+      unparsable JUnit XML, missing non-junit source roots, workspace escapes,
+      or symlink loops even when graph violations exist in other files.
     verification: component
     criterion: >-
-      Component fixtures for every file-level error class return exit code 2
-      with sorted path diagnostics on stderr and suppress exit-1 graph checks.
+      Component fixtures for every file-level error class return exit code 2,
+      suppress exit-1 graph checks, and emit sorted stderr lines matching
+      ERROR: <CODE>: <FILE>[:<LINE>]: <MESSAGE> with expected error code and
+      workspace-relative path.
 
-  - id: REQ-0013
+  - id: REQ-0015
     parent_id: HLR-0004
     title: Reject manifest, policy-rationale, and query errors with exit code 2
     statement: >-
-      Exit with code 2 and emit exact diagnostics to stderr on missing or
+      Exit with code 2 and emit canonical stderr diagnostics on missing or
       invalid tracewerk.toml (when --intermediate is not used), waived or
-      deprecated requirements lacking a non-empty rationale, conflicting
-      CLI output flags, or unknown or malformed Tracewerk IDs in impact queries.
+      deprecated requirements lacking a non-empty rationale, conflicting CLI
+      output flags, or unknown or malformed Tracewerk IDs in impact queries.
     verification: component
     criterion: >-
-      Component fixtures for missing/invalid manifest, blank rationale on
-      waived or deprecated entries, conflicting flags, and unknown or malformed
-      impact IDs each return exit code 2 with exact stderr diagnostics.
+      Component fixtures for missing/invalid manifest (E_MANIFEST), blank
+      rationale on waived or deprecated entries (E_MISSING_RATIONALE),
+      conflicting flags (E_CLI), and unknown or malformed impact IDs
+      (E_UNKNOWN_ID) return exit code 2 with stderr lines matching
+      ERROR: <CODE>: [<FILE>[:<LINE>]: ]<MESSAGE> naming the offending file or
+      ID.
 
-  - id: REQ-0014
+  - id: REQ-0016
     parent_id: HLR-0004
     title: Treat missing or empty JUnit report sources as warnings with zero passes
     statement: >-
@@ -202,126 +239,173 @@ requirements:
       rather than exit code 2.
     verification: component
     criterion: >-
-      On a fixture with active leaf requirements, missing junit root, zero
-      glob matches, and empty-suite JUnit fixtures emit W_JUNIT_EMPTY on
-      stderr, record zero passing verifications, and exit 1 in strict mode or
-      0 in advisory mode.
+      On a fixture with active leaf requirements, missing junit root, zero glob
+      matches, and empty-suite JUnit fixtures emit WARNING: W_JUNIT_EMPTY on
+      stderr, record zero passing verifications, and exit 1 in strict mode or 0
+      in advisory mode.
 
-  - id: REQ-0015
+  - id: REQ-0017
     parent_id: HLR-0004
     title: Report all structural graph violations in canonical sorted order
     statement: >-
-      Scan all valid inputs, collect and report every structural graph
-      violation (duplicate DEF IDs, unresolved target references, malformed
-      trace tokens, and refinement cycles) in canonical sorted order on stderr
-      with workspace-relative path, line number, and ID plus title where known,
-      then exit with code 1.
+      Scan all valid inputs, collect and report every structural violation
+      (E_DUPLICATE_DEF, E_UNRESOLVED_REF, E_MALFORMED_TOKEN, and
+      E_REFINEMENT_CYCLE) in canonical sorted order on stderr with
+      workspace-relative path, 1-based line number, and offending Tracewerk ID
+      plus title where known, then exit with code 1.
     verification: component
     criterion: >-
-      Multi-error fixtures emit all four structural violation codes in exact
-      canonical sort order on stderr and exit with code 1.
+      Multi-error fixtures exit with code 1 and emit all four structural
+      violation codes on stderr in exact canonical sort order matching
+      ERROR: <CODE>: <FILE>:<LINE>: <MESSAGE> containing the offending ID (and
+      title when defined).
 
-  - id: REQ-0016
+  - id: REQ-0018
     parent_id: HLR-0004
-    title: Report deprecated-reference and failed-test violations with exit code 1
+    title: Report references to deprecated requirements with exit code 1
     statement: >-
-      Collect and report in canonical sorted order on stderr every reference
-      from an active or waived requirement, source file, or test to a
-      deprecated requirement (allowing deprecated-to-deprecated references) and
-      every linked failed or errored JUnit testcase, then exit with code 1.
+      Collect and report E_DEPRECATED_REF in canonical sorted order on stderr
+      and exit 1 for every reference from an active or waived requirement,
+      source file, or testcase to a deprecated requirement while allowing
+      deprecated-to-deprecated references.
     verification: component
     criterion: >-
-      Fixtures verify active/waived/code/test references to deprecated IDs emit
-      E_DEPRECATED_REF (exit 1), deprecated-to-deprecated passes (exit 0), and
-      failed or errored JUnit testcases emit E_TEST_FAILED (exit 1) even on
-      waived requirements.
+      Fixtures verify active, waived, code, and test references to deprecated
+      IDs emit ERROR: E_DEPRECATED_REF and exit 1 while deprecated-to-deprecated
+      references exit 0.
 
-  - id: REQ-0017
+  - id: REQ-0019
+    parent_id: HLR-0004
+    title: Report failed and errored linked JUnit testcases with exit code 1
+    statement: >-
+      Collect and report E_TEST_FAILED in canonical sorted order on stderr and
+      exit 1 for every failed or errored JUnit report testcase linked to any
+      requirement (including waived requirements).
+    verification: component
+    criterion: >-
+      Fixtures with failed or errored linked JUnit testcases on active and
+      waived requirements emit ERROR: E_TEST_FAILED with path and testcase name
+      on stderr and exit 1.
+
+  - id: REQ-0020
     parent_id: HLR-0005
     title: Aggregate JUnit testcase outcomes by identity and separate static links
     statement: >-
       Identify each testcase by (classname, name), require every occurrence of
       a duplicate testcase to pass for a passing verdict, treat skipped
-      testcases as not passing without causing a violation, and distinguish
-      static VER code links from dynamically verified passing JUnit outcomes.
+      testcases as not passing without causing a violation (yielding skipped
+      verification_state when no passing JUnit test exists), and distinguish
+      static verification links (yielding static_only when no JUnit test
+      exists) from passing JUnit verifications.
     verification: unit
     criterion: >-
-      Unit tests confirm pass+fail yields failed, pass+skip yields unverified,
-      skip-only yields unverified with zero violations, and static-only VER
-      links never mark a leaf requirement verified.
+      Unit tests confirm pass+fail yields failed, pass+skip yields skipped (not
+      covered), skip-only yields skipped (not covered, zero violations),
+      static-only VER yields static_only (not covered), and exact
+      verification_state precedence matches specs/spec.md.
 
-  - id: REQ-0018
+  - id: REQ-0021
     parent_id: HLR-0005
     title: Evaluate active leaf requirement coverage
     statement: >-
       Mark an active leaf requirement covered if and only if it has at least
-      one IMPL link, at least one passing JUnit VER testcase, and zero failed
-      or errored linked testcases.
+      one implementation link, at least one passing JUnit verification
+      testcase, and zero failed or errored linked testcases.
     verification: unit
     criterion: >-
-      Unit truth table verifies all 8 combinations of IMPL link presence,
-      passing JUnit VER presence, and failed/errored JUnit test presence for
-      active leaf requirements.
-
-  - id: REQ-0019
-    parent_id: HLR-0005
-    title: Apply waived and deprecated status rules to coverage evaluation
-    statement: >-
-      Count waived requirements (with non-empty rationale) as covered in both
-      leaf and parent coverage calculations while still failing validation on
-      linked failed or errored tests, and exclude deprecated requirements from
-      all coverage denominators.
-    verification: unit
-    criterion: >-
-      Unit tests confirm waived leaves and waived children count as covered,
-      deprecated items are excluded from denominators, and failed tests linked
-      to waived items produce E_TEST_FAILED.
-
-  - id: REQ-0020
-    parent_id: HLR-0005
-    title: Compute transitive parent coverage under all and per-requirement any rules
-    statement: >-
-      Evaluate each parent requirement transitively using coverage rule all
-      (default, every non-deprecated refining child covered) or per-requirement
-      any (at least one non-deprecated refining child covered), treating a
-      parent with zero non-deprecated refining children as a leaf requirement.
-    verification: unit
-    criterion: >-
-      Unit tests verify multi-level refinement trees for all, any, waived
-      children, and all-deprecated-children leaf fallback.
-
-  - id: REQ-0021
-    parent_id: HLR-0005
-    title: Compute total coverage percentage and enforce strict or advisory gate mode
-    statement: >-
-      Compute coverage_percent across all non-deprecated requirements (parents
-      and leaves combined; 0/0 yields 100.0 percent with W_EMPTY_REQUIREMENTS)
-      and enforce manifest coverage_threshold (default 100.0) in strict mode
-      (exit 1 below threshold) or advisory mode (status pass, W_COVERAGE_ADVISORY
-      on stderr, exit 0 when integrity passes).
-    verification: component
-    criterion: >-
-      Component tests verify exact f64 threshold comparison, 0/0 warning
-      behavior, strict exit 1 below threshold, and advisory exit 0 with
-      percentage warning when integrity passes (and exit 1 when integrity fails).
+      Unit truth table verifies all 8 combinations of implementation link
+      presence, passing JUnit verification presence, and failed/errored JUnit
+      test presence for active leaf requirements.
 
   - id: REQ-0022
     parent_id: HLR-0005
+    title: Evaluate waived requirement coverage while preserving failed-test checks
+    statement: >-
+      Count every waived requirement (with non-empty rationale) as covered in
+      both leaf and parent coverage evaluation while still reporting
+      E_TEST_FAILED and verification_state failed if any linked JUnit testcase
+      fails or errors.
+    verification: unit
+    criterion: >-
+      Unit tests confirm waived leaves and waived refining children evaluate as
+      covered with verification_state waived when no linked test fails, and
+      yield verification_state failed plus E_TEST_FAILED when a linked test
+      fails.
+
+  - id: REQ-0023
+    parent_id: HLR-0005
+    title: Exclude deprecated requirements from coverage denominators
+    statement: >-
+      Exclude every deprecated requirement (with non-empty rationale) from leaf
+      and parent coverage denominators and assign verification_state deprecated.
+    verification: unit
+    criterion: >-
+      Unit tests confirm deprecated requirements never affect covered count,
+      denominator count, or coverage_percent and carry verification_state
+      deprecated.
+
+  - id: REQ-0024
+    parent_id: HLR-0005
+    title: Compute transitive parent coverage under all and per-requirement any rules
+    statement: >-
+      Evaluate each active parent requirement transitively using coverage rule
+      all (default, every non-deprecated refining child covered) or
+      per-requirement any (at least one non-deprecated refining child covered),
+      treating a parent requirement with zero non-deprecated refining children
+      as a leaf requirement.
+    verification: unit
+    criterion: >-
+      Unit tests verify multi-level refinement trees for all, any, waived
+      refining children, and all-deprecated-children leaf fallback.
+
+  - id: REQ-0025
+    parent_id: HLR-0005
+    title: Compute total coverage percentage and handle empty requirement sets
+    statement: >-
+      Compute coverage_percent over all non-deprecated requirements (parents
+      and leaves combined) using exact f64 ratio for gate comparison and 2-decimal
+      rounding for serialization, yielding 100.0 percent plus
+      W_EMPTY_REQUIREMENTS warning when zero non-deprecated requirements exist.
+    verification: unit
+    criterion: >-
+      Unit tests verify exact percentage math, 2-decimal JSON serialization,
+      unrounded f64 threshold comparison, and 0/0 returning 100.0 percent with
+      W_EMPTY_REQUIREMENTS.
+
+  - id: REQ-0026
+    parent_id: HLR-0005
+    title: Enforce manifest coverage threshold in strict or advisory gate mode
+    statement: >-
+      Enforce manifest coverage_threshold (default 100.0) in strict gate mode
+      (status fail, exit 1 when below threshold) or advisory gate mode (status
+      pass, WARNING: W_COVERAGE_ADVISORY with achieved percentage on stderr,
+      exit 0 when integrity passes).
+    verification: component
+    criterion: >-
+      Component tests verify strict mode exits 1 with status fail below
+      threshold, advisory mode exits 0 with status pass and percentage warning
+      on stderr when integrity passes, and advisory mode still exits 1 on any
+      violation.
+
+  - id: REQ-0027
+    parent_id: HLR-0005
     title: Execute transitive upstream, downstream, and bidirectional impact queries
     statement: >-
-      Run tracewerk impact <ID>... (deduplicating repeated IDs and rejecting
-      unknown or malformed IDs with exit code 2) to return transitive upstream,
-      downstream, or both-direction impacted requirements, ARCH links, IMPL
-      locations, and VER tests in canonical sorted order.
+      Run tracewerk impact <ID>... (accepting bare 16-hex Tracewerk IDs,
+      deduplicating repeated IDs, and rejecting unknown or malformed IDs with
+      exit 2) to return transitive upstream, downstream, or both-direction
+      impacted requirements, architecture links, implementation links, and
+      verification links in canonical sorted order.
     verification: component
     criterion: >-
       Impact fixtures verify upstream, downstream, and both directions across
-      3-level chains including ARCH, IMPL, and VER artifacts, deduplicated ID
-      lists, and exit 2 on unknown or malformed IDs.
+      3-level chains including ARCH, IMPL, static VER, and JUnit VER artifacts,
+      deduplicated ID lists, and exit 2 on unknown or malformed IDs (including
+      TW:DEF:<HEX16> tokens passed where bare IDs are required).
 
-  - id: REQ-0023
+  - id: REQ-0028
     parent_id: HLR-0006
-    title: Keep tracewerk-core strictly decoupled from terminal I/O and subprocesses
+    title: Keep tracewerk-core decoupled from terminal I/O, subprocesses, and network
     statement: >-
       Expose all ID generation, extraction, validation, coverage, impact, and
       rendering operations through tracewerk-core public library APIs with zero
@@ -332,35 +416,49 @@ requirements:
       leitwerk fitness confirms zero forbidden terminal, subprocess, or network
       patterns under product/crates/tracewerk-core/src/.
 
-  - id: REQ-0024
+  - id: REQ-0029
     parent_id: HLR-0006
     title: Enforce CLI stream separation and explicit dual-report output flags
     statement: >-
       Write diagnostics and warnings exclusively to stderr, write single-format
-      outputs to stdout or --out, and require both --json-out and --md-out
-      when emitting JSON and Markdown reports in one tracewerk check invocation
+      outputs to stdout or --out, and require both --json-out and --md-out when
+      emitting JSON and Markdown reports in one tracewerk check invocation
       (exiting 2 on conflicting output flags).
     verification: component
     criterion: >-
-      CLI tests verify clean stdout JSON parsing even while warnings print to
+      CLI tests verify clean stdout JSON parsing while warnings print to
       stderr, dual-output file creation via --json-out and --md-out, and exit 2
       when --out is combined with --json-out or --md-out.
 
-  - id: REQ-0025
+  - id: REQ-0030
     parent_id: HLR-0006
-    title: Render deterministic JSON, Markdown, and terminal reports
+    title: Render deterministic check reports in JSON, Markdown, and terminal formats
     statement: >-
-      Render check and impact outputs in JSON, Markdown, and terminal formats
-      conforming strictly to the element schemas, sort keys, and layouts in
-      specs/spec.md (including ID, title, status, note, attributes, ARCH, IMPL,
-      and VER links) without modifying any project source file.
+      Render tracewerk check output in JSON, Markdown matrix, and terminal
+      formats conforming strictly to the element schemas, sort keys, and
+      layouts in specs/spec.md (including Tracewerk ID, title, status, note,
+      attributes, architecture links, implementation links, and verification
+      links) without modifying any source file.
     verification: component
     criterion: >-
-      Component tests validate JSON fields and sort order, Markdown matrix and
-      impact tables, and terminal summaries for both tracewerk check and
-      tracewerk impact against exact golden fixtures.
+      Component tests validate check JSON fields and sort keys, Markdown matrix
+      tables, and terminal summary lines against exact golden fixtures.
 
-  - id: REQ-0026
+  - id: REQ-0031
+    parent_id: HLR-0006
+    title: Render deterministic impact reports in JSON, Markdown, and terminal formats
+    statement: >-
+      Render tracewerk impact output in JSON, Markdown, and terminal formats
+      conforming strictly to the element schemas (with null classname, name,
+      and outcome for static verification links), sort keys, and layouts in
+      specs/spec.md without modifying any source file.
+    verification: component
+    criterion: >-
+      Component tests validate impact JSON fields (including static vs junit
+      ver_links), Markdown tables, and terminal output against exact golden
+      fixtures.
+
+  - id: REQ-0032
     parent_id: HLR-0007
     title: Run offline without Git CLI or background daemons on Linux x86_64
     statement: >-
@@ -372,33 +470,35 @@ requirements:
       with git absent from PATH, asserts exit 0 on a valid workspace, and
       verifies zero residual child or daemon processes after exit.
 
-  - id: REQ-0027
+  - id: REQ-0033
     parent_id: HLR-0007
     title: Ship native executable with zero non-OS runtime dependencies
     statement: >-
       Link the Linux x86_64 tracewerk executable statically or dynamically
-      against standard OS system libraries only (libc, libm, libdl, libpthread,
-      libgcc_s, ld-linux).
+      against standard Linux OS libraries only (linux-vdso, libc, libm, libdl,
+      libpthread, libgcc_s, ld-linux).
     verification: acceptance
     criterion: >-
       Release verification runs ldd on product/target/release/tracewerk and
-      asserts either static linkage or exclusively standard Linux OS libraries.
+      asserts either static linkage (not a dynamic executable) or exclusively
+      libraries from {linux-vdso, libc, libm, libdl, libpthread, libgcc_s,
+      ld-linux}.
 
-  - id: REQ-0028
+  - id: REQ-0034
     parent_id: HLR-0007
     title: Produce bit-identical outputs across repeated runs and checkout paths
     statement: >-
       Emit workspace-relative forward-slash paths with zero timestamps,
-      hostnames, or absolute paths so repeated runs and identical workspaces
-      at different filesystem paths produce bit-identical JSON, Markdown, and
-      intermediate outputs for extract, check, and impact.
+      hostnames, or absolute paths so repeated runs and identical workspaces at
+      different filesystem paths produce bit-identical JSON, Markdown, and
+      intermediate file outputs for extract, check, and impact.
     verification: component
     criterion: >-
       SHA-256 digests of extract, check (JSON and Markdown), and impact (JSON
       and Markdown) outputs are identical across repeated runs and across two
       different workspace checkout directories.
 
-  - id: REQ-0029
+  - id: REQ-0035
     parent_id: HLR-0007
     title: Produce bit-identical outputs and line numbers across LF and CRLF endings
     statement: >-
@@ -408,11 +508,11 @@ requirements:
       identical stderr diagnostic line numbers.
     verification: component
     criterion: >-
-      SHA-256 digests of JSON, Markdown, and intermediate outputs plus stderr
-      line numbers match identically across LF, CRLF, and mixed-ending copies
-      of the same fixture workspace.
+      SHA-256 digests of JSON, Markdown, and intermediate file outputs plus
+      stderr line numbers match identically across LF, CRLF, and mixed-ending
+      copies of the same fixture workspace.
 
-  - id: REQ-0030
+  - id: REQ-0036
     parent_id: HLR-0007
     title: Meet parallel 3-second reference benchmark on 10,000 requirements
     statement: >-
