@@ -3,7 +3,7 @@
 //! `saphyr-parser` reports a span for every node. A serde based loader would drop those spans,
 //! and the intermediate file needs the exact 1-based line of each entry and token.
 
-use saphyr_parser::{Parser, ScalarStyle, ScanError};
+use saphyr_parser::{Parser, ScanError};
 
 use super::yaml_scalar::{Kind, decoded_tokens, find_line, line_of};
 use super::yaml_tree::{Builder, Node};
@@ -78,19 +78,15 @@ fn multiline(source: &Source, node: &Node, name: &str) -> Result<String, Diagnos
 }
 
 /// Text of an `id` or `refines` value. Digits are text here: an ID can be all digits. An
-/// explicit tag other than `!!str` is a wrong type. The text is not trimmed, except for the
-/// line break that a block scalar (`|`, `>`) adds at its end.
+/// explicit tag other than `!!str` is a wrong type. The text is not trimmed: the final line
+/// break of a block scalar (`|`, `>`) stays, so the value is not one token or bare ID.
 fn id_text<'n>(source: &Source, node: &'n Node, name: &str) -> Result<&'n str, Diagnostic> {
     match node {
         Node::Scalar {
             text,
-            style,
             kind: Kind::Text | Kind::Number,
             ..
-        } => Ok(match style {
-            ScalarStyle::Literal | ScalarStyle::Folded => text.strip_suffix('\n').unwrap_or(text),
-            _ => text,
-        }),
+        } => Ok(text),
         Node::Scalar { kind, .. } => Err(source.error(
             node,
             format!(
@@ -365,7 +361,6 @@ fn requirement_items<'n>(source: &Source, root: &'n Node) -> Result<&'n [Node], 
             }
             Err(source.error(root, "mapping has no \"requirements\" list"))
         }
-        other if other.is_null() => Ok(&[]),
         other => Err(source.error(
             other,
             "expected a \"requirements\" list or a list of requirements",
@@ -392,6 +387,8 @@ pub fn extract_yaml(relative: &str, content: &str) -> Result<Extraction, Vec<Dia
         return Err(errors);
     }
     let source = Source::new(relative, content);
+    // No document at all (empty or comments only) holds no requirements. A null document is
+    // a wrong type and goes through `requirement_items`.
     let mut items = Vec::new();
     for root in &builder.roots {
         items.extend(requirement_items(&source, root).map_err(|e| vec![e])?);

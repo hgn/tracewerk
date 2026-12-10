@@ -134,7 +134,27 @@ pub(super) fn double_quoted_origins(lines: &[(u32, &str)], decoded: &str) -> Opt
         }
         index = next;
     }
-    (out == decoded).then_some(origins)
+    if out == decoded {
+        return Some(origins);
+    }
+    // The decoded text may have had `\r\n` turned into `\n`: map the offsets the same way.
+    (out.replace("\r\n", "\n") == decoded).then(|| {
+        origins
+            .into_iter()
+            .map(|(offset, line)| (normalized_offset(&out, offset), line))
+            .collect()
+    })
+}
+
+/// Offset in the text with `\r\n` turned into `\n` of the byte at `offset` in `text`.
+fn normalized_offset(text: &str, offset: usize) -> usize {
+    let (before, after) = text.split_at(offset);
+    let mut before = before.replace("\r\n", "\n");
+    // A `\r` that ends the prefix joins a `\n` that starts the rest: the pair is one `\n`.
+    if before.ends_with('\r') && after.starts_with('\n') {
+        before.pop();
+    }
+    before.len()
 }
 
 /// Source line of the decoded byte at `offset`.

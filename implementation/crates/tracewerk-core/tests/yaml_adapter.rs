@@ -434,7 +434,7 @@ fn req_0002_yaml_duplicate_keys_are_e_parse() {
 #[test]
 fn req_0002_yaml_multiline_scalars_report_token_lines() {
     let content = format!(
-        "- id: {PARENT}\n  title: T\n  refines:\n    - |\n      TW:REF:{CHILD}\n    - \"TW:REF:bad\n      TW:REF:worse\"\n\
+        "- id: {PARENT}\n  title: T\n  refines:\n    - |-\n      TW:REF:{CHILD}\n    - \"TW:REF:bad\n      TW:REF:worse\"\n\
          \x20 description: \"first\n    \\x54W:VER:{CHILD}\n\n    x \\\n    \\x54W:ARCH:{CHILD}\"\n\
          \x20 note: |-\n    one\n    TW:IMPL:{CHILD}\n"
     );
@@ -474,4 +474,56 @@ fn req_0002_yaml_tokens_in_every_text_field() {
         ]
     );
     assert!(found.malformed_tokens.is_empty());
+}
+
+/// REQ-0002: a block scalar keeps its final line break, so it is not one valid token or bare ID.
+#[test]
+fn req_0002_yaml_block_scalar_id_and_refines_are_e_parse() {
+    for content in [
+        format!("- id: |\n    {PARENT}\n  title: T\n"),
+        format!("- id: >\n    {PARENT}\n  title: T\n"),
+        format!("- id: |\n    TW:DEF:{PARENT}\n  title: T\n"),
+        format!("- id: {PARENT}\n  title: T\n  refines:\n    - |\n      {CHILD}\n"),
+        format!("- id: {PARENT}\n  title: T\n  refines:\n    - |\n      TW:REF:{CHILD}\n"),
+    ] {
+        expect_parse(extract_yaml("specs/r.yaml", &content), "specs/r.yaml");
+    }
+    let strip =
+        format!("- id: |-\n    {PARENT}\n  title: T\n  refines:\n    - >-\n      {CHILD}\n");
+    let found = extract_yaml("specs/r.yaml", &strip).expect("valid");
+    assert_eq!(found.requirements[0].id, PARENT);
+}
+
+/// REQ-0002: an escaped CRLF before the token does not move the token to the first line.
+#[test]
+fn req_0002_yaml_escaped_crlf_keeps_token_lines() {
+    for escape in ["\\r\\n", "\\n"] {
+        let content =
+            format!("- id: {PARENT}\n  title: T\n  note: \"{escape}\n    \\x54W:VER:{OTHER}\"\n");
+        let found = extract_yaml("specs/r.yaml", &content).expect("valid");
+        assert_eq!(
+            non_def(&found.links),
+            [link(LinkRole::Ver, OTHER, None, 4)],
+            "{escape}"
+        );
+    }
+}
+
+/// REQ-0002: no document yields no requirements. An explicit null document is a wrong type.
+#[test]
+fn req_0002_yaml_no_document_vs_null_document() {
+    for content in ["", "\n", "# only a comment\n", "# a\n\n# b\n"] {
+        let found = extract_yaml("specs/r.yaml", content).expect("no document is valid");
+        assert_eq!(found, Extraction::default(), "{content:?}");
+    }
+    let valid = format!("- id: {PARENT}\n  title: T\n");
+    for content in [
+        "null\n".to_string(),
+        "~\n".to_string(),
+        "---\n".to_string(),
+        format!("null\n---\n{valid}"),
+        format!("{valid}---\n~\n"),
+    ] {
+        expect_parse(extract_yaml("specs/r.yaml", &content), "specs/r.yaml");
+    }
 }
