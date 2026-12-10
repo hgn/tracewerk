@@ -370,23 +370,36 @@ mod tests {
         fs::write(&source, "keep").expect("write");
         // A FIFO is a special file whose content can be read back. std has no mkfifo,
         // so the test calls the system tool. The reader thread opens the FIFO for reading
-        // and sees end of file when the writer closes it. A missing write ends in a
-        // failed assert, not in a hang.
+        // and sees end of file when the writer closes it. If `publish` never opens the
+        // FIFO, the reader would block for ever. The main thread waits for the reader with
+        // a timeout. On a timeout it opens and drops a writer to release the reader, then
+        // the test fails.
         let fifo = dir.join("out.fifo");
         let status = std::process::Command::new("mkfifo")
             .arg(&fifo)
             .status()
             .expect("run mkfifo");
         assert!(status.success(), "mkfifo failed");
+        let (sender, receiver) = std::sync::mpsc::channel();
         let reader = {
             let fifo = fifo.clone();
-            std::thread::spawn(move || fs::read(fifo))
+            std::thread::spawn(move || {
+                let _ = sender.send(fs::read(fifo));
+            })
         };
-        publish(&fifo, &[identity(&source)], |file| {
+        let published = publish(&fifo, &[identity(&source)], |file| {
             file.write_all(b"special-bytes")
-        })
-        .expect("write");
-        let received = reader.join().expect("reader thread").expect("read back");
+        });
+        let received = receiver.recv_timeout(std::time::Duration::from_secs(10));
+        if received.is_err() {
+            // Release the blocked reader so the thread ends, then fail.
+            drop(fs::OpenOptions::new().write(true).open(&fifo));
+        }
+        reader.join().expect("reader thread");
+        published.expect("write");
+        let received = received
+            .expect("reader got no data: publish did not open the special file")
+            .expect("read back");
         assert_eq!(received, b"special-bytes");
         assert!(
             fs::symlink_metadata(&fifo)
@@ -397,6 +410,25 @@ mod tests {
         );
         assert_eq!(names(&dir), ["a.txt", "out.fifo"]);
         fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// REQ-0003 (F13): a special file that is a source is refused and nothing is written.
+    #[test]
+    #[cfg(unix)]
+    fn req_0003_special_output_matching_a_source_is_refused_unwritten() {
+        // `/dev/null` opens for writing without a peer, so the test cannot hang.
+        let null = Path::new("/dev/null");
+        let sources = [identity(null)];
+        assert!(sources[0].is_some(), "identity of /dev/null");
+        let mut filled = false;
+        let error = publish(null, &sources, |file| {
+            filled = true;
+            file.write_all(b"must not be written")
+        })
+        .expect_err("must refuse");
+        assert_eq!(error.code, E_IO);
+        assert!(error.message.contains(REFUSED), "{}", error.message);
+        assert!(!filled, "nothing may be written to a refused target");
     }
 
     /// REQ-0003 (R-01): a dangling link, also a chain of links, stays a link.
