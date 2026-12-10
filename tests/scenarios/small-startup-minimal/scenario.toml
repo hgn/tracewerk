@@ -1,0 +1,18 @@
+[[checks]]
+name = "check pickup coverage"
+args = ["check", "--format", "json", "--out", "check.json"]
+exit_code = 0
+req_ids = [
+    "REQ-0001", "REQ-0002", "REQ-0003", "REQ-0004", "REQ-0010", "REQ-0011",
+    "REQ-0020", "REQ-0021", "REQ-0024", "REQ-0025", "REQ-0026", "REQ-0029", "REQ-0030",
+]
+reports = { "check.json" = "check.json" }
+
+[[checks]]
+name = "query counter workflow impact"
+args = [
+    "impact", "0EDC0E932C45A18B", "--direction", "both", "--format", "json", "--out", "impact.json",
+]
+exit_code = 0
+req_ids = ["REQ-0001", "REQ-0002", "REQ-0003", "REQ-0004", "REQ-0027", "REQ-0029", "REQ-0031"]
+reports = { "impact.json" = "impact.json" }
