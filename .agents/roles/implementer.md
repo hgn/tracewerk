@@ -5,7 +5,7 @@ mount_ro: [specs, tests/component]
 mount_rw: [product]
 hidden: [holdout]
 network: unrestricted
-skills: [implement-ticket, systematic-debugging, verification-before-completion, token-efficiency]
+skills: [implement-ticket, systematic-debugging, verification-before-completion, token-efficiency, rust-idioms, security-review]
 ---
 
 # Role: Implementer

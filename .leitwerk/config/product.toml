@@ -16,6 +16,6 @@ lint = [
   ["cargo", "clippy", "--manifest-path", "product/Cargo.toml", "--workspace", "--all-targets", "--", "-D", "warnings"],
 ]
 build = ["cargo", "build", "--manifest-path", "product/Cargo.toml", "--release", "--bin", "tracewerk"]
-unit_test = ["cargo", "test", "--manifest-path", "product/Cargo.toml", "--workspace"]
+unit_test = ["cargo", "test", "--manifest-path", "product/Cargo.toml", "--workspace", "-q"]
 component_test = ["python3", "-m", "unittest", "discover", "-s", "tests/component", "-v"]
 holdout_test = []

@@ -1,0 +1,28 @@
+---
+name: rust-idioms
+description: >-
+  Enforce Tracewerk Rust Edition 2024 idioms, engine-first crate boundaries,
+  explicit error handling, deterministic parallel scans, and compact verification.
+---
+
+# Skill: Rust Engineering Idioms (Tracewerk)
+
+## Crate and Architecture Discipline
+- Target Rust Edition 2024 (MSRV 1.85) under `product/Cargo.toml`.
+- Put `#![forbid(unsafe_code)]` at the crate root of `tracewerk-core` and `tracewerk-cli`.
+- Keep `tracewerk-core` 100 percent headless: zero `println!`, `eprintln!`, `std::io::stdout`, `std::io::stderr`, `clap`, `std::process::Command`, or `std::net` usage (`ADR-0001`, `ADR-0004`).
+- Keep `tracewerk-cli` thin: parse arguments with `clap`, call `tracewerk-core`, write diagnostics to `stderr`, write outputs to `stdout` or explicit file paths, and map errors to exit codes `0`, `1`, or `2`.
+
+## Error Handling and Determinism
+- Use typed domain errors with `thiserror`; never call `.unwrap()` or `.expect()` in non-test production files (`leitwerk fitness` rejects `.unwrap()`).
+- Prefer `BTreeMap` and `BTreeSet` over `HashMap` and `HashSet` whenever iteration order reaches output, serialization, or diagnostics.
+- After any `rayon` parallel scan, sort every collected vector by the exact canonical sort key in `specs/spec.md` before validation or rendering so outputs are bit-identical across runs.
+- Normalize `\r\n` to `\n` in extracted multi-line text and always emit workspace-relative `/` paths.
+- Keep every source file under 600 lines by splitting parsers, graph rules, and renderers into cohesive modules.
+
+## Compact Verification Commands
+- Run targeted checks first to save tokens:
+  - `cargo test --manifest-path product/Cargo.toml --workspace -q`
+  - `cargo clippy --manifest-path product/Cargo.toml --workspace --all-targets -- -D warnings`
+  - `cargo fmt --manifest-path product/Cargo.toml --all -- --check`
+- Review changes against `ADR-0001`, `ADR-0002`, and `ADR-0004` before handoff.
