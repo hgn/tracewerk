@@ -1,5 +1,5 @@
 {
-  "leitwerk_version": "0.7.1",
+  "leitwerk_version": "0.7.2",
   "files": {
     ".agents/roles/component-test-author.md": "ca457db22f057be289bf9e424c8593b92a3c167cd962adffafc91991e28fa479",
     ".agents/roles/defect-analyst.md": "fa193866e063592610658b66d3b2fb82231b69f5cd586c41950007448bcefd0f",
@@ -55,11 +55,11 @@
     ".github/ISSUE_TEMPLATE/defect.yml": "4795eafe7079a1b24206db9571f8e5c4a7174827719f70cc7ddf745aff0808d7",
     ".github/ISSUE_TEMPLATE/slice.yml": "059258144087bffcb7a9d64d92c5f5874aa80db8b53277d8a7067a5428118053",
     ".github/PULL_REQUEST_TEMPLATE.md": "e276f48ca8b5996e18d78a041188c182c4a2e1702c4ada3744a81fb181727e46",
-    ".github/workflows/ci.yml": "538ff241b8d13d2ed3e475e3c92ef604698d2b1bdbc4a93c6bff9b92b74a5fe3",
-    ".github/workflows/dispatch.yml": "f64bff0b43a58eb5118fc65ee1d0025fafc67c28a1e2cf4501f65aa2da0b10c8",
-    ".github/workflows/nightly.yml": "0cbeee9751d1fa169ee81025ae31a6637adb221a82afd0dc12a6217b1fc41a6f",
-    ".github/workflows/pr-gate.yml": "f6c93524b72071ace18fe9b52a57c578f67f8aae7e15a8c8dc259f1f401f9b95",
-    ".github/workflows/release.yml": "dc3fc9a54a7625ddf86288d7d90a6b69361115df0beadbe4a3c4d881a4115b23",
+    ".github/workflows/ci.yml": "d7a701f5fb6e3328ebb08b921278fbbccd1f1e1bb367bb151b082fc956369bcc",
+    ".github/workflows/dispatch.yml": "e32ab0ec52bbda0385684cea7a31c6a4164d02ca8b5c2ee877fb175cef2ca31f",
+    ".github/workflows/nightly.yml": "3501cbc4279f2a92cc113e6a35a0f97dc437e8bfb51f8bdea5c812090dd23380",
+    ".github/workflows/pr-gate.yml": "99e018a505e00912ef167c4e857473e2fe207acd485d151a7f0d52375f666d7d",
+    ".github/workflows/release.yml": "163b9444fc54e17800cd938d9d003494e0bd3f7dc33cc307da1f40eb2eea786f",
     ".leitwerk/config/diagram-palette.yaml": "ba2e3793924a0c728dea2854c931961f2f0b967251b26b2b9123c1e13dad0346",
     ".leitwerk/containers/Containerfile.agent": "4429b3321d9943d2875db404403f0e7a7f74ade99c999b613e74886296b8921a",
     ".leitwerk/containers/Containerfile.verify": "46168d1778903adcf307b43baf9056bc8897c2e60f601560e90779b3ac0473ef",
