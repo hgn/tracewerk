@@ -11,9 +11,9 @@ leitwerk status
 
 ## Layout
 - `specs/`: Product contract (high-level requirements, derived requirements, glossary, ADRs, spec).
-- `product/`: Application source code and unit tests.
+- `implementation/`: Application source code and unit tests.
 - `tests/component/`: Independent black-box component tests.
 - `tests/scenarios/<name>/`: Fictive company workspaces (for example `small-startup-minimal`) run end to end against the `tracewerk` binary. They are regression tests and showcase examples at once.
-- `.leitwerk/`: Project configuration (`product.toml`, `roles.toml`, `budgets.toml`, `ratchet.json`, registries).
+- `.leitwerk/`: Project configuration (`implementation.toml`, `roles.toml`, `budgets.toml`, `ratchet.json`, registries).
 - `.agents/`: Rules, role cards, and core plus project-specific skills.
 - Branch `holdout/main`: Isolated end-to-end acceptance tests.

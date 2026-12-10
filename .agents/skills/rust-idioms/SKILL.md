@@ -8,7 +8,7 @@ description: >-
 # Skill: Rust Engineering Idioms (Tracewerk)
 
 ## Crate and Architecture Discipline
-- Target Rust Edition 2024 (MSRV 1.85) under `product/Cargo.toml`.
+- Target Rust Edition 2024 (MSRV 1.85) under `implementation/Cargo.toml`.
 - Put `#![forbid(unsafe_code)]` at the crate root of `tracewerk-core` and `tracewerk-cli`.
 - Keep `tracewerk-core` 100 percent headless: zero `println!`, `eprintln!`, `std::io::stdout`, `std::io::stderr`, `clap`, `std::process::Command`, or `std::net` usage (`ADR-0001`, `ADR-0004`).
 - Keep `tracewerk-cli` thin: parse arguments with `clap`, call `tracewerk-core`, write diagnostics to `stderr`, write outputs to `stdout` or explicit file paths, and map errors to exit codes `0`, `1`, or `2`.
@@ -22,8 +22,8 @@ description: >-
 
 ## Compact Verification Commands
 - Run targeted checks first to save tokens:
-  - `cargo test --manifest-path product/Cargo.toml --workspace -q`
-  - `cargo clippy --manifest-path product/Cargo.toml --workspace --all-targets -- -D warnings`
+  - `cargo test --manifest-path implementation/Cargo.toml --workspace -q`
+  - `cargo clippy --manifest-path implementation/Cargo.toml --workspace --all-targets -- -D warnings`
 - Formatting is not a review topic. Leitwerk runs `cargo fmt` on the host after every
   implementer run, and CI rejects unformatted code. Keep rustfmt style (100 columns).
 - Review changes against `ADR-0001`, `ADR-0002`, and `ADR-0004` before handoff.

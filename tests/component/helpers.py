@@ -104,8 +104,8 @@ class TracewerkTest(unittest.TestCase):
     def run_cli(self, *args, code=0, workspace=None, privileges=None):
         override = os.environ.get("TRACEWERK_BIN")
         candidates = [Path(override)] if override else [
-            REPO / "product/target/release/tracewerk",
-            REPO / "product/target/debug/tracewerk",
+            REPO / "implementation/target/release/tracewerk",
+            REPO / "implementation/target/debug/tracewerk",
         ]
         binary = next((path.resolve() for path in candidates if path.is_file()), None)
         if binary is None:

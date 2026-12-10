@@ -415,7 +415,7 @@ requirements:
     criterion: >-
       Library integration tests exercise every core operation in memory and
       leitwerk fitness confirms zero forbidden terminal, subprocess, or network
-      patterns under product/crates/tracewerk-core/src/.
+      patterns under implementation/crates/tracewerk-core/src/.
 
   - id: REQ-0029
     parent_id: HLR-0006
@@ -480,7 +480,7 @@ requirements:
       libpthread, libgcc_s, ld-linux).
     verification: acceptance
     criterion: >-
-      Release verification runs ldd on product/target/release/tracewerk and
+      Release verification runs ldd on implementation/target/release/tracewerk and
       asserts either static linkage (not a dynamic executable) or exclusively
       libraries from {linux-vdso, libc, libm, libdl, libpthread, libgcc_s,
       ld-linux}.
