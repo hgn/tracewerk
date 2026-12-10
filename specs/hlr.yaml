@@ -1,3 +1,87 @@
 # High-level requirements (HLR-NNNN), maintained by humans only.
-# Populate only after the factory passes `leitwerk selftest`.
-hlr: []
+# Baseline 1 (v0.1): Headless Git-native federated traceability core and CLI.
+
+hlr:
+  - id: HLR-0001
+    title: Non-Intrusive Multi-Source Extraction and Open Intermediate Format
+    statement: >-
+      Extract requirements from structured Markdown and YAML files, trace tokens
+      from arbitrary plain-text source code files, and test outcomes from JUnit
+      XML reports without modifying any project source file. Normalize all
+      extracted artifacts and links into a documented, plain-text intermediate
+      format so future source adapters integrate without modifying the analysis
+      core.
+
+  - id: HLR-0002
+    title: Decentralized Unique IDs and Typed Trace Tokens
+    statement: >-
+      Provide offline generation of compact, time-ordered, low-collision unique
+      IDs to standard output without a central counter or database. Define
+      self-describing trace tokens carrying the link role (definition,
+      refinement, implementation, verification) and target ID, and extract them
+      from structured documents, source code comments, and JUnit XML testcase
+      name, properties, and system-out fields.
+
+  - id: HLR-0003
+    title: Plain-Text Git-Native Configuration and Concurrent Collaboration
+    statement: >-
+      Store all project configuration, source definitions, and policy rules in
+      plain-text UTF-8 files under Git with zero binary databases or SQL stores.
+      Support at least 10 contributors working concurrently on parallel Git
+      branches without central lock contention, using merge-friendly text
+      structures and deterministic detection of any ID collision with exact file
+      path and line number.
+
+  - id: HLR-0004
+    title: Fail-Fast Graph Integrity Validation
+    statement: >-
+      Build a directed traceability graph from normalized artifacts and fail
+      with a non-zero exit code plus exact file path and line diagnostics on
+      duplicate ID definitions, unresolved target references, malformed tokens
+      matching the reserved Tracewerk prefix, cycles in refinement chains,
+      references to deprecated requirements, or failed and errored linked JUnit
+      test cases.
+
+  - id: HLR-0005
+    title: Configurable Transitive Coverage and Bidirectional Impact Analysis
+    statement: >-
+      Compute downstream coverage and transitive upstream and downstream impact
+      for any requirement ID or list of IDs. Distinguish statically linked test
+      code and skipped JUnit tests from dynamically verified passing JUnit
+      tests. Mark a leaf requirement covered only when backed by at least one
+      implementation link and one passing JUnit verification with zero failed or
+      errored linked tests. Compute parent coverage transitively using
+      manifest-configurable all (default) or any (conditional-variant) rules,
+      explicit active, deprecated, and waived (with mandatory rationale)
+      statuses, and configurable strict (default 100 percent) or advisory
+      coverage gate behavior.
+
+  - id: HLR-0006
+    title: Headless CLI, Deterministic Outputs, and Decoupled Core Engine
+    statement: >-
+      Expose ID generation, extraction, integrity validation, coverage analysis,
+      impact queries, and reporting through a headless CLI with deterministic CI
+      exit codes (0 on pass, non-zero on failure) and through a UI-independent
+      core library boundary prepared for a cross-platform desktop GUI in
+      Baseline 2. Emit compact terminal diagnostics, deterministic
+      machine-readable JSON, and a Markdown traceability matrix report.
+
+  - id: HLR-0007
+    title: Offline Execution, Parallel Performance, and Portability
+    statement: >-
+      Run fully offline as a standalone native executable with zero external
+      runtime dependencies or background daemons on Linux (primary CI target),
+      designed portably for Windows and macOS with normalized forward-slash
+      paths and CRLF or LF line-ending tolerance. Use parallel scanning to
+      extract, validate, analyze, and emit JSON and Markdown reports for at
+      least 10,000 requirements and 5,000 source and test files in under 3
+      seconds on a 4-core x86_64 Linux machine with local SSD storage while
+      producing bit-identical output across repeated runs on identical inputs.
+
+non_goals:
+  - No interactive desktop GUI or web server in Baseline 1 (cross-platform native desktop GUI is planned for Baseline 2 on top of the decoupled core engine).
+  - No requirement authoring or in-place modification of project source, specification, or test files.
+  - No external or proprietary tool connectors in Baseline 1 (no ReqIF, Word, Excel, PDF, DOORS, Polarion, Jira, Simulink, or CAD adapters; planned for Baseline 2 and later).
+  - No snapshot diffing or suspect-link change tracking in Baseline 1 (planned for Baseline 2).
+  - No binary databases, SQL stores, background daemons, or network services.
+  - No formal safety tool qualification kit (such as DO-178C or ISO 26262 certification artifacts) in Baseline 1.
