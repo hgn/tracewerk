@@ -307,7 +307,6 @@ fn marked(base: &str, mark: char) -> String {
 fn req_0010_combining_mark_before_token_is_not_a_word_boundary() {
     for text in [
         format!("{}TW:DEF:{PARENT}", marked("e", '\u{301}')),
-        format!("{}TW_VER_{PARENT}", marked("e", '\u{301}')),
         format!("{}TW:BAD:{PARENT}", marked("a", '\u{20dd}')),
         format!("{}TW:DEF:{PARENT}", marked("\u{915}", '\u{93e}')),
     ] {
@@ -322,8 +321,20 @@ fn req_0010_combining_mark_before_token_is_not_a_word_boundary() {
 fn req_0010_combining_mark_after_token_makes_it_malformed() {
     let raw = format!("TW:DEF:{PARENT}\u{301}");
     assert_eq!(scan_line(&raw), vec![malformed(&raw)]);
-    let raw = format!("TW_DEF_{PARENT}\u{301}");
-    assert_eq!(scan_line(&raw), vec![malformed(&raw)]);
+}
+
+/// REQ-0010 (F11, spec.md:67): underscore form is bounded by non-alphanumerics. A mark (Mn, Me)
+/// is not alphanumeric, so it bounds the token. Colon form keeps the Unicode word boundary.
+#[test]
+fn req_0010_enclosing_mark_next_to_underscore_token_is_a_boundary() {
+    let token = format!("TW_VER_{PARENT}");
+    for mark in ['\u{20dd}', '\u{301}'] {
+        assert_eq!(scan_line(&format!("{token}{mark}")), [valid(LinkRole::Ver, PARENT)]);
+        assert_eq!(scan_line(&format!("{mark}{token}")), [valid(LinkRole::Ver, PARENT)]);
+    }
+    let colon = format!("TW:DEF:{PARENT}\u{20dd}");
+    assert_eq!(scan_line(&colon), vec![malformed(&colon)]);
+    assert_eq!(scan_line(&format!("\u{20dd}TW:DEF:{PARENT}")), Vec::<TokenMatch>::new());
 }
 
 fn lone_cr_outcome(content: &[u8]) -> ExtractOutcome {

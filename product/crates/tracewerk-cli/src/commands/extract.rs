@@ -1,7 +1,7 @@
 //! `tracewerk extract [--manifest PATH] [--out PATH]`.
 
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use clap::Args;
@@ -28,30 +28,130 @@ fn output_error(out: Option<&Path>, message: String) -> Diagnostic {
     Diagnostic::error(E_IO, target.as_deref(), None, message)
 }
 
-/// Opens `--out` without truncating, so a refused write leaves a matched source file intact.
-///
-/// The check compares the opened handle with the identities taken from the handles that were
-/// read, so a path swapped after extraction cannot hide a source. An unknown identity refuses.
-fn open_output(path: &Path, sources: &[Option<FileIdentity>]) -> Result<fs::File, Diagnostic> {
-    let fail = |e: std::io::Error| output_error(Some(path), format!("cannot write output: {e}"));
-    let mut options = fs::OpenOptions::new();
-    let file = options.write(true).create(true).truncate(false).open(path).map_err(fail)?;
-    let target = FileIdentity::of(&file);
-    if target.is_none() || sources.iter().any(|source| source.is_none() || *source == target) {
-        let message = "refusing to overwrite a matched source file with the output";
-        return Err(output_error(Some(path), message.to_string()));
+const REFUSED: &str = "refusing to overwrite a matched source file with the output";
+
+fn refuse(path: &Path) -> Diagnostic {
+    output_error(Some(path), REFUSED.to_string())
+}
+
+fn write_failed(path: &Path, error: &io::Error) -> Diagnostic {
+    output_error(Some(path), format!("cannot write output: {error}"))
+}
+
+/// True when the handle is known and is none of the sources. Unknown identities fail closed.
+fn is_safe_target(file: &fs::File, sources: &[Option<FileIdentity>]) -> bool {
+    let target = FileIdentity::of(file);
+    target.is_some() && sources.iter().all(|source| source.is_some() && *source != target)
+}
+
+/// Checks the destination handle, not the name, against the identities read from the sources.
+/// The destination is only opened for reading, so a refusal never changes it.
+fn check_destination(path: &Path, sources: &[Option<FileIdentity>]) -> Result<(), Diagnostic> {
+    let meta = match fs::metadata(path) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(write_failed(path, &e)),
+    };
+    // A destination that became a special file after the first check is never replaced.
+    if !meta.is_file() {
+        return Err(refuse(path));
     }
-    file.set_len(0).map_err(fail)?;
-    Ok(file)
+    let file = fs::File::open(path).map_err(|e| write_failed(path, &e))?;
+    if is_safe_target(&file, sources) { Ok(()) } else { Err(refuse(path)) }
+}
+
+/// Creates a new sibling file, so the final rename stays on one file system.
+fn create_temp(destination: &Path) -> io::Result<(PathBuf, fs::File)> {
+    let dir = match destination.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    for attempt in 0..100 {
+        let candidate = dir.join(format!(".tracewerk-out-{}-{attempt}.tmp", std::process::id()));
+        match fs::OpenOptions::new().write(true).create_new(true).open(&candidate) {
+            Ok(file) => return Ok((candidate, file)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Err(io::Error::new(io::ErrorKind::AlreadyExists, "no free temporary file name"))
+}
+
+/// Writes all output to a temporary sibling, then renames it over `destination`.
+/// A failure removes the temporary file and leaves the previous destination as it was.
+fn replace_atomically<F>(
+    destination: &Path,
+    permissions: Option<fs::Permissions>,
+    sources: &[Option<FileIdentity>],
+    fill: F,
+) -> Result<(), Diagnostic>
+where
+    F: FnOnce(&mut fs::File) -> io::Result<()>,
+{
+    check_destination(destination, sources)?;
+    let (temp_path, mut temp) =
+        create_temp(destination).map_err(|e| write_failed(destination, &e))?;
+    let written = (|| {
+        if let Some(permissions) = permissions {
+            // Best effort: keep the mode of the file that is replaced.
+            let _ = temp.set_permissions(permissions);
+        }
+        fill(&mut temp)?;
+        temp.sync_all()
+    })();
+    drop(temp);
+    let outcome = written
+        .map_err(|e| write_failed(destination, &e))
+        // The name may have been swapped while writing, so check again just before the rename.
+        .and_then(|()| check_destination(destination, sources))
+        .and_then(|()| fs::rename(&temp_path, destination).map_err(|e| write_failed(destination, &e)));
+    if outcome.is_err() {
+        let _ = fs::remove_file(&temp_path);
+    }
+    outcome
+}
+
+/// Special files, such as `/dev/null`, cannot be replaced. They are written in place.
+fn write_special<F>(path: &Path, sources: &[Option<FileIdentity>], fill: F) -> Result<(), Diagnostic>
+where
+    F: FnOnce(&mut fs::File) -> io::Result<()>,
+{
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .map_err(|e| write_failed(path, &e))?;
+    if !is_safe_target(&file, sources) {
+        return Err(refuse(path));
+    }
+    fill(&mut file).map_err(|e| write_failed(path, &e))
+}
+
+/// Publishes `--out`. A matched or unknown source identity refuses before any change.
+/// Regular files and new files are replaced atomically, so a failed write keeps the old file.
+fn publish<F>(path: &Path, sources: &[Option<FileIdentity>], fill: F) -> Result<(), Diagnostic>
+where
+    F: FnOnce(&mut fs::File) -> io::Result<()>,
+{
+    if sources.iter().any(Option::is_none) {
+        return Err(refuse(path));
+    }
+    match fs::metadata(path) {
+        Ok(meta) if !meta.is_file() => write_special(path, sources, fill),
+        Ok(meta) => {
+            // Replace the file a link points to, not the link.
+            let target = fs::canonicalize(path).map_err(|e| write_failed(path, &e))?;
+            replace_atomically(&target, Some(meta.permissions()), sources, fill)
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            replace_atomically(path, None, sources, fill)
+        }
+        Err(e) => Err(write_failed(path, &e)),
+    }
 }
 
 fn write_output(out: Option<&Path>, json: &str, sources: &[Option<FileIdentity>]) -> Result<(), Diagnostic> {
     match out {
-        Some(path) => {
-            let mut file = open_output(path, sources)?;
-            file.write_all(json.as_bytes())
-                .map_err(|e| output_error(out, format!("cannot write output: {e}")))
-        }
+        Some(path) => publish(path, sources, |file| file.write_all(json.as_bytes())),
         None => std::io::stdout()
             .lock()
             .write_all(json.as_bytes())
@@ -98,6 +198,19 @@ mod tests {
         FileIdentity::of(&fs::File::open(path).expect("open"))
     }
 
+    fn names(dir: &Path) -> Vec<String> {
+        let mut found: Vec<_> = fs::read_dir(dir)
+            .expect("list")
+            .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
+            .collect();
+        found.sort();
+        found
+    }
+
+    fn write_json(path: &Path, sources: &[Option<FileIdentity>]) -> Result<(), Diagnostic> {
+        publish(path, sources, |file| file.write_all(b"new"))
+    }
+
     /// REQ-0003 (F1): the output handle is compared with the identity captured at read time.
     #[test]
     fn req_0003_output_matching_read_identity_is_refused_untouched() {
@@ -109,31 +222,71 @@ mod tests {
         fs::hard_link(&source, dir.join("out.json")).expect("link");
         fs::remove_file(&source).expect("remove");
         fs::write(&source, "other").expect("write");
-        let error = open_output(&dir.join("out.json"), &[read]).expect_err("must refuse");
+        let error = write_json(&dir.join("out.json"), &[read]).expect_err("must refuse");
         assert_eq!(error.code, E_IO);
         assert_eq!(fs::read_to_string(dir.join("out.json")).expect("read"), "keep");
+        assert_eq!(names(&dir), ["a.txt", "out.json"]);
         fs::remove_dir_all(&dir).expect("cleanup");
     }
 
-    /// REQ-0003 (F1): an unknown identity fails closed.
+    /// REQ-0003 (F1): an unknown identity fails closed and changes nothing.
     #[test]
-    fn req_0003_unknown_source_identity_refuses_output() {
+    fn req_0003_unknown_source_identity_refuses_output_untouched() {
         let dir = temp_dir("unknown");
-        let error = open_output(&dir.join("out.json"), &[None]).expect_err("must refuse");
+        fs::write(dir.join("out.json"), "old").expect("write");
+        let error = write_json(&dir.join("out.json"), &[None]).expect_err("must refuse");
         assert_eq!(error.code, E_IO);
+        assert_eq!(fs::read_to_string(dir.join("out.json")).expect("read"), "old");
+        fs::remove_file(dir.join("out.json")).expect("remove");
+        write_json(&dir.join("out.json"), &[None]).expect_err("must refuse");
+        assert!(names(&dir).is_empty(), "a refusal must not create the output");
         fs::remove_dir_all(&dir).expect("cleanup");
     }
 
-    /// REQ-0003 (F1): an unrelated output is truncated and usable.
+    /// REQ-0003 (F13): a normal write replaces the destination and leaves no temporary file.
     #[test]
-    fn req_0003_unrelated_output_is_truncated_and_opened() {
+    fn req_0003_unrelated_output_is_replaced_without_leftovers() {
         let dir = temp_dir("other");
         let source = dir.join("a.txt");
         fs::write(&source, "keep").expect("write");
         fs::write(dir.join("out.json"), "old old old").expect("write");
-        let mut file = open_output(&dir.join("out.json"), &[identity(&source)]).expect("open");
-        file.write_all(b"new").expect("write");
+        write_json(&dir.join("out.json"), &[identity(&source)]).expect("write");
         assert_eq!(fs::read_to_string(dir.join("out.json")).expect("read"), "new");
+        write_json(&dir.join("fresh.json"), &[identity(&source)]).expect("write new");
+        assert_eq!(fs::read_to_string(dir.join("fresh.json")).expect("read"), "new");
+        assert_eq!(names(&dir), ["a.txt", "fresh.json", "out.json"]);
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// REQ-0003 (F13): a write that fails half way keeps the previous output byte for byte.
+    #[test]
+    fn req_0003_failed_write_keeps_previous_output_and_leaves_no_temp_file() {
+        let dir = temp_dir("fail");
+        let source = dir.join("a.txt");
+        fs::write(&source, "keep").expect("write");
+        fs::write(dir.join("out.json"), "previous complete output").expect("write");
+        let sources = [identity(&source)];
+        let error = publish(&dir.join("out.json"), &sources, |file| {
+            file.write_all(b"partial")?;
+            Err(io::Error::other("no space left on device"))
+        })
+        .expect_err("must fail");
+        assert_eq!(error.code, E_IO);
+        assert!(error.message.contains("no space left"), "{}", error.message);
+        let kept = fs::read(dir.join("out.json")).expect("read");
+        assert_eq!(kept, b"previous complete output");
+        assert_eq!(names(&dir), ["a.txt", "out.json"]);
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// REQ-0003 (F13): a special file is written in place after the identity check.
+    #[test]
+    fn req_0003_special_output_file_is_written_in_place() {
+        let dir = temp_dir("special");
+        let source = dir.join("a.txt");
+        fs::write(&source, "keep").expect("write");
+        publish(Path::new("/dev/null"), &[identity(&source)], |file| file.write_all(b"x"))
+            .expect("write");
         fs::remove_dir_all(&dir).expect("cleanup");
     }
 }

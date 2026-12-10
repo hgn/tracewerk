@@ -74,14 +74,48 @@ struct Globs {
 }
 
 impl Globs {
-    fn matches(&self, relative_to_root: &str) -> bool {
+    /// Matches the native path, so raw bytes are kept and never go through a lossy conversion.
+    fn matches(&self, relative_to_root: &Path) -> bool {
         self.include.is_match(relative_to_root) && !self.exclude.is_match(relative_to_root)
     }
 }
 
-fn slash_path(path: &Path) -> String {
-    let parts: Vec<_> = path.components().map(|c| c.as_os_str().to_string_lossy()).collect();
+/// `path` below `base`, or the empty path when it is not below `base`.
+fn under<'a>(path: &'a Path, base: &Path) -> &'a Path {
+    path.strip_prefix(base).unwrap_or(Path::new(""))
+}
+
+/// Path with `/` separators. `None` when any component is not valid UTF-8.
+fn slash_utf8(path: &Path) -> Option<String> {
+    let parts: Option<Vec<_>> = path.components().map(|c| c.as_os_str().to_str()).collect();
+    parts.map(|parts| parts.join("/"))
+}
+
+/// Text for a diagnostic. Bytes that are not valid UTF-8 show as `\xNN`, so two different
+/// invalid names never look the same and never look like a name with U+FFFD.
+fn display_path(path: &Path) -> String {
+    if let Some(text) = slash_utf8(path) {
+        return text;
+    }
+    let parts: Vec<String> = path
+        .components()
+        .map(|c| {
+            let mut text = String::new();
+            for chunk in c.as_os_str().as_encoded_bytes().utf8_chunks() {
+                text.push_str(chunk.valid());
+                for byte in chunk.invalid() {
+                    text.push_str(&format!("\\x{byte:02X}"));
+                }
+            }
+            text
+        })
+        .collect();
     parts.join("/")
+}
+
+fn not_utf8(path: &Path) -> Diagnostic {
+    let message = "path is not valid UTF-8, so it cannot be reported (invalid bytes shown as \\xNN)";
+    Diagnostic::error(E_IO, Some(&display_path(path)), None, message)
 }
 
 fn bad_glob(source: &SourceRoot, pattern: &str, e: &globset::Error) -> Diagnostic {
@@ -152,7 +186,7 @@ fn is_loop(error: &io::Error) -> bool {
 /// Resolves the root and checks that it stays inside the workspace.
 fn resolve_root(workspace: &Path, source: &SourceRoot) -> Result<(PathBuf, PathBuf), Diagnostic> {
     let ws = fs::canonicalize(workspace)
-        .map_err(|e| io_error(&slash_path(workspace), "resolve workspace", &e))?;
+        .map_err(|e| io_error(&display_path(workspace), "resolve workspace", &e))?;
     let root = fs::canonicalize(ws.join(&source.root)).map_err(|e| {
         if is_loop(&e) {
             symlink_loop(&source.root)
@@ -197,11 +231,11 @@ fn symlink_is_safe(
 /// An unreadable directory hides every file below it, so the file include glob must not
 /// filter it out. Only a directory whose whole subtree is excluded may be ignored. An exclude
 /// for some children, such as `locked/x`, leaves the rest of the directory unchecked.
-fn needs_report(globs: &Globs, path: &Path, relative_to_root: &str) -> bool {
+fn needs_report(globs: &Globs, path: &Path, relative_to_root: &Path) -> bool {
     if !path.is_dir() {
         return globs.matches(relative_to_root);
     }
-    relative_to_root.is_empty() || !globs.subtree.iter().any(|m| m.is_match(relative_to_root))
+    relative_to_root.as_os_str().is_empty() || !globs.subtree.iter().any(|m| m.is_match(relative_to_root))
 }
 
 /// Selects the files of one source root. Never reads file content.
@@ -220,8 +254,8 @@ pub fn select_files(
         Ok(found) => found,
         Err(d) => return failed(d),
     };
-    let in_workspace = |path: &Path| path.strip_prefix(&ws).map(slash_path).unwrap_or_default();
-    let in_root = |path: &Path| path.strip_prefix(&root).map(slash_path).unwrap_or_default();
+    let in_workspace = |path: &Path| display_path(under(path, &ws));
+    let in_root = |path: &Path| under(path, &root).to_path_buf();
 
     let mut errors = Vec::new();
     let mut guard_errors = Vec::new();
@@ -239,12 +273,15 @@ pub fn select_files(
     for item in entries {
         match item {
             Ok(entry) if entry.file_type().is_file() && globs.matches(&in_root(entry.path())) => {
-                let relative = in_workspace(entry.path());
-                files.push(SelectedFile {
-                    relative,
-                    absolute: entry.into_path(),
-                    workspace: ws.clone(),
-                });
+                // The output is JSON, so the path must be valid UTF-8. Never fall back to U+FFFD.
+                match slash_utf8(under(entry.path(), &ws)) {
+                    Some(relative) => files.push(SelectedFile {
+                        relative,
+                        absolute: entry.into_path(),
+                        workspace: ws.clone(),
+                    }),
+                    None => errors.push(not_utf8(under(entry.path(), &ws))),
+                }
             }
             Ok(_) => {}
             Err(error) => {

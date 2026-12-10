@@ -109,9 +109,9 @@ fn is_mark(c: char) -> bool {
         .is_ok()
 }
 
-/// Letter, digit or mark. Underscore form tokens use it for their boundaries.
+/// Letter or digit, no marks. Underscore form tokens use it for their boundaries.
 fn is_alnum(c: char) -> bool {
-    c.is_alphanumeric() || is_mark(c)
+    c.is_alphanumeric()
 }
 
 /// Unicode general category Pc (Connector_Punctuation), Unicode 16.0. Includes `_`.
@@ -122,8 +122,9 @@ fn is_connector_punctuation(c: char) -> bool {
     )
 }
 
+/// Letter, digit, mark or connector. Colon form tokens use it for their boundaries.
 fn is_word(c: char) -> bool {
-    is_alnum(c) || is_connector_punctuation(c)
+    c.is_alphanumeric() || is_mark(c) || is_connector_punctuation(c)
 }
 
 fn is_upper_hex(byte: u8) -> bool {
