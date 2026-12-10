@@ -267,6 +267,20 @@ fn req_0002_yaml_wrong_scalar_types_are_e_parse() {
     for content in wrong {
         expect_parse(extract_yaml("specs/r.yaml", &content), "specs/r.yaml");
     }
+    for key in [
+        "status",
+        "coverage",
+        "refines",
+        "attributes",
+        "description",
+        "note",
+        "rationale",
+    ] {
+        for value in ["", " null", " ~"] {
+            let content = format!("- id: {PARENT}\n  title: T\n  {key}:{value}\n");
+            expect_parse(extract_yaml("specs/r.yaml", &content), "specs/r.yaml");
+        }
+    }
     let text = [
         format!("- id: {PARENT}\n  title: \"false\"\n"),
         format!("- id: {PARENT}\n  title: 'null'\n"),
@@ -274,7 +288,6 @@ fn req_0002_yaml_wrong_scalar_types_are_e_parse() {
         format!("- id: {PARENT}\n  title: False friends\n"),
         "- id: 0000000000000001\n  title: Digits only ID\n".to_string(),
         "- id: 1E00000000000001\n  title: Exponent looking ID\n".to_string(),
-        format!("- id: {PARENT}\n  title: T\n  description:\n  attributes:\n"),
     ];
     for content in text {
         extract_yaml("specs/r.yaml", &content).unwrap_or_else(|e| panic!("{content}: {e:?}"));
@@ -356,4 +369,109 @@ fn req_0002_yaml_decoded_newlines() {
     let errors = extract_yaml("specs/r.yaml", &lone).expect_err("must fail");
     assert_eq!(errors[0].code, tracewerk_core::error::E_LONE_CR);
     assert_eq!(errors[0].line, Some(3));
+}
+
+/// REQ-0002: anchors and aliases are valid YAML. An alias is the value of its anchor.
+#[test]
+fn req_0002_yaml_aliases_resolve() {
+    let content = format!(
+        "- id: {PARENT}\n  title: &name Shared\n  description: *name\n  note: *name\n\
+         \x20 refines: &refs\n    - {CHILD}\n- id: {CHILD}\n  title: Second\n  refines: *refs\n"
+    );
+    let found = extract_yaml("specs/a.yaml", &content).expect("aliases are valid");
+    let r = &found.requirements[0];
+    assert_eq!(
+        (r.title.as_str(), r.description.as_str()),
+        ("Shared", "Shared")
+    );
+    assert_eq!(r.note, "Shared");
+    assert_eq!(found.requirements.len(), 2);
+    let refs: Vec<_> = found
+        .links
+        .iter()
+        .filter(|l| l.role == LinkRole::Ref)
+        .collect();
+    assert_eq!(refs.len(), 2);
+    let bomb = "a: &a [x, x]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]\n\
+                c: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]\nd: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c]\n\
+                e: &e [*d, *d, *d, *d, *d, *d, *d, *d, *d, *d]\nf: &f [*e, *e, *e, *e, *e, *e, *e, *e, *e, *e]\n\
+                g: &g [*f, *f, *f, *f, *f, *f, *f, *f, *f, *f]\nh: &h [*g, *g, *g, *g, *g, *g, *g, *g, *g, *g]\n\
+                i: &i [*h, *h, *h, *h, *h, *h, *h, *h, *h, *h]\nrequirements: []\n";
+    expect_parse(extract_yaml("specs/a.yaml", bomb), "specs/a.yaml");
+}
+
+/// REQ-0002: a quoted ID is not trimmed, a non-string tag is a wrong type.
+#[test]
+fn req_0002_yaml_id_is_not_normalized() {
+    for content in [
+        "- id: \" 0000000000000001\"\n  title: T\n".to_string(),
+        "- id: '0000000000000001 '\n  title: T\n".to_string(),
+        "- id: !!int 0000000000000001\n  title: T\n".to_string(),
+        format!("- id: {PARENT}\n  title: T\n  refines: [!!int 0000000000000002]\n"),
+        format!("- id: {PARENT}\n  title: T\n  refines: [\" {CHILD}\"]\n"),
+    ] {
+        expect_parse(extract_yaml("specs/r.yaml", &content), "specs/r.yaml");
+    }
+    let ok = format!("- id: !!str 0000000000000001\n  title: T\n  refines: [{CHILD}]\n");
+    extract_yaml("specs/r.yaml", &ok).expect("tagged string is text");
+}
+
+/// REQ-0002: a duplicate mapping key is invalid YAML.
+#[test]
+fn req_0002_yaml_duplicate_keys_are_e_parse() {
+    for content in [
+        format!("requirements:\n  - id: {PARENT}\n    title: T\nrequirements: []\n"),
+        format!("- id: {PARENT}\n  title: T\n  title: U\n"),
+        format!("- id: {PARENT}\n  title: T\n  attributes:\n    a: x\n    a: y\n"),
+        format!("- id: {PARENT}\n  title: T\n  extra: 1\n  extra: 2\n"),
+    ] {
+        let errors = expect_parse(extract_yaml("specs/r.yaml", &content), "specs/r.yaml");
+        assert!(errors[0].message.contains("duplicate"), "{}", errors[0]);
+    }
+}
+
+/// REQ-0002: a token reports its own source line, not the first line of a multi-line scalar.
+#[test]
+fn req_0002_yaml_multiline_scalars_report_token_lines() {
+    let content = format!(
+        "- id: {PARENT}\n  title: T\n  refines:\n    - |\n      TW:REF:{CHILD}\n    - \"TW:REF:bad\n      TW:REF:worse\"\n\
+         \x20 description: \"first\n    \\x54W:VER:{CHILD}\n\n    x \\\n    \\x54W:ARCH:{CHILD}\"\n\
+         \x20 note: |-\n    one\n    TW:IMPL:{CHILD}\n"
+    );
+    let found = extract_yaml("specs/r.yaml", &content).expect("valid");
+    assert_eq!(
+        non_def(&found.links),
+        [
+            link(LinkRole::Arch, CHILD, None, 12),
+            link(LinkRole::Impl, CHILD, None, 15),
+            link(LinkRole::Ref, CHILD, Some(PARENT), 5),
+            link(LinkRole::Ver, CHILD, None, 9),
+        ]
+    );
+    let lines: Vec<(&str, u32)> = found
+        .malformed_tokens
+        .iter()
+        .map(|t| (t.raw.as_str(), t.line))
+        .collect();
+    assert_eq!(lines, [("TW:REF:bad", 6), ("TW:REF:worse", 7)]);
+}
+
+/// REQ-0002: valid `ARCH`, `IMPL` and `VER` tokens come from every text field. Only the fields
+/// named by the spec record malformed tokens.
+#[test]
+fn req_0002_yaml_tokens_in_every_text_field() {
+    let content = format!(
+        "- id: {PARENT}\n  title: TW:ARCH:{CHILD} title TW:BAD:short\n  rationale: TW:IMPL:{CHILD}\n  attributes:\n\
+         \x20   k: TW:VER:{CHILD} TW:BAD:short\n    j: TW:REF:{CHILD} TW:DEF:{CHILD}\n"
+    );
+    let found = extract_yaml("specs/r.yaml", &content).expect("valid");
+    assert_eq!(
+        non_def(&found.links),
+        [
+            link(LinkRole::Arch, CHILD, None, 2),
+            link(LinkRole::Impl, CHILD, None, 3),
+            link(LinkRole::Ver, CHILD, None, 5),
+        ]
+    );
+    assert!(found.malformed_tokens.is_empty());
 }

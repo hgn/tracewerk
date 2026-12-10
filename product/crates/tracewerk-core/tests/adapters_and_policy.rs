@@ -364,6 +364,47 @@ fn req_0001_markdown_lower_headings_stay_in_description() {
     );
 }
 
+/// REQ-0001: a block lasts until a heading of equal or higher level. A nested definition
+/// does not end the enclosing block, and the block resumes when the nested one closes.
+#[test]
+fn req_0001_markdown_nested_definition_blocks() {
+    let content = format!(
+        "# TW:DEF:{PARENT} A\nstatus: waived\nrationale: R\nIntro\n## TW:DEF:{CHILD} B\n\
+         note: inner\nTW:REF:{OTHER}\n### Deep\nTW:REF:{PARENT}\n## Other\nTW:REF:{CHILD}\n\
+         attr.owner: outer\nTail\n# Next\nTW:REF:{OTHER}\n"
+    );
+    let found = extract_markdown("docs/n.md", &content).expect("valid");
+    let ids: Vec<_> = found
+        .requirements
+        .iter()
+        .map(|r| (r.id.as_str(), r.line))
+        .collect();
+    assert_eq!(ids, [(PARENT, 1), (CHILD, 5)]);
+    let (a, b) = (&found.requirements[0], &found.requirements[1]);
+    assert_eq!((a.status.as_str(), a.rationale.as_str()), ("waived", "R"));
+    assert_eq!((b.note.as_str(), a.note.as_str()), ("inner", ""));
+    assert_eq!(a.attributes["owner"], "outer");
+    assert!(b.attributes.is_empty());
+    assert_eq!(
+        a.description,
+        format!("Intro\n## Other\nTW:REF:{CHILD}\nTail")
+    );
+    assert_eq!(
+        b.description,
+        "TW:REF:A000000000000003\n### Deep\nTW:REF:A000000000000001"
+    );
+    assert_eq!(
+        non_def(&found.links),
+        [
+            link(LinkRole::Ref, PARENT, Some(CHILD), 9),
+            link(LinkRole::Ref, CHILD, Some(PARENT), 11),
+            link(LinkRole::Ref, OTHER, None, 15),
+            link(LinkRole::Ref, OTHER, Some(CHILD), 7),
+        ]
+    );
+    assert_eq!(found.declared.len(), 1);
+}
+
 /// REQ-0001: the key after `attr.` is kept as written and repeats are `E_PARSE`.
 #[test]
 fn req_0001_markdown_attribute_keys_are_kept_and_repeats_fail() {

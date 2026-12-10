@@ -3,108 +3,14 @@
 //! `saphyr-parser` reports a span for every node. A serde based loader would drop those spans,
 //! and the intermediate file needs the exact 1-based line of each entry and token.
 
-use std::collections::BTreeSet;
+use saphyr_parser::{Parser, ScalarStyle, ScanError};
 
-use saphyr_parser::{Event, Parser, ScanError, Span, SpannedEventReceiver};
-
-use super::yaml_scalar::{Kind, classify, decoded_tokens, line_of};
+use super::yaml_scalar::{Kind, decoded_tokens, find_line, line_of};
+use super::yaml_tree::{Builder, Node};
 use super::{DeclaredField, Extraction, normalize_lf};
 use crate::error::{Diagnostic, E_LONE_CR, E_PARSE};
 use crate::model::{Link, LinkRole, MalformedToken, Requirement};
-use crate::tokens::{TokenMatch, is_tracewerk_id, scan_line};
-
-enum Node {
-    Scalar {
-        text: String,
-        kind: Kind,
-        span: Span,
-    },
-    Seq {
-        items: Vec<Node>,
-        span: Span,
-    },
-    Map {
-        pairs: Vec<(Node, Node)>,
-        span: Span,
-    },
-}
-
-impl Node {
-    fn span(&self) -> Span {
-        match self {
-            Node::Scalar { span, .. } | Node::Seq { span, .. } | Node::Map { span, .. } => *span,
-        }
-    }
-
-    fn line(&self) -> u32 {
-        line_of(self.span())
-    }
-
-    fn is_null(&self) -> bool {
-        matches!(
-            self,
-            Node::Scalar {
-                kind: Kind::Null,
-                ..
-            }
-        )
-    }
-}
-
-enum Open {
-    Seq(Vec<Node>, Span),
-    Map(Vec<(Node, Node)>, Option<Node>, Span),
-}
-
-/// Builds a node tree from parser events. Every document adds one root.
-#[derive(Default)]
-struct Builder {
-    stack: Vec<Open>,
-    roots: Vec<Node>,
-    alias: Option<Span>,
-}
-
-impl Builder {
-    fn place(&mut self, node: Node) {
-        match self.stack.last_mut() {
-            Some(Open::Seq(items, _)) => items.push(node),
-            Some(Open::Map(pairs, key, _)) => match key.take() {
-                Some(k) => pairs.push((k, node)),
-                None => *key = Some(node),
-            },
-            None => self.roots.push(node),
-        }
-    }
-}
-
-impl<'input> SpannedEventReceiver<'input> for Builder {
-    fn on_event(&mut self, event: Event<'input>, span: Span) {
-        match event {
-            Event::Scalar(text, style, _, tag) => {
-                let kind = classify(&text, style, tag.as_deref());
-                self.place(Node::Scalar {
-                    text: text.into_owned(),
-                    kind,
-                    span,
-                });
-            }
-            Event::SequenceStart(..) => self.stack.push(Open::Seq(Vec::new(), span)),
-            Event::MappingStart(..) => self.stack.push(Open::Map(Vec::new(), None, span)),
-            Event::SequenceEnd => {
-                if let Some(Open::Seq(items, start)) = self.stack.pop() {
-                    self.place(Node::Seq { items, span: start });
-                }
-            }
-            Event::MappingEnd => {
-                if let Some(Open::Map(pairs, _, start)) = self.stack.pop() {
-                    self.place(Node::Map { pairs, span: start });
-                }
-            }
-            Event::Alias(_) => self.alias = self.alias.or(Some(span)),
-            _ => {}
-        }
-    }
-}
+use crate::tokens::{TokenMatch, is_tracewerk_id};
 
 fn parse_error(file: &str, line: u32, message: impl Into<String>) -> Diagnostic {
     Diagnostic::error(E_PARSE, Some(file), Some(line), message)
@@ -157,23 +63,10 @@ fn string_value<'n>(source: &Source, node: &'n Node, name: &str) -> Result<&'n s
     }
 }
 
-/// A string value that may be null. `None` for null.
-fn optional<'n>(
-    source: &Source,
-    node: &'n Node,
-    name: &str,
-) -> Result<Option<&'n str>, Diagnostic> {
-    if node.is_null() {
-        return Ok(None);
-    }
-    string_value(source, node, name).map(Some)
-}
-
-/// Like `optional`, with `\r\n` turned into `\n`. A lone `\r` is `E_LONE_CR`.
+/// A string value that may hold line breaks, with `\r\n` turned into `\n`. A lone `\r` is
+/// `E_LONE_CR`.
 fn multiline(source: &Source, node: &Node, name: &str) -> Result<String, Diagnostic> {
-    let Some(text) = optional(source, node, name)? else {
-        return Ok(String::new());
-    };
+    let text = string_value(source, node, name)?;
     normalize_lf(text).map_err(|_| {
         Diagnostic::error(
             E_LONE_CR,
@@ -182,6 +75,31 @@ fn multiline(source: &Source, node: &Node, name: &str) -> Result<String, Diagnos
             "lone CR line ending",
         )
     })
+}
+
+/// Text of an `id` or `refines` value. Digits are text here: an ID can be all digits. An
+/// explicit tag other than `!!str` is a wrong type. The text is not trimmed, except for the
+/// line break that a block scalar (`|`, `>`) adds at its end.
+fn id_text<'n>(source: &Source, node: &'n Node, name: &str) -> Result<&'n str, Diagnostic> {
+    match node {
+        Node::Scalar {
+            text,
+            style,
+            kind: Kind::Text | Kind::Number,
+            ..
+        } => Ok(match style {
+            ScalarStyle::Literal | ScalarStyle::Folded => text.strip_suffix('\n').unwrap_or(text),
+            _ => text,
+        }),
+        Node::Scalar { kind, .. } => Err(source.error(
+            node,
+            format!(
+                "\"{name}\" must be text, not {} (use quotes for text)",
+                kind.describe()
+            ),
+        )),
+        _ => Err(source.error(node, format!("\"{name}\" must be a single value"))),
+    }
 }
 
 fn role_name(role: LinkRole) -> &'static str {
@@ -194,39 +112,43 @@ fn role_name(role: LinkRole) -> &'static str {
     }
 }
 
-/// What a whole `id` or `refines` value is.
+/// What a whole `id` or `refines` value is. Each ID has the source line it is on.
 enum Reference {
     /// The value is exactly one valid token.
-    Valid(LinkRole, String),
+    Valid(LinkRole, String, u32),
     /// The value is exactly a bare ID.
-    Bare(String),
+    Bare(String, u32),
     /// The value holds malformed tokens. Each is recorded and the value is not used.
-    Malformed(Vec<String>),
+    Malformed(Vec<(String, u32)>),
 }
 
-/// Checks the whole value. Anything beside one valid token or one bare ID is an error, unless
-/// the value holds malformed tokens: those are recorded (`E_MALFORMED_TOKEN`), not `E_PARSE`.
+/// Checks the whole value, as written: it is not trimmed. Anything beside one valid token or one
+/// bare ID is an error, unless the value holds malformed tokens: those are recorded
+/// (`E_MALFORMED_TOKEN`), not `E_PARSE`.
 fn reference(
     source: &Source,
     node: &Node,
     name: &str,
     text: &str,
 ) -> Result<Reference, Diagnostic> {
-    let text = text.trim();
+    let Node::Scalar { span, style, .. } = node else {
+        return Err(source.error(node, format!("\"{name}\" must be a single value")));
+    };
     if is_tracewerk_id(text) {
-        return Ok(Reference::Bare(text.to_string()));
+        let line = find_line(&source.lines, *span, text);
+        return Ok(Reference::Bare(text.to_string(), line));
     }
-    let tokens: Vec<TokenMatch> = text.split('\n').flat_map(scan_line).collect();
-    if let [TokenMatch::Valid { role, id }] = tokens.as_slice() {
+    let tokens = decoded_tokens(&source.lines, *span, *style, text);
+    if let [(line, TokenMatch::Valid { role, id })] = tokens.as_slice() {
         let name = role_name(*role);
         if text == format!("TW:{name}:{id}") || text == format!("TW_{name}_{id}") {
-            return Ok(Reference::Valid(*role, id.clone()));
+            return Ok(Reference::Valid(*role, id.clone(), *line));
         }
     }
-    let malformed: Vec<String> = tokens
+    let malformed: Vec<(String, u32)> = tokens
         .into_iter()
-        .filter_map(|t| match t {
-            TokenMatch::Malformed { raw } => Some(raw),
+        .filter_map(|(line, t)| match t {
+            TokenMatch::Malformed { raw } => Some((raw, line)),
             TokenMatch::Valid { .. } => None,
         })
         .collect();
@@ -250,9 +172,8 @@ struct Entry {
 }
 
 impl Entry {
-    fn record_malformed(&mut self, source: &Source, node: &Node, raws: Vec<String>) {
-        let line = node.line();
-        for raw in raws {
+    fn record_malformed(&mut self, source: &Source, raws: Vec<(String, u32)>) {
+        for (raw, line) in raws {
             self.malformed.push(MalformedToken {
                 raw,
                 file: source.file.to_string(),
@@ -267,12 +188,10 @@ fn require_enum(
     node: &Node,
     name: &str,
     allowed: &[&str],
-) -> Result<Option<String>, Diagnostic> {
-    let Some(value) = optional(source, node, name)? else {
-        return Ok(None);
-    };
+) -> Result<String, Diagnostic> {
+    let value = string_value(source, node, name)?;
     if allowed.contains(&value) {
-        return Ok(Some(value.to_string()));
+        return Ok(value.to_string());
     }
     Err(source.error(
         node,
@@ -283,29 +202,37 @@ fn require_enum(
     ))
 }
 
-fn attributes(source: &Source, node: &Node) -> Result<Vec<(String, String)>, Diagnostic> {
-    if node.is_null() {
-        return Ok(Vec::new());
-    }
+fn attributes(
+    source: &Source,
+    node: &Node,
+    entry: &mut Entry,
+) -> Result<Vec<(String, String)>, Diagnostic> {
     let Node::Map { pairs, .. } = node else {
         return Err(source.error(node, "\"attributes\" must be a mapping"));
     };
-    pairs
-        .iter()
-        .map(|(key, value)| {
-            let name = string_value(source, key, "attributes key")?.to_string();
-            let text = optional(source, value, "attributes value")?.unwrap_or("");
-            Ok((name, text.to_string()))
-        })
-        .collect()
+    let mut found = Vec::new();
+    for (key, value) in pairs {
+        let name = string_value(source, key, "attributes key")?.to_string();
+        let text = string_value(source, value, "attributes value")?;
+        scan_text_field(source, value, text, entry, false);
+        found.push((name, text.to_string()));
+    }
+    Ok(found)
 }
 
-/// Valid `ARCH`, `IMPL` and `VER` tokens and malformed tokens inside a decoded text field.
-fn scan_text_field(source: &Source, node: &Node, decoded: &str, entry: &mut Entry) {
-    let Node::Scalar { span, .. } = node else {
+/// Valid `ARCH`, `IMPL` and `VER` tokens inside a decoded text field. Malformed tokens are
+/// recorded only when `malformed` is set: the spec names the fields that report them.
+fn scan_text_field(
+    source: &Source,
+    node: &Node,
+    decoded: &str,
+    entry: &mut Entry,
+    malformed: bool,
+) {
+    let Node::Scalar { span, style, .. } = node else {
         return;
     };
-    for (line, token) in decoded_tokens(&source.lines, *span, decoded) {
+    for (line, token) in decoded_tokens(&source.lines, *span, *style, decoded) {
         match token {
             TokenMatch::Valid { role, id } if !matches!(role, LinkRole::Def | LinkRole::Ref) => {
                 entry.links.push(Link {
@@ -316,12 +243,12 @@ fn scan_text_field(source: &Source, node: &Node, decoded: &str, entry: &mut Entr
                     line,
                 });
             }
-            TokenMatch::Valid { .. } => {}
-            TokenMatch::Malformed { raw } => entry.malformed.push(MalformedToken {
+            TokenMatch::Malformed { raw } if malformed => entry.malformed.push(MalformedToken {
                 raw,
                 file: source.file.to_string(),
                 line,
             }),
+            _ => {}
         }
     }
 }
@@ -331,21 +258,15 @@ fn parse_entry(source: &Source, node: &Node) -> Result<Entry, Diagnostic> {
         return Err(source.error(node, "each requirement must be a mapping"));
     };
     let mut entry = Entry::default();
-    let mut seen = BTreeSet::new();
     let (mut id, mut title) = (None, None);
     let mut requirement_fields: Vec<(&str, &Node)> = Vec::new();
+    // Duplicate keys are rejected while the tree is built.
     for (key_node, value) in pairs {
-        let key = raw_scalar(source, key_node, "key")?;
-        if !seen.insert(key) {
-            return Err(source.error(key_node, format!("duplicate key \"{key}\"")));
-        }
-        match key {
+        match raw_scalar(source, key_node, "key")? {
             "id" => id = Some(value),
             "title" => title = Some(value),
-            "description" | "note" | "refines" | "status" | "rationale" | "coverage"
-            | "attributes" => {
-                requirement_fields.push((key, value));
-            }
+            key @ ("description" | "note" | "refines" | "status" | "rationale" | "coverage"
+            | "attributes") => requirement_fields.push((key, value)),
             _ => {}
         }
     }
@@ -356,11 +277,11 @@ fn parse_entry(source: &Source, node: &Node) -> Result<Entry, Diagnostic> {
     let title_node = title
         .filter(|n| !n.is_null())
         .ok_or_else(|| parse_error(source.file, line, "requirement has no \"title\""))?;
-    let id_text = raw_scalar(source, id_node, "id")?;
+    let id_text = id_text(source, id_node, "id")?;
     entry.id = match reference(source, id_node, "id", id_text)? {
-        Reference::Valid(LinkRole::Def, id) | Reference::Bare(id) => Some(id),
+        Reference::Valid(LinkRole::Def, id, _) | Reference::Bare(id, _) => Some(id),
         Reference::Malformed(raws) => {
-            entry.record_malformed(source, id_node, raws);
+            entry.record_malformed(source, raws);
             None
         }
         Reference::Valid(..) => {
@@ -369,33 +290,34 @@ fn parse_entry(source: &Source, node: &Node) -> Result<Entry, Diagnostic> {
     };
     let mut requirement = Requirement::new(entry.id.as_deref().unwrap_or(""), source.file, line);
     requirement.title = string_value(source, title_node, "title")?.to_string();
+    scan_text_field(source, title_node, &requirement.title, &mut entry, false);
     for (key, value) in requirement_fields {
         match key {
             "description" => {
                 requirement.description = multiline(source, value, key)?;
-                scan_text_field(source, value, &requirement.description, &mut entry);
+                scan_text_field(source, value, &requirement.description, &mut entry, true);
             }
             "note" => {
                 requirement.note = multiline(source, value, key)?;
-                scan_text_field(source, value, &requirement.note, &mut entry);
+                scan_text_field(source, value, &requirement.note, &mut entry, true);
             }
             "rationale" => {
-                requirement.rationale = optional(source, value, key)?.unwrap_or("").to_string();
+                requirement.rationale = string_value(source, value, key)?.to_string();
+                scan_text_field(source, value, &requirement.rationale, &mut entry, false);
             }
             "status" => {
                 let allowed = ["active", "deprecated", "waived"];
-                if let Some(status) = require_enum(source, value, key, &allowed)? {
-                    requirement.status = status;
-                    entry.declared.push(DeclaredField::Status);
-                }
+                requirement.status = require_enum(source, value, key, &allowed)?;
+                entry.declared.push(DeclaredField::Status);
             }
             "coverage" => {
-                if let Some(rule) = require_enum(source, value, key, &["all", "any"])? {
-                    requirement.coverage_rule = rule;
-                    entry.declared.push(DeclaredField::Coverage);
-                }
+                requirement.coverage_rule = require_enum(source, value, key, &["all", "any"])?;
+                entry.declared.push(DeclaredField::Coverage);
             }
-            "attributes" => requirement.attributes.extend(attributes(source, value)?),
+            "attributes" => {
+                let found = attributes(source, value, &mut entry)?;
+                requirement.attributes.extend(found);
+            }
             _ => parse_refines(source, value, &mut entry)?,
         }
     }
@@ -404,19 +326,16 @@ fn parse_entry(source: &Source, node: &Node) -> Result<Entry, Diagnostic> {
 }
 
 fn parse_refines(source: &Source, node: &Node, entry: &mut Entry) -> Result<(), Diagnostic> {
-    if node.is_null() {
-        return Ok(());
-    }
     let Node::Seq { items, .. } = node else {
         return Err(source.error(node, "\"refines\" must be a list"));
     };
     for item in items {
-        let text = raw_scalar(source, item, "refines")?;
+        let text = id_text(source, item, "refines")?;
         match reference(source, item, "refines", text)? {
-            Reference::Valid(LinkRole::Ref, id) | Reference::Bare(id) => {
-                entry.refines.push((id, item.line()));
+            Reference::Valid(LinkRole::Ref, id, line) | Reference::Bare(id, line) => {
+                entry.refines.push((id, line));
             }
-            Reference::Malformed(raws) => entry.record_malformed(source, item, raws),
+            Reference::Malformed(raws) => entry.record_malformed(source, raws),
             Reference::Valid(..) => {
                 return Err(
                     source.error(item, "\"refines\" entries must be REF tokens or bare IDs")
@@ -464,9 +383,13 @@ pub fn extract_yaml(relative: &str, content: &str) -> Result<Extraction, Vec<Dia
     parser
         .load(&mut builder, true)
         .map_err(|e| vec![scan_error(relative, &e)])?;
-    if let Some(span) = builder.alias {
-        let message = "YAML aliases are not supported";
-        return Err(vec![parse_error(relative, line_of(span), message)]);
+    if !builder.errors.is_empty() {
+        let errors = builder
+            .errors
+            .iter()
+            .map(|(span, message)| parse_error(relative, line_of(*span), message.as_str()))
+            .collect();
+        return Err(errors);
     }
     let source = Source::new(relative, content);
     let mut items = Vec::new();

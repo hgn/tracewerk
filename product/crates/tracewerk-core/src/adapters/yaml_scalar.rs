@@ -2,7 +2,8 @@
 
 use saphyr_parser::{ScalarStyle, Span, Tag};
 
-use crate::tokens::{TokenMatch, scan_line};
+use super::yaml_origin::{double_quoted_origins, line_at};
+use crate::tokens::{TokenMatch, scan_line, scan_line_at};
 
 /// What a scalar is by the YAML core schema. Only `Text` is a string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,22 +113,48 @@ fn scalar_lines<'a>(lines: &[&'a str], span: Span) -> Vec<(u32, &'a str)> {
     found
 }
 
-/// Every token of the decoded text of a scalar, with a source line. A token that is also in the
-/// raw source takes the line it is on. One made by an escape takes the first line of the scalar.
-pub(super) fn decoded_tokens(lines: &[&str], span: Span, decoded: &str) -> Vec<(u32, TokenMatch)> {
-    let mut raw: Vec<(u32, TokenMatch)> = scalar_lines(lines, span)
-        .into_iter()
-        .flat_map(|(number, text)| scan_line(text).into_iter().map(move |t| (number, t)))
+/// Every token of the decoded text of a scalar, with its source line.
+///
+/// A double-quoted scalar is mapped back to its source lines exactly. For other styles the
+/// decoded text equals the source, so a token is found in the raw lines. A token that is in
+/// neither place takes the first line of the scalar.
+pub(super) fn decoded_tokens(
+    lines: &[&str],
+    span: Span,
+    style: ScalarStyle,
+    decoded: &str,
+) -> Vec<(u32, TokenMatch)> {
+    let scalar = scalar_lines(lines, span);
+    let origins = (style == ScalarStyle::DoubleQuoted)
+        .then(|| double_quoted_origins(&scalar, decoded))
+        .flatten();
+    let mut raw: Vec<(u32, TokenMatch)> = scalar
+        .iter()
+        .flat_map(|&(number, text)| scan_line(text).into_iter().map(move |t| (number, t)))
         .collect();
     let mut found = Vec::new();
+    let mut base = 0;
     for line in decoded.split('\n') {
-        for token in scan_line(line) {
-            let number = match raw.iter().position(|(_, t)| *t == token) {
-                Some(at) => raw.remove(at).0,
-                None => line_of(span),
+        for (at, token) in scan_line_at(line) {
+            let exact = origins.as_ref().and_then(|o| line_at(o, base + at));
+            let number = match exact {
+                Some(number) => number,
+                None => match raw.iter().position(|(_, t)| *t == token) {
+                    Some(found_at) => raw.remove(found_at).0,
+                    None => line_of(span),
+                },
             };
             found.push((number, token));
         }
+        base += line.len() + 1;
     }
     found
+}
+
+/// First source line of the scalar that holds `needle`. The first line when none does.
+pub(super) fn find_line(lines: &[&str], span: Span, needle: &str) -> u32 {
+    scalar_lines(lines, span)
+        .into_iter()
+        .find(|(_, text)| text.contains(needle))
+        .map_or_else(|| line_of(span), |(number, _)| number)
 }

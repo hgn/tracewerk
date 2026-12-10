@@ -11,22 +11,26 @@ const DEF_PREFIX: &str = "TW:DEF:";
 const ID_LEN: usize = 16;
 
 /// One open requirement block. The description is complete only when the block closes.
+///
+/// The requirement itself sits in `Extraction::requirements` from the start, at `index`, so a
+/// nested block keeps source order and metadata of every open block lands on its own record.
 struct Block {
     level: usize,
-    requirement: Requirement,
+    index: usize,
     body: Vec<String>,
     keys: BTreeSet<String>,
 }
 
 impl Block {
-    fn finish(mut self) -> Requirement {
+    fn finish(mut self, found: &mut Extraction) {
         let blank = |line: &String| line.trim().is_empty();
         while self.body.last().is_some_and(blank) {
             self.body.pop();
         }
         let skip = self.body.iter().take_while(|l| blank(l)).count();
-        self.requirement.description = self.body[skip..].join("\n");
-        self.requirement
+        if let Some(requirement) = found.requirements.get_mut(self.index) {
+            requirement.description = self.body[skip..].join("\n");
+        }
     }
 }
 
@@ -75,18 +79,16 @@ fn parse_error(file: &str, line: u32, message: impl Into<String>) -> Diagnostic 
 
 /// Applies one metadata line to the block. Returns the error text when it is invalid.
 fn apply(block: &mut Block, found: &mut Extraction, key: &str, value: &str) -> Result<(), String> {
-    // The block closes into `requirements` later, and it is the only open one.
-    let index = found.requirements.len();
+    let index = block.index;
     if !block.keys.insert(key.to_string()) {
         return Err(format!(
             "duplicate metadata key \"{key}\" in requirement block"
         ));
     }
-    let requirement = &mut block.requirement;
-    let mut declare = |field| {
-        found.declared.insert((index, field));
+    let Some(requirement) = found.requirements.get_mut(index) else {
+        return Ok(());
     };
-    match key {
+    let declared = match key {
         "status" => {
             if !matches!(value, "active" | "deprecated" | "waived") {
                 return Err(format!(
@@ -94,7 +96,7 @@ fn apply(block: &mut Block, found: &mut Extraction, key: &str, value: &str) -> R
                 ));
             }
             requirement.status = value.to_string();
-            declare(DeclaredField::Status);
+            Some(DeclaredField::Status)
         }
         "coverage" => {
             if !matches!(value, "all" | "any") {
@@ -103,16 +105,26 @@ fn apply(block: &mut Block, found: &mut Extraction, key: &str, value: &str) -> R
                 ));
             }
             requirement.coverage_rule = value.to_string();
-            declare(DeclaredField::Coverage);
+            Some(DeclaredField::Coverage)
         }
-        "rationale" => requirement.rationale = value.to_string(),
-        "note" => requirement.note = value.to_string(),
+        "rationale" => {
+            requirement.rationale = value.to_string();
+            None
+        }
+        "note" => {
+            requirement.note = value.to_string();
+            None
+        }
         _ => {
             let name = key.strip_prefix("attr.").unwrap_or(key);
             requirement
                 .attributes
                 .insert(name.to_string(), value.to_string());
+            None
         }
+    };
+    if let Some(field) = declared {
+        found.declared.insert((index, field));
     }
     Ok(())
 }
@@ -123,7 +135,8 @@ fn apply(block: &mut Block, found: &mut Extraction, key: &str, value: &str) -> R
 pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec<Diagnostic>> {
     let mut found = Extraction::default();
     let mut errors = Vec::new();
-    let mut block: Option<Block> = None;
+    // Open blocks, outermost first. Levels rise from bottom to top.
+    let mut open: Vec<Block> = Vec::new();
     let last = content.split('\n').count() - 1;
     for (index, raw_line) in content.split('\n').enumerate() {
         // Only a `\r` before a `\n` is a CRLF ending, as in the text adapter.
@@ -132,20 +145,12 @@ pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec
             _ => raw_line,
         };
         let number = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let head = heading(line);
-        if let Some((level, text)) = head {
-            let defined = definition(text);
-            let closes = defined.is_some() || block.as_ref().is_some_and(|b| level <= b.level);
-            if closes {
-                found.requirements.extend(block.take().map(Block::finish));
+        if let Some((level, text)) = heading(line) {
+            // A heading of equal or higher level closes every block at that level or lower.
+            while open.last().is_some_and(|b| level <= b.level) {
+                open.pop().into_iter().for_each(|b| b.finish(&mut found));
             }
-            if defined.is_none() {
-                // A lower heading inside the open block is part of its body.
-                if let Some(open) = block.as_mut() {
-                    open.body.push(line.to_string());
-                }
-            }
-            if let Some((id, title)) = defined {
+            if let Some((id, title)) = definition(text) {
                 let mut requirement = Requirement::new(&id, relative, number);
                 requirement.title = title.to_string();
                 found.links.push(Link {
@@ -155,24 +160,31 @@ pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec
                     file: relative.to_string(),
                     line: number,
                 });
-                block = Some(Block {
+                open.push(Block {
                     level,
-                    requirement,
+                    index: found.requirements.len(),
                     body: Vec::new(),
                     keys: BTreeSet::new(),
                 });
+                found.requirements.push(requirement);
+            } else if let Some(block) = open.last_mut() {
+                // A lower heading inside the open block is part of its body.
+                block.body.push(line.to_string());
             }
-        } else if let Some(open) = block.as_mut() {
+        } else if let Some(block) = open.last_mut() {
             match metadata(line) {
                 Some((key, value)) => {
-                    if let Err(message) = apply(open, &mut found, key, value) {
+                    if let Err(message) = apply(block, &mut found, key, value) {
                         errors.push(parse_error(relative, number, message));
                     }
                 }
-                None => open.body.push(line.to_string()),
+                None => block.body.push(line.to_string()),
             }
         }
-        let current = block.as_ref().map(|b| b.requirement.id.as_str());
+        let current = open
+            .last()
+            .and_then(|b| found.requirements.get(b.index))
+            .map(|r| r.id.clone());
         for token in scan_line(line) {
             match token {
                 // The definition heading adds its own link above.
@@ -183,9 +195,11 @@ pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec
                 TokenMatch::Valid { role, id } => found.links.push(Link {
                     role,
                     target_id: id,
-                    source_id: (role == LinkRole::Ref)
-                        .then(|| current.map(str::to_string))
-                        .flatten(),
+                    source_id: if role == LinkRole::Ref {
+                        current.clone()
+                    } else {
+                        None
+                    },
                     file: relative.to_string(),
                     line: number,
                 }),
@@ -197,7 +211,9 @@ pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec
             }
         }
     }
-    found.requirements.extend(block.take().map(Block::finish));
+    while let Some(block) = open.pop() {
+        block.finish(&mut found);
+    }
     if errors.is_empty() {
         Ok(found)
     } else {

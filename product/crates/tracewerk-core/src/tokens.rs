@@ -468,6 +468,14 @@ fn underscore_token(line: &str, at: usize) -> Option<(TokenMatch, usize)> {
 
 /// Finds all tokens in one line, in column order. Unrelated `TW_*` names are ignored.
 pub fn scan_line(line: &str) -> Vec<TokenMatch> {
+    scan_line_at(line)
+        .into_iter()
+        .map(|(_, token)| token)
+        .collect()
+}
+
+/// Like `scan_line`, with the byte offset of each token in `line`.
+pub fn scan_line_at(line: &str) -> Vec<(usize, TokenMatch)> {
     let mut found = Vec::new();
     let mut at = 0;
     while at < line.len() {
@@ -475,7 +483,7 @@ pub fn scan_line(line: &str) -> Vec<TokenMatch> {
         if line.as_bytes()[at] == b'T' {
             let hit = colon_token(line, at).or_else(|| underscore_token(line, at));
             if let Some((token, resume)) = hit {
-                found.push(token);
+                found.push((at, token));
                 at = resume.max(at + 1);
                 continue;
             }
