@@ -1,15 +1,14 @@
 //! Policy file creation for `tracewerk id --init-policy`.
 
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, ErrorKind, Write};
-use std::os::fd::AsRawFd;
-use std::os::unix::fs::MetadataExt;
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
 use crate::error::{Diagnostic, E_IO, E_WORKSPACE_ESCAPE};
 use crate::policy_dir::ResolvedDir;
+use crate::policy_verify::{Created, Failure, Lookup, create_checked, kernel_path, roll_back};
 
 #[derive(Serialize)]
 struct PolicyFile<'a> {
@@ -52,100 +51,14 @@ fn io_error(file: &str, subject: Option<&str>, detail: &str) -> Diagnostic {
     Diagnostic::error(E_IO, Some(file), None, message)
 }
 
-/// Why one policy file could not be made. The file of a failed attempt is already handled.
-enum Failure {
-    /// An I/O problem.
-    Io { detail: String },
-    /// The new file is outside the workspace.
-    Escape,
-}
-
-/// Where the kernel says the open `file` is now. This follows the handle, not a pathname.
-fn kernel_path(file: &File) -> io::Result<PathBuf> {
-    fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()))
-}
-
-/// A file this call made and checked. It holds no open handle, so a batch needs one descriptor
-/// at a time. `relative` is the verified kernel path of the file below the workspace root.
-struct Created {
-    relative: PathBuf,
-    dev: u64,
-    ino: u64,
-}
-
-/// Removes `path` only while it still names the file with this `dev` and `ino`.
-fn remove_same(path: &Path, dev: u64, ino: u64) {
-    if let Ok(seen) = fs::symlink_metadata(path) {
-        if seen.dev() == dev && seen.ino() == ino {
-            let _ = fs::remove_file(path);
-        }
-    }
-}
-
-/// Removes the files in `created`, each only while its path below `root` names the same file.
-/// It never deletes anything else.
-fn roll_back(root: &Path, created: &[Created]) {
-    for file in created {
-        remove_same(&root.join(&file.relative), file.dev, file.ino);
-    }
-}
-
-/// Creates `target` and checks where the open handle really is, before any content goes in.
-///
-/// The directory check in `resolve_policies_dir` runs before this call, so a directory
-/// component could change in between. The check here reads the kernel path of the handle that
-/// `create_new` returned. That handle is the file that gets written, so the check cannot name a
-/// different file. The handle is closed when this function returns.
-///
-/// A file outside `root` is not written. It is empty and this call just made it, so it is
-/// removed through its verified kernel path, and only while that path still names the handle.
-fn create_checked(root: &Path, target: &Path, text: &str) -> Result<Created, Failure> {
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(target)
-        .map_err(|e| Failure::Io {
-            detail: match e.kind() {
-                ErrorKind::AlreadyExists => "policy file already exists".to_string(),
-                _ => format!("cannot create policy file: {e}"),
-            },
-        })?;
-    let real = kernel_path(&file).map_err(|e| Failure::Io {
-        detail: format!("cannot verify policy file: {e}"),
-    })?;
-    let held = file.metadata().map_err(|e| Failure::Io {
-        detail: format!("cannot verify policy file: {e}"),
-    })?;
-    // Accepted risk (decision in issue #16): a directory swap between this check and the write
-    // or a later removal is a known TOCTOU window. It is not hardened further.
-    let Ok(relative) = real.strip_prefix(root) else {
-        remove_same(&real, held.dev(), held.ino());
-        return Err(Failure::Escape);
-    };
-    let created = Created {
-        relative: relative.to_path_buf(),
-        dev: held.dev(),
-        ino: held.ino(),
-    };
-    if let Err(e) = file
-        .write_all(text.as_bytes())
-        .and_then(|()| file.sync_all())
-    {
-        remove_same(&real, created.dev, created.ino);
-        return Err(Failure::Io {
-            detail: format!("cannot write policy file: {e}"),
-        });
-    }
-    Ok(created)
-}
-
 /// Creates one new `<ID>.toml` per ID in `dir.path`, all or nothing.
 ///
 /// An existing target is never overwritten. Any existing target is reported before the
 /// first change. A failure after that removes the files this call created.
 ///
-/// The kernel path of each created file handle must lie below `dir.root`. A file that does not
-/// is not written. The empty file just made is removed, and the run fails with
+/// The kernel path of each created file handle must lie below `dir.root`. If the kernel path is
+/// not readable, the canonical path must name the same file and lie below the canonical root.
+/// A file that does not is not written. The empty file just made is removed, and the run fails with
 /// `E_WORKSPACE_ESCAPE`. Each file is closed right after it is written and checked. Rollback
 /// removes a created file by its verified workspace-relative path, and only while the path still
 /// has the device and inode of that file.
@@ -163,12 +76,25 @@ pub fn init_policies(
 
 /// `init_policies` with a seam. `before_create` gets the index of the next file just before
 /// it is created, so a test can change the directory in the gap the final check covers.
-fn init_policies_with(
+pub(crate) fn init_policies_with(
+    dir: &ResolvedDir,
+    ids: &[String],
+    title: Option<&str>,
+    note: Option<&str>,
+    before_create: impl FnMut(usize),
+) -> Result<Vec<PathBuf>, Diagnostic> {
+    init_policies_using(dir, ids, title, note, before_create, &kernel_path)
+}
+
+/// `init_policies_with` and a second seam. `lookup` finds the kernel path of an open file, so a
+/// test can model a system without procfs.
+pub(crate) fn init_policies_using(
     dir: &ResolvedDir,
     ids: &[String],
     title: Option<&str>,
     note: Option<&str>,
     mut before_create: impl FnMut(usize),
+    lookup: Lookup<'_>,
 ) -> Result<Vec<PathBuf>, Diagnostic> {
     let shown_dir = dir.relative.as_str();
     let targets: Vec<PathBuf> = ids.iter().map(|id| policy_path(&dir.path, id)).collect();
@@ -199,7 +125,7 @@ fn init_policies_with(
     let mut created: Vec<Created> = Vec::new();
     for (index, (id, target)) in ids.iter().zip(&targets).enumerate() {
         before_create(index);
-        match create_checked(&dir.root, target, &text) {
+        match create_checked(&dir.root, target, &text, lookup) {
             Ok(file) => created.push(file),
             Err(failure) => {
                 roll_back(&dir.root, &created);
@@ -219,10 +145,10 @@ fn init_policies_with(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn temp_dir(name: &str) -> PathBuf {
+    pub(crate) fn temp_dir(name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("tracewerk-policy-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -231,7 +157,7 @@ mod tests {
     }
 
     /// `path` as a resolved policies directory of the workspace `root`.
-    fn at(root: &Path, path: &Path, relative: &str) -> ResolvedDir {
+    pub(crate) fn at(root: &Path, path: &Path, relative: &str) -> ResolvedDir {
         ResolvedDir {
             root: root.to_path_buf(),
             path: path.to_path_buf(),
@@ -239,11 +165,11 @@ mod tests {
         }
     }
 
-    fn ids(count: usize) -> Vec<String> {
+    pub(crate) fn ids(count: usize) -> Vec<String> {
         (1..=count).map(|n| format!("{n:016X}")).collect()
     }
 
-    fn names(dir: &Path) -> Vec<String> {
+    pub(crate) fn names(dir: &Path) -> Vec<String> {
         let mut found: Vec<_> = fs::read_dir(dir)
             .expect("list")
             .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
@@ -253,12 +179,12 @@ mod tests {
     }
 
     #[derive(serde::Deserialize, Debug, PartialEq)]
-    struct Back {
-        title: Option<String>,
-        note: Option<String>,
+    pub(crate) struct Back {
+        pub(crate) title: Option<String>,
+        pub(crate) note: Option<String>,
     }
 
-    fn back(text: &str) -> Back {
+    pub(crate) fn back(text: &str) -> Back {
         toml::from_str(text).expect("valid toml")
     }
 
@@ -382,80 +308,6 @@ mod tests {
             init_policies(&at(&dir, &dir, "p"), &ids(1), Some(""), None).expect_err("must fail");
         assert!(error.message.ends_with(" (\"\")"), "{}", error.message);
         fs::remove_dir_all(&dir).expect("cleanup");
-    }
-
-    /// A workspace `ws` next to an `out` directory that is not part of it.
-    #[cfg(unix)]
-    fn swap_setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
-        let base = temp_dir(name);
-        let (ws, out) = (base.join("ws"), base.join("out"));
-        fs::create_dir_all(ws.join("policies")).expect("dirs");
-        fs::create_dir_all(&out).expect("dirs");
-        (base, ws, out)
-    }
-
-    /// REQ-0009: a directory swapped for an escaping link after the containment check is caught
-    /// from the kernel path of the opened handle. The run fails before it writes, and it removes
-    /// the empty file `create_new` just made, so no file stays in `out`.
-    #[cfg(unix)]
-    #[test]
-    fn req_0009_directory_swapped_before_create_is_workspace_escape() {
-        let (base, ws, out) = swap_setup("swap-first");
-        let policies = ws.join("policies");
-        let dir = at(&ws, &policies, "policies");
-        let error = init_policies_with(&dir, &ids(2), Some("T"), None, |index| {
-            if index == 0 {
-                fs::remove_dir(&policies).expect("remove");
-                std::os::unix::fs::symlink(&out, &policies).expect("link");
-            }
-        })
-        .expect_err("must fail");
-        assert_eq!(error.code, E_WORKSPACE_ESCAPE);
-        assert_eq!(
-            error.file.as_deref(),
-            Some("policies/0000000000000001.toml")
-        );
-        assert_eq!(
-            error.message,
-            "policy file resolves outside the workspace for Tracewerk ID 0000000000000001 (\"T\")"
-        );
-        assert!(names(&out).is_empty(), "{:?}", names(&out));
-        fs::remove_dir_all(&base).expect("cleanup");
-    }
-
-    /// REQ-0009: a swap in the middle of a batch stops the run. The run removes the empty file
-    /// it just made in `out`. The rollback finds the earlier file by its workspace-relative
-    /// path, and that path now leads to the unrelated outside file with another inode, so both
-    /// outside files stay as they are.
-    #[cfg(unix)]
-    #[test]
-    fn req_0009_directory_swapped_mid_batch_keeps_outside_files() {
-        let (base, ws, out) = swap_setup("swap-later");
-        fs::write(out.join("0000000000000001.toml"), "# Other\n").expect("write");
-        let policies = ws.join("policies");
-        let dir = at(&ws, &policies, "policies");
-        let moved = ws.join("moved");
-        let error = init_policies_with(&dir, &ids(2), None, None, |index| {
-            if index == 1 {
-                fs::rename(&policies, &moved).expect("rename");
-                std::os::unix::fs::symlink(&out, &policies).expect("link");
-            }
-        })
-        .expect_err("must fail");
-        assert_eq!(error.code, E_WORKSPACE_ESCAPE);
-        assert_eq!(
-            error.file.as_deref(),
-            Some("policies/0000000000000002.toml")
-        );
-        assert_eq!(names(&ws), ["moved", "policies"]);
-        assert!(fs::symlink_metadata(&policies).expect("link").is_symlink());
-        // Outside: only the unrelated file is left, intact. The empty file for the second ID is gone.
-        assert_eq!(names(&out), ["0000000000000001.toml"]);
-        assert_eq!(
-            fs::read(out.join("0000000000000001.toml")).expect("read"),
-            b"# Other\n"
-        );
-        fs::remove_dir_all(&base).expect("cleanup");
     }
 
     /// Number of open handles of `dir` or of files below it, read from `/proc/self/fd`.
