@@ -6,78 +6,86 @@ hlr:
     title: Non-Intrusive Multi-Source Extraction and Open Intermediate Format
     statement: >-
       Within a single local workspace directory, extract requirements from
-      multiple configured source roots containing structured Markdown and YAML
-      files, extract trace tokens from arbitrary plain-text files, and extract
-      test outcomes from JUnit XML reports without modifying any project source
-      file. Normalize all extracted artifacts and links into a documented
-      plain-text JSON intermediate format, and accept one or more pre-built
-      intermediate files directly via the CLI without invoking built-in source
-      adapters.
+      multiple configured source roots (each resolving inside the workspace and
+      selecting files via include and exclude glob patterns) containing
+      structured Markdown and YAML files, extract trace tokens from matched
+      plain-text files, and extract test outcomes from JUnit XML reports without
+      modifying any project source file. Normalize all extracted artifacts and
+      links into a versioned plain-text JSON intermediate format (schema defined
+      in specs/spec.md), and accept one or more pre-built intermediate files
+      directly via the CLI without invoking built-in source adapters.
 
   - id: HLR-0002
     title: Decentralized Unique IDs and Typed Trace Tokens
     statement: >-
-      Provide offline generation of unique IDs printed to standard output
-      without a central counter or database. Each generated ID is at most 16
-      ASCII alphanumeric characters, sorts lexicographically in creation-time
-      order at millisecond granularity, and achieves fewer than 1 collision per
-      10^9 IDs generated in the same millisecond. Define self-describing trace
-      tokens carrying the link role (definition, refinement, implementation,
-      verification) and target ID, and extract them anywhere in arbitrary
-      plain-text files, structured Markdown and YAML fields, and JUnit XML
-      testcase name, properties, and system-out fields.
+      Provide offline generation of compact, ASCII alphanumeric, time-ordered
+      unique IDs printed to standard output without a central counter or
+      database, with negligible collision probability under concurrent local
+      generation (exact alphabet, length, bytewise ordering, and analytic
+      collision bound defined in specs/spec.md). Define self-describing trace
+      tokens carrying a reserved Tracewerk prefix, link role (definition,
+      refinement, implementation, verification), and target ID (supporting both
+      generated IDs and human-assigned IDs as defined in specs/spec.md), and
+      extract them from matched plain-text files, structured Markdown and YAML
+      fields, and JUnit XML testcase name, properties, and system-out fields.
 
   - id: HLR-0003
     title: Plain-Text Configuration and Conflict-Free Parallel Branches
     statement: >-
-      Store all project configuration, source root definitions, and policy rules
-      in a plain-text UTF-8 manifest and optional plain-text policy files with
-      zero binary databases or SQL stores. Read only local working-tree files
-      without invoking Git at runtime. Structure configuration and policy files
-      so that two parallel Git branches each adding distinct requirements,
-      policy entries, and trace tokens merge into one branch with zero textual
-      merge conflicts in Tracewerk configuration and policy files, and detect
-      any duplicate ID introduced across branches after merge with exact file
-      path and line number.
+      Store global project settings and source roots in a plain-text UTF-8
+      manifest, and store per-requirement statuses, waivers, and coverage rules
+      in requirement artifact fields or one-file-per-entry plain-text policy
+      files with zero binary databases or SQL stores. Read only local
+      working-tree files without invoking Git at runtime. Two parallel Git
+      branches that each add distinct requirement files, policy files, and trace
+      tokens without editing the same existing manifest line merge with zero
+      textual conflicts in Tracewerk-owned files, and post-merge validation
+      detects any duplicate ID with exact workspace-relative file path and line
+      number.
 
   - id: HLR-0004
     title: Complete Graph Integrity and Input Validation
     statement: >-
-      Build a directed traceability graph from normalized artifacts. Reject
-      unreadable files, invalid UTF-8, missing or invalid manifest files,
-      malformed YAML or Markdown structure, malformed or truncated JUnit XML,
-      malformed pre-built intermediate files, and symlink loops with exit code 2
-      and exact file path diagnostics. For readable inputs, scan all configured
+      Build a directed traceability graph from normalized artifacts, with input
+      errors (exit code 2) strictly taking precedence over graph and coverage
+      failures (exit code 1). Report all detected input errors with path
+      diagnostics and exit with code 2 on missing or invalid manifests,
+      unreadable matched files, invalid UTF-8, lone-CR line endings, malformed
+      YAML, Markdown, or pre-built intermediate JSON, 0-byte or unparsable JUnit
+      XML, source roots or symlinks escaping the workspace, symlink loops,
+      waived requirements lacking a non-empty rationale, or unknown IDs in
+      impact queries. Treat a missing JUnit report path or a well-formed JUnit
+      report containing zero testcases as a warning with zero passing
+      verifications rather than exit code 2. For valid inputs, scan all matched
       sources, collect and report all graph violations in deterministic sorted
-      order with exact file path and line number, and exit with code 1 on
-      duplicate ID definitions, unresolved target references, malformed tokens
-      starting with the reserved Tracewerk prefix, cycles in refinement chains,
-      any reference from an active requirement, source file, or test to a
-      deprecated requirement, or any failed or errored linked JUnit test case.
-      Treat a missing or empty configured JUnit report as zero passing
-      verifications rather than silent success.
+      order with workspace-relative path and line number, and exit with code 1
+      on duplicate ID definitions, unresolved target references, malformed
+      tokens starting with the reserved Tracewerk prefix, cycles in refinement
+      chains, any reference from an active or waived requirement, source file,
+      or test to a deprecated requirement (deprecated-to-deprecated references
+      are allowed), or any failed or errored linked JUnit test case.
 
   - id: HLR-0005
     title: Configurable Transitive Coverage and Bidirectional Impact Analysis
     statement: >-
       Compute downstream coverage and transitive upstream and downstream impact
-      for any requirement ID or list of IDs. Distinguish statically linked test
-      code and skipped JUnit test cases from dynamically verified passing JUnit
-      tests: skipped tests do not fail integrity validation and do not satisfy
-      verification coverage, and a testcase appearing multiple times across
-      JUnit reports counts as passing only when every occurrence passes. Mark an
-      active leaf requirement covered only when backed by at least one
-      implementation link and one passing JUnit verification with zero failed or
-      errored linked tests. Support explicit active, deprecated (excluded from
-      the coverage denominator), and waived (counts as covered only when a
-      non-empty rationale is provided, while failed linked tests still fail
-      validation) requirement statuses in the plain-text manifest. Compute
-      parent coverage transitively using manifest-configurable all (default,
-      every non-deprecated refining child covered) or any (at least one
-      non-deprecated refining child covered) rules. Support a manifest
-      coverage threshold (default 100 percent) and gate mode: strict (default,
-      exit code 1 below threshold) or advisory (exit code 0 with a coverage
-      warning showing the achieved percentage when integrity passes).
+      for any requirement ID or list of IDs. Identify JUnit testcases by
+      classname plus name, distinguish statically linked test code and skipped
+      JUnit testcases from passing JUnit verifications (skipped tests never fail
+      integrity validation and do not satisfy coverage; duplicate testcase
+      occurrences pass only when every occurrence passes). Support active
+      (default), deprecated (excluded from coverage denominator), and waived
+      (counts as covered with non-empty rationale, while failed linked tests
+      still exit 1) requirement statuses. Mark an active leaf requirement
+      covered when backed by at least one implementation link and one passing
+      JUnit verification with zero failed or errored linked tests. Compute
+      parent coverage transitively using all (default, every non-deprecated
+      refining child covered) or per-requirement any (at least one
+      non-deprecated refining child covered) rules, treating a parent with zero
+      non-deprecated children as a leaf. Compute coverage percentage across all
+      non-deprecated requirements (0/0 yields 100 percent with a warning) and
+      enforce a manifest threshold (default 100 percent) in strict mode (exit
+      code 1 below threshold) or advisory mode (exit code 0 with warning).
 
   - id: HLR-0006
     title: Headless CLI, Deterministic Outputs, and Decoupled Core Library
@@ -87,30 +95,32 @@ hlr:
       UI-independent core library API with zero terminal I/O dependencies
       (verifiable by automated library and fitness checks). Use deterministic
       CLI exit codes: 0 on pass (including advisory coverage warnings), 1 on
-      integrity, failed-test, or strict coverage failure, and 2 on CLI usage,
-      configuration, or malformed-input errors. Emit structured terminal
-      diagnostics, machine-readable JSON, and a Markdown traceability matrix
-      report conforming to schemas defined in specs/spec.md, writing reports
-      only to standard output or an explicit user-supplied output path.
+      graph integrity, failed-test, or strict coverage failure, and 2 on CLI
+      usage, configuration, or input errors. Write diagnostics exclusively to
+      stderr and write JSON, Markdown, or intermediate outputs (schemas defined
+      in specs/spec.md) to stdout for single-format requests or to explicit
+      output-path flags (required when emitting both JSON and Markdown in one
+      command).
 
   - id: HLR-0007
     title: Offline Execution, Parallel Reference Benchmark, and Determinism
     statement: >-
       Run fully offline as a standalone native Linux x86_64 executable with zero
-      external runtime dependencies or background daemons. Normalize all emitted
-      file paths to forward slashes. Produce bit-identical JSON and Markdown
-      outputs and identical diagnostic line numbers across repeated runs on
-      identical inputs for extract, validate, coverage, impact, and report
-      commands (explicitly exempting ID generation, which depends only on system
-      clock and local entropy), including across identical repositories encoded
-      with LF, CRLF, or mixed LF and CRLF line endings; reject legacy lone-CR
-      files with exit code 2 and path diagnostics. Using parallel scanning,
-      complete the single CLI command that extracts, validates, computes
-      coverage, and writes both JSON and Markdown reports on a fixed-seed
-      synthetic reference repository of 10,000 requirements and 5,000 source and
-      test files (dataset layout specified in specs/spec.md) in a median
-      end-to-end wall-clock time under 3 seconds across 5 warm runs on a 4-core
-      x86_64 Linux machine with local SSD storage.
+      external runtime dependencies beyond standard OS system libraries (or
+      statically linked) and zero background daemons. Emit workspace-relative
+      forward-slash paths with no timestamps, hostnames, or absolute paths in
+      reports. Produce bit-identical JSON and Markdown outputs and identical
+      diagnostic line numbers across repeated runs, checkout locations, and
+      identical repositories encoded with LF, CRLF, or mixed LF and CRLF line
+      endings for extract, validate, coverage, impact, and report commands
+      (exempting ID generation, which depends only on system clock and local
+      entropy). Using parallel scanning, complete the single CLI command that
+      extracts, validates, computes coverage, and writes both JSON and Markdown
+      reports on a fixed-seed synthetic reference repository of 10,000
+      requirements and 5,000 source and test files (dataset layout and reference
+      machine class defined in specs/spec.md) in a median end-to-end wall-clock
+      time under 3 seconds across 5 warm runs (1 discarded warmup run using OS
+      page cache only, zero tool-level caching).
 
 non_goals:
   - No interactive desktop GUI or web server in Baseline 1 (cross-platform native desktop GUI is planned for Baseline 2 on top of the decoupled core library).
@@ -119,8 +129,9 @@ non_goals:
   - No requirement authoring or in-place modification of project source, specification, or test files (printing generated IDs to standard output is not authoring).
   - No external or proprietary tool connectors in Baseline 1 (no ReqIF, Word, Excel, PDF, DOORS, Polarion, Jira, Simulink, or CAD adapters; planned for Baseline 2 and later).
   - No test result formats other than JUnit XML in Baseline 1.
+  - No text encodings other than UTF-8 and no localized diagnostics (English only) in Baseline 1.
   - No snapshot diffing or suspect-link change tracking in Baseline 1 (planned for Baseline 2).
-  - No automatic fixing or rewriting of malformed tokens or source files, and no incremental caching between runs in Baseline 1.
+  - No automatic fixing or rewriting of malformed tokens or source files, and no tool-level incremental caching between runs in Baseline 1 (OS page cache is permitted in warm benchmark runs).
   - No binary databases, SQL stores, background daemons, or network services.
-  - No Windows or macOS release verification gates in Baseline 1 (Linux x86_64 is the Baseline 1 release target).
+  - No Windows or macOS release verification gates and no scale or memory-limit gates beyond the 10,000-requirement reference repository in Baseline 1.
   - No formal safety tool qualification kit (such as DO-178C or ISO 26262 certification artifacts) in Baseline 1.
