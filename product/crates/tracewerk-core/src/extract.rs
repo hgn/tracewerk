@@ -171,7 +171,7 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
     let mut intermediate = IntermediateFile::new();
     let mut errors = Vec::new();
     let mut source_identities = Vec::new();
-    let mut declared: BTreeSet<(String, u32, DeclaredField)> = BTreeSet::new();
+    let mut declared: BTreeSet<(usize, DeclaredField)> = BTreeSet::new();
     for source in manifest
         .sources
         .iter()
@@ -184,8 +184,15 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
                 Ok((content, identity)) => {
                     source_identities.push(identity);
                     match run_adapter(source.kind, &file.relative, &content) {
-                        Ok(mut extraction) => {
-                            declared.append(&mut extraction.declared);
+                        Ok(extraction) => {
+                            // Re-index into the requirements of all sources together.
+                            let base = intermediate.requirements.len();
+                            declared.extend(
+                                extraction
+                                    .declared
+                                    .iter()
+                                    .map(|&(i, field)| (base + i, field)),
+                            );
                             intermediate.absorb(extraction);
                         }
                         Err(found) => errors.extend(found),

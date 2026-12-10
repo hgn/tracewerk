@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::adapters::DeclaredField;
-use crate::error::{Diagnostic, E_IO, E_PARSE, E_POLICY_CONFLICT, E_WORKSPACE_ESCAPE};
+use crate::adapters::{DeclaredField, normalize_lf};
+use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_PARSE, E_POLICY_CONFLICT, E_WORKSPACE_ESCAPE};
 use crate::model::Requirement;
 use crate::policy_dir::ResolvedDir;
 use crate::policy_verify::{Created, Failure, Lookup, create_checked, kernel_path, roll_back};
@@ -178,8 +178,11 @@ fn line_at(text: &str, offset: usize) -> u32 {
 
 /// Parses policy TOML. Syntax errors, wrong types, unknown keys and invalid `status` or
 /// `coverage` values are `E_PARSE`. `file` only labels diagnostics.
+///
+/// A `note` follows the newline rule of source notes: `\r\n` becomes `\n`, and a lone `\r` is
+/// `E_LONE_CR`.
 pub fn parse_policy(text: &str, file: &str) -> Result<PolicyFields, Diagnostic> {
-    let fields: PolicyFields = toml::from_str(text).map_err(|e| {
+    let mut fields: PolicyFields = toml::from_str(text).map_err(|e| {
         let line = e.span().map(|span| line_at(text, span.start));
         let flat = e.message().split_whitespace().collect::<Vec<_>>().join(" ");
         Diagnostic::error(
@@ -189,6 +192,11 @@ pub fn parse_policy(text: &str, file: &str) -> Result<PolicyFields, Diagnostic> 
             format!("invalid policy file: {flat}"),
         )
     })?;
+    if let Some(note) = fields.note.as_mut() {
+        *note = normalize_lf(note).map_err(|_| {
+            Diagnostic::error(E_LONE_CR, Some(file), None, "lone CR line ending in note")
+        })?;
+    }
     let checks = [
         (
             "status",
@@ -255,22 +263,22 @@ impl Merge<'_> {
 /// Merges each policy onto the requirement with the same ID, in place.
 ///
 /// An empty policy value is unset. A source value that is unset (or empty) takes the policy value.
-/// `declared` lists the `status` and `coverage` the source wrote itself, because their defaults
-/// are not values. Equal values pass. Different non-empty values are `E_POLICY_CONFLICT`.
+/// `declared` lists the `status` and `coverage` the source wrote itself, as `(index into
+/// requirements, field)`, because their defaults are not values. Equal values pass. Different non-empty values are `E_POLICY_CONFLICT`.
 /// Attributes merge key by key. Policies with no requirement are not touched here.
 pub fn merge_policies(
     requirements: &mut [Requirement],
     policies: &[LoadedPolicy],
-    declared: &BTreeSet<(String, u32, DeclaredField)>,
+    declared: &BTreeSet<(usize, DeclaredField)>,
 ) -> Vec<Diagnostic> {
     let by_id: BTreeMap<&str, &LoadedPolicy> =
         policies.iter().map(|p| (p.id.as_str(), p)).collect();
     let mut diagnostics = Vec::new();
-    for requirement in requirements {
+    for (index, requirement) in requirements.iter_mut().enumerate() {
         let Some(&policy) = by_id.get(requirement.id.as_str()) else {
             continue;
         };
-        let has = |field| declared.contains(&(requirement.file.clone(), requirement.line, field));
+        let has = |field| declared.contains(&(index, field));
         let (status_set, coverage_set) = (has(DeclaredField::Status), has(DeclaredField::Coverage));
         let fields = &policy.fields;
         let mut merge = Merge {

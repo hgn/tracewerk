@@ -5,17 +5,18 @@
 
 use std::collections::BTreeSet;
 
-use saphyr_parser::{Event, Parser, ScalarStyle, ScanError, Span, SpannedEventReceiver};
+use saphyr_parser::{Event, Parser, ScanError, Span, SpannedEventReceiver};
 
-use super::{DeclaredField, Extraction};
-use crate::error::{Diagnostic, E_PARSE};
+use super::yaml_scalar::{Kind, classify, decoded_tokens, line_of};
+use super::{DeclaredField, Extraction, normalize_lf};
+use crate::error::{Diagnostic, E_LONE_CR, E_PARSE};
 use crate::model::{Link, LinkRole, MalformedToken, Requirement};
 use crate::tokens::{TokenMatch, is_tracewerk_id, scan_line};
 
 enum Node {
     Scalar {
         text: String,
-        plain: bool,
+        kind: Kind,
         span: Span,
     },
     Seq {
@@ -40,12 +41,14 @@ impl Node {
     }
 
     fn is_null(&self) -> bool {
-        matches!(self, Node::Scalar { text, plain: true, .. } if matches!(text.as_str(), "" | "~" | "null"))
+        matches!(
+            self,
+            Node::Scalar {
+                kind: Kind::Null,
+                ..
+            }
+        )
     }
-}
-
-fn line_of(span: Span) -> u32 {
-    u32::try_from(span.start.line()).unwrap_or(u32::MAX)
 }
 
 enum Open {
@@ -53,11 +56,11 @@ enum Open {
     Map(Vec<(Node, Node)>, Option<Node>, Span),
 }
 
-/// Builds a node tree from parser events. Only the first document is kept.
+/// Builds a node tree from parser events. Every document adds one root.
 #[derive(Default)]
 struct Builder {
     stack: Vec<Open>,
-    root: Option<Node>,
+    roots: Vec<Node>,
     alias: Option<Span>,
 }
 
@@ -69,7 +72,7 @@ impl Builder {
                 Some(k) => pairs.push((k, node)),
                 None => *key = Some(node),
             },
-            None => self.root = Some(node),
+            None => self.roots.push(node),
         }
     }
 }
@@ -77,11 +80,11 @@ impl Builder {
 impl<'input> SpannedEventReceiver<'input> for Builder {
     fn on_event(&mut self, event: Event<'input>, span: Span) {
         match event {
-            Event::Scalar(text, style, ..) => {
-                let plain = style == ScalarStyle::Plain;
+            Event::Scalar(text, style, _, tag) => {
+                let kind = classify(&text, style, tag.as_deref());
                 self.place(Node::Scalar {
                     text: text.into_owned(),
-                    plain,
+                    kind,
                     span,
                 });
             }
@@ -125,48 +128,36 @@ impl<'a> Source<'a> {
     fn error(&self, node: &Node, message: impl Into<String>) -> Diagnostic {
         parse_error(self.file, node.line(), message)
     }
+}
 
-    /// Source text of every line a scalar covers, cut to the scalar on its first and last line.
-    /// `Marker` columns count chars, so they are converted to byte offsets.
-    fn scalar_lines(&self, span: Span) -> Vec<(u32, &'a str)> {
-        let (start, end) = (span.start, span.end);
-        let mut found = Vec::new();
-        for number in start.line()..=end.line() {
-            let Some(&text) = self.lines.get(number - 1) else {
-                break;
-            };
-            let first = number == start.line();
-            let last = number == end.line();
-            if last && !first && end.col() == 0 {
-                break;
-            }
-            let from = if first { start.col() } else { 0 };
-            let to = if last { Some(end.col()) } else { None };
-            let cut = |chars: usize| {
-                text.char_indices()
-                    .nth(chars)
-                    .map_or(text.len(), |(i, _)| i)
-            };
-            let begin = cut(from);
-            let stop = to.map_or(text.len(), cut).max(begin);
-            found.push((
-                u32::try_from(number).unwrap_or(u32::MAX),
-                &text[begin..stop],
-            ));
-        }
-        found
+/// Text of any scalar, whatever its type. For keys and for values that check their own form.
+fn raw_scalar<'n>(source: &Source, node: &'n Node, name: &str) -> Result<&'n str, Diagnostic> {
+    match node {
+        Node::Scalar { text, .. } => Ok(text),
+        _ => Err(source.error(node, format!("\"{name}\" must be a single value"))),
     }
 }
 
-/// Reads a scalar value. Wrong node types are `E_PARSE`.
-fn scalar<'n>(source: &Source, node: &'n Node, name: &str) -> Result<&'n str, Diagnostic> {
+/// A string value. A boolean, number, null or other node is a wrong type: it needs quotes.
+fn string_value<'n>(source: &Source, node: &'n Node, name: &str) -> Result<&'n str, Diagnostic> {
     match node {
-        Node::Scalar { text, .. } => Ok(text),
+        Node::Scalar {
+            text,
+            kind: Kind::Text,
+            ..
+        } => Ok(text),
+        Node::Scalar { kind, .. } => Err(source.error(
+            node,
+            format!(
+                "\"{name}\" must be text, not {} (use quotes for text)",
+                kind.describe()
+            ),
+        )),
         _ => Err(source.error(node, format!("\"{name}\" must be a text value"))),
     }
 }
 
-/// A scalar that may be null. `None` for null.
+/// A string value that may be null. `None` for null.
 fn optional<'n>(
     source: &Source,
     node: &'n Node,
@@ -175,20 +166,46 @@ fn optional<'n>(
     if node.is_null() {
         return Ok(None);
     }
-    scalar(source, node, name).map(Some)
+    string_value(source, node, name).map(Some)
 }
 
-fn lf(text: &str) -> String {
-    text.replace("\r\n", "\n")
+/// Like `optional`, with `\r\n` turned into `\n`. A lone `\r` is `E_LONE_CR`.
+fn multiline(source: &Source, node: &Node, name: &str) -> Result<String, Diagnostic> {
+    let Some(text) = optional(source, node, name)? else {
+        return Ok(String::new());
+    };
+    normalize_lf(text).map_err(|_| {
+        Diagnostic::error(
+            E_LONE_CR,
+            Some(source.file),
+            Some(node.line()),
+            "lone CR line ending",
+        )
+    })
 }
 
-/// Role of the single token that makes up the whole value, or the malformed token.
+fn role_name(role: LinkRole) -> &'static str {
+    match role {
+        LinkRole::Arch => "ARCH",
+        LinkRole::Def => "DEF",
+        LinkRole::Impl => "IMPL",
+        LinkRole::Ref => "REF",
+        LinkRole::Ver => "VER",
+    }
+}
+
+/// What a whole `id` or `refines` value is.
 enum Reference {
+    /// The value is exactly one valid token.
     Valid(LinkRole, String),
-    Malformed(String),
+    /// The value is exactly a bare ID.
     Bare(String),
+    /// The value holds malformed tokens. Each is recorded and the value is not used.
+    Malformed(Vec<String>),
 }
 
+/// Checks the whole value. Anything beside one valid token or one bare ID is an error, unless
+/// the value holds malformed tokens: those are recorded (`E_MALFORMED_TOKEN`), not `E_PARSE`.
 fn reference(
     source: &Source,
     node: &Node,
@@ -196,19 +213,29 @@ fn reference(
     text: &str,
 ) -> Result<Reference, Diagnostic> {
     let text = text.trim();
-    if text.starts_with("TW:") || text.starts_with("TW_") {
-        return match scan_line(text).as_slice() {
-            [TokenMatch::Valid { role, id }] => Ok(Reference::Valid(*role, id.clone())),
-            [TokenMatch::Malformed { raw }] => Ok(Reference::Malformed(raw.clone())),
-            _ => Err(source.error(node, format!("invalid \"{name}\" value \"{text}\""))),
-        };
-    }
     if is_tracewerk_id(text) {
         return Ok(Reference::Bare(text.to_string()));
     }
+    let tokens: Vec<TokenMatch> = text.split('\n').flat_map(scan_line).collect();
+    if let [TokenMatch::Valid { role, id }] = tokens.as_slice() {
+        let name = role_name(*role);
+        if text == format!("TW:{name}:{id}") || text == format!("TW_{name}_{id}") {
+            return Ok(Reference::Valid(*role, id.clone()));
+        }
+    }
+    let malformed: Vec<String> = tokens
+        .into_iter()
+        .filter_map(|t| match t {
+            TokenMatch::Malformed { raw } => Some(raw),
+            TokenMatch::Valid { .. } => None,
+        })
+        .collect();
+    if !malformed.is_empty() {
+        return Ok(Reference::Malformed(malformed));
+    }
     Err(source.error(
         node,
-        format!("invalid \"{name}\" value \"{text}\" (expected a Tracewerk ID)"),
+        format!("invalid \"{name}\" value \"{text}\" (expected one Tracewerk ID or trace token)"),
     ))
 }
 
@@ -220,6 +247,19 @@ struct Entry {
     refines: Vec<(String, u32)>,
     links: Vec<Link>,
     malformed: Vec<MalformedToken>,
+}
+
+impl Entry {
+    fn record_malformed(&mut self, source: &Source, node: &Node, raws: Vec<String>) {
+        let line = node.line();
+        for raw in raws {
+            self.malformed.push(MalformedToken {
+                raw,
+                file: source.file.to_string(),
+                line,
+            });
+        }
+    }
 }
 
 fn require_enum(
@@ -253,39 +293,35 @@ fn attributes(source: &Source, node: &Node) -> Result<Vec<(String, String)>, Dia
     pairs
         .iter()
         .map(|(key, value)| {
-            let name = scalar(source, key, "attributes key")?.to_string();
+            let name = string_value(source, key, "attributes key")?.to_string();
             let text = optional(source, value, "attributes value")?.unwrap_or("");
             Ok((name, text.to_string()))
         })
         .collect()
 }
 
-/// Valid `ARCH`, `IMPL` and `VER` tokens and malformed tokens inside a text field.
-fn scan_text_field(source: &Source, node: &Node, entry: &mut Entry) {
+/// Valid `ARCH`, `IMPL` and `VER` tokens and malformed tokens inside a decoded text field.
+fn scan_text_field(source: &Source, node: &Node, decoded: &str, entry: &mut Entry) {
     let Node::Scalar { span, .. } = node else {
         return;
     };
-    for (line, text) in source.scalar_lines(*span) {
-        for token in scan_line(text) {
-            match token {
-                TokenMatch::Valid { role, id }
-                    if !matches!(role, LinkRole::Def | LinkRole::Ref) =>
-                {
-                    entry.links.push(Link {
-                        role,
-                        target_id: id,
-                        source_id: None,
-                        file: source.file.to_string(),
-                        line,
-                    });
-                }
-                TokenMatch::Valid { .. } => {}
-                TokenMatch::Malformed { raw } => entry.malformed.push(MalformedToken {
-                    raw,
+    for (line, token) in decoded_tokens(&source.lines, *span, decoded) {
+        match token {
+            TokenMatch::Valid { role, id } if !matches!(role, LinkRole::Def | LinkRole::Ref) => {
+                entry.links.push(Link {
+                    role,
+                    target_id: id,
+                    source_id: None,
                     file: source.file.to_string(),
                     line,
-                }),
+                });
             }
+            TokenMatch::Valid { .. } => {}
+            TokenMatch::Malformed { raw } => entry.malformed.push(MalformedToken {
+                raw,
+                file: source.file.to_string(),
+                line,
+            }),
         }
     }
 }
@@ -297,21 +333,17 @@ fn parse_entry(source: &Source, node: &Node) -> Result<Entry, Diagnostic> {
     let mut entry = Entry::default();
     let mut seen = BTreeSet::new();
     let (mut id, mut title) = (None, None);
-    let mut text_fields = Vec::new();
     let mut requirement_fields: Vec<(&str, &Node)> = Vec::new();
     for (key_node, value) in pairs {
-        let key = scalar(source, key_node, "key")?;
+        let key = raw_scalar(source, key_node, "key")?;
         if !seen.insert(key) {
             return Err(source.error(key_node, format!("duplicate key \"{key}\"")));
         }
         match key {
             "id" => id = Some(value),
             "title" => title = Some(value),
-            "description" | "note" => {
-                text_fields.push(value);
-                requirement_fields.push((key, value));
-            }
-            "refines" | "status" | "rationale" | "coverage" | "attributes" => {
+            "description" | "note" | "refines" | "status" | "rationale" | "coverage"
+            | "attributes" => {
                 requirement_fields.push((key, value));
             }
             _ => {}
@@ -324,16 +356,11 @@ fn parse_entry(source: &Source, node: &Node) -> Result<Entry, Diagnostic> {
     let title_node = title
         .filter(|n| !n.is_null())
         .ok_or_else(|| parse_error(source.file, line, "requirement has no \"title\""))?;
-    let id_text = scalar(source, id_node, "id")?;
+    let id_text = raw_scalar(source, id_node, "id")?;
     entry.id = match reference(source, id_node, "id", id_text)? {
-        Reference::Valid(LinkRole::Def, id) => Some(id),
-        Reference::Bare(id) => Some(id),
-        Reference::Malformed(raw) => {
-            entry.malformed.push(MalformedToken {
-                raw,
-                file: source.file.to_string(),
-                line: id_node.line(),
-            });
+        Reference::Valid(LinkRole::Def, id) | Reference::Bare(id) => Some(id),
+        Reference::Malformed(raws) => {
+            entry.record_malformed(source, id_node, raws);
             None
         }
         Reference::Valid(..) => {
@@ -341,13 +368,17 @@ fn parse_entry(source: &Source, node: &Node) -> Result<Entry, Diagnostic> {
         }
     };
     let mut requirement = Requirement::new(entry.id.as_deref().unwrap_or(""), source.file, line);
-    requirement.title = scalar(source, title_node, "title")?.to_string();
+    requirement.title = string_value(source, title_node, "title")?.to_string();
     for (key, value) in requirement_fields {
         match key {
             "description" => {
-                requirement.description = optional(source, value, key)?.map(lf).unwrap_or_default();
+                requirement.description = multiline(source, value, key)?;
+                scan_text_field(source, value, &requirement.description, &mut entry);
             }
-            "note" => requirement.note = optional(source, value, key)?.map(lf).unwrap_or_default(),
+            "note" => {
+                requirement.note = multiline(source, value, key)?;
+                scan_text_field(source, value, &requirement.note, &mut entry);
+            }
             "rationale" => {
                 requirement.rationale = optional(source, value, key)?.unwrap_or("").to_string();
             }
@@ -368,9 +399,6 @@ fn parse_entry(source: &Source, node: &Node) -> Result<Entry, Diagnostic> {
             _ => parse_refines(source, value, &mut entry)?,
         }
     }
-    for node in text_fields {
-        scan_text_field(source, node, &mut entry);
-    }
     entry.requirement = entry.id.is_some().then_some(requirement);
     Ok(entry)
 }
@@ -383,16 +411,12 @@ fn parse_refines(source: &Source, node: &Node, entry: &mut Entry) -> Result<(), 
         return Err(source.error(node, "\"refines\" must be a list"));
     };
     for item in items {
-        let text = scalar(source, item, "refines")?;
+        let text = raw_scalar(source, item, "refines")?;
         match reference(source, item, "refines", text)? {
             Reference::Valid(LinkRole::Ref, id) | Reference::Bare(id) => {
                 entry.refines.push((id, item.line()));
             }
-            Reference::Malformed(raw) => entry.malformed.push(MalformedToken {
-                raw,
-                file: source.file.to_string(),
-                line: item.line(),
-            }),
+            Reference::Malformed(raws) => entry.record_malformed(source, item, raws),
             Reference::Valid(..) => {
                 return Err(
                     source.error(item, "\"refines\" entries must be REF tokens or bare IDs")
@@ -416,7 +440,6 @@ fn requirement_items<'n>(source: &Source, root: &'n Node) -> Result<&'n [Node], 
                 if matches!(key, Node::Scalar { text, .. } if text == "requirements") {
                     return match value {
                         Node::Seq { items, .. } => Ok(items),
-                        other if other.is_null() => Ok(&[]),
                         other => Err(source.error(other, "\"requirements\" must be a list")),
                     };
                 }
@@ -433,22 +456,23 @@ fn requirement_items<'n>(source: &Source, root: &'n Node) -> Result<&'n [Node], 
 
 /// `relative` is the workspace-relative path with `/` separators. Line numbers are 1-based.
 ///
-/// Syntax and structure errors are `E_PARSE`. Malformed trace tokens are recorded, not errors.
+/// Every document of the stream is read, and a syntax error in any of them is `E_PARSE`. Syntax
+/// and structure errors are `E_PARSE`. Malformed trace tokens are recorded, not errors.
 pub fn extract_yaml(relative: &str, content: &str) -> Result<Extraction, Vec<Diagnostic>> {
     let mut builder = Builder::default();
     let mut parser = Parser::new_from_str(content);
     parser
-        .load(&mut builder, false)
+        .load(&mut builder, true)
         .map_err(|e| vec![scan_error(relative, &e)])?;
     if let Some(span) = builder.alias {
         let message = "YAML aliases are not supported";
         return Err(vec![parse_error(relative, line_of(span), message)]);
     }
-    let Some(root) = builder.root else {
-        return Ok(Extraction::default());
-    };
     let source = Source::new(relative, content);
-    let items = requirement_items(&source, &root).map_err(|e| vec![e])?;
+    let mut items = Vec::new();
+    for root in &builder.roots {
+        items.extend(requirement_items(&source, root).map_err(|e| vec![e])?);
+    }
     let mut found = Extraction::default();
     let mut errors = Vec::new();
     for item in items {
@@ -480,10 +504,9 @@ pub fn extract_yaml(relative: &str, content: &str) -> Result<Extraction, Vec<Dia
                 line,
             });
         }
+        let index = found.requirements.len();
         for field in entry.declared {
-            found
-                .declared
-                .insert((relative.to_string(), requirement.line, field));
+            found.declared.insert((index, field));
         }
         found.requirements.push(requirement);
     }

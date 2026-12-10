@@ -58,15 +58,14 @@ fn definition(text: &str) -> Option<(String, &str)> {
 }
 
 /// Splits `key: value` for the metadata keys. `None` when the line is not metadata.
+///
+/// An attribute key is the text after `attr.`, kept as written. It has no whitespace.
 fn metadata(line: &str) -> Option<(&str, &str)> {
     let (key, value) = line.split_once(':')?;
     let plain = matches!(key, "status" | "rationale" | "coverage" | "note");
-    let attribute = key.strip_prefix("attr.").is_some_and(|name| {
-        !name.is_empty()
-            && name
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
-    });
+    let attribute = key
+        .strip_prefix("attr.")
+        .is_some_and(|name| !name.is_empty() && !name.contains(char::is_whitespace));
     (plain || attribute).then(|| (key, value.trim()))
 }
 
@@ -76,15 +75,16 @@ fn parse_error(file: &str, line: u32, message: impl Into<String>) -> Diagnostic 
 
 /// Applies one metadata line to the block. Returns the error text when it is invalid.
 fn apply(block: &mut Block, found: &mut Extraction, key: &str, value: &str) -> Result<(), String> {
+    // The block closes into `requirements` later, and it is the only open one.
+    let index = found.requirements.len();
     if !block.keys.insert(key.to_string()) {
         return Err(format!(
             "duplicate metadata key \"{key}\" in requirement block"
         ));
     }
     let requirement = &mut block.requirement;
-    let origin = (requirement.file.clone(), requirement.line);
     let mut declare = |field| {
-        found.declared.insert((origin.0.clone(), origin.1, field));
+        found.declared.insert((index, field));
     };
     match key {
         "status" => {
@@ -108,7 +108,7 @@ fn apply(block: &mut Block, found: &mut Extraction, key: &str, value: &str) -> R
         "rationale" => requirement.rationale = value.to_string(),
         "note" => requirement.note = value.to_string(),
         _ => {
-            let name = key.trim_start_matches("attr.");
+            let name = key.strip_prefix("attr.").unwrap_or(key);
             requirement
                 .attributes
                 .insert(name.to_string(), value.to_string());
@@ -138,6 +138,12 @@ pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec
             let closes = defined.is_some() || block.as_ref().is_some_and(|b| level <= b.level);
             if closes {
                 found.requirements.extend(block.take().map(Block::finish));
+            }
+            if defined.is_none() {
+                // A lower heading inside the open block is part of its body.
+                if let Some(open) = block.as_mut() {
+                    open.body.push(line.to_string());
+                }
             }
             if let Some((id, title)) = defined {
                 let mut requirement = Requirement::new(&id, relative, number);

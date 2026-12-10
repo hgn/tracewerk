@@ -3,6 +3,7 @@
 pub mod markdown;
 pub mod text;
 pub mod yaml;
+mod yaml_scalar;
 
 use std::collections::BTreeSet;
 
@@ -20,7 +21,21 @@ pub struct Extraction {
     pub requirements: Vec<Requirement>,
     pub links: Vec<Link>,
     pub malformed_tokens: Vec<MalformedToken>,
-    /// `(file, line, field)` for each `status` or `coverage` the source wrote explicitly.
-    /// The policy merge needs it: the default `active` or `all` must not count as a value.
-    pub declared: BTreeSet<(String, u32, DeclaredField)>,
+    /// `(index into requirements, field)` for each `status` or `coverage` the source wrote
+    /// explicitly. The policy merge needs it: the default `active` or `all` must not count as a
+    /// value. An index, not a file and line, because one line can hold several requirements.
+    pub declared: BTreeSet<(usize, DeclaredField)>,
+}
+
+/// Normalizes `\r\n` to `\n`. `Err` holds the byte offset of the first lone `\r`.
+pub(crate) fn normalize_lf(text: &str) -> Result<String, usize> {
+    let bytes = text.as_bytes();
+    let lone = bytes
+        .iter()
+        .enumerate()
+        .position(|(i, &b)| b == b'\r' && bytes.get(i + 1) != Some(&b'\n'));
+    match lone {
+        Some(at) => Err(at),
+        None => Ok(text.replace("\r\n", "\n")),
+    }
 }

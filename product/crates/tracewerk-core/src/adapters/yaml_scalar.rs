@@ -1,0 +1,133 @@
+//! Scalar helpers of the YAML adapter: typing by the core schema and token scanning in scalars.
+
+use saphyr_parser::{ScalarStyle, Span, Tag};
+
+use crate::tokens::{TokenMatch, scan_line};
+
+/// What a scalar is by the YAML core schema. Only `Text` is a string.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    Text,
+    Null,
+    Bool,
+    Number,
+    /// An explicit tag other than `!!str`.
+    Tagged,
+}
+
+impl Kind {
+    pub(super) fn describe(self) -> &'static str {
+        match self {
+            Kind::Text => "text",
+            Kind::Null => "a null value",
+            Kind::Bool => "a boolean",
+            Kind::Number => "a number",
+            Kind::Tagged => "a tagged value",
+        }
+    }
+}
+
+/// Digits and signs as in the core schema: integers (decimal, `0o`, `0x`) and floats.
+fn is_number(text: &str) -> bool {
+    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if matches!(unsigned, ".inf" | ".Inf" | ".INF") || matches!(text, ".nan" | ".NaN" | ".NAN") {
+        return true;
+    }
+    if let Some(hex) = text.strip_prefix("0x") {
+        return !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit());
+    }
+    if let Some(octal) = text.strip_prefix("0o") {
+        return !octal.is_empty() && octal.bytes().all(|b| (b'0'..=b'7').contains(&b));
+    }
+    let digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
+    let (mantissa, exponent) = match unsigned.find(['e', 'E']) {
+        Some(at) => (&unsigned[..at], Some(&unsigned[at + 1..])),
+        None => (unsigned, None),
+    };
+    let (whole, fraction) = match mantissa.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (mantissa, None),
+    };
+    if !digits(whole) || fraction.is_some_and(|f| !digits(f)) {
+        return false;
+    }
+    if whole.is_empty() && fraction.is_none_or(str::is_empty) {
+        return false;
+    }
+    exponent.is_none_or(|e| {
+        let e = e.strip_prefix(['+', '-']).unwrap_or(e);
+        !e.is_empty() && digits(e)
+    })
+}
+
+pub(super) fn classify(text: &str, style: ScalarStyle, tag: Option<&Tag>) -> Kind {
+    if let Some(tag) = tag {
+        let string = tag.is_yaml_core_schema() && tag.suffix == "str";
+        return if string { Kind::Text } else { Kind::Tagged };
+    }
+    if style != ScalarStyle::Plain {
+        return Kind::Text;
+    }
+    match text {
+        "" | "~" | "null" | "Null" | "NULL" => Kind::Null,
+        "true" | "True" | "TRUE" | "false" | "False" | "FALSE" => Kind::Bool,
+        _ if is_number(text) => Kind::Number,
+        _ => Kind::Text,
+    }
+}
+
+/// 1-based source line a span starts on.
+pub(super) fn line_of(span: Span) -> u32 {
+    u32::try_from(span.start.line()).unwrap_or(u32::MAX)
+}
+
+/// Source text of every line a scalar covers, cut to the scalar on its first and last line.
+/// `Marker` columns count chars, so they are converted to byte offsets.
+fn scalar_lines<'a>(lines: &[&'a str], span: Span) -> Vec<(u32, &'a str)> {
+    let (start, end) = (span.start, span.end);
+    let mut found = Vec::new();
+    for number in start.line()..=end.line() {
+        let Some(&text) = lines.get(number - 1) else {
+            break;
+        };
+        let first = number == start.line();
+        let last = number == end.line();
+        if last && !first && end.col() == 0 {
+            break;
+        }
+        let from = if first { start.col() } else { 0 };
+        let to = if last { Some(end.col()) } else { None };
+        let cut = |chars: usize| {
+            text.char_indices()
+                .nth(chars)
+                .map_or(text.len(), |(i, _)| i)
+        };
+        let begin = cut(from);
+        let stop = to.map_or(text.len(), cut).max(begin);
+        found.push((
+            u32::try_from(number).unwrap_or(u32::MAX),
+            &text[begin..stop],
+        ));
+    }
+    found
+}
+
+/// Every token of the decoded text of a scalar, with a source line. A token that is also in the
+/// raw source takes the line it is on. One made by an escape takes the first line of the scalar.
+pub(super) fn decoded_tokens(lines: &[&str], span: Span, decoded: &str) -> Vec<(u32, TokenMatch)> {
+    let mut raw: Vec<(u32, TokenMatch)> = scalar_lines(lines, span)
+        .into_iter()
+        .flat_map(|(number, text)| scan_line(text).into_iter().map(move |t| (number, t)))
+        .collect();
+    let mut found = Vec::new();
+    for line in decoded.split('\n') {
+        for token in scan_line(line) {
+            let number = match raw.iter().position(|(_, t)| *t == token) {
+                Some(at) => raw.remove(at).0,
+                None => line_of(span),
+            };
+            found.push((number, token));
+        }
+    }
+    found
+}
