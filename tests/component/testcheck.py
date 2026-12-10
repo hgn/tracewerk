@@ -77,7 +77,7 @@ class ManifestAndPolicies(TracewerkTest):
         ):
             with self.subTest(content=content):
                 policy = self.workspace.write(file, content)
-                result = self.stable_cli("check", code=2)
+                result = self.stable_cli("extract", code=2)
                 self.assert_diagnostic(result, "E_POLICY_CONFLICT", mentions=(PARENT,))
                 self.assertRegex(
                     result.stderr.decode("utf-8"),
