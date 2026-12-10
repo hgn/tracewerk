@@ -162,3 +162,108 @@ fn req_0002_block_after_tag_or_anchor() {
         }
     }
 }
+
+/// The header of a block scalar can hold a tag, an anchor and a comment. The comment is not part
+/// of the value, so a token in it is not extracted. The token in the body keeps its own line.
+#[test]
+fn req_0002_block_header_comment_is_not_content() {
+    for props in ["", "!!str ", "&a ", "!!str &a ", "&a !!str "] {
+        for header in ["|", "|-", "|+", ">", ">-", ">+"] {
+            let note = format!("{props}{header} # TW:VER:{ID}\n    TW:VER:{ID}\n");
+            assert_eq!(found(&note), ver(4), "note: {note:?}");
+        }
+    }
+}
+
+/// A token in a header comment alone gives no link, and no malformed token either.
+#[test]
+fn req_0002_block_header_comment_alone_gives_no_token() {
+    for header in ["|-", ">-"] {
+        let note = format!("!!str &a {header} # TW:VER:{ID}\n    plain text\n");
+        assert_eq!(found(&note), []);
+    }
+}
+
+/// The reproducer: tag, anchor, `|-` header with a comment, token on the first body line.
+#[test]
+fn req_0002_literal_tag_anchor_comment_reproducer() {
+    let note = format!("!!str &a |- # TW:VER:{ID}\n    TW:VER:{ID}");
+    assert_eq!(found(&note), ver(4));
+}
+
+/// The same for a folded scalar, where the body lines fold into one line of text.
+#[test]
+fn req_0002_folded_tag_anchor_comment_reproducer() {
+    let note = format!("!!str &a >- # TW:VER:{ID}\n    TW:VER:{ID}");
+    assert_eq!(found(&note), ver(4));
+}
+
+/// Tokens on several body lines of a folded and a literal scalar keep their own lines.
+#[test]
+fn req_0002_block_body_tokens_keep_their_lines() {
+    for header in ["|", ">"] {
+        let note = format!(
+            "&a {header} # TW:IMPL:{ID}\n    one\n\n    TW:VER:{ID}\n      more TW:ARCH:{OTHER}\n"
+        );
+        assert_eq!(
+            found(&note),
+            [
+                (LinkRole::Arch, OTHER.to_string(), 7),
+                (LinkRole::Ver, ID.to_string(), 6)
+            ],
+            "header: {header}"
+        );
+    }
+}
+
+/// A comment after a flow scalar is not part of it, so a token in it is not extracted.
+#[test]
+fn req_0002_flow_scalar_comment_is_not_content() {
+    for scalar in ["'x'", "\"x\"", "x", "'it''s'", "!!str &a 'x'", "&a \"x\""] {
+        let note = format!("{scalar} # TW:VER:{ID}");
+        assert_eq!(found(&note), [], "scalar: {scalar}");
+    }
+}
+
+/// A multi-line flow scalar followed by a comment with the same token on its last line.
+#[test]
+fn req_0002_multiline_flow_scalar_then_comment_with_token() {
+    for (open, close) in [("'", "'"), ("\"", "\""), ("", "")] {
+        let note = format!("{open}first\n    TW:VER:{ID}{close} # TW:VER:{ID}");
+        assert_eq!(found(&note), ver(4), "quote: {open}");
+    }
+}
+
+/// A single-quoted scalar with `''` escapes and a token after them.
+#[test]
+fn req_0002_single_quoted_escape_before_token() {
+    let note = format!("'it''s\n    ''x'' TW:VER:{ID}'");
+    assert_eq!(found(&note), ver(4));
+}
+
+/// A token that the source text does not hold (an escape made it) keeps its line even when a
+/// comment holds the same token text.
+#[test]
+fn req_0002_escape_token_is_not_taken_from_a_comment() {
+    let note = format!("\"\\r\\n\n    \\x54W:VER:{ID}\" # TW:VER:{ID}");
+    assert_eq!(found(&note), ver(4));
+}
+
+/// A bare ID in `refines` as a block scalar: the REF link is on the body line, not on the header
+/// line with its comment, which holds the same ID. A REF token in the comment is no token.
+#[test]
+fn req_0002_bare_refines_in_block_scalar_uses_body_line() {
+    for header in ["|-", ">-"] {
+        let content = format!(
+            "- id: {ID}\n  title: T\n  refines:\n    - !!str &a {header} # {OTHER} TW:REF:{OTHER}\n      {OTHER}\n"
+        );
+        let extraction = extract_yaml("specs/r.yaml", &content).expect("valid yaml");
+        let refs: Vec<_> = extraction
+            .links
+            .iter()
+            .filter(|l| l.role == LinkRole::Ref)
+            .map(|l| (l.target_id.clone(), l.line))
+            .collect();
+        assert_eq!(refs, [(OTHER.to_string(), 5)], "header: {header}");
+    }
+}

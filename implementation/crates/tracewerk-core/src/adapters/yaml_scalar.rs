@@ -2,8 +2,9 @@
 
 use saphyr_parser::{ScalarStyle, Span, Tag};
 
-use super::yaml_origin::{double_quoted_origins, line_at, properties_len};
-use crate::tokens::{TokenMatch, scan_line, scan_line_at};
+use super::yaml_chars::{char_lines, line_in};
+use super::yaml_origin::{Origins, double_quoted_origins, line_at, properties_len};
+use crate::tokens::{TokenMatch, scan_line_at};
 
 /// What a scalar is by the YAML core schema. Only `Text` is a string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,48 +123,87 @@ fn scalar_lines<'a>(lines: &[&'a str], span: Span) -> Vec<(u32, &'a str)> {
     found
 }
 
-/// Every token of the decoded text of a scalar, with its source line.
+/// The lines that hold the content of a scalar. For a block scalar they are the lines after its
+/// header: the header, with its indicators and its comment, is not content. For a flow scalar
+/// they end at its last char, so a comment after it is not in them.
+fn content_lines<'a>(lines: &[&'a str], span: Span, style: ScalarStyle) -> Vec<(u32, &'a str)> {
+    let mut found = scalar_lines(lines, span);
+    if matches!(style, ScalarStyle::Literal | ScalarStyle::Folded) && !found.is_empty() {
+        found.remove(0);
+    }
+    found
+}
+
+/// How the chars of a decoded scalar map to source lines.
+enum Map {
+    /// Double-quoted: escape by escape.
+    Escapes(Origins),
+    /// Other styles: char by char, one line for each non-blank char.
+    Chars(Vec<u32>),
+    /// The source does not reproduce the decoded text: everything is on the first content line.
+    First,
+}
+
+/// Maps decoded text to the source lines of a scalar. Only the content lines are used, never a
+/// tag, an anchor, a block header or a comment.
+struct LineMap<'a> {
+    decoded: &'a str,
+    map: Map,
+    first: u32,
+}
+
+impl<'a> LineMap<'a> {
+    fn new(lines: &[&str], span: Span, style: ScalarStyle, decoded: &'a str) -> Self {
+        let content = content_lines(lines, span, style);
+        let first = content.first().map_or_else(|| line_of(span), |&(n, _)| n);
+        let map = match style {
+            ScalarStyle::DoubleQuoted => double_quoted_origins(&content, decoded).map(Map::Escapes),
+            _ => char_lines(&content, style, decoded).map(Map::Chars),
+        };
+        let map = map.unwrap_or(Map::First);
+        LineMap {
+            decoded,
+            map,
+            first,
+        }
+    }
+
+    /// Source line of the decoded byte at `offset`.
+    fn line(&self, offset: usize) -> u32 {
+        match &self.map {
+            Map::Escapes(origins) => line_at(origins, offset),
+            Map::Chars(chars) => line_in(chars, self.decoded, offset),
+            Map::First => None,
+        }
+        .unwrap_or(self.first)
+    }
+}
+
+/// Every token of the decoded text of a scalar, with the source line of its first char.
 ///
-/// A double-quoted scalar is mapped back to its source lines exactly. For other styles the
-/// decoded text equals the source, so a token is found in the raw lines. A token that is in
-/// neither place takes the first line of the scalar.
+/// Each decoded char is mapped back to a line of the scalar content: exactly for a double-quoted
+/// scalar, and char by char for the other styles. A token is never searched in raw source text,
+/// so a tag, an anchor, a block header or a comment can not give a token. When the source does
+/// not reproduce the decoded text, a token takes the first content line of the scalar.
 pub(super) fn decoded_tokens(
     lines: &[&str],
     span: Span,
     style: ScalarStyle,
     decoded: &str,
 ) -> Vec<(u32, TokenMatch)> {
-    let scalar = scalar_lines(lines, span);
-    let origins = (style == ScalarStyle::DoubleQuoted)
-        .then(|| double_quoted_origins(&scalar, decoded))
-        .flatten();
-    let mut raw: Vec<(u32, TokenMatch)> = scalar
-        .iter()
-        .flat_map(|&(number, text)| scan_line(text).into_iter().map(move |t| (number, t)))
-        .collect();
+    let map = LineMap::new(lines, span, style, decoded);
     let mut found = Vec::new();
     let mut base = 0;
     for line in decoded.split('\n') {
         for (at, token) in scan_line_at(line) {
-            let exact = origins.as_ref().and_then(|o| line_at(o, base + at));
-            let number = match exact {
-                Some(number) => number,
-                None => match raw.iter().position(|(_, t)| *t == token) {
-                    Some(found_at) => raw.remove(found_at).0,
-                    None => line_of(span),
-                },
-            };
-            found.push((number, token));
+            found.push((map.line(base + at), token));
         }
         base += line.len() + 1;
     }
     found
 }
 
-/// First source line of the scalar that holds `needle`. The first line when none does.
-pub(super) fn find_line(lines: &[&str], span: Span, needle: &str) -> u32 {
-    scalar_lines(lines, span)
-        .into_iter()
-        .find(|(_, text)| text.contains(needle))
-        .map_or_else(|| line_of(span), |(number, _)| number)
+/// Source line of the first char of the decoded text of a scalar.
+pub(super) fn first_line(lines: &[&str], span: Span, style: ScalarStyle, decoded: &str) -> u32 {
+    LineMap::new(lines, span, style, decoded).line(0)
 }

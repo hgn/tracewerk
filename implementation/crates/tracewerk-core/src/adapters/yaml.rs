@@ -5,7 +5,7 @@
 
 use saphyr_parser::{Parser, ScanError};
 
-use super::yaml_scalar::{Kind, decoded_tokens, find_line, line_of};
+use super::yaml_scalar::{Kind, decoded_tokens, first_line, line_of};
 use super::yaml_tree::{Builder, Node};
 use super::{DeclaredField, Extraction, normalize_lf};
 use crate::error::{Diagnostic, E_LONE_CR, E_PARSE};
@@ -131,7 +131,7 @@ fn reference(
         return Err(source.error(node, format!("\"{name}\" must be a single value")));
     };
     if is_tracewerk_id(text) {
-        let line = find_line(&source.lines, *span, text);
+        let line = first_line(&source.lines, *span, *style, text);
         return Ok(Reference::Bare(text.to_string(), line));
     }
     let tokens = decoded_tokens(&source.lines, *span, *style, text);

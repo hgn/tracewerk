@@ -3,6 +3,7 @@
 pub mod markdown;
 pub mod text;
 pub mod yaml;
+mod yaml_chars;
 mod yaml_origin;
 mod yaml_scalar;
 mod yaml_tree;
