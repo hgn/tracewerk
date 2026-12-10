@@ -10,5 +10,6 @@ pub mod manifest;
 pub mod model;
 pub mod policy;
 pub mod policy_dir;
+pub(crate) mod policy_verify;
 pub mod tokens;
 pub mod walker;

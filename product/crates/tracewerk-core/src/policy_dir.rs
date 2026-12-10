@@ -13,6 +13,16 @@ const ELOOP: i32 = 40;
 #[cfg(not(target_os = "linux"))]
 const ELOOP: i32 = 62;
 
+/// `\` separates path components on Windows only. On Unix it is part of a file name, so a
+/// diagnostic keeps it.
+fn display_separators(text: &str) -> String {
+    if cfg!(windows) {
+        text.replace('\\', "/")
+    } else {
+        text.to_string()
+    }
+}
+
 /// The path to show in a diagnostic: never absolute, so output does not depend on the checkout.
 ///
 /// A relative `policies_dir` is shown as given. An absolute one is shown relative to the
@@ -20,13 +30,13 @@ const ELOOP: i32 = 62;
 fn shown(workspace: &Path, root: Option<&Path>, policies_dir: &str) -> Option<String> {
     let path = Path::new(policies_dir);
     if !path.has_root() && !matches!(path.components().next(), Some(Component::Prefix(_))) {
-        return Some(policies_dir.replace('\\', "/"));
+        return Some(display_separators(policies_dir));
     }
     let relative = [Some(workspace), root]
         .into_iter()
         .flatten()
         .find_map(|base| path.strip_prefix(base).ok())?;
-    let text = relative.to_string_lossy().replace('\\', "/");
+    let text = display_separators(&relative.to_string_lossy());
     Some(if text.is_empty() {
         ".".to_string()
     } else {
@@ -54,6 +64,8 @@ fn failure(file: Option<&str>, error: &io::Error) -> Diagnostic {
 /// The policy directory after resolution.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedDir {
+    /// Canonical workspace root. Every file created in `path` must stay below it.
+    pub root: PathBuf,
     /// Absolute directory to create files in.
     pub path: PathBuf,
     /// The same directory relative to the workspace, with `/` separators. `.` is the workspace.
@@ -115,14 +127,18 @@ pub fn resolve_policies_dir(
     let path = pending.iter().fold(existing, |path, name| path.join(name));
     let relative = path
         .strip_prefix(&root)
-        .map(|inside| inside.to_string_lossy().replace('\\', "/"))
+        .map(|inside| display_separators(&inside.to_string_lossy()))
         .unwrap_or_default();
     let relative = if relative.is_empty() {
         ".".to_string()
     } else {
         relative
     };
-    Ok(ResolvedDir { path, relative })
+    Ok(ResolvedDir {
+        root,
+        path,
+        relative,
+    })
 }
 
 #[cfg(all(test, unix))]
@@ -271,6 +287,30 @@ mod tests {
         assert_eq!(
             file(resolve_policies_dir(&via_link, &inside)).as_deref(),
             Some("a/b")
+        );
+        fs::remove_dir_all(&base).expect("cleanup");
+    }
+
+    /// REQ-0034: a backslash is a legal Unix file name character, so diagnostics keep it.
+    #[test]
+    fn req_0034_backslash_in_a_unix_name_is_not_rewritten() {
+        let base = temp_dir("backslash");
+        // Plain names: on Unix a backslash is not a separator, so `join` must keep it.
+        let (name, link, nested) = ("\\policies", "\\link", "a\\b");
+        let ws = base.join("ws");
+        let resolved = resolve_policies_dir(&ws, "\\policies").expect("ok");
+        assert_eq!(resolved.path, ws.join(name));
+        assert_eq!(resolved.relative, "\\policies");
+        std::os::unix::fs::symlink(base.join("out"), ws.join(link)).expect("link");
+        assert_eq!(
+            file(resolve_policies_dir(&ws, "\\link/p")).as_deref(),
+            Some("\\link/p")
+        );
+        let inside = ws.join(nested).to_string_lossy().into_owned();
+        std::os::unix::fs::symlink(base.join("out"), ws.join(nested)).expect("link");
+        assert_eq!(
+            file(resolve_policies_dir(&ws, &inside)).as_deref(),
+            Some("a\\b")
         );
         fs::remove_dir_all(&base).expect("cleanup");
     }
