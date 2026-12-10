@@ -364,13 +364,38 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn req_0003_special_output_file_is_written_in_place() {
+        use std::os::unix::fs::FileTypeExt;
         let dir = temp_dir("special");
         let source = dir.join("a.txt");
         fs::write(&source, "keep").expect("write");
-        publish(Path::new("/dev/null"), &[identity(&source)], |file| {
-            file.write_all(b"x")
+        // A FIFO is a special file whose content can be read back. std has no mkfifo,
+        // so the test calls the system tool. The reader thread opens the FIFO for reading
+        // and sees end of file when the writer closes it. A missing write ends in a
+        // failed assert, not in a hang.
+        let fifo = dir.join("out.fifo");
+        let status = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .expect("run mkfifo");
+        assert!(status.success(), "mkfifo failed");
+        let reader = {
+            let fifo = fifo.clone();
+            std::thread::spawn(move || fs::read(fifo))
+        };
+        publish(&fifo, &[identity(&source)], |file| {
+            file.write_all(b"special-bytes")
         })
         .expect("write");
+        let received = reader.join().expect("reader thread").expect("read back");
+        assert_eq!(received, b"special-bytes");
+        assert!(
+            fs::symlink_metadata(&fifo)
+                .expect("meta")
+                .file_type()
+                .is_fifo(),
+            "the special file must not be replaced"
+        );
+        assert_eq!(names(&dir), ["a.txt", "out.fifo"]);
         fs::remove_dir_all(&dir).expect("cleanup");
     }
 
