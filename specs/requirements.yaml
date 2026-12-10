@@ -103,9 +103,10 @@ requirements:
     verification: unit
     criterion: >-
       Unit tests verify generated Tracewerk IDs match ^[0-9A-F]{16}$, leading 5
-      hex characters equal the UTC hour offset, IDs across distinct hours sort
-      in ascending bytewise ASCII order, injected-entropy bit packing is exact,
-      and pre-2020 timestamps return E_CLOCK mapped to exit code 2.
+      hex characters equal the UTC hour offset, trailing 11 hex characters carry
+      44 bits of entropy, IDs across distinct hours sort in ascending bytewise
+      ASCII order, injected-entropy bit packing is exact, and timestamps before
+      2020-01-01 or past the 20-bit hour range return E_CLOCK mapped to exit 2.
 
   - id: REQ-0008
     parent_id: HLR-0002

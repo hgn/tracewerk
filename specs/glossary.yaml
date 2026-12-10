@@ -155,7 +155,7 @@ terms:
       - graph fault
 
   - term: testcase
-    definition: Single test execution entry inside a JUnit report identified by (classname, name) with outcome passed, failed, errored, or skipped.
+    definition: JUnit report test identity (classname, name) whose occurrences aggregate to failed if any fails or errors, skipped if any skips with zero failures, or passed only when every occurrence passes.
     forbidden_aliases:
       - test record
 
@@ -163,3 +163,8 @@ terms:
     definition: Standard JUnit XML file parsed from a configured junit source root containing testsuite or nested testsuites elements.
     forbidden_aliases:
       - xunit dump
+
+  - term: Tracewerk-owned files
+    definition: Manifest (tracewerk.toml) and per-requirement policy files under <policies_dir>/<HEX16>.toml managed for Tracewerk configuration.
+    forbidden_aliases:
+      - tool metadata db
