@@ -38,3 +38,7 @@ max_changed_files = 8
 max_diff_lines = 300
 max_iterations = 2
 require_human_merge = true
+
+[git]
+# Weekday commits between 07:00 and 21:00 move to the evening (project git policy).
+off_hours = true
