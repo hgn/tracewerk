@@ -52,26 +52,38 @@ def read_checks(path):
     return checks
 
 
-def reject_duplicate_keys(pairs):
+def reject_duplicate_keys(pairs, workspace_path):
     result = {}
     for key, value in pairs:
+        key = key.replace(workspace_path, "<workspace>")
         if key in result:
             raise ValueError(f"duplicate key {key!r}")
         result[key] = value
     return result
 
 
-def read_json(path, report):
+def normalize_report(value, workspace_path):
+    if isinstance(value, str):
+        return value.replace(workspace_path, "<workspace>")
+    if isinstance(value, list):
+        return [normalize_report(item, workspace_path) for item in value]
+    if isinstance(value, dict):
+        return {key: normalize_report(item, workspace_path) for key, item in value.items()}
+    return value
+
+
+def read_json(path, report, workspace_path):
     try:
-        return json.loads(
+        value = json.loads(
             path.read_text(encoding="utf-8"),
-            object_pairs_hook=reject_duplicate_keys,
+            object_pairs_hook=lambda pairs: reject_duplicate_keys(pairs, workspace_path),
             parse_float=decimal.Decimal,
         )
     except decimal.InvalidOperation as error:
         raise ValueError(f"{report}: JSON number is out of range") from error
     except ValueError as error:
         raise ValueError(f"{report}: {error}") from error
+    return normalize_report(value, workspace_path)
 
 
 def json_difference(actual, expected, location="$"):
@@ -94,7 +106,14 @@ def json_difference(actual, expected, location="$"):
     return None
 
 
+def normalize_diagnostic(detail, workspace_path):
+    for spelling in (workspace_path, repr(workspace_path)[1:-1], json.dumps(workspace_path)[1:-1]):
+        detail = detail.replace(spelling, "<workspace>")
+    return detail
+
+
 def run_check(binary, check, workspace, expected_dir):
+    workspace_path = str(workspace)
     for output in check["reports"]:
         if (workspace / output).exists():
             raise ValueError(f"output path already exists: {output}")
@@ -110,14 +129,14 @@ def run_check(binary, check, workspace, expected_dir):
     )
     if result.returncode != check["exit_code"]:
         stderr = result.stderr.strip().splitlines()
-        detail = f" ({stderr[0]})" if stderr else ""
+        detail = f" ({normalize_diagnostic(stderr[0], workspace_path)})" if stderr else ""
         raise ValueError(f"exit {result.returncode}, expected {check['exit_code']}{detail}")
 
     for output, reference in check["reports"].items():
         if not (workspace / output).is_file():
             raise ValueError(f"missing JSON report {output}")
-        actual = read_json(workspace / output, output)
-        expected = read_json(expected_dir / reference, f"expected/{reference}")
+        actual = read_json(workspace / output, output, workspace_path)
+        expected = read_json(expected_dir / reference, f"expected/{reference}", workspace_path)
         difference = json_difference(actual, expected)
         if difference:
             raise ValueError(f"{output} differs from expected/{reference}: {difference}")
@@ -129,7 +148,10 @@ def run_scenario(binary, scenario, workspace):
     for check in checks:
         try:
             run_check(binary, check, workspace, scenario / "expected")
-        except (OSError, ValueError) as error:
+        except OSError as error:
+            detail = normalize_diagnostic(str(error), str(workspace))
+            raise ValueError(f"{check['name']}: {detail}") from error
+        except ValueError as error:
             raise ValueError(f"{check['name']}: {error}") from error
     return len(checks)
 
@@ -162,10 +184,8 @@ def main():
                 count = run_scenario(binary, scenario, workspace)
         except (OSError, ValueError) as error:
             detail = str(error)
-            if workspace is not None:
-                path = str(workspace)
-                for spelling in (path, repr(path)[1:-1], json.dumps(path)[1:-1]):
-                    detail = detail.replace(spelling, "<workspace>")
+            if isinstance(error, OSError) and workspace is not None:
+                detail = normalize_diagnostic(detail, str(workspace))
             detail = " ".join(detail.splitlines())
             print(f"{scenario.name}: FAIL ({detail})")
             failed = True
