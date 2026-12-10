@@ -1,4 +1,7 @@
 # Project-owned architectural fitness functions (NEVER overwritten by 'leitwerk upgrade').
+
+# Directories that fitness scans for line caps, patterns and secrets.
+scan_roots = ["product", "tests/component", "tests/scenarios"]
 # Enforces ADR-0001, ADR-0002, and ADR-0003 deterministically on every PR and agent run.
 
 [size_limits]
