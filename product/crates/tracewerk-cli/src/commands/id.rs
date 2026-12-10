@@ -117,7 +117,8 @@ fn first_line(text: &str) -> &str {
     text.find(is_line_break).map_or(text, |end| &text[..end])
 }
 
-fn exit_code(diagnostic: &Diagnostic) -> u8 {
+/// The process exit code for a failed run. `E_CLOCK` has its own constant, other errors use 2.
+pub fn exit_code(diagnostic: &Diagnostic) -> u8 {
     if diagnostic.code == E_CLOCK {
         EXIT_CODE_CLOCK
     } else {
@@ -135,7 +136,7 @@ fn execute(
     let ids = generate_ids(args.count, now, entropy)?;
     if args.init_policy {
         let dir = policies_dir(args.manifest.as_deref())?;
-        init_policies(&dir.path, &dir.relative, &ids, title, note)?;
+        init_policies(&dir, &ids, title, note)?;
     }
     let mut text = String::new();
     for id in &ids {

@@ -5,6 +5,9 @@
 
 pub mod commands;
 
+use std::ffi::OsString;
+use std::io::Write;
+
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
@@ -20,4 +23,30 @@ pub enum Command {
     Extract(commands::extract::ExtractArgs),
     /// Generate Tracewerk IDs and optional policy files.
     Id(commands::id::IdArgs),
+}
+
+/// Parses `argv`, runs the command, and returns the process exit code.
+///
+/// `main` only wraps this function, so tests see the same exit code the process returns.
+/// Help and version text go to the real stdout and exit 0. A bad command line writes one
+/// `E_CLI` line to `stderr` and exits 2.
+pub fn main_code<I, T>(argv: I, stderr: &mut impl Write) -> u8
+where
+    I: IntoIterator<Item = T>,
+    T: Into<OsString> + Clone,
+{
+    match Cli::try_parse_from(argv) {
+        Ok(cli) => commands::run(cli),
+        Err(error) if !error.use_stderr() => {
+            let _ = error.print();
+            0
+        }
+        Err(error) => {
+            let text = error.to_string();
+            let first = text.lines().next().unwrap_or_default();
+            let message = first.strip_prefix("error: ").unwrap_or(first);
+            let _ = writeln!(stderr, "ERROR: E_CLI: {message}");
+            2
+        }
+    }
 }
