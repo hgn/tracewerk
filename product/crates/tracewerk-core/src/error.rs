@@ -9,6 +9,8 @@ pub const E_LONE_CR: &str = "E_LONE_CR";
 pub const E_WORKSPACE_ESCAPE: &str = "E_WORKSPACE_ESCAPE";
 pub const E_SYMLINK_LOOP: &str = "E_SYMLINK_LOOP";
 pub const E_MALFORMED_TOKEN: &str = "E_MALFORMED_TOKEN";
+pub const E_PARSE: &str = "E_PARSE";
+pub const E_POLICY_CONFLICT: &str = "E_POLICY_CONFLICT";
 pub const E_CLOCK: &str = "E_CLOCK";
 pub const E_CLI: &str = "E_CLI";
 

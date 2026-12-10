@@ -1,12 +1,15 @@
 //! Policy file creation for `tracewerk id --init-policy`.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use crate::error::{Diagnostic, E_IO, E_WORKSPACE_ESCAPE};
+use crate::adapters::DeclaredField;
+use crate::error::{Diagnostic, E_IO, E_PARSE, E_POLICY_CONFLICT, E_WORKSPACE_ESCAPE};
+use crate::model::Requirement;
 use crate::policy_dir::ResolvedDir;
 use crate::policy_verify::{Created, Failure, Lookup, create_checked, kernel_path, roll_back};
 
@@ -28,7 +31,7 @@ pub fn policy_path(dir: &Path, id: &str) -> PathBuf {
 }
 
 /// The name shown for a file in `shown_dir`. `.` is the workspace root, so it adds no prefix.
-fn label(shown_dir: &str, name: &str) -> String {
+pub(crate) fn label(shown_dir: &str, name: &str) -> String {
     match shown_dir {
         "." | "" => name.to_string(),
         dir => format!("{}/{name}", dir.trim_end_matches('/')),
@@ -142,6 +145,171 @@ pub(crate) fn init_policies_using(
         }
     }
     Ok(targets)
+}
+
+/// Fields of one `<HEX16>.toml` policy file. An absent or empty value is unset.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolicyFields {
+    pub title: Option<String>,
+    pub note: Option<String>,
+    pub status: Option<String>,
+    pub rationale: Option<String>,
+    pub coverage: Option<String>,
+    #[serde(default)]
+    pub attributes: BTreeMap<String, String>,
+}
+
+/// A parsed policy file with the ID from its file name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadedPolicy {
+    pub id: String,
+    /// Workspace-relative path, used in diagnostics.
+    pub file: String,
+    pub fields: PolicyFields,
+}
+
+/// 1-based line of a byte offset.
+fn line_at(text: &str, offset: usize) -> u32 {
+    let before = &text.as_bytes()[..offset.min(text.len())];
+    let newlines = before.iter().filter(|&&b| b == b'\n').count();
+    u32::try_from(newlines + 1).unwrap_or(u32::MAX)
+}
+
+/// Parses policy TOML. Syntax errors, wrong types, unknown keys and invalid `status` or
+/// `coverage` values are `E_PARSE`. `file` only labels diagnostics.
+pub fn parse_policy(text: &str, file: &str) -> Result<PolicyFields, Diagnostic> {
+    let fields: PolicyFields = toml::from_str(text).map_err(|e| {
+        let line = e.span().map(|span| line_at(text, span.start));
+        let flat = e.message().split_whitespace().collect::<Vec<_>>().join(" ");
+        Diagnostic::error(
+            E_PARSE,
+            Some(file),
+            line,
+            format!("invalid policy file: {flat}"),
+        )
+    })?;
+    let checks = [
+        (
+            "status",
+            &fields.status,
+            &["active", "deprecated", "waived"][..],
+        ),
+        ("coverage", &fields.coverage, &["all", "any"][..]),
+    ];
+    for (name, value, allowed) in checks {
+        if let Some(value) = value.as_deref().filter(|v| !v.is_empty()) {
+            if !allowed.contains(&value) {
+                let message = format!(
+                    "invalid policy file: {name} \"{value}\" (expected {})",
+                    allowed.join(", ")
+                );
+                return Err(Diagnostic::error(E_PARSE, Some(file), None, message));
+            }
+        }
+    }
+    Ok(fields)
+}
+
+struct Merge<'a> {
+    policy: &'a LoadedPolicy,
+    source_file: &'a str,
+    source_line: u32,
+    diagnostics: &'a mut Vec<Diagnostic>,
+}
+
+impl Merge<'_> {
+    fn conflict(&mut self, field: &str, source: &str, policy: &str) {
+        let message = format!(
+            "Tracewerk ID {} has conflicting {field}: \"{source}\" in {}:{} and \"{policy}\" in the policy file",
+            self.policy.id, self.source_file, self.source_line
+        );
+        self.diagnostics.push(Diagnostic::error(
+            E_POLICY_CONFLICT,
+            Some(&self.policy.file),
+            None,
+            message,
+        ));
+    }
+
+    /// Fills `target` from `policy` when the source left it unset. `declared` is `Some` for the
+    /// fields with a default, and says whether the source wrote the field itself.
+    fn text(
+        &mut self,
+        field: &str,
+        target: &mut String,
+        declared: Option<bool>,
+        policy: &Option<String>,
+    ) {
+        let Some(value) = policy.as_deref().filter(|v| !v.is_empty()) else {
+            return;
+        };
+        if !declared.unwrap_or(!target.is_empty()) {
+            *target = value.to_string();
+        } else if target != value {
+            self.conflict(field, target, value);
+        }
+    }
+}
+
+/// Merges each policy onto the requirement with the same ID, in place.
+///
+/// An empty policy value is unset. A source value that is unset (or empty) takes the policy value.
+/// `declared` lists the `status` and `coverage` the source wrote itself, because their defaults
+/// are not values. Equal values pass. Different non-empty values are `E_POLICY_CONFLICT`.
+/// Attributes merge key by key. Policies with no requirement are not touched here.
+pub fn merge_policies(
+    requirements: &mut [Requirement],
+    policies: &[LoadedPolicy],
+    declared: &BTreeSet<(String, u32, DeclaredField)>,
+) -> Vec<Diagnostic> {
+    let by_id: BTreeMap<&str, &LoadedPolicy> =
+        policies.iter().map(|p| (p.id.as_str(), p)).collect();
+    let mut diagnostics = Vec::new();
+    for requirement in requirements {
+        let Some(&policy) = by_id.get(requirement.id.as_str()) else {
+            continue;
+        };
+        let has = |field| declared.contains(&(requirement.file.clone(), requirement.line, field));
+        let (status_set, coverage_set) = (has(DeclaredField::Status), has(DeclaredField::Coverage));
+        let fields = &policy.fields;
+        let mut merge = Merge {
+            policy,
+            source_file: &requirement.file,
+            source_line: requirement.line,
+            diagnostics: &mut diagnostics,
+        };
+        merge.text("title", &mut requirement.title, None, &fields.title);
+        merge.text(
+            "status",
+            &mut requirement.status,
+            Some(status_set),
+            &fields.status,
+        );
+        merge.text(
+            "rationale",
+            &mut requirement.rationale,
+            None,
+            &fields.rationale,
+        );
+        let rule = &mut requirement.coverage_rule;
+        merge.text("coverage", rule, Some(coverage_set), &fields.coverage);
+        merge.text("note", &mut requirement.note, None, &fields.note);
+        for (key, value) in fields.attributes.iter().filter(|(_, v)| !v.is_empty()) {
+            match requirement.attributes.get_mut(key) {
+                Some(current) if !current.is_empty() => {
+                    if current != value {
+                        merge.conflict(&format!("attributes.{key}"), current, value);
+                    }
+                }
+                Some(current) => current.clone_from(value),
+                None => {
+                    requirement.attributes.insert(key.clone(), value.clone());
+                }
+            }
+        }
+    }
+    diagnostics
 }
 
 #[cfg(test)]
