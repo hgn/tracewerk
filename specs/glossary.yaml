@@ -9,33 +9,58 @@ terms:
       - traceability database
 
   - term: manifest
-    definition: Plain-text UTF-8 TOML file (tracewerk.toml) defining global settings, coverage gate rules, and source roots.
+    definition: Plain-text UTF-8 TOML file (tracewerk.toml) defining global gate settings, policies directory, and source roots.
     forbidden_aliases:
       - rqtf
       - project config db
 
   - term: source root
-    definition: Directory inside the workspace configured in the manifest with a source type and include/exclude glob patterns.
+    definition: Directory inside the workspace configured in the manifest with a source kind and include/exclude glob patterns.
     forbidden_aliases:
       - coupling
       - connector pack
 
   - term: policy file
-    definition: Optional one-file-per-requirement TOML file under .tracewerk/policies/<ID>.toml storing status, rationale, coverage rule, note, or attributes.
+    definition: Optional one-file-per-requirement TOML file under <policies_dir>/<HEX16>.toml (default .tracewerk/policies/<HEX16>.toml) storing optional title, note, status, rationale, coverage rule, or attributes.
     forbidden_aliases:
       - override db
 
+  - term: requirement
+    definition: Tracked engineering artifact identified by a Tracewerk ID and defined via a DEF marker in Markdown, YAML, or plain-text sources.
+    forbidden_aliases:
+      - work item db
+
+  - term: Tracewerk ID
+    definition: Compact 16-character uppercase hexadecimal identifier ([0-9A-F]{16}) combining 5 UTC-hour hex digits and 11 random hex digits.
+    forbidden_aliases:
+      - numeric req id
+
+  - term: link role
+    definition: One of five canonical traceability edge types carried in a trace token (DEF, REF, ARCH, IMPL, VER).
+    forbidden_aliases:
+      - relation tag
+
   - term: trace token
-    definition: Self-describing ASCII marker carrying the TW prefix, one of five link roles (DEF, REF, ARCH, IMPL, VER), and a 16-character uppercase hex Tracewerk ID.
+    definition: Self-describing ASCII marker carrying the TW prefix, a link role (DEF, REF, ARCH, IMPL, VER), and a Tracewerk ID.
     forbidden_aliases:
       - magic tag
       - traceability comment
 
   - term: intermediate file
-    definition: Versioned plain-text JSON document (schema_version 1) holding normalized requirements, links, and test outcomes decoupled from built-in source parsers.
+    definition: Versioned plain-text JSON document (schema_version 1) holding normalized requirements, links, test results, and optional malformed token and warning arrays decoupled from built-in source adapters.
     forbidden_aliases:
       - rqtfimage
       - staging blob
+
+  - term: refinement
+    definition: Directed REF link from a child requirement to a parent requirement.
+    forbidden_aliases:
+      - sub-item link
+
+  - term: refining child
+    definition: Requirement that declares a REF link targeting a parent requirement.
+    forbidden_aliases:
+      - child spec
 
   - term: leaf requirement
     definition: Non-deprecated requirement that has zero non-deprecated refining child requirements.
@@ -46,6 +71,11 @@ terms:
     definition: Non-deprecated requirement that has at least one non-deprecated refining child requirement.
     forbidden_aliases:
       - super requirement
+
+  - term: active
+    definition: Default requirement status indicating the requirement participates in coverage evaluation and integrity checks.
+    forbidden_aliases:
+      - live req
 
   - term: deprecated
     definition: Requirement status indicating the requirement is retired with a mandatory non-empty rationale and excluded from coverage denominators.
@@ -58,3 +88,43 @@ terms:
     forbidden_aliases:
       - exempted
       - ignored req
+
+  - term: coverage
+    definition: Evaluation of whether requirements satisfy implementation, passing verification, or transitive child coverage criteria.
+    forbidden_aliases:
+      - fulfillment score
+
+  - term: coverage rule
+    definition: Parent coverage aggregation rule set to all (default, every non-deprecated refining child covered) or per-requirement any (at least one non-deprecated refining child covered).
+    forbidden_aliases:
+      - rollup mode
+
+  - term: coverage threshold
+    definition: Manifest percentage threshold (0.0 to 100.0, default 100.0) compared against total coverage percentage.
+    forbidden_aliases:
+      - pass floor
+
+  - term: gate mode
+    definition: Manifest enforcement setting controlling whether coverage below coverage threshold exits 1 (strict, default) or exits 0 with a warning (advisory).
+    forbidden_aliases:
+      - enforcement level
+
+  - term: impact
+    definition: Transitive upstream, downstream, or bidirectional set of requirements, architecture links, implementation links, and verification tests affected by one or more Tracewerk IDs.
+    forbidden_aliases:
+      - blast graph
+
+  - term: violation
+    definition: Graph integrity error or failed linked test detected during check that causes exit code 1.
+    forbidden_aliases:
+      - graph fault
+
+  - term: testcase
+    definition: Single test execution entry inside a JUnit report identified by (classname, name) with outcome passed, failed, errored, or skipped.
+    forbidden_aliases:
+      - test record
+
+  - term: JUnit report
+    definition: Standard JUnit XML file parsed from a configured junit source root containing testsuite or nested testsuites elements.
+    forbidden_aliases:
+      - xunit dump
