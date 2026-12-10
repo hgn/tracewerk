@@ -1,7 +1,7 @@
 ---
 role: implementer
 trigger: Ticket with approved plan or review findings (< 3 strikes)
-mount_ro: [specs, tests/component]
+mount_ro: [specs, tests/component, tests/scenarios]
 mount_rw: [product]
 hidden: [holdout]
 network: unrestricted

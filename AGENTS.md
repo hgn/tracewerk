@@ -6,6 +6,7 @@ Mandatory entry point for all agents. Short, strict, and machine-checked.
 - `specs/`: Contract (HLR, requirements, glossary, spec, ADRs, baseline lock). Read-only for implementers.
 - `product/`: Application code and unit tests (writable for implementers).
 - `tests/component/`: Independent black-box component tests (read-only for implementers, executable).
+- `tests/scenarios/<name>/`: Fictive company workspaces with expected results, run end to end (read-only for implementers, executable, also used as showcase examples).
 - `.leitwerk/`: Project factory config, registries, containers, and version pin.
 - `.agents/`: Rules (`rules/`), role cards (`roles/`), skills (`skills/`).
 - Branch `holdout/main`: Locked E2E acceptance tests (orphan branch, hidden from implementers).

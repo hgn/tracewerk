@@ -2,7 +2,7 @@
 role: component-test-author
 trigger: After baseline lock (Gate 1), parallel to implementation
 mount_ro: [specs]
-mount_rw: [tests/component]
+mount_rw: [tests/component, tests/scenarios]
 hidden: [product, holdout]
 network: unrestricted
 skills: [write-component-tests, verification-before-completion]
