@@ -1,0 +1,7 @@
+requirements:
+  - id: "TW:DEF:0EDC0D4A91B7062F"
+    title: Support prepaid pickup
+    description: Let customers collect orders they have paid for before arrival.
+    note: The pilot starts at one bakery.
+    attributes:
+      area: pickup
