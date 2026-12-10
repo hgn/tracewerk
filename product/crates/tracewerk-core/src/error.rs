@@ -9,6 +9,8 @@ pub const E_LONE_CR: &str = "E_LONE_CR";
 pub const E_WORKSPACE_ESCAPE: &str = "E_WORKSPACE_ESCAPE";
 pub const E_SYMLINK_LOOP: &str = "E_SYMLINK_LOOP";
 pub const E_MALFORMED_TOKEN: &str = "E_MALFORMED_TOKEN";
+pub const E_CLOCK: &str = "E_CLOCK";
+pub const E_CLI: &str = "E_CLI";
 
 /// `Error` sorts before `Warning`, as the canonical diagnostic order requires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
