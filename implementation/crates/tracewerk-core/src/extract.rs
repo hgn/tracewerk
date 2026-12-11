@@ -156,17 +156,19 @@ fn load_policies(
             absolute: dir.path.join(&name),
             workspace: dir.root.clone(),
         };
-        let result = read_text(&file).and_then(|(text, identity)| {
-            identities.push(identity);
-            parse_policy(&text, &file.relative)
-        });
+        let result = read_text(&file)
+            .map_err(|error| vec![error])
+            .and_then(|(text, identity)| {
+                identities.push(identity);
+                parse_policy(&text, &file.relative)
+            });
         match result {
             Ok(fields) => policies.push(LoadedPolicy {
                 id: name.trim_end_matches(".toml").to_string(),
                 file: file.relative,
                 fields,
             }),
-            Err(error) => errors.push(error),
+            Err(found) => errors.extend(found),
         }
     }
     (policies, errors)

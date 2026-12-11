@@ -220,3 +220,18 @@ pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec
         Err(errors)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// REQ-0011: every invalid enum line of one block is reported, not only the first.
+    #[test]
+    fn req_0011_two_invalid_enum_fields_give_two_diagnostics() {
+        let text = "# TW:DEF:A000000000000001 T\nstatus: bogus\ncoverage: some\n";
+        let errors = extract_markdown("r.md", text).expect_err("must fail");
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert!(errors[0].message.contains("invalid status \"bogus\""));
+        assert!(errors[1].message.contains("invalid coverage \"some\""));
+    }
+}

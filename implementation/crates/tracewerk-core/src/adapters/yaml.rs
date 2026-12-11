@@ -198,22 +198,32 @@ fn require_enum(
     ))
 }
 
+/// Pushes the error of `result` and returns `None`, or returns the value.
+fn keep<T>(errors: &mut Vec<Diagnostic>, result: Result<T, Diagnostic>) -> Option<T> {
+    result.map_err(|error| errors.push(error)).ok()
+}
+
+/// Every bad key and value is reported, not only the first.
 fn attributes(
     source: &Source,
     node: &Node,
     entry: &mut Entry,
-) -> Result<Vec<(String, String)>, Diagnostic> {
+    errors: &mut Vec<Diagnostic>,
+) -> Vec<(String, String)> {
     let Node::Map { pairs, .. } = node else {
-        return Err(source.error(node, "\"attributes\" must be a mapping"));
+        errors.push(source.error(node, "\"attributes\" must be a mapping"));
+        return Vec::new();
     };
     let mut found = Vec::new();
     for (key, value) in pairs {
-        let name = string_value(source, key, "attributes key")?.to_string();
-        let text = string_value(source, value, "attributes value")?;
-        scan_text_field(source, value, text, entry, false);
-        found.push((name, text.to_string()));
+        let name = keep(errors, string_value(source, key, "attributes key"));
+        let text = keep(errors, string_value(source, value, "attributes value"));
+        if let (Some(name), Some(text)) = (name, text) {
+            scan_text_field(source, value, text, entry, false);
+            found.push((name.to_string(), text.to_string()));
+        }
     }
-    Ok(found)
+    found
 }
 
 /// Valid `ARCH`, `IMPL` and `VER` tokens inside a decoded text field. Malformed tokens are
@@ -249,97 +259,142 @@ fn scan_text_field(
     }
 }
 
-fn parse_entry(source: &Source, node: &Node) -> Result<Entry, Diagnostic> {
+/// The entry ID: `None` when the value holds malformed tokens, which are recorded.
+fn entry_id(source: &Source, node: &Node, entry: &mut Entry) -> Result<Option<String>, Diagnostic> {
+    let text = id_text(source, node, "id")?;
+    match reference(source, node, "id", text)? {
+        Reference::Valid(LinkRole::Def, id, _) | Reference::Bare(id, _) => Ok(Some(id)),
+        Reference::Malformed(raws) => {
+            entry.record_malformed(source, raws);
+            Ok(None)
+        }
+        Reference::Valid(..) => Err(source.error(node, "\"id\" must be a DEF token or a bare ID")),
+    }
+}
+
+/// Reads one optional field into `requirement` and `entry`. Every error goes to `errors`.
+fn apply_field(
+    source: &Source,
+    (key, value): (&str, &Node),
+    requirement: &mut Requirement,
+    entry: &mut Entry,
+    errors: &mut Vec<Diagnostic>,
+) {
+    match key {
+        "description" => {
+            if let Some(text) = keep(errors, multiline(source, value, key)) {
+                requirement.description = text;
+                scan_text_field(source, value, &requirement.description, entry, true);
+            }
+        }
+        "note" => {
+            if let Some(text) = keep(errors, multiline(source, value, key)) {
+                requirement.note = text;
+                scan_text_field(source, value, &requirement.note, entry, true);
+            }
+        }
+        "rationale" => {
+            if let Some(text) = keep(errors, string_value(source, value, key)) {
+                requirement.rationale = text.to_string();
+                scan_text_field(source, value, &requirement.rationale, entry, false);
+            }
+        }
+        "status" => {
+            let allowed = ["active", "deprecated", "waived"];
+            if let Some(text) = keep(errors, require_enum(source, value, key, &allowed)) {
+                requirement.status = text;
+                entry.declared.push(DeclaredField::Status);
+            }
+        }
+        "coverage" => {
+            if let Some(text) = keep(errors, require_enum(source, value, key, &["all", "any"])) {
+                requirement.coverage_rule = text;
+                entry.declared.push(DeclaredField::Coverage);
+            }
+        }
+        "attributes" => {
+            let found = attributes(source, value, entry, errors);
+            requirement.attributes.extend(found);
+        }
+        _ => parse_refines(source, value, entry, errors),
+    }
+}
+
+/// Reads one entry. Every field error of the entry is returned, not only the first.
+fn parse_entry(source: &Source, node: &Node) -> Result<Entry, Vec<Diagnostic>> {
     let Node::Map { pairs, span } = node else {
-        return Err(source.error(node, "each requirement must be a mapping"));
+        return Err(vec![
+            source.error(node, "each requirement must be a mapping"),
+        ]);
     };
+    let mut errors = Vec::new();
     let mut entry = Entry::default();
     let (mut id, mut title) = (None, None);
     let mut requirement_fields: Vec<(&str, &Node)> = Vec::new();
     // Duplicate keys are rejected while the tree is built.
     for (key_node, value) in pairs {
-        match raw_scalar(source, key_node, "key")? {
-            "id" => id = Some(value),
-            "title" => title = Some(value),
-            key @ ("description" | "note" | "refines" | "status" | "rationale" | "coverage"
-            | "attributes") => requirement_fields.push((key, value)),
+        match keep(&mut errors, raw_scalar(source, key_node, "key")) {
+            Some("id") => id = Some(value),
+            Some("title") => title = Some(value),
+            Some(
+                key @ ("description" | "note" | "refines" | "status" | "rationale" | "coverage"
+                | "attributes"),
+            ) => requirement_fields.push((key, value)),
             _ => {}
         }
     }
     let line = line_of(*span);
-    let id_node = id
-        .filter(|n| !n.is_null())
-        .ok_or_else(|| parse_error(source.file, line, "requirement has no \"id\""))?;
-    let title_node = title
-        .filter(|n| !n.is_null())
-        .ok_or_else(|| parse_error(source.file, line, "requirement has no \"title\""))?;
-    let id_text = id_text(source, id_node, "id")?;
-    entry.id = match reference(source, id_node, "id", id_text)? {
-        Reference::Valid(LinkRole::Def, id, _) | Reference::Bare(id, _) => Some(id),
-        Reference::Malformed(raws) => {
-            entry.record_malformed(source, raws);
-            None
-        }
-        Reference::Valid(..) => {
-            return Err(source.error(id_node, "\"id\" must be a DEF token or a bare ID"));
-        }
-    };
+    let id_node = id.filter(|n| !n.is_null());
+    let title_node = title.filter(|n| !n.is_null());
+    if id_node.is_none() {
+        errors.push(parse_error(source.file, line, "requirement has no \"id\""));
+    }
+    if title_node.is_none() {
+        errors.push(parse_error(
+            source.file,
+            line,
+            "requirement has no \"title\"",
+        ));
+    }
+    if let Some(node) = id_node {
+        entry.id = keep(&mut errors, entry_id(source, node, &mut entry)).flatten();
+    }
     let mut requirement = Requirement::new(entry.id.as_deref().unwrap_or(""), source.file, line);
-    requirement.title = string_value(source, title_node, "title")?.to_string();
-    scan_text_field(source, title_node, &requirement.title, &mut entry, false);
-    for (key, value) in requirement_fields {
-        match key {
-            "description" => {
-                requirement.description = multiline(source, value, key)?;
-                scan_text_field(source, value, &requirement.description, &mut entry, true);
-            }
-            "note" => {
-                requirement.note = multiline(source, value, key)?;
-                scan_text_field(source, value, &requirement.note, &mut entry, true);
-            }
-            "rationale" => {
-                requirement.rationale = string_value(source, value, key)?.to_string();
-                scan_text_field(source, value, &requirement.rationale, &mut entry, false);
-            }
-            "status" => {
-                let allowed = ["active", "deprecated", "waived"];
-                requirement.status = require_enum(source, value, key, &allowed)?;
-                entry.declared.push(DeclaredField::Status);
-            }
-            "coverage" => {
-                requirement.coverage_rule = require_enum(source, value, key, &["all", "any"])?;
-                entry.declared.push(DeclaredField::Coverage);
-            }
-            "attributes" => {
-                let found = attributes(source, value, &mut entry)?;
-                requirement.attributes.extend(found);
-            }
-            _ => parse_refines(source, value, &mut entry)?,
+    if let Some(node) = title_node {
+        if let Some(text) = keep(&mut errors, string_value(source, node, "title")) {
+            requirement.title = text.to_string();
+            scan_text_field(source, node, &requirement.title, &mut entry, false);
         }
+    }
+    for field in requirement_fields {
+        apply_field(source, field, &mut requirement, &mut entry, &mut errors);
+    }
+    if !errors.is_empty() {
+        return Err(errors);
     }
     entry.requirement = entry.id.is_some().then_some(requirement);
     Ok(entry)
 }
 
-fn parse_refines(source: &Source, node: &Node, entry: &mut Entry) -> Result<(), Diagnostic> {
+fn parse_refines(source: &Source, node: &Node, entry: &mut Entry, errors: &mut Vec<Diagnostic>) {
     let Node::Seq { items, .. } = node else {
-        return Err(source.error(node, "\"refines\" must be a list"));
+        errors.push(source.error(node, "\"refines\" must be a list"));
+        return;
     };
     for item in items {
-        let text = id_text(source, item, "refines")?;
-        match reference(source, item, "refines", text)? {
-            Reference::Valid(LinkRole::Ref, id, line) | Reference::Bare(id, line) => {
+        let Some(text) = keep(errors, id_text(source, item, "refines")) else {
+            continue;
+        };
+        match keep(errors, reference(source, item, "refines", text)) {
+            Some(Reference::Valid(LinkRole::Ref, id, line) | Reference::Bare(id, line)) => {
                 entry.refines.push((id, line));
             }
-            Reference::Malformed(raws) => entry.record_malformed(source, raws),
-            Reference::Valid(..) => {
-                return Err(
-                    source.error(item, "\"refines\" entries must be REF tokens or bare IDs")
-                );
-            }
+            Some(Reference::Malformed(raws)) => entry.record_malformed(source, raws),
+            Some(Reference::Valid(..)) => errors
+                .push(source.error(item, "\"refines\" entries must be REF tokens or bare IDs")),
+            None => {}
         }
     }
-    Ok(())
 }
 
 fn scan_error(file: &str, error: &ScanError) -> Diagnostic {
@@ -390,16 +445,19 @@ pub fn extract_yaml(relative: &str, content: &str) -> Result<Extraction, Vec<Dia
     // No document at all (empty or comments only) holds no requirements. A null document is
     // a wrong type and goes through `requirement_items`.
     let mut items = Vec::new();
+    let mut errors = Vec::new();
     for root in &builder.roots {
-        items.extend(requirement_items(&source, root).map_err(|e| vec![e])?);
+        match requirement_items(&source, root) {
+            Ok(list) => items.extend(list),
+            Err(error) => errors.push(error),
+        }
     }
     let mut found = Extraction::default();
-    let mut errors = Vec::new();
     for item in items {
         let entry = match parse_entry(&source, item) {
             Ok(entry) => entry,
-            Err(error) => {
-                errors.push(error);
+            Err(found_errors) => {
+                errors.extend(found_errors);
                 continue;
             }
         };
@@ -434,5 +492,32 @@ pub fn extract_yaml(relative: &str, content: &str) -> Result<Extraction, Vec<Dia
         Ok(found)
     } else {
         Err(errors)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// REQ-0011: every invalid field of one entry is reported, not only the first.
+    #[test]
+    fn req_0011_two_invalid_enum_fields_give_two_diagnostics() {
+        let text = "- id: A000000000000001\n  title: T\n  status: bogus\n  coverage: some\n";
+        let errors = extract_yaml("r.yaml", text).expect_err("must fail");
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert!(errors[0].message.contains("invalid status \"bogus\""));
+        assert!(errors[1].message.contains("invalid coverage \"some\""));
+        assert_eq!((errors[0].line, errors[1].line), (Some(3), Some(4)));
+    }
+
+    /// REQ-0011: other per-field checks are collected too, across entries.
+    #[test]
+    fn req_0011_field_errors_of_all_entries_are_reported() {
+        let text = "- id: A000000000000001\n  title: T\n  status: bogus\n  note: 5\n  \
+                    attributes: x\n  refines: y\n\
+                    - id: A000000000000002\n  coverage: some\n";
+        let errors = extract_yaml("r.yaml", text).expect_err("must fail");
+        let lines: Vec<_> = errors.iter().filter_map(|e| e.line).collect();
+        assert_eq!(lines, [3, 4, 5, 6, 7, 8], "{errors:?}");
     }
 }

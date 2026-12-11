@@ -1,15 +1,14 @@
 //! Policy file creation for `tracewerk id --init-policy`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::adapters::{DeclaredField, normalize_lf};
-use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_PARSE, E_POLICY_CONFLICT, E_WORKSPACE_ESCAPE};
-use crate::model::Requirement;
+use crate::adapters::normalize_lf;
+use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_PARSE, E_WORKSPACE_ESCAPE};
 use crate::policy_dir::ResolvedDir;
 use crate::policy_verify::{Created, Failure, Lookup, create_checked, kernel_path, roll_back};
 
@@ -39,7 +38,7 @@ pub(crate) fn label(shown_dir: &str, name: &str) -> String {
 }
 
 /// The ID text of a message: the ID, then `("<title>")` when a title is defined.
-fn subject(id: &str, title: Option<&str>) -> String {
+pub(crate) fn subject(id: &str, title: Option<&str>) -> String {
     match title {
         Some(title) => format!("Tracewerk ID {id} (\"{title}\")"),
         None => format!("Tracewerk ID {id}"),
@@ -160,6 +159,8 @@ pub struct PolicyFields {
     pub attributes: BTreeMap<String, String>,
 }
 
+pub use crate::policy_merge::merge_policies;
+
 /// A parsed policy file with the ID from its file name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadedPolicy {
@@ -180,22 +181,30 @@ fn line_at(text: &str, offset: usize) -> u32 {
 /// `coverage` values are `E_PARSE`. `file` only labels diagnostics.
 ///
 /// A `note` follows the newline rule of source notes: `\r\n` becomes `\n`, and a lone `\r` is
-/// `E_LONE_CR`.
-pub fn parse_policy(text: &str, file: &str) -> Result<PolicyFields, Diagnostic> {
+/// `E_LONE_CR`. A syntax error stops the parse. After it, every field error of the file is
+/// returned, not only the first.
+pub fn parse_policy(text: &str, file: &str) -> Result<PolicyFields, Vec<Diagnostic>> {
     let mut fields: PolicyFields = toml::from_str(text).map_err(|e| {
         let line = e.span().map(|span| line_at(text, span.start));
         let flat = e.message().split_whitespace().collect::<Vec<_>>().join(" ");
-        Diagnostic::error(
+        vec![Diagnostic::error(
             E_PARSE,
             Some(file),
             line,
             format!("invalid policy file: {flat}"),
-        )
+        )]
     })?;
+    let mut errors = Vec::new();
     if let Some(note) = fields.note.as_mut() {
-        *note = normalize_lf(note).map_err(|_| {
-            Diagnostic::error(E_LONE_CR, Some(file), None, "lone CR line ending in note")
-        })?;
+        match normalize_lf(note) {
+            Ok(normalized) => *note = normalized,
+            Err(_) => errors.push(Diagnostic::error(
+                E_LONE_CR,
+                Some(file),
+                None,
+                "lone CR line ending in note",
+            )),
+        }
     }
     let checks = [
         (
@@ -212,112 +221,15 @@ pub fn parse_policy(text: &str, file: &str) -> Result<PolicyFields, Diagnostic> 
                     "invalid policy file: {name} \"{value}\" (expected {})",
                     allowed.join(", ")
                 );
-                return Err(Diagnostic::error(E_PARSE, Some(file), None, message));
+                errors.push(Diagnostic::error(E_PARSE, Some(file), None, message));
             }
         }
     }
-    Ok(fields)
-}
-
-struct Merge<'a> {
-    policy: &'a LoadedPolicy,
-    source_file: &'a str,
-    source_line: u32,
-    diagnostics: &'a mut Vec<Diagnostic>,
-}
-
-impl Merge<'_> {
-    fn conflict(&mut self, field: &str, source: &str, policy: &str) {
-        let message = format!(
-            "Tracewerk ID {} has conflicting {field}: \"{source}\" in {}:{} and \"{policy}\" in the policy file",
-            self.policy.id, self.source_file, self.source_line
-        );
-        self.diagnostics.push(Diagnostic::error(
-            E_POLICY_CONFLICT,
-            Some(&self.policy.file),
-            None,
-            message,
-        ));
+    if errors.is_empty() {
+        Ok(fields)
+    } else {
+        Err(errors)
     }
-
-    /// Fills `target` from `policy` when the source left it unset. `declared` is `Some` for the
-    /// fields with a default, and says whether the source wrote the field itself.
-    fn text(
-        &mut self,
-        field: &str,
-        target: &mut String,
-        declared: Option<bool>,
-        policy: &Option<String>,
-    ) {
-        let Some(value) = policy.as_deref().filter(|v| !v.is_empty()) else {
-            return;
-        };
-        if !declared.unwrap_or(!target.is_empty()) {
-            *target = value.to_string();
-        } else if target != value {
-            self.conflict(field, target, value);
-        }
-    }
-}
-
-/// Merges each policy onto the requirement with the same ID, in place.
-///
-/// An empty policy value is unset. A source value that is unset (or empty) takes the policy value.
-/// `declared` lists the `status` and `coverage` the source wrote itself, as `(index into
-/// requirements, field)`, because their defaults are not values. Equal values pass. Different non-empty values are `E_POLICY_CONFLICT`.
-/// Attributes merge key by key. Policies with no requirement are not touched here.
-pub fn merge_policies(
-    requirements: &mut [Requirement],
-    policies: &[LoadedPolicy],
-    declared: &BTreeSet<(usize, DeclaredField)>,
-) -> Vec<Diagnostic> {
-    let by_id: BTreeMap<&str, &LoadedPolicy> =
-        policies.iter().map(|p| (p.id.as_str(), p)).collect();
-    let mut diagnostics = Vec::new();
-    for (index, requirement) in requirements.iter_mut().enumerate() {
-        let Some(&policy) = by_id.get(requirement.id.as_str()) else {
-            continue;
-        };
-        let has = |field| declared.contains(&(index, field));
-        let (status_set, coverage_set) = (has(DeclaredField::Status), has(DeclaredField::Coverage));
-        let fields = &policy.fields;
-        let mut merge = Merge {
-            policy,
-            source_file: &requirement.file,
-            source_line: requirement.line,
-            diagnostics: &mut diagnostics,
-        };
-        merge.text("title", &mut requirement.title, None, &fields.title);
-        merge.text(
-            "status",
-            &mut requirement.status,
-            Some(status_set),
-            &fields.status,
-        );
-        merge.text(
-            "rationale",
-            &mut requirement.rationale,
-            None,
-            &fields.rationale,
-        );
-        let rule = &mut requirement.coverage_rule;
-        merge.text("coverage", rule, Some(coverage_set), &fields.coverage);
-        merge.text("note", &mut requirement.note, None, &fields.note);
-        for (key, value) in fields.attributes.iter().filter(|(_, v)| !v.is_empty()) {
-            match requirement.attributes.get_mut(key) {
-                Some(current) if !current.is_empty() => {
-                    if current != value {
-                        merge.conflict(&format!("attributes.{key}"), current, value);
-                    }
-                }
-                Some(current) => current.clone_from(value),
-                None => {
-                    requirement.attributes.insert(key.clone(), value.clone());
-                }
-            }
-        }
-    }
-    diagnostics
 }
 
 #[cfg(test)]
@@ -484,6 +396,26 @@ pub(crate) mod tests {
             init_policies(&at(&dir, &dir, "p"), &ids(1), Some(""), None).expect_err("must fail");
         assert!(error.message.ends_with(" (\"\")"), "{}", error.message);
         fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// REQ-0011: every invalid enum field of a policy file is reported, not only the first.
+    #[test]
+    fn req_0011_two_invalid_enum_fields_give_two_diagnostics() {
+        let text = "status = \"bogus\"\ncoverage = \"some\"\n";
+        let errors = parse_policy(text, "p/A.toml").expect_err("must fail");
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert!(errors.iter().all(|e| e.code == E_PARSE));
+        assert!(errors[0].message.contains("status \"bogus\""));
+        assert!(errors[1].message.contains("coverage \"some\""));
+    }
+
+    /// REQ-0011: a lone CR in `note` and an invalid enum are both reported.
+    #[test]
+    fn req_0011_note_and_enum_errors_are_reported_together() {
+        let text = "note = \"a\\rb\"\nstatus = \"bogus\"\n";
+        let errors = parse_policy(text, "p/A.toml").expect_err("must fail");
+        let codes: Vec<_> = errors.iter().map(|e| e.code).collect();
+        assert_eq!(codes, [E_LONE_CR, E_PARSE]);
     }
 
     /// Number of open handles of `dir` or of files below it, read from `/proc/self/fd`.
