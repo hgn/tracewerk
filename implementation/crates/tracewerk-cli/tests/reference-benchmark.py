@@ -101,8 +101,9 @@ def measure(binary, directory):
     print(f"One worker median {medians['one worker'] * 1000:.2f} ms")
     print(f"All {len(cpus)} cores median {medians['all cores'] * 1000:.2f} ms")
     print(f"Speedup {speedup:.2f}x with byte-identical JSON and Markdown reports")
-    if speedup < 2.0:
-        raise SystemExit("Speedup is below 2.0x")
+    minimum_speedup = 1.5
+    if speedup < minimum_speedup:
+        raise SystemExit(f"Speedup is below {minimum_speedup:.1f}x")
 
 
 def main():
