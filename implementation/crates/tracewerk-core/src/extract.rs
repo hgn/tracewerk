@@ -1,13 +1,21 @@
 //! Runs the built-in adapters over the manifest sources of one workspace.
 
-use std::io::Read;
+use std::collections::BTreeSet;
+use std::fs;
+use std::io::{ErrorKind, Read};
 use std::path::Path;
 
+use crate::adapters::markdown::extract_markdown;
 use crate::adapters::text::extract_text;
+use crate::adapters::yaml::extract_yaml;
+use crate::adapters::{DeclaredField, Extraction};
 use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_MALFORMED_TOKEN, E_UTF8};
 use crate::intermediate::IntermediateFile;
 use crate::manifest::{Manifest, SourceKind};
-use crate::walker::select_files;
+use crate::policy::{LoadedPolicy, label, merge_policies, parse_policy};
+use crate::policy_dir::resolve_policies_dir;
+use crate::tokens::is_tracewerk_id;
+use crate::walker::{SelectedFile, select_files};
 
 /// Stable OS identity of an opened file, so two names for one file compare equal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -92,15 +100,91 @@ fn lone_cr_line(text: &str) -> Option<u32> {
     Some(u32::try_from(line).unwrap_or(u32::MAX))
 }
 
-/// Only `text` sources are supported so far. Other kinds are skipped.
+/// Runs the adapter of `kind`. `junit` sources are not read yet.
+fn run_adapter(
+    kind: SourceKind,
+    relative: &str,
+    content: &str,
+) -> Result<Extraction, Vec<Diagnostic>> {
+    match kind {
+        SourceKind::Markdown => extract_markdown(relative, content),
+        SourceKind::Yaml => extract_yaml(relative, content),
+        SourceKind::Text | SourceKind::Junit => Ok(extract_text(relative, content)),
+    }
+}
+
+/// `true` only when the metadata lookup works and says directory. An entry whose lookup fails
+/// (symlink loop, dangling link) or that is not a regular file (FIFO, socket) stays a candidate,
+/// so `SelectedFile::open` can report it. A policy-named entry is never dropped silently.
+fn is_directory(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|meta| meta.is_dir())
+}
+
+/// Reads and parses every `<HEX16>.toml` directly inside `policies_dir`, in name order.
+///
+/// A missing directory means no policies. Each file gets the checks of a source file, so a
+/// symlink out of the workspace, bad UTF-8 or a lone CR is an error too.
+fn load_policies(
+    workspace: &Path,
+    manifest: &Manifest,
+    identities: &mut Vec<Option<FileIdentity>>,
+) -> (Vec<LoadedPolicy>, Vec<Diagnostic>) {
+    let dir = match resolve_policies_dir(workspace, &manifest.policies_dir) {
+        Ok(dir) => dir,
+        Err(error) => return (Vec::new(), vec![error]),
+    };
+    let entries = match fs::read_dir(&dir.path) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == ErrorKind::NotFound => return (Vec::new(), Vec::new()),
+        Err(e) => {
+            let message = format!("cannot read policies directory: {e}");
+            let error = Diagnostic::error(E_IO, Some(&dir.relative), None, message);
+            return (Vec::new(), vec![error]);
+        }
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter(|entry| !is_directory(&entry.path()))
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name.strip_suffix(".toml").is_some_and(is_tracewerk_id))
+        .collect();
+    names.sort();
+    let (mut policies, mut errors) = (Vec::new(), Vec::new());
+    for name in names {
+        let file = SelectedFile {
+            relative: label(&dir.relative, &name),
+            absolute: dir.path.join(&name),
+            workspace: dir.root.clone(),
+        };
+        let result = read_text(&file)
+            .map_err(|error| vec![error])
+            .and_then(|(text, identity)| {
+                identities.push(identity);
+                parse_policy(&text, &file.relative)
+            });
+        match result {
+            Ok(fields) => policies.push(LoadedPolicy {
+                id: name.trim_end_matches(".toml").to_string(),
+                file: file.relative,
+                fields,
+            }),
+            Err(found) => errors.extend(found),
+        }
+    }
+    (policies, errors)
+}
+
+/// Runs the Markdown, YAML and text adapters, then merges the policy files.
+/// `junit` sources are skipped.
 pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcome {
     let mut intermediate = IntermediateFile::new();
     let mut errors = Vec::new();
     let mut source_identities = Vec::new();
+    let mut declared: BTreeSet<(usize, DeclaredField)> = BTreeSet::new();
     for source in manifest
         .sources
         .iter()
-        .filter(|s| s.kind == SourceKind::Text)
+        .filter(|s| s.kind != SourceKind::Junit)
     {
         let selection = select_files(workspace, source);
         errors.extend(selection.errors);
@@ -108,12 +192,32 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
             match read_text(file) {
                 Ok((content, identity)) => {
                     source_identities.push(identity);
-                    intermediate.absorb(extract_text(&file.relative, &content));
+                    match run_adapter(source.kind, &file.relative, &content) {
+                        Ok(extraction) => {
+                            // Re-index into the requirements of all sources together.
+                            let base = intermediate.requirements.len();
+                            declared.extend(
+                                extraction
+                                    .declared
+                                    .iter()
+                                    .map(|&(i, field)| (base + i, field)),
+                            );
+                            intermediate.absorb(extraction);
+                        }
+                        Err(found) => errors.extend(found),
+                    }
                 }
                 Err(error) => errors.push(error),
             }
         }
     }
+    let (policies, policy_errors) = load_policies(workspace, manifest, &mut source_identities);
+    errors.extend(policy_errors);
+    errors.extend(merge_policies(
+        &mut intermediate.requirements,
+        &policies,
+        &declared,
+    ));
     if !errors.is_empty() {
         errors.sort();
         let diagnostics = errors;
