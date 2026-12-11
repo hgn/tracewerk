@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use clap::{Args, ValueEnum};
 use tracewerk_core::error::Diagnostic;
 use tracewerk_core::impact::{
-    ImpactDirection, ImpactOutcome, impact_intermediates_in, impact_workspace,
+    ImpactDirection, ImpactOutcome, impact_intermediates_in, impact_workspace_with_workers,
 };
 use tracewerk_core::impact_report::{render_json, render_markdown, render_terminal};
 use tracewerk_core::manifest::{load_gate_config, load_manifest};
@@ -60,8 +60,13 @@ fn evaluate(args: &ImpactArgs) -> Result<ImpactOutcome, Diagnostic> {
             .as_deref()
             .unwrap_or(Path::new("tracewerk.toml"));
         let manifest = load_manifest(path)?;
-        let mut outcome =
-            impact_workspace(workspace_root(Some(path)), &manifest, &args.ids, direction);
+        let mut outcome = impact_workspace_with_workers(
+            workspace_root(Some(path)),
+            &manifest,
+            &args.ids,
+            direction,
+            Some(0),
+        );
         if args.out.is_some() {
             outcome.source_identities.push(identity_of(path));
         }

@@ -5,6 +5,9 @@ use std::fs;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
 
+use rayon::prelude::*;
+use rayon::{ThreadPool, ThreadPoolBuilder};
+
 use crate::adapters::junit::extract_junit;
 use crate::adapters::markdown::extract_markdown;
 use crate::adapters::text::extract_text;
@@ -12,7 +15,7 @@ use crate::adapters::yaml::extract_yaml;
 use crate::adapters::{DeclaredField, Extraction};
 use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_MALFORMED_TOKEN, E_UTF8, Level, W_JUNIT_EMPTY};
 use crate::intermediate::IntermediateFile;
-use crate::manifest::{Manifest, SourceKind};
+use crate::manifest::{Manifest, SourceKind, SourceRoot};
 use crate::model::{Requirement, Warning};
 use crate::policy::{LoadedPolicy, PolicyOrigin, label, merge_policies, parse_policy};
 use crate::policy_dir::resolve_policies_dir;
@@ -66,9 +69,7 @@ pub struct ExtractOutcome {
 }
 
 /// Reads one file and returns its text with the identity of the handle that was read.
-fn read_text(
-    file: &crate::walker::SelectedFile,
-) -> Result<(String, Option<FileIdentity>), Diagnostic> {
+fn read_text(file: &SelectedFile) -> Result<(String, Option<FileIdentity>), Diagnostic> {
     let mut bytes = Vec::new();
     let mut handle = file.open()?;
     let identity = FileIdentity::of(&handle);
@@ -111,18 +112,90 @@ pub(crate) fn lone_cr_line(text: &str) -> Option<u32> {
     Some(u32::try_from(line).unwrap_or(u32::MAX))
 }
 
-/// Runs the adapter of `kind`.
-fn run_adapter(
-    kind: SourceKind,
-    relative: &str,
-    content: &str,
-) -> Result<Extraction, Vec<Diagnostic>> {
+/// Parses the content without a workspace or source path.
+fn run_adapter(kind: SourceKind, content: &str) -> Result<Extraction, Vec<Diagnostic>> {
     match kind {
-        SourceKind::Markdown => extract_markdown(relative, content),
-        SourceKind::Yaml => extract_yaml(relative, content),
-        SourceKind::Text => Ok(extract_text(relative, content)),
-        SourceKind::Junit => extract_junit(relative, content),
+        SourceKind::Markdown => extract_markdown("", content),
+        SourceKind::Yaml => extract_yaml("", content),
+        SourceKind::Text => Ok(extract_text("", content)),
+        SourceKind::Junit => extract_junit("", content),
     }
+}
+
+struct ScannedFile {
+    identity: Option<FileIdentity>,
+    records: Result<Extraction, Vec<Diagnostic>>,
+    warning: Option<Diagnostic>,
+}
+
+fn scan_file(kind: SourceKind, file: &SelectedFile) -> Result<ScannedFile, Diagnostic> {
+    let (content, identity) = read_text(file)?;
+    let mut records = run_adapter(kind, &content);
+    match &mut records {
+        Ok(extraction) => {
+            let paths = extraction
+                .requirements
+                .iter_mut()
+                .map(|record| &mut record.file)
+                .chain(extraction.links.iter_mut().map(|record| &mut record.file))
+                .chain(
+                    extraction
+                        .malformed_tokens
+                        .iter_mut()
+                        .map(|record| &mut record.file),
+                )
+                .chain(
+                    extraction
+                        .test_results
+                        .iter_mut()
+                        .map(|record| &mut record.file),
+                );
+            for path in paths {
+                path.clone_from(&file.relative);
+            }
+        }
+        Err(errors) => {
+            for path in errors.iter_mut().filter_map(|error| error.file.as_mut()) {
+                path.clone_from(&file.relative);
+            }
+        }
+    }
+    let warning = records
+        .as_ref()
+        .ok()
+        .filter(|extraction| kind == SourceKind::Junit && extraction.test_results.is_empty())
+        .map(|_| junit_empty(&file.relative, "JUnit report contains zero testcases"));
+    Ok(ScannedFile {
+        identity,
+        records,
+        warning,
+    })
+}
+
+pub(crate) fn scan_pool(workers: Option<usize>) -> Result<ThreadPool, Diagnostic> {
+    let count = match workers {
+        None | Some(0) => std::thread::available_parallelism().map_or(1, |count| count.get()),
+        Some(count) => count,
+    };
+    if count > rayon::max_num_threads() {
+        return Err(Diagnostic::error(
+            E_IO,
+            None,
+            None,
+            "scan worker count exceeds Rayon limit",
+        ));
+    }
+    ThreadPoolBuilder::new()
+        .num_threads(count)
+        .build()
+        .map_err(|error| {
+            Diagnostic::error(
+                E_IO,
+                None,
+                None,
+                format!("cannot create scan worker pool: {error}"),
+            )
+        })
 }
 
 /// `true` only when the metadata lookup works and says directory. An entry whose lookup fails
@@ -207,59 +280,118 @@ fn junit_empty(file: &str, message: &str) -> Diagnostic {
     Diagnostic::warning(W_JUNIT_EMPTY, Some(file), None, message)
 }
 
+#[derive(Default)]
+struct ScannedSource {
+    files: Vec<Result<ScannedFile, Diagnostic>>,
+    errors: Vec<Diagnostic>,
+    warnings: Vec<Diagnostic>,
+}
+
+fn scan_source(workspace: &Path, source: &SourceRoot) -> ScannedSource {
+    let mut scanned = ScannedSource::default();
+    let is_junit = source.kind == SourceKind::Junit;
+    if is_junit && root_is_missing(workspace, source) {
+        // A missing root skips the walk, so the globs are checked here.
+        match validate_globs(source) {
+            Ok(()) => scanned.warnings.push(junit_empty(
+                &source.root,
+                "junit source root does not exist",
+            )),
+            Err(error) => scanned.errors.push(error),
+        }
+        return scanned;
+    }
+    let selection = select_files(workspace, source);
+    if is_junit && selection.files.is_empty() && selection.errors.is_empty() {
+        scanned.warnings.push(junit_empty(
+            &source.root,
+            "junit include globs match zero files",
+        ));
+    }
+    scanned.errors = selection.errors;
+    scanned.files = selection
+        .files
+        .into_par_iter()
+        .map(|file| scan_file(source.kind, &file))
+        .collect();
+    scanned
+}
+
 /// Runs the Markdown, YAML, text and JUnit adapters, then merges the policy files.
 ///
 /// A `junit` source with a missing root, zero matched files or a report with zero testcases
 /// gives a `W_JUNIT_EMPTY` warning. A warning never changes the exit code.
 pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcome {
+    extract_workspace_with_workers(workspace, manifest, None)
+}
+
+/// Extracts with the requested number of scan workers. Zero or absent uses all available cores.
+pub fn extract_workspace_with_workers(
+    workspace: &Path,
+    manifest: &Manifest,
+    workers: Option<usize>,
+) -> ExtractOutcome {
+    match scan_pool(workers) {
+        Ok(pool) => extract_workspace_in_pool(workspace, manifest, &pool),
+        Err(error) => ExtractOutcome {
+            intermediate: None,
+            diagnostics: vec![error],
+            exit_code: 2,
+            orphan_policies: Vec::new(),
+            readable_requirements: Vec::new(),
+            source_identities: Vec::new(),
+        },
+    }
+}
+
+pub(crate) fn extract_workspace_in_pool(
+    workspace: &Path,
+    manifest: &Manifest,
+    pool: &ThreadPool,
+) -> ExtractOutcome {
     let mut intermediate = IntermediateFile::new();
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
     let mut source_identities = Vec::new();
     let mut declared: BTreeSet<(usize, DeclaredField)> = BTreeSet::new();
-    for source in &manifest.sources {
-        let is_junit = source.kind == SourceKind::Junit;
-        if is_junit && root_is_missing(workspace, source) {
-            // A missing root skips the walk, so the globs are checked here.
-            match validate_globs(source) {
-                Ok(()) => warnings.push(junit_empty(
-                    &source.root,
-                    "junit source root does not exist",
-                )),
-                Err(error) => errors.push(error),
-            }
-            continue;
-        }
-        let selection = select_files(workspace, source);
-        if is_junit && selection.files.is_empty() && selection.errors.is_empty() {
-            let message = "junit include globs match zero files";
-            warnings.push(junit_empty(&source.root, message));
-        }
-        errors.extend(selection.errors);
-        for file in &selection.files {
-            match read_text(file) {
-                Ok((content, identity)) => {
-                    source_identities.push(identity);
-                    match run_adapter(source.kind, &file.relative, &content) {
-                        Ok(extraction) => {
-                            if is_junit && extraction.test_results.is_empty() {
-                                let message = "JUnit report contains zero testcases";
-                                warnings.push(junit_empty(&file.relative, message));
-                            }
-                            // Re-index into the requirements of all sources together.
-                            let base = intermediate.requirements.len();
-                            declared.extend(
-                                extraction
-                                    .declared
-                                    .iter()
-                                    .map(|&(i, field)| (base + i, field)),
-                            );
-                            intermediate.absorb(extraction);
-                        }
-                        Err(found) => errors.extend(found),
-                    }
+    let sources: Vec<_> = pool.install(|| {
+        manifest
+            .sources
+            .par_iter()
+            .map(|source| scan_source(workspace, source))
+            .collect()
+    });
+    // Both indexed collections retain manifest and walker order.
+    for source in sources {
+        errors.extend(source.errors);
+        warnings.extend(source.warnings);
+        for result in source.files {
+            let ScannedFile {
+                identity,
+                records,
+                warning,
+            } = match result {
+                Ok(scanned) => scanned,
+                Err(error) => {
+                    errors.push(error);
+                    continue;
                 }
-                Err(error) => errors.push(error),
+            };
+            source_identities.push(identity);
+            warnings.extend(warning);
+            match records {
+                Ok(extraction) => {
+                    // Re-index into the requirements of all sources together.
+                    let base = intermediate.requirements.len();
+                    declared.extend(
+                        extraction
+                            .declared
+                            .iter()
+                            .map(|&(i, field)| (base + i, field)),
+                    );
+                    intermediate.absorb(extraction);
+                }
+                Err(found) => errors.extend(found),
             }
         }
     }
@@ -290,22 +422,26 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
             source_identities,
         };
     }
-    let defined: BTreeSet<&str> = intermediate
-        .requirements
-        .iter()
-        .map(|r| r.id.as_str())
-        .collect();
-    let mut orphan_policies: Vec<PolicyOrigin> = policies
-        .iter()
-        .filter(|p| !defined.contains(p.id.as_str()))
-        .map(|p| PolicyOrigin {
-            id: p.id.clone(),
-            file: p.file.clone(),
-        })
-        .collect();
-    orphan_policies.sort();
+    let mut orphan_policies = Vec::new();
+    if !policies.is_empty() {
+        let defined: BTreeSet<&str> = intermediate
+            .requirements
+            .iter()
+            .map(|r| r.id.as_str())
+            .collect();
+        orphan_policies.extend(
+            policies
+                .into_iter()
+                .filter(|p| !defined.contains(p.id.as_str()))
+                .map(|p| PolicyOrigin {
+                    id: p.id,
+                    file: p.file,
+                }),
+        );
+        orphan_policies.sort();
+    }
     intermediate.warnings = warnings.iter().map(to_warning).collect();
-    intermediate.canonicalize();
+    intermediate.canonicalize_with_pool(Some(pool));
     let mut diagnostics: Vec<Diagnostic> = intermediate
         .malformed_tokens
         .iter()
@@ -339,3 +475,6 @@ fn to_warning(diagnostic: &Diagnostic) -> Warning {
         message: diagnostic.message.clone(),
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,6 +1,7 @@
 //! Ticket tests for `tracewerk check`: exit-2 precedence and exit-1 violation fixtures.
 //! Runs the real binary.
 
+use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -364,14 +365,14 @@ fn req_0019_check_failed_and_errored_testcases_exit_1() {
         ("failure", CHILD, "waived-failure"),
         ("error", CHILD, "waived-error"),
     ];
-    let body: String = cases
-        .iter()
-        .map(|(kind, id, name)| {
-            format!(
-                "<testcase classname=\"Suite\" name=\"{name} TW_VER_{id}\"><{kind}/></testcase>\n"
-            )
-        })
-        .collect();
+    let mut body = String::new();
+    for (kind, id, name) in cases {
+        writeln!(
+            body,
+            "<testcase classname=\"Suite\" name=\"{name} TW_VER_{id}\"><{kind}/></testcase>"
+        )
+        .expect("format testcase");
+    }
     ws.write(
         "reports/tests.xml",
         format!("<testsuite>\n{harmless}{body}</testsuite>\n"),

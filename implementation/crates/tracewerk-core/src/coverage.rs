@@ -3,17 +3,14 @@
 //!
 //! Pure functions over an `IntermediateFile`. No I/O.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use serde::Serialize;
 
 use crate::graph::cycle_edges;
 use crate::intermediate::IntermediateFile;
 use crate::model::{LinkRole, Requirement};
-use crate::verdict::{
-    LinkedVerdicts, Testcase, VerificationState, aggregate_testcases, linked_verdicts,
-    verification_state,
-};
+use crate::verdict::{LinkedVerdicts, VerificationState, aggregate_testcases, verification_state};
 
 /// A place in a source file. Field order equals JSON key order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -88,30 +85,58 @@ pub fn round2(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
 
-fn locations(graph: &IntermediateFile, role: LinkRole, id: &str) -> Vec<Location> {
-    let mut found: Vec<Location> = graph
-        .links
-        .iter()
-        .filter(|l| l.role == role && l.target_id == id)
-        .map(|l| Location {
-            file: l.file.clone(),
-            line: l.line,
-        })
-        .collect();
-    found.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
-    found
+#[derive(Default)]
+struct Evidence {
+    arch_links: Vec<Location>,
+    impl_links: Vec<Location>,
+    ver_static_links: Vec<Location>,
+    ver_tests: Vec<VerTest>,
+    verdicts: LinkedVerdicts,
 }
 
-fn ver_tests(id: &str, testcases: &[Testcase]) -> Vec<VerTest> {
-    testcases
-        .iter()
-        .filter(|t| t.target_ids.contains(id))
-        .map(|t| VerTest {
-            classname: t.classname.clone(),
-            name: t.name.clone(),
-            outcome: t.verdict.as_str(),
-        })
-        .collect()
+fn evidence_by_requirement(graph: &IntermediateFile, ids: &[&str]) -> Vec<Evidence> {
+    let mut evidence: Vec<_> = (0..ids.len()).map(|_| Evidence::default()).collect();
+    for link in &graph.links {
+        let Ok(index) = ids.binary_search(&link.target_id.as_str()) else {
+            continue;
+        };
+        let entry = &mut evidence[index];
+        let locations = match link.role {
+            LinkRole::Arch => &mut entry.arch_links,
+            LinkRole::Impl => &mut entry.impl_links,
+            LinkRole::Ver => &mut entry.ver_static_links,
+            _ => continue,
+        };
+        locations.push(Location {
+            file: link.file.clone(),
+            line: link.line,
+        });
+    }
+    for testcase in aggregate_testcases(&graph.test_results) {
+        for id in &testcase.target_ids {
+            let Ok(index) = ids.binary_search(&id.as_str()) else {
+                continue;
+            };
+            let entry = &mut evidence[index];
+            entry.verdicts.record(testcase.verdict);
+            entry.ver_tests.push(VerTest {
+                classname: testcase.classname.clone(),
+                name: testcase.name.clone(),
+                outcome: testcase.verdict.as_str(),
+            });
+        }
+    }
+    for entry in &mut evidence {
+        entry.verdicts.static_links = entry.ver_static_links.len();
+        for locations in [
+            &mut entry.arch_links,
+            &mut entry.impl_links,
+            &mut entry.ver_static_links,
+        ] {
+            locations.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
+        }
+    }
+    evidence
 }
 
 /// The first definition of each ID, in `(id, file, line)` order.
@@ -153,13 +178,7 @@ pub fn evaluate_coverage(graph: &IntermediateFile) -> Coverage {
             effective_children[parent].push(child);
         }
     }
-    let testcases = aggregate_testcases(&graph.test_results);
-    let impl_counts = count_by_target(graph, LinkRole::Impl);
-    let static_counts = count_by_target(graph, LinkRole::Ver);
-    let linked: Vec<LinkedVerdicts> = ids
-        .iter()
-        .map(|id| linked_verdicts(id, &testcases, static_counts.get(id).copied().unwrap_or(0)))
-        .collect();
+    let evidence = evidence_by_requirement(graph, &ids);
     let is_deprecated = |i: usize| defined[i].status == "deprecated";
     let live_children: Vec<Vec<usize>> = effective_children
         .iter()
@@ -178,7 +197,8 @@ pub fn evaluate_coverage(graph: &IntermediateFile) -> Coverage {
             "deprecated" => false,
             "waived" => true,
             _ if live_children[node].is_empty() => {
-                impl_counts.get(ids[node]).copied().unwrap_or(0) > 0 && linked[node].covers()
+                let evidence = &evidence[node];
+                !evidence.impl_links.is_empty() && evidence.verdicts.covers()
             }
             _ if requirement.coverage_rule == "any" => {
                 live_children[node].iter().any(|&c| covered[c])
@@ -187,21 +207,23 @@ pub fn evaluate_coverage(graph: &IntermediateFile) -> Coverage {
         };
     }
 
-    let requirements = (0..n)
-        .map(|i| RequirementCoverage {
+    let requirements = evidence
+        .into_iter()
+        .enumerate()
+        .map(|(i, evidence)| RequirementCoverage {
             id: ids[i].to_string(),
             covered: covered[i],
             verification_state: verification_state(
                 &defined[i].status,
                 !live_children[i].is_empty(),
-                &linked[i],
+                &evidence.verdicts,
             ),
             parent_ids: parents[i].iter().map(|&p| ids[p].to_string()).collect(),
             child_ids: children[i].iter().map(|&c| ids[c].to_string()).collect(),
-            arch_links: locations(graph, LinkRole::Arch, ids[i]),
-            impl_links: locations(graph, LinkRole::Impl, ids[i]),
-            ver_static_links: locations(graph, LinkRole::Ver, ids[i]),
-            ver_tests: ver_tests(ids[i], &testcases),
+            arch_links: evidence.arch_links,
+            impl_links: evidence.impl_links,
+            ver_static_links: evidence.ver_static_links,
+            ver_tests: evidence.ver_tests,
         })
         .collect();
     let summary = summarize(&defined, &covered);
@@ -209,14 +231,6 @@ pub fn evaluate_coverage(graph: &IntermediateFile) -> Coverage {
         requirements,
         summary,
     }
-}
-
-fn count_by_target(graph: &IntermediateFile, role: LinkRole) -> BTreeMap<&str, usize> {
-    let mut counts = BTreeMap::new();
-    for link in graph.links.iter().filter(|l| l.role == role) {
-        *counts.entry(link.target_id.as_str()).or_insert(0) += 1;
-    }
-    counts
 }
 
 /// Node indexes with every child before its parent. `children` must have no cycle.

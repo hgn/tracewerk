@@ -5,11 +5,13 @@
 
 use std::path::{Path, PathBuf};
 
+use rayon::ThreadPool;
+
 use crate::coverage::{Coverage, evaluate_coverage};
 use crate::error::{
     Diagnostic, E_MISSING_RATIONALE, Level, W_COVERAGE_ADVISORY, W_EMPTY_REQUIREMENTS,
 };
-use crate::extract::{FileIdentity, extract_workspace};
+use crate::extract::{FileIdentity, extract_workspace_in_pool, scan_pool};
 use crate::graph::{Violation, validate_graph};
 use crate::intermediate::{IntermediateFile, load_intermediates, load_intermediates_in};
 use crate::manifest::{GateConfig, GateMode, Manifest};
@@ -177,13 +179,18 @@ fn graph_outcome(
     mut warnings: Vec<Diagnostic>,
     settings: GateSettings,
     source_identities: Vec<Option<FileIdentity>>,
+    pool: Option<&ThreadPool>,
 ) -> CheckOutcome {
     let errors = missing_rationale(&intermediate.requirements);
     if !errors.is_empty() {
         return input_errors(errors, warnings, settings);
     }
-    let violations = validate_graph(&intermediate, orphans);
-    let coverage = evaluate_coverage(&intermediate);
+    let validate = || validate_graph(&intermediate, orphans);
+    let cover = || evaluate_coverage(&intermediate);
+    let (violations, coverage) = match pool {
+        Some(pool) => pool.install(|| rayon::join(validate, cover)),
+        None => (validate(), cover()),
+    };
     let status = apply_gate(&coverage, !violations.is_empty(), &settings, &mut warnings);
     warnings.sort();
     let mut diagnostics: Vec<Diagnostic> =
@@ -204,8 +211,21 @@ fn graph_outcome(
 
 /// Extracts the workspace of `manifest` under `root`, then checks the graph.
 pub fn check_workspace(root: &Path, manifest: &Manifest) -> CheckOutcome {
+    check_workspace_with_workers(root, manifest, None)
+}
+
+/// Checks a workspace with the requested number of workers. Zero or absent uses all cores.
+pub fn check_workspace_with_workers(
+    root: &Path,
+    manifest: &Manifest,
+    workers: Option<usize>,
+) -> CheckOutcome {
     let settings = GateSettings::from_manifest(manifest);
-    let outcome = extract_workspace(root, manifest);
+    let pool = match scan_pool(workers) {
+        Ok(pool) => pool,
+        Err(error) => return input_errors(vec![error], Vec::new(), settings),
+    };
+    let outcome = extract_workspace_in_pool(root, manifest, &pool);
     let (mut errors, warnings): (Vec<_>, Vec<_>) = outcome
         .diagnostics
         .into_iter()
@@ -218,6 +238,7 @@ pub fn check_workspace(root: &Path, manifest: &Manifest) -> CheckOutcome {
             warnings,
             settings,
             outcome.source_identities,
+            Some(&pool),
         ),
         None => {
             // Rationale errors join the other input errors, so one run shows them all.
@@ -255,5 +276,5 @@ fn check_loaded(
         return input_errors(errors, Vec::new(), settings);
     }
     let warnings = intermediate.warning_diagnostics();
-    graph_outcome(intermediate, &[], warnings, settings, Vec::new())
+    graph_outcome(intermediate, &[], warnings, settings, Vec::new(), None)
 }

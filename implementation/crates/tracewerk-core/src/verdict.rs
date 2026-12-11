@@ -110,6 +110,14 @@ pub struct LinkedVerdicts {
 }
 
 impl LinkedVerdicts {
+    pub(crate) fn record(&mut self, verdict: Verdict) {
+        match verdict {
+            Verdict::Passed => self.passed += 1,
+            Verdict::Failed => self.failed += 1,
+            Verdict::Skipped => self.skipped += 1,
+        }
+    }
+
     /// `true` when the JUnit evidence covers the requirement: at least one passing testcase and
     /// zero failed or errored ones. Skipped testcases and static links never cover. The
     /// implementation link check of `REQ-0021` is not part of this evidence.
@@ -138,11 +146,7 @@ pub fn linked_verdicts(
         .iter()
         .filter(|t| t.target_ids.contains(target_id))
     {
-        match testcase.verdict {
-            Verdict::Passed => linked.passed += 1,
-            Verdict::Failed => linked.failed += 1,
-            Verdict::Skipped => linked.skipped += 1,
-        }
+        linked.record(testcase.verdict);
     }
     linked
 }

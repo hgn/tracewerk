@@ -65,26 +65,57 @@ impl IntermediateFile {
 
     /// Sorts every array by its canonical key from `specs/spec.md`.
     pub fn canonicalize(&mut self) {
-        // Different intermediate files can define the same ID at the same location.
-        self.requirements.sort_by(|a, b| {
-            (&a.id, &a.file, a.line)
-                .cmp(&(&b.id, &b.file, b.line))
-                .then_with(|| a.title.cmp(&b.title))
-                .then_with(|| a.description.cmp(&b.description))
-                .then_with(|| a.status.cmp(&b.status))
-                .then_with(|| a.rationale.cmp(&b.rationale))
-                .then_with(|| a.coverage_rule.cmp(&b.coverage_rule))
-                .then_with(|| a.note.cmp(&b.note))
-                .then_with(|| a.attributes.cmp(&b.attributes))
-        });
-        self.links.sort();
-        for result in &mut self.test_results {
-            result.target_ids.sort();
-            result.target_ids.dedup();
+        self.canonicalize_with_pool(None);
+    }
+
+    pub(crate) fn canonicalize_with_pool(&mut self, pool: Option<&rayon::ThreadPool>) {
+        let Self {
+            requirements,
+            links,
+            test_results,
+            ..
+        } = self;
+        let mut sort_requirements = || {
+            // Different intermediate files can define the same ID at the same location.
+            requirements.sort_by(|a, b| {
+                (&a.id, &a.file, a.line)
+                    .cmp(&(&b.id, &b.file, b.line))
+                    .then_with(|| a.title.cmp(&b.title))
+                    .then_with(|| a.description.cmp(&b.description))
+                    .then_with(|| a.status.cmp(&b.status))
+                    .then_with(|| a.rationale.cmp(&b.rationale))
+                    .then_with(|| a.coverage_rule.cmp(&b.coverage_rule))
+                    .then_with(|| a.note.cmp(&b.note))
+                    .then_with(|| a.attributes.cmp(&b.attributes))
+            });
+        };
+        let mut sort_links = || links.sort();
+        let mut sort_tests = || {
+            for result in test_results.iter_mut() {
+                result.target_ids.sort();
+                result.target_ids.dedup();
+            }
+            test_results.sort_by(|a, b| {
+                (&a.classname, &a.name, &a.file, a.line).cmp(&(
+                    &b.classname,
+                    &b.name,
+                    &b.file,
+                    b.line,
+                ))
+            });
+        };
+        match pool {
+            Some(pool) => {
+                pool.install(|| {
+                    rayon::join(sort_requirements, || rayon::join(sort_links, sort_tests))
+                });
+            }
+            None => {
+                sort_requirements();
+                sort_links();
+                sort_tests();
+            }
         }
-        self.test_results.sort_by(|a, b| {
-            (&a.classname, &a.name, &a.file, a.line).cmp(&(&b.classname, &b.name, &b.file, b.line))
-        });
         self.malformed_tokens
             .sort_by(|a, b| (&a.file, a.line, &a.raw).cmp(&(&b.file, b.line, &b.raw)));
         self.warnings
