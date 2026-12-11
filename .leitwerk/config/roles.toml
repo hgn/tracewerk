@@ -15,76 +15,65 @@ distinct_pairs = [
 [roles.specifier]
 adapter = "claude"
 model = "opus"
-family = "claude"
 effort = "high"
 timeout_seconds = 600
 
 [roles.spec-auditor]
 adapter = "codex"
 model = "gpt-6.2-astra"
-family = "openai"
 effort = "high"
 timeout_seconds = 600
 
 [roles.ticket-slicer]
-adapter = "claude"
-model = "sonnet"
-family = "claude"
+adapter = "codex"
+model = "gpt-6.2-sol"
 effort = "high"
 timeout_seconds = 450
 
 [roles.planner]
-adapter = "claude"
-model = "opus"
-family = "claude"
+adapter = "codex"
+model = "gpt-6.2-sol"
 effort = "high"
 timeout_seconds = 450
 
 [roles.implementer]
 adapter = "claude"
 model = "sonnet"
-family = "claude"
 effort = "high"
 timeout_seconds = 900
 
 [roles.reviewer]
 adapter = "codex"
 model = "gpt-6.2-sol"
-family = "openai"
 effort = "medium"
 timeout_seconds = 900
 
 [roles.component-test-author]
 adapter = "codex"
 model = "gpt-6.2-sol"
-family = "openai"
 effort = "high"
 timeout_seconds = 600
 
 [roles.holdout-test-author]
 adapter = "codex"
 model = "gpt-6.2-astra"
-family = "openai"
 effort = "high"
 timeout_seconds = 600
 
 [roles.defect-analyst]
 adapter = "claude"
 model = "opus"
-family = "claude"
 effort = "medium"
 timeout_seconds = 450
 
 [roles.role-auditor]
 adapter = "claude"
 model = "opus"
-family = "claude"
 effort = "medium"
 timeout_seconds = 600
 
 [roles.exploratory-qa]
 adapter = "claude"
 model = "sonnet"
-family = "claude"
 effort = "medium"
 timeout_seconds = 600
