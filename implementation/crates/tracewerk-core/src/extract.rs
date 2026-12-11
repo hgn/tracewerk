@@ -137,7 +137,7 @@ fn load_policies(
     };
     let mut names: Vec<String> = entries
         .flatten()
-        .filter(|entry| !entry.path().is_dir())
+        .filter(|entry| entry.path().is_file())
         .filter_map(|entry| entry.file_name().into_string().ok())
         .filter(|name| name.strip_suffix(".toml").is_some_and(is_tracewerk_id))
         .collect();

@@ -43,7 +43,14 @@ impl SelectedFile {
                 io_error(&self.relative, "read file", e)
             }
         };
-        let file = fs::File::open(&self.absolute).map_err(|e| fail(&e))?;
+        let file = open_no_block(&self.absolute).map_err(|e| fail(&e))?;
+        // Only a regular file may be read. A FIFO, socket or device can block a read forever.
+        // The check uses the open handle, so it also covers a symlink to such a file.
+        let regular = file.metadata().map_err(|e| fail(&e))?.is_file();
+        if !regular {
+            let message = "not a regular file";
+            return Err(Diagnostic::error(E_IO, Some(&self.relative), None, message));
+        }
         let resolved = opened_path(&file, &self.absolute).map_err(|e| fail(&e))?;
         if resolved.starts_with(&self.workspace) {
             Ok(file)
@@ -51,6 +58,34 @@ impl SelectedFile {
             Err(escape(&self.relative))
         }
     }
+}
+
+/// `O_NONBLOCK` per Linux architecture. The `libc` crate is not a direct dependency.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+const O_NONBLOCK: i32 = if cfg!(any(target_arch = "mips", target_arch = "mips64")) {
+    0x80
+} else if cfg!(any(target_arch = "sparc", target_arch = "sparc64")) {
+    0x4000
+} else {
+    0o4000
+};
+#[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
+const O_NONBLOCK: i32 = 0x4;
+
+/// Opens `path` for reading without ever blocking in `open`. Opening a FIFO read-only with
+/// `O_NONBLOCK` returns at once, and reads of a regular file ignore the flag.
+#[cfg(unix)]
+fn open_no_block(path: &Path) -> io::Result<fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(O_NONBLOCK)
+        .open(path)
+}
+
+#[cfg(not(unix))]
+fn open_no_block(path: &Path) -> io::Result<fs::File> {
+    fs::File::open(path)
 }
 
 /// Where the open handle really points. Linux reads it from the handle, so a later swap of
