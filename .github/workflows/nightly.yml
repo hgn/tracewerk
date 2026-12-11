@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   audit:
-    uses: hgn/leitwerk/.github/workflows/reusable-nightly.yml@v0.10.0
+    uses: hgn/leitwerk/.github/workflows/reusable-nightly.yml@v0.10.1
     with:
       leitwerk_repo: hgn/leitwerk
-      leitwerk_ref: v0.10.0
+      leitwerk_ref: v0.10.1
       git_hash: sha256
