@@ -42,3 +42,9 @@ require_human_merge = true
 [git]
 # Weekday commits between 07:00 and 21:00 move to the evening (project git policy).
 off_hours = true
+
+[phase]
+# pilot: fast feature work, narrow reviews. maintain: full review depth.
+current = "pilot"
+pilot_review_rounds = 2
+maintain_review_rounds = 4
