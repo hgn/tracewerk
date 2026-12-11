@@ -8,13 +8,10 @@ use std::path::{Path, PathBuf};
 use crate::coverage::{Coverage, evaluate_coverage};
 use crate::error::{
     Diagnostic, E_MISSING_RATIONALE, Level, W_COVERAGE_ADVISORY, W_EMPTY_REQUIREMENTS,
-    W_JUNIT_EMPTY,
 };
 use crate::extract::{FileIdentity, extract_workspace};
 use crate::graph::{Violation, validate_graph};
-use crate::intermediate::{
-    IntermediateFile, load_intermediate, load_intermediate_labeled, workspace_label,
-};
+use crate::intermediate::{IntermediateFile, load_intermediates, load_intermediates_in};
 use crate::manifest::{GateConfig, GateMode, Manifest};
 use crate::model::Requirement;
 use crate::policy::PolicyOrigin;
@@ -232,8 +229,8 @@ pub fn check_workspace(root: &Path, manifest: &Manifest) -> CheckOutcome {
 
 /// Checks one or more intermediate files, joined into one graph, with the default gate.
 pub fn check_intermediates(paths: &[PathBuf]) -> CheckOutcome {
-    let loaded = paths.iter().map(|path| load_intermediate(path));
-    check_loaded(loaded, GateSettings::default())
+    let (intermediate, errors) = load_intermediates(None, paths);
+    check_loaded(intermediate, errors, GateSettings::default())
 }
 
 /// Like [`check_intermediates`]. A file inside the workspace `root` shows its path relative
@@ -243,34 +240,20 @@ pub fn check_intermediates_in(
     paths: &[PathBuf],
     settings: &GateSettings,
 ) -> CheckOutcome {
-    let loaded = paths
-        .iter()
-        .map(|path| load_intermediate_labeled(path, &workspace_label(root, path)));
-    check_loaded(loaded, *settings)
+    let (intermediate, errors) = load_intermediates_in(root, paths);
+    check_loaded(intermediate, errors, *settings)
 }
 
 fn check_loaded(
-    loaded: impl Iterator<Item = Result<IntermediateFile, Diagnostic>>,
+    intermediate: IntermediateFile,
+    mut errors: Vec<Diagnostic>,
     settings: GateSettings,
 ) -> CheckOutcome {
-    let (mut files, mut errors) = (Vec::new(), Vec::new());
-    for result in loaded {
-        match result {
-            Ok(file) => files.push(file),
-            Err(error) => errors.push(error),
-        }
-    }
-    let intermediate = IntermediateFile::concat(files);
     if !errors.is_empty() {
         // Rationale errors of the files that did load join the load errors.
         errors.extend(missing_rationale(&intermediate.requirements));
         return input_errors(errors, Vec::new(), settings);
     }
-    let warnings = intermediate
-        .warnings
-        .iter()
-        .filter(|w| w.code == W_JUNIT_EMPTY)
-        .map(|w| Diagnostic::warning(W_JUNIT_EMPTY, Some(&w.file), None, w.message.clone()))
-        .collect();
+    let warnings = intermediate.warning_diagnostics();
     graph_outcome(intermediate, &[], warnings, settings, Vec::new())
 }

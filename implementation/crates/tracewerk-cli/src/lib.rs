@@ -25,6 +25,8 @@ pub enum Command {
     Extract(commands::extract::ExtractArgs),
     /// Generate Tracewerk IDs and optional policy files.
     Id(commands::id::IdArgs),
+    /// Find requirements and links affected by a change.
+    Impact(commands::impact::ImpactArgs),
 }
 
 /// Parses `argv`, runs the command, and returns the process exit code.

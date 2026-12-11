@@ -28,10 +28,13 @@ pub struct FileIdentity {
 
 impl FileIdentity {
     /// Reads the identity from the open handle. `None` when the system cannot tell.
-    #[cfg(unix)]
     pub fn of(file: &std::fs::File) -> Option<Self> {
+        Self::from_metadata(&file.metadata().ok()?)
+    }
+
+    #[cfg(unix)]
+    pub fn from_metadata(meta: &std::fs::Metadata) -> Option<Self> {
         use std::os::unix::fs::MetadataExt;
-        let meta = file.metadata().ok()?;
         Some(FileIdentity {
             device: meta.dev(),
             inode: meta.ino(),
@@ -39,7 +42,7 @@ impl FileIdentity {
     }
 
     #[cfg(not(unix))]
-    pub fn of(_file: &std::fs::File) -> Option<Self> {
+    pub fn from_metadata(_meta: &std::fs::Metadata) -> Option<Self> {
         None
     }
 }

@@ -8,6 +8,8 @@ pub mod error;
 pub mod extract;
 pub mod graph;
 pub mod id;
+pub mod impact;
+pub mod impact_report;
 pub mod intermediate;
 pub mod manifest;
 pub mod model;

@@ -1,0 +1,117 @@
+//! REQ-0006: merge saved intermediate files before validating the graph.
+
+use std::{fs, path::PathBuf};
+
+use serde_json::json;
+use tracewerk_core::check::check_intermediates;
+use tracewerk_core::intermediate::load_intermediates_in;
+use tracewerk_core::model::Requirement;
+
+const PARENT: &str = "A000000000000001";
+const CHILD: &str = "A000000000000002";
+
+struct Workspace(PathBuf);
+
+impl Workspace {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!(
+            "tracewerk-intermediate-pipeline-{}",
+            std::process::id()
+        ));
+        fs::create_dir(&path).expect("workspace");
+        Self(path)
+    }
+
+    fn write(&self, name: &str, data: serde_json::Value) -> PathBuf {
+        let path = self.0.join(name);
+        fs::write(&path, data.to_string()).expect("write fixture");
+        path
+    }
+}
+
+impl Drop for Workspace {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn req_0006_merges_valid_files_and_reports_each_invalid_file() {
+    let ws = Workspace::new();
+    let first = ws.write("first.json", json!({
+        "schema_version": 1,
+        "requirements": [
+            Requirement::new(CHILD, "child.md", 2),
+            Requirement::new(PARENT, "z.md", 1),
+        ],
+        "links": [
+            {"role": "IMPL", "target_id": CHILD, "source_id": null, "file": "src.txt", "line": 2},
+            {"role": "ARCH", "target_id": PARENT, "source_id": null, "file": "arch.txt", "line": 1},
+        ],
+        "test_results": [],
+    }));
+    let second = ws.write(
+        "second.json",
+        json!({
+            "schema_version": 1,
+            "requirements": [Requirement::new(PARENT, "a.md", 1)],
+            "links": [],
+            "test_results": [
+                {"classname":"Suite", "name":"beta", "outcome":"passed",
+                 "target_ids":[CHILD, PARENT, CHILD], "file":"r.xml", "line":3},
+                {"classname":"Suite", "name":"alpha", "outcome":"passed",
+                 "target_ids":[CHILD], "file":"r.xml", "line":2},
+            ],
+        }),
+    );
+
+    let valid = [first, second];
+    let (graph, errors) = load_intermediates_in(&ws.0, &valid);
+    assert!(errors.is_empty());
+    assert_eq!(
+        load_intermediates_in(&ws.0, &[valid[1].clone(), valid[0].clone()]),
+        (graph.clone(), Vec::new())
+    );
+    assert!(graph.malformed_tokens.is_empty());
+    assert!(graph.warnings.is_empty());
+    assert_eq!(
+        graph
+            .requirements
+            .iter()
+            .map(|r| (r.id.as_str(), r.file.as_str()))
+            .collect::<Vec<_>>(),
+        [(PARENT, "a.md"), (PARENT, "z.md"), (CHILD, "child.md")]
+    );
+    assert_eq!(graph.links[0].file, "arch.txt");
+    assert_eq!(graph.test_results[0].name, "alpha");
+    assert_eq!(graph.test_results[1].target_ids, [PARENT, CHILD]);
+    let checked = check_intermediates(&valid);
+    assert_eq!(checked.exit_code, 1);
+    assert_eq!(checked.violations[0].code, "E_DUPLICATE_DEF");
+
+    let empty = json!({"schema_version": 1, "requirements": [], "links": [], "test_results": []});
+    let mut wrong_version = empty.clone();
+    wrong_version["schema_version"] = json!(2);
+    let mut bad = vec![ws.write("version.json", wrong_version)];
+    for key in ["schema_version", "requirements", "links", "test_results"] {
+        let mut missing = empty.clone();
+        missing.as_object_mut().expect("input object").remove(key);
+        bad.push(ws.write(&format!("{key}.json"), missing));
+    }
+    bad.extend(valid);
+    let (partial, errors) = load_intermediates_in(&ws.0, &bad);
+    assert_eq!(partial, graph);
+    assert_eq!(
+        errors
+            .iter()
+            .map(|d| (d.code, d.file.as_deref().expect("label")))
+            .collect::<Vec<_>>(),
+        [
+            ("E_PARSE", "links.json"),
+            ("E_PARSE", "requirements.json"),
+            ("E_PARSE", "schema_version.json"),
+            ("E_PARSE", "test_results.json"),
+            ("E_PARSE", "version.json"),
+        ]
+    );
+}

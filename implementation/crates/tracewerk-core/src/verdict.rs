@@ -46,6 +46,16 @@ pub enum Verdict {
     Skipped,
 }
 
+impl Verdict {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Verdict::Passed => "passed",
+            Verdict::Failed => "failed",
+            Verdict::Skipped => "skipped",
+        }
+    }
+}
+
 /// One testcase after aggregation over all JUnit reports.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Testcase {

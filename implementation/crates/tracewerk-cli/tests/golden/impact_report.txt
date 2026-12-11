@@ -1,0 +1,13 @@
+query: A000000000000002 (direction=both)
+upstream:
+- A000000000000001 Parent (active) docs/requirements.md:5
+downstream:
+- A000000000000003 Leaf (active) docs/requirements.md:1
+arch:
+- A000000000000001 src/evidence.txt:2
+impl:
+- A000000000000002 src/evidence.txt:3
+- A000000000000003 src/evidence.txt:1
+ver:
+- A000000000000002 junit Suite/TW_VER_A000000000000002 (passed) reports/run.xml:2
+- A000000000000002 static src/evidence.txt:4

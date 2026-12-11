@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::Extraction;
-use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_PARSE, E_UTF8};
+use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_PARSE, E_UTF8, W_JUNIT_EMPTY};
 use crate::extract::lone_cr_line;
 use crate::model::{Link, MalformedToken, Requirement, TestResult, Warning};
 
@@ -68,6 +68,10 @@ impl IntermediateFile {
         self.requirements
             .sort_by(|a, b| (&a.id, &a.file, a.line).cmp(&(&b.id, &b.file, b.line)));
         self.links.sort();
+        for result in &mut self.test_results {
+            result.target_ids.sort();
+            result.target_ids.dedup();
+        }
         self.test_results.sort_by(|a, b| {
             (&a.classname, &a.name, &a.file, a.line).cmp(&(&b.classname, &b.name, &b.file, b.line))
         });
@@ -83,6 +87,14 @@ impl IntermediateFile {
         let mut json = serde_json::to_string_pretty(self).unwrap_or_default();
         json.push('\n');
         json
+    }
+
+    pub(crate) fn warning_diagnostics(&self) -> Vec<Diagnostic> {
+        self.warnings
+            .iter()
+            .filter(|w| w.code == W_JUNIT_EMPTY)
+            .map(|w| Diagnostic::warning(W_JUNIT_EMPTY, Some(&w.file), None, w.message.clone()))
+            .collect()
     }
 }
 
@@ -161,6 +173,34 @@ pub fn load_intermediate_labeled(path: &Path, label: &str) -> Result<Intermediat
     let text = String::from_utf8(bytes)
         .map_err(|_| Diagnostic::error(E_UTF8, Some(label), None, "file is not valid UTF-8"))?;
     parse_intermediate(&text, label)
+}
+
+/// Loads each file independently and returns the merged records and sorted load errors.
+/// Files under `root` are named relative to it in diagnostics.
+pub fn load_intermediates_in(
+    root: &Path,
+    paths: &[PathBuf],
+) -> (IntermediateFile, Vec<Diagnostic>) {
+    load_intermediates(Some(root), paths)
+}
+
+pub(crate) fn load_intermediates(
+    root: Option<&Path>,
+    paths: &[PathBuf],
+) -> (IntermediateFile, Vec<Diagnostic>) {
+    let (mut files, mut errors) = (Vec::new(), Vec::new());
+    for path in paths {
+        let result = match root {
+            Some(root) => load_intermediate_labeled(path, &workspace_label(root, path)),
+            None => load_intermediate(path),
+        };
+        match result {
+            Ok(file) => files.push(file),
+            Err(error) => errors.push(error),
+        }
+    }
+    errors.sort();
+    (IntermediateFile::concat(files), errors)
 }
 
 /// Canonical form of `path`. A missing file keeps its canonical parent directory.

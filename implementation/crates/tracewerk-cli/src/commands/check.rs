@@ -4,12 +4,10 @@
 //! to stderr and the report to stdout or files. The exit code is 2 for an input error, 1 for
 //! a violation or a strict coverage failure, else 0.
 
-use std::collections::BTreeSet;
-use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use clap::{Args, ValueEnum};
+use clap::Args;
 use tracewerk_core::check::{CheckOutcome, GateSettings, check_intermediates_in, check_workspace};
 use tracewerk_core::error::Diagnostic;
 use tracewerk_core::error::E_CLI;
@@ -18,14 +16,10 @@ use tracewerk_core::manifest::{Manifest, load_gate_config, load_manifest};
 use tracewerk_core::report::{CheckReport, build_check_report, render_json, render_terminal};
 use tracewerk_core::report_markdown::render_markdown;
 
-use super::output::{publish, same_destination, write_output};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub enum Format {
-    Terminal,
-    Json,
-    Markdown,
-}
+use super::output::{
+    identity_of, intermediate_identities, publish, same_destination, write_output,
+};
+use super::{Format, workspace_root};
 
 #[derive(Debug, Args)]
 pub struct CheckArgs {
@@ -57,38 +51,6 @@ fn manifest_or_exit(path: &Path) -> Result<Manifest, u8> {
     })
 }
 
-/// Identity of a file, or `None` when it cannot be opened.
-fn identity_of(path: &Path) -> Option<FileIdentity> {
-    fs::File::open(path)
-        .ok()
-        .and_then(|file| FileIdentity::of(&file))
-}
-
-/// Identities of the files an intermediate input describes, found under any of `roots`. A
-/// report must not replace one of them. A named file that does not exist under a root cannot be
-/// replaced there, so it is skipped.
-fn referenced_sources(outcome: &CheckOutcome, roots: &[PathBuf]) -> Vec<Option<FileIdentity>> {
-    let Some(graph) = &outcome.intermediate else {
-        return Vec::new();
-    };
-    let names: BTreeSet<&str> = graph
-        .requirements
-        .iter()
-        .map(|r| r.file.as_str())
-        .chain(graph.links.iter().map(|l| l.file.as_str()))
-        .chain(graph.test_results.iter().map(|t| t.file.as_str()))
-        .chain(graph.malformed_tokens.iter().map(|t| t.file.as_str()))
-        .chain(graph.warnings.iter().map(|w| w.file.as_str()))
-        .filter(|name| !name.is_empty())
-        .collect();
-    names
-        .into_iter()
-        .flat_map(|name| roots.iter().map(move |root| root.join(name)))
-        .filter(|path| path.exists())
-        .map(|path| identity_of(&path))
-        .collect()
-}
-
 fn run_check(args: &CheckArgs) -> Result<CheckOutcome, u8> {
     if !args.intermediate.is_empty() {
         // An explicit manifest is validated, and only its gate settings are used.
@@ -101,27 +63,18 @@ fn run_check(args: &CheckArgs) -> Result<CheckOutcome, u8> {
                 })?,
             None => GateSettings::default(),
         };
-        let root = match args.manifest.as_deref().and_then(Path::parent) {
-            Some(parent) if !parent.as_os_str().is_empty() => parent,
-            _ => Path::new("."),
-        };
+        let root = workspace_root(args.manifest.as_deref());
         let mut outcome = check_intermediates_in(root, &args.intermediate, &settings);
-        // An output file must replace neither an input file nor a source file it describes.
-        let mut identities: Vec<_> = args.intermediate.iter().map(|p| identity_of(p)).collect();
-        // Source paths are relative to the workspace that made the intermediate file. That is
-        // the root (current directory or manifest directory) or the directory of the file.
-        let mut roots = vec![root.to_path_buf()];
-        for file in &args.intermediate {
-            let dir = match file.parent() {
-                Some(parent) if !parent.as_os_str().is_empty() => parent,
-                _ => Path::new("."),
-            };
-            if !roots.iter().any(|known| known == dir) {
-                roots.push(dir.to_path_buf());
-            }
+        if let Some(graph) = outcome
+            .intermediate
+            .as_ref()
+            .filter(|_| has_file_output(args))
+        {
+            outcome.source_identities = intermediate_identities(graph, &args.intermediate, root);
+            outcome
+                .source_identities
+                .extend(args.manifest.as_deref().map(identity_of));
         }
-        identities.extend(referenced_sources(&outcome, &roots));
-        outcome.source_identities = identities;
         return Ok(outcome);
     }
     let path = args
@@ -129,11 +82,15 @@ fn run_check(args: &CheckArgs) -> Result<CheckOutcome, u8> {
         .as_deref()
         .unwrap_or(Path::new("tracewerk.toml"));
     let manifest = manifest_or_exit(path)?;
-    let root = match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent,
-        _ => Path::new("."),
-    };
-    Ok(check_workspace(root, &manifest))
+    let mut outcome = check_workspace(workspace_root(Some(path)), &manifest);
+    if has_file_output(args) {
+        outcome.source_identities.push(identity_of(path));
+    }
+    Ok(outcome)
+}
+
+fn has_file_output(args: &CheckArgs) -> bool {
+    args.out.is_some() || args.json_out.is_some() || args.md_out.is_some()
 }
 
 /// Writes the report. `--json-out` and `--md-out` each write their own file and leave stdout
