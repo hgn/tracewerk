@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use clap::{Args, ValueEnum};
-use tracewerk_core::check::{CheckOutcome, check_intermediates, check_workspace};
+use tracewerk_core::check::{CheckOutcome, check_intermediates_in, check_workspace};
 use tracewerk_core::manifest::load_manifest;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -52,7 +52,11 @@ fn run_check(args: &CheckArgs) -> Result<CheckOutcome, u8> {
         if let Some(path) = &args.manifest {
             manifest_or_exit(path)?;
         }
-        return Ok(check_intermediates(&args.intermediate));
+        let root = match args.manifest.as_deref().and_then(Path::parent) {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        };
+        return Ok(check_intermediates_in(root, &args.intermediate));
     }
     let path = args
         .manifest

@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use crate::error::{Diagnostic, E_MISSING_RATIONALE, Level, W_JUNIT_EMPTY};
 use crate::extract::extract_workspace;
 use crate::graph::{Violation, validate_graph};
-use crate::intermediate::{IntermediateFile, load_intermediate};
+use crate::intermediate::{
+    IntermediateFile, load_intermediate, load_intermediate_labeled, workspace_label,
+};
 use crate::manifest::Manifest;
 use crate::model::Requirement;
 use crate::policy::PolicyOrigin;
@@ -104,9 +106,25 @@ pub fn check_workspace(root: &Path, manifest: &Manifest) -> CheckOutcome {
 
 /// Checks one or more intermediate files, joined into one graph.
 pub fn check_intermediates(paths: &[PathBuf]) -> CheckOutcome {
+    check_loaded(paths.iter().map(|path| load_intermediate(path)))
+}
+
+/// Like [`check_intermediates`]. A file inside the workspace `root` shows its path relative
+/// to `root` in diagnostics. Any other file shows the path as given.
+pub fn check_intermediates_in(root: &Path, paths: &[PathBuf]) -> CheckOutcome {
+    check_loaded(
+        paths
+            .iter()
+            .map(|path| load_intermediate_labeled(path, &workspace_label(root, path))),
+    )
+}
+
+fn check_loaded(
+    loaded: impl Iterator<Item = Result<IntermediateFile, Diagnostic>>,
+) -> CheckOutcome {
     let (mut files, mut errors) = (Vec::new(), Vec::new());
-    for path in paths {
-        match load_intermediate(path) {
+    for result in loaded {
+        match result {
             Ok(file) => files.push(file),
             Err(error) => errors.push(error),
         }

@@ -413,3 +413,52 @@ fn req_0014_check_intermediate_option_checks_files_and_reports_bad_json() {
     assert_eq!(good.status.code(), Some(1));
     assert!(stderr(&good).contains("ERROR: E_UNRESOLVED_REF: src/code.txt:2: "));
 }
+
+#[test]
+fn req_0034_absolute_intermediate_path_inside_workspace_prints_workspace_relative() {
+    let ws = Workspace::new(&[]);
+    ws.write("out/bad.json", "{\"schema_version\": 1,\n");
+    let abs = ws.root.join("out/bad.json");
+    let abs = abs.to_str().expect("utf-8 path");
+    // The workspace root is the current directory.
+    let from_cwd = ws.check(&["--intermediate", abs]);
+    assert_eq!(from_cwd.status.code(), Some(2));
+    assert!(
+        stderr(&from_cwd).contains("E_PARSE: out/bad.json"),
+        "{}",
+        stderr(&from_cwd)
+    );
+    assert!(!stderr(&from_cwd).contains(abs), "{}", stderr(&from_cwd));
+    // The workspace root is the manifest directory, not the current directory.
+    let manifest = ws.root.join("tracewerk.toml");
+    let elsewhere = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+        .current_dir(std::env::temp_dir())
+        .args(["check", "--manifest"])
+        .arg(&manifest)
+        .args(["--intermediate", abs])
+        .output()
+        .expect("run tracewerk");
+    assert_eq!(elsewhere.status.code(), Some(2));
+    assert!(
+        stderr(&elsewhere).contains("E_PARSE: out/bad.json"),
+        "{}",
+        stderr(&elsewhere)
+    );
+    assert!(!stderr(&elsewhere).contains(abs), "{}", stderr(&elsewhere));
+}
+
+#[test]
+fn req_0034_intermediate_path_outside_workspace_keeps_the_typed_path() {
+    let ws = Workspace::new(&[]);
+    let other = Workspace::new(&[]);
+    other.write("bad.json", "{\"schema_version\": 1,\n");
+    let abs = other.root.join("bad.json");
+    let abs = abs.to_str().expect("utf-8 path");
+    let out = ws.check(&["--intermediate", abs]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        stderr(&out).contains(&format!("E_PARSE: {abs}")),
+        "{}",
+        stderr(&out)
+    );
+}

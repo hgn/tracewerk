@@ -1,7 +1,7 @@
 //! Open intermediate file, `schema_version = 1`, with canonical ordering.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -149,11 +149,42 @@ pub fn parse_intermediate(text: &str, file: &str) -> Result<IntermediateFile, Di
 
 /// Reads and parses one intermediate file. The label is the path as given.
 pub fn load_intermediate(path: &Path) -> Result<IntermediateFile, Diagnostic> {
-    let file = path.to_string_lossy().replace('\\', "/");
+    let label = path.to_string_lossy().replace('\\', "/");
+    load_intermediate_labeled(path, &label)
+}
+
+/// Reads and parses one intermediate file. `label` names the file in diagnostics.
+pub fn load_intermediate_labeled(path: &Path, label: &str) -> Result<IntermediateFile, Diagnostic> {
     let bytes = fs::read(path).map_err(|e| {
-        Diagnostic::error(E_IO, Some(&file), None, format!("cannot read file: {e}"))
+        Diagnostic::error(E_IO, Some(label), None, format!("cannot read file: {e}"))
     })?;
     let text = String::from_utf8(bytes)
-        .map_err(|_| Diagnostic::error(E_UTF8, Some(&file), None, "file is not valid UTF-8"))?;
-    parse_intermediate(&text, &file)
+        .map_err(|_| Diagnostic::error(E_UTF8, Some(label), None, "file is not valid UTF-8"))?;
+    parse_intermediate(&text, label)
+}
+
+/// Canonical form of `path`. A missing file keeps its canonical parent directory.
+fn canonical_or_parent(path: &Path) -> Option<PathBuf> {
+    if let Ok(canonical) = path.canonicalize() {
+        return Some(canonical);
+    }
+    let name = path.file_name()?;
+    let parent = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    Some(parent.canonicalize().ok()?.join(name))
+}
+
+/// The label of an intermediate file in diagnostics.
+///
+/// A file inside the workspace `root` gets its path relative to `root`, with `/` separators.
+/// Any other file keeps the path as given.
+pub fn workspace_label(root: &Path, path: &Path) -> String {
+    let relative = canonical_or_parent(root)
+        .zip(canonical_or_parent(path))
+        .and_then(|(root, file)| file.strip_prefix(&root).ok().map(Path::to_path_buf))
+        .filter(|relative| !relative.as_os_str().is_empty());
+    let shown = relative.as_deref().unwrap_or(path);
+    shown.to_string_lossy().replace('\\', "/")
 }
