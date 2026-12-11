@@ -3,6 +3,7 @@
 pub mod junit;
 pub mod markdown;
 pub mod text;
+mod xml_rules;
 pub mod yaml;
 mod yaml_chars;
 mod yaml_origin;

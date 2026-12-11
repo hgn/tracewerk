@@ -321,3 +321,87 @@ fn req_0004_malformed_token_line_in_multiline_attribute_survives_entities() {
         .collect();
     assert_eq!(seen, vec![("TW:VER:tiny".to_string(), 7)]);
 }
+
+/// REQ-0004: a report that is not well-formed XML is `E_PARSE`, never a passing testcase.
+#[test]
+fn req_0004_ill_formed_xml_is_e_parse_and_gives_no_results() {
+    let case = "<testcase classname=\"c\" name=\"a\"/>";
+    let cases = [
+        // XML declaration anywhere but the very start.
+        format!("<testsuite><?xml version=\"1.0\"?>{case}</testsuite>"),
+        format!(" <?xml version=\"1.0\"?><testsuite>{case}</testsuite>"),
+        format!("<!-- c --><?xml version=\"1.0\"?><testsuite>{case}</testsuite>"),
+        format!("<testsuite>{case}</testsuite><?xml version=\"1.0\"?>"),
+        format!("<?xml?><testsuite>{case}</testsuite>"),
+        // Comments.
+        format!("<testsuite><!-- a -- b -->{case}</testsuite>"),
+        format!("<testsuite><!-- a --->{case}</testsuite>"),
+        format!("<testsuite>{case}</testsuite><!-- a -- b -->"),
+        // Names of elements, attributes and processing instructions.
+        format!("<testsuite><bad!/>{case}</testsuite>"),
+        format!("<testsuite><1a/>{case}</testsuite>"),
+        format!("<testsuite><bad!>x</bad!>{case}</testsuite>"),
+        format!("<testsuite>{case}<a b!=\"1\"/></testsuite>"),
+        format!("<testsuite>{case}<a 1b=\"1\"/></testsuite>"),
+        format!("<testsuite><?1bad x?>{case}</testsuite>"),
+        format!("<testsuite><?xml foo?>{case}</testsuite>"),
+        format!("<testsuite><? x?>{case}</testsuite>"),
+        // Structure of tags.
+        String::from("<testsuite><testcase classname=\"c\"name=\"a\"/></testsuite>"),
+        format!("<testsuite>{case}</testsuite x=\"1\">"),
+        format!("<testsuite>{case}</ testsuite>"),
+        format!("< testsuite>{case}</testsuite>"),
+        format!("<testsuite>{case}<a / ></testsuite>"),
+        // Character data.
+        format!("<testsuite>{case}]]></testsuite>"),
+        format!("<testsuite>{case} & </testsuite>"),
+        String::from("<testsuite><testcase name=\"a & b\"/></testsuite>"),
+        format!("<testsuite>{case}\u{1}</testsuite>"),
+        String::from("<testsuite><testcase name=\"a\u{1}\"/></testsuite>"),
+        format!("<testsuite><!-- \u{1} -->{case}</testsuite>"),
+        String::from("<testsuite><testcase name=\"a&#1;\"/></testsuite>"),
+        String::from("<testsuite><testcase name=\"a&#0;\"/></testsuite>"),
+        String::from("<testsuite><testcase name=\"a&#xD800;\"/></testsuite>"),
+        String::from(
+            "<testsuite><testcase name=\"a\"><system-out>&#x1;</system-out></testcase></testsuite>",
+        ),
+        String::from(
+            "<testsuite><testcase name=\"a\"><system-out>&#xFFFE;</system-out></testcase></testsuite>",
+        ),
+        // Document type declaration.
+        format!("<testsuite><!DOCTYPE x>{case}</testsuite>"),
+        format!("<testsuite>{case}</testsuite><!DOCTYPE x>"),
+        format!("<!DOCTYPE x><!DOCTYPE y><testsuite>{case}</testsuite>"),
+    ];
+    for xml in &cases {
+        let errors = extract_junit("reports/r.xml", xml).expect_err(&format!("accepted {xml:?}"));
+        assert_eq!(errors.len(), 1, "{xml:?}");
+        assert_eq!(errors[0].code, E_PARSE, "{xml:?}");
+        assert_eq!(errors[0].file.as_deref(), Some("reports/r.xml"), "{xml:?}");
+    }
+}
+
+/// REQ-0004: the strict checks must not reject well-formed reports.
+#[test]
+fn req_0004_well_formed_edge_cases_are_accepted() {
+    let case = "<testcase classname=\"c\" name=\"a\"/>";
+    for xml in [
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><testsuite>{case}</testsuite>"
+        ),
+        format!("\u{feff}<?xml version='1.0'?>\n<testsuite>{case}</testsuite>\n"),
+        format!("<!-- a - b --><testsuite>{case}</testsuite><!-- end -->"),
+        format!("<testsuite>{case}<?xml-stylesheet href=\"a\"?></testsuite>"),
+        format!("<testsuite>{case}<?target?></testsuite >"),
+        format!("<testsuite xmlns:x=\"u\" x:a=\"1\" _b-c.d=\"2\">{case}<x:y/></testsuite>"),
+        format!("<testsuite>{case}<a\n b = \"1\"\t/></testsuite>"),
+        format!("<testsuite>{case}<![CDATA[ ]]> ]] > &amp; &#x41; &#65; &lt;</testsuite>"),
+        format!("<testsuite>{case}\u{e9}\u{4e2d}\u{1F600}\t\r\n</testsuite>"),
+        String::from("<testsuite><testcase name=\"\u{e9}&#x1F600;\"/></testsuite>"),
+        format!("<!DOCTYPE testsuite [<!ENTITY e \"x\">]><testsuite>{case}</testsuite>"),
+    ] {
+        let found =
+            extract_junit("reports/r.xml", &xml).unwrap_or_else(|e| panic!("{xml:?}: {e:?}"));
+        assert_eq!(found.test_results.len(), 1, "{xml:?}");
+    }
+}
