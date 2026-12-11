@@ -6,7 +6,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::Extraction;
-use crate::error::{Diagnostic, E_IO, E_PARSE, E_UTF8};
+use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_PARSE, E_UTF8};
+use crate::extract::lone_cr_line;
 use crate::model::{Link, MalformedToken, Requirement, TestResult, Warning};
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -85,18 +86,63 @@ impl IntermediateFile {
     }
 }
 
+/// Keys that must be present, each holding an array of objects.
+const REQUIRED_ARRAYS: [&str; 3] = ["requirements", "links", "test_results"];
+const OPTIONAL_ARRAYS: [&str; 2] = ["malformed_tokens", "warnings"];
+
+fn parse_error(file: &str, line: Option<u32>, message: String) -> Diagnostic {
+    Diagnostic::error(E_PARSE, Some(file), line, message)
+}
+
+/// Checks the named-key shape that serde alone does not enforce: serde also reads a JSON array
+/// as a struct, by position. The root and every record must be an object, with the required keys.
+fn check_shape(value: &serde_json::Value, file: &str) -> Result<(), Diagnostic> {
+    let invalid =
+        |why: String| parse_error(file, None, format!("invalid intermediate file: {why}"));
+    let root = value
+        .as_object()
+        .ok_or_else(|| invalid("top level must be an object".to_string()))?;
+    for key in ["schema_version"].into_iter().chain(REQUIRED_ARRAYS) {
+        if !root.contains_key(key) {
+            return Err(invalid(format!("missing required key \"{key}\"")));
+        }
+    }
+    for key in REQUIRED_ARRAYS.into_iter().chain(OPTIONAL_ARRAYS) {
+        let Some(items) = root.get(key) else { continue };
+        let records = items
+            .as_array()
+            .ok_or_else(|| invalid(format!("\"{key}\" must be an array")))?;
+        if records.iter().any(|record| !record.is_object()) {
+            return Err(invalid(format!("every \"{key}\" entry must be an object")));
+        }
+    }
+    Ok(())
+}
+
 /// Parses intermediate JSON. `file` only labels diagnostics.
 ///
-/// A syntax or shape error and a `schema_version` other than 1 are `E_PARSE`.
+/// A lone CR is `E_LONE_CR`. A syntax or shape error, a missing required key and a
+/// `schema_version` other than 1 are `E_PARSE`.
 pub fn parse_intermediate(text: &str, file: &str) -> Result<IntermediateFile, Diagnostic> {
-    let parsed: IntermediateFile = serde_json::from_str(text).map_err(|e| {
+    if let Some(line) = lone_cr_line(text) {
+        let message = "lone CR line ending";
+        return Err(Diagnostic::error(
+            E_LONE_CR,
+            Some(file),
+            Some(line),
+            message,
+        ));
+    }
+    let value: serde_json::Value = serde_json::from_str(text).map_err(|e| {
         let line = u32::try_from(e.line()).ok().filter(|&l| l > 0);
-        let message = format!("invalid intermediate file: {e}");
-        Diagnostic::error(E_PARSE, Some(file), line, message)
+        parse_error(file, line, format!("invalid intermediate file: {e}"))
     })?;
+    check_shape(&value, file)?;
+    let parsed: IntermediateFile = serde_json::from_value(value)
+        .map_err(|e| parse_error(file, None, format!("invalid intermediate file: {e}")))?;
     if parsed.schema_version != SCHEMA_VERSION {
         let message = format!("unsupported schema_version {}", parsed.schema_version);
-        return Err(Diagnostic::error(E_PARSE, Some(file), None, message));
+        return Err(parse_error(file, None, message));
     }
     Ok(parsed)
 }

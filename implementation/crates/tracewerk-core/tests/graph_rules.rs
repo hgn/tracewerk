@@ -312,3 +312,58 @@ fn req_0019_unlinked_failure_and_linked_skip_are_not_violations() {
     ];
     assert!(validate_graph(&g, &[]).is_empty());
 }
+
+#[test]
+fn issue5_malformed_token_with_valid_id_carries_id_and_defined_title() {
+    let mut g = graph(
+        vec![req(PARENT, "Parent", "active", "docs/r.md", 1)],
+        vec![],
+    );
+    for raw in [format!("TW:BAD:{PARENT}"), format!("TW_BAD_{PARENT}")] {
+        g.malformed_tokens = vec![MalformedToken {
+            raw: raw.clone(),
+            file: "src/c.txt".to_string(),
+            line: 2,
+        }];
+        let found = validate_graph(&g, &[]);
+        assert_eq!(found.len(), 1);
+        let v = &found[0];
+        assert_eq!(v.target_id.as_deref(), Some(PARENT));
+        assert_eq!(v.target_title.as_deref(), Some("Parent"));
+        assert!(v.message.contains(&raw) && v.message.contains("\"Parent\""));
+    }
+    // A token with no valid ID, or an undefined ID, has no title.
+    g.malformed_tokens = vec![
+        MalformedToken {
+            raw: "TW:BAD:nothex".to_string(),
+            file: "src/c.txt".to_string(),
+            line: 3,
+        },
+        MalformedToken {
+            raw: format!("TW:BAD:{UNKNOWN}"),
+            file: "src/c.txt".to_string(),
+            line: 4,
+        },
+    ];
+    let found = validate_graph(&g, &[]);
+    assert_eq!(found[0].target_id, None);
+    assert_eq!(found[1].target_id.as_deref(), Some(UNKNOWN));
+    assert_eq!(found[1].target_title, None);
+}
+
+#[test]
+fn issue5_failed_testcases_with_same_name_and_line_keep_distinct_classnames() {
+    let mut g = graph(
+        vec![req(PARENT, "Parent", "active", "docs/r.md", 1)],
+        vec![],
+    );
+    let mut first = result("same", "failed", &[PARENT], 2);
+    first.classname = "pkg.One".to_string();
+    let mut second = first.clone();
+    second.classname = "pkg.Two".to_string();
+    g.test_results = vec![first, second];
+    let found = validate_graph(&g, &[]);
+    assert_eq!(found.len(), 2);
+    assert!(found[0].message.contains("pkg.One.same"));
+    assert!(found[1].message.contains("pkg.Two.same"));
+}

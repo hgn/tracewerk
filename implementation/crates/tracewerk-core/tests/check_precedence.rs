@@ -197,3 +197,78 @@ fn req_0017_workspace_malformed_token_is_reported_once() {
         (1, vec![E_MALFORMED_TOKEN])
     );
 }
+
+#[test]
+fn issue5_rationale_error_is_collected_with_other_workspace_input_errors() {
+    let t = Temp::new();
+    t.write("src/defs.txt", format!("TW:DEF:{PARENT}\n"));
+    t.write(
+        &format!(".tracewerk/policies/{PARENT}.toml"),
+        "status = \"waived\"\n",
+    );
+    t.write("src/utf8.txt", b"\xff");
+    let outcome = t.check_text_sources();
+    assert_eq!(outcome.exit_code, 2);
+    assert_eq!(codes(&outcome), vec![E_MISSING_RATIONALE, E_UTF8]);
+}
+
+#[test]
+fn issue5_failed_policy_file_does_not_cause_false_rationale_error() {
+    let t = Temp::new();
+    t.write("src/defs.txt", format!("TW:DEF:{PARENT}\n"));
+    t.write(
+        &format!(".tracewerk/policies/{PARENT}.toml"),
+        "status = \"waived\"\nrationale = [\n",
+    );
+    let outcome = t.check_text_sources();
+    assert_eq!(outcome.exit_code, 2);
+    assert_eq!(codes(&outcome), vec![E_PARSE]);
+}
+
+#[test]
+fn issue5_rationale_error_is_collected_with_intermediate_load_errors() {
+    let t = Temp::new();
+    let mut graph = def_graph(PARENT);
+    graph.requirements[0].status = "deprecated".to_string();
+    let good = t.write("g.json", json(&graph));
+    let bad = t.write("bad.json", "{");
+    let outcome = check_intermediates(&[good, bad]);
+    assert_eq!(outcome.exit_code, 2);
+    assert_eq!(codes(&outcome), vec![E_MISSING_RATIONALE, E_PARSE]);
+}
+
+#[test]
+fn issue5_intermediate_lone_cr_is_e_lone_cr_exit_2() {
+    let t = Temp::new();
+    let text = json(&def_graph(PARENT)).replace('\n', "\r");
+    let outcome = check_intermediates(&[t.write("cr.json", text)]);
+    assert_eq!((outcome.exit_code, codes(&outcome)), (2, vec![E_LONE_CR]));
+    assert_eq!(outcome.diagnostics[0].line, Some(1));
+    // CRLF stays valid.
+    let ok = json(&def_graph(PARENT)).replace('\n', "\r\n");
+    assert_eq!(
+        check_intermediates(&[t.write("crlf.json", ok)]).exit_code,
+        0
+    );
+}
+
+#[test]
+fn issue5_intermediate_requires_named_keys_and_object_records() {
+    let t = Temp::new();
+    let bad = [
+        "[1, [], [], []]",
+        "{\"schema_version\": 1, \"requirements\": [], \"links\": [], \"test_results\": 3}",
+        "{\"schema_version\": 1, \"requirements\": [[\"A\"]], \"links\": [], \"test_results\": []}",
+        "{\"requirements\": [], \"links\": [], \"test_results\": []}",
+        "\"text\"",
+    ];
+    for (n, text) in bad.into_iter().enumerate() {
+        let path = t.write(&format!("bad{n}.json"), text);
+        let outcome = check_intermediates(&[path]);
+        assert_eq!(
+            (outcome.exit_code, codes(&outcome)),
+            (2, vec![E_PARSE]),
+            "{text}"
+        );
+    }
+}

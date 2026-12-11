@@ -13,7 +13,7 @@ use crate::adapters::{DeclaredField, Extraction};
 use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_MALFORMED_TOKEN, E_UTF8, Level, W_JUNIT_EMPTY};
 use crate::intermediate::IntermediateFile;
 use crate::manifest::{Manifest, SourceKind};
-use crate::model::Warning;
+use crate::model::{Requirement, Warning};
 use crate::policy::{LoadedPolicy, PolicyOrigin, label, merge_policies, parse_policy};
 use crate::policy_dir::resolve_policies_dir;
 use crate::tokens::is_tracewerk_id;
@@ -53,6 +53,10 @@ pub struct ExtractOutcome {
     pub exit_code: u8,
     /// Policy files whose ID has no requirement, sorted. Empty on exit 2.
     pub orphan_policies: Vec<PolicyOrigin>,
+    /// On exit 2 only: the requirements that were read and merged before the errors, without
+    /// those whose policy file failed to load (that file may hold the missing fields). Empty
+    /// otherwise. `check` uses it to report `E_MISSING_RATIONALE` next to the input errors.
+    pub readable_requirements: Vec<Requirement>,
     /// Identity of every matched source file, taken from the handle that was read.
     /// `None` marks a file whose identity is unknown.
     pub source_identities: Vec<Option<FileIdentity>>,
@@ -96,7 +100,7 @@ fn read_text(
 }
 
 /// 1-based line of the first `\r` that is not followed by `\n`, also at end of file.
-fn lone_cr_line(text: &str) -> Option<u32> {
+pub(crate) fn lone_cr_line(text: &str) -> Option<u32> {
     let bytes = text.as_bytes();
     let lone = |(i, &b): (usize, &u8)| b == b'\r' && bytes.get(i + 1) != Some(&b'\n');
     let at = bytes.iter().enumerate().position(lone)?;
@@ -133,18 +137,23 @@ fn load_policies(
     workspace: &Path,
     manifest: &Manifest,
     identities: &mut Vec<Option<FileIdentity>>,
-) -> (Vec<LoadedPolicy>, Vec<Diagnostic>) {
+) -> PolicyLoad {
+    let mut load = PolicyLoad::default();
     let dir = match resolve_policies_dir(workspace, &manifest.policies_dir) {
         Ok(dir) => dir,
-        Err(error) => return (Vec::new(), vec![error]),
+        Err(error) => {
+            load.errors.push(error);
+            return load;
+        }
     };
     let entries = match fs::read_dir(&dir.path) {
         Ok(entries) => entries,
-        Err(e) if e.kind() == ErrorKind::NotFound => return (Vec::new(), Vec::new()),
+        Err(e) if e.kind() == ErrorKind::NotFound => return load,
         Err(e) => {
             let message = format!("cannot read policies directory: {e}");
-            let error = Diagnostic::error(E_IO, Some(&dir.relative), None, message);
-            return (Vec::new(), vec![error]);
+            load.errors
+                .push(Diagnostic::error(E_IO, Some(&dir.relative), None, message));
+            return load;
         }
     };
     let mut names: Vec<String> = entries
@@ -154,7 +163,6 @@ fn load_policies(
         .filter(|name| name.strip_suffix(".toml").is_some_and(is_tracewerk_id))
         .collect();
     names.sort();
-    let (mut policies, mut errors) = (Vec::new(), Vec::new());
     for name in names {
         let file = SelectedFile {
             relative: label(&dir.relative, &name),
@@ -167,16 +175,29 @@ fn load_policies(
                 identities.push(identity);
                 parse_policy(&text, &file.relative)
             });
+        let id = name.trim_end_matches(".toml").to_string();
         match result {
-            Ok(fields) => policies.push(LoadedPolicy {
-                id: name.trim_end_matches(".toml").to_string(),
+            Ok(fields) => load.policies.push(LoadedPolicy {
+                id,
                 file: file.relative,
                 fields,
             }),
-            Err(found) => errors.extend(found),
+            Err(found) => {
+                load.failed_ids.insert(id);
+                load.errors.extend(found);
+            }
         }
     }
-    (policies, errors)
+    load
+}
+
+/// Result of reading the policy files.
+#[derive(Default)]
+struct PolicyLoad {
+    policies: Vec<LoadedPolicy>,
+    errors: Vec<Diagnostic>,
+    /// IDs of the policy files that could not be read or parsed.
+    failed_ids: BTreeSet<String>,
 }
 
 fn junit_empty(file: &str, message: &str) -> Diagnostic {
@@ -241,7 +262,11 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
     }
     warnings.sort();
     warnings.dedup();
-    let (policies, policy_errors) = load_policies(workspace, manifest, &mut source_identities);
+    let PolicyLoad {
+        policies,
+        errors: policy_errors,
+        failed_ids,
+    } = load_policies(workspace, manifest, &mut source_identities);
     errors.extend(policy_errors);
     errors.extend(merge_policies(
         &mut intermediate.requirements,
@@ -251,11 +276,14 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
     if !errors.is_empty() {
         errors.sort();
         let diagnostics = [errors, warnings].concat();
+        let mut readable_requirements = intermediate.requirements;
+        readable_requirements.retain(|r| !failed_ids.contains(&r.id));
         return ExtractOutcome {
             intermediate: None,
             diagnostics,
             exit_code: 2,
             orphan_policies: Vec::new(),
+            readable_requirements,
             source_identities,
         };
     }
@@ -295,6 +323,7 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
         diagnostics,
         exit_code,
         orphan_policies,
+        readable_requirements: Vec::new(),
         source_identities,
     }
 }

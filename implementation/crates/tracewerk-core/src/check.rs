@@ -87,14 +87,18 @@ fn graph_outcome(
 /// Extracts the workspace of `manifest` under `root`, then checks the graph.
 pub fn check_workspace(root: &Path, manifest: &Manifest) -> CheckOutcome {
     let outcome = extract_workspace(root, manifest);
-    let (errors, warnings): (Vec<_>, Vec<_>) = outcome
+    let (mut errors, warnings): (Vec<_>, Vec<_>) = outcome
         .diagnostics
         .into_iter()
         .partition(|d| d.level == Level::Error);
     match outcome.intermediate {
         // Malformed tokens are reported once, as violations of the graph check.
         Some(intermediate) => graph_outcome(intermediate, &outcome.orphan_policies, warnings),
-        None => input_errors(errors, warnings),
+        None => {
+            // Rationale errors join the other input errors, so one run shows them all.
+            errors.extend(missing_rationale(&outcome.readable_requirements));
+            input_errors(errors, warnings)
+        }
     }
 }
 
@@ -107,10 +111,12 @@ pub fn check_intermediates(paths: &[PathBuf]) -> CheckOutcome {
             Err(error) => errors.push(error),
         }
     }
+    let intermediate = IntermediateFile::concat(files);
     if !errors.is_empty() {
+        // Rationale errors of the files that did load join the load errors.
+        errors.extend(missing_rationale(&intermediate.requirements));
         return input_errors(errors, Vec::new());
     }
-    let intermediate = IntermediateFile::concat(files);
     let warnings = intermediate
         .warnings
         .iter()

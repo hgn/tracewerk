@@ -13,6 +13,7 @@ use crate::error::{
 use crate::intermediate::IntermediateFile;
 use crate::model::{Link, LinkRole, Requirement};
 use crate::policy::PolicyOrigin;
+use crate::tokens::is_tracewerk_id;
 use crate::verdict::Outcome;
 
 /// One graph rule violation. Field names match the `violations[]` report schema.
@@ -175,13 +176,33 @@ fn unresolved_refs(
     found
 }
 
-fn malformed_tokens(graph: &IntermediateFile) -> Vec<Violation> {
+/// The first segment of a malformed token that is a valid Tracewerk ID, if any.
+fn embedded_id(raw: &str) -> Option<&str> {
+    raw.split(|c: char| !c.is_ascii_alphanumeric())
+        .find(|part| is_tracewerk_id(part))
+}
+
+fn malformed_tokens(graph: &IntermediateFile, defs: &Definitions) -> Vec<Violation> {
     graph
         .malformed_tokens
         .iter()
         .map(|token| {
-            let message = format!("malformed trace token \"{}\"", token.raw);
-            violation(E_MALFORMED_TOKEN, &token.file, token.line, message)
+            let place = (token.file.as_str(), token.line);
+            match embedded_id(&token.raw) {
+                Some(id) => {
+                    let title = defs.title(id);
+                    let message = format!(
+                        "malformed trace token \"{}\" for {}",
+                        token.raw,
+                        describe(id, title)
+                    );
+                    about(E_MALFORMED_TOKEN, place, (id, title), message)
+                }
+                None => {
+                    let message = format!("malformed trace token \"{}\"", token.raw);
+                    violation(E_MALFORMED_TOKEN, place.0, place.1, message)
+                }
+            }
         })
         .collect()
 }
@@ -343,9 +364,14 @@ fn failed_tests(graph: &IntermediateFile, defs: &Definitions) -> Vec<Violation> 
             .filter(|id| defs.first.contains_key(id.as_str()))
         {
             let title = defs.title(id);
+            // The identity key is (classname, name), so both stay in the message.
+            let name = if result.classname.is_empty() {
+                result.name.clone()
+            } else {
+                format!("{}.{}", result.classname, result.name)
+            };
             let message = format!(
-                "testcase \"{}\" {} for {}",
-                result.name,
+                "testcase \"{name}\" {} for {}",
                 result.outcome,
                 describe(id, title)
             );
@@ -371,7 +397,7 @@ pub fn validate_graph(
     let defs = Definitions::new(&graph.requirements);
     let mut all = duplicate_defs(&defs);
     all.extend(unresolved_refs(graph, &defs, orphan_policies));
-    all.extend(malformed_tokens(graph));
+    all.extend(malformed_tokens(graph, &defs));
     all.extend(refinement_cycles(graph, &defs));
     all.extend(deprecated_refs(graph, &defs));
     all.extend(failed_tests(graph, &defs));
