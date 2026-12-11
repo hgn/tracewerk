@@ -515,17 +515,36 @@ requirements:
 
   - id: REQ-0036
     parent_id: HLR-0007
-    title: Meet parallel 3-second reference benchmark on 10,000 requirements
+    title: Achieve at least 2.0 times speedup on the reference workspace
     statement: >-
-      Using parallel file scanning, complete tracewerk check writing both JSON
-      and Markdown reports on the fixed-seed synthetic reference workspace
-      (10,000 requirements in 500 requirement files plus 4,900 source files and
-      100 JUnit reports totaling 5,000 source and test files) in a median
-      wall-clock duration under 3.0 seconds across 5 warm runs after 1
-      discarded warmup run on the reference 4-core x86_64 Linux SSD machine.
+      On a machine with at least 4 CPU cores, run tracewerk check with both
+      JSON and Markdown reports on the fixed-seed synthetic reference
+      workspace defined in specs/spec.md. The median wall-clock time with one
+      worker thread divided by the median time with all available CPU cores
+      must be at least 2.0. Use 5 timed warm runs after 1 discarded warmup run
+      for each worker count. Both counts must produce bit-identical reports.
     verification: acceptance
     criterion: >-
-      Automated benchmark harness generates the fixed-seed dataset, executes 1
-      warmup plus 5 timed end-to-end CLI runs writing both reports, verifies
-      exit code 0 and bit-identical outputs, and asserts median wall clock
-      under 3.0 seconds.
+      The benchmark harness generates the fixed-seed workspace and runs the
+      CLI end to end on the same machine for both worker counts. It checks
+      exit code 0 and compares both reports byte for byte across runs. It
+      reports the measured wall-clock times for both counts. The pass criteria
+      are successful runs, byte equality, and a median speedup of at least 2.0.
+
+  - id: REQ-0037
+    parent_id: HLR-0007
+    title: Take the worker count as a core library input
+    statement: >-
+      The core library takes the number of worker threads as an explicit
+      input. An absent input or zero selects all available CPU cores. The CLI
+      always passes the setting for all available CPU cores. The core library
+      selects the worker count independently of environment variables and
+      global state. For the same inputs, outputs are bit-identical at every
+      worker count.
+    verification: unit
+    criterion: >-
+      Unit tests compare outputs byte for byte with 1 worker thread, 2 worker
+      threads, and the default worker count. Test the default with both an
+      absent input and zero. The tests also check the effective pool size:
+      exactly 1 and 2 for the explicit counts, and the number of available
+      CPU cores for an absent input and zero.

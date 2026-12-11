@@ -7,7 +7,8 @@ Git-native, non-intrusive traceability engine and headless CLI for a single
 local workspace. It extracts requirements, typed trace tokens, and JUnit report
 outcomes into an open intermediate file, validates graph integrity, computes
 transitive coverage and bidirectional impact, and renders deterministic JSON,
-Markdown, and terminal outputs using parallel scanning.
+Markdown, and terminal outputs. Parallel file scanning uses all available CPU
+cores by default and preserves output order.
 
 ## User Flows
 1. **Generate Decentralized Tracewerk IDs and Optional Policy File (`REQ-0007`, `REQ-0008`, `REQ-0009`):**
@@ -28,10 +29,14 @@ Markdown, and terminal outputs using parallel scanning.
    Before changing a requirement, an engineer runs `tracewerk impact <ID>...`
    to list transitive upstream and downstream requirements, architecture links,
    implementation links, and verification links.
-5. **Parallel Git Collaboration, Offline Binary, and Performance Gate (`REQ-0013`, `REQ-0028`, `REQ-0032`, `REQ-0033`, `REQ-0036`):**
+5. **Parallel Git Collaboration, Offline Binary, and Performance Scaling**
+   (`REQ-0013`, `REQ-0028`, `REQ-0032`, `REQ-0033`, `REQ-0036`, `REQ-0037`)
    Contributors add requirements, policy files, and trace tokens on parallel
    branches without merge conflicts, execute the standalone Linux binary
-   offline, and pass the 10,000-requirement parallel reference benchmark.
+   offline, and use all available CPU cores for file scanning by default.
+   On the 10,000-requirement reference workspace, the benchmark checks for
+   at least 2.0 times speedup with all cores and bit-identical JSON and
+   Markdown reports with one worker thread and with all cores.
 
 ## Interfaces and Data Contracts
 
@@ -47,6 +52,14 @@ Markdown, and terminal outputs using parallel scanning.
   - Diagnostics and warnings always go to `stderr`. Single-format output goes to `stdout` or `--out`. Emitting both JSON and Markdown in one call requires both `--json-out` and `--md-out`; combining `--out` with `--json-out` or `--md-out` exits `2` (`E_CLI`).
 - `tracewerk impact <ID>... [--manifest PATH] [--intermediate FILE]... [--direction upstream|downstream|both] [--format terminal|json|markdown] [--out PATH]`
   - Default `--direction both`, `--format terminal`. Accepts bare 16-character uppercase hex Tracewerk IDs only (tokens such as `TW:DEF:<HEX16>` are rejected with `E_UNKNOWN_ID` and exit `2`). Deduplicates repeated IDs; unknown or malformed IDs exit `2`. Same `--intermediate` and optional `--manifest` rules as `check`.
+
+### Core Library Worker Count (`REQ-0037`)
+
+The caller supplies the number of worker threads to `tracewerk-core`. An
+absent input or zero selects all CPU cores available to the process. The CLI
+always passes the setting for all available CPU cores. The core library
+selects the worker count independently of environment variables and global
+state. The worker count does not change the output bytes.
 
 ### Exit Codes, Precedence, and `stderr` Diagnostics (`REQ-0014`..`REQ-0019`, `REQ-0026`, `REQ-0029`)
 - **`2` (Usage, Configuration, or Input Error; always outranks `1`):**
@@ -150,20 +163,35 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
 - Deterministic fixed-seed (`20261210`) synthetic workspace matching `HLR-0007`:
   - **500 requirement files (10,000 requirements):** 100 YAML files (20 parent requirements each = 2,000 parents) and 400 Markdown files (20 leaf requirements each = 8,000 leaves, ~180 bytes each with 1 `TW:REF:` link).
   - **5,000 source and test files:** 4,900 plain-text source files (~1.5 KB each, 2 `TW:IMPL:` tokens per file, 10 percent also carrying `TW:ARCH:`) plus 100 JUnit reports (80 passing `<testcase>` elements per file = 8,000 passing tests carrying `TW_VER_<HEX16>` in `name` or `<properties>`).
-- **Reference machine class:** 4-core `x86_64` Linux machine (`>= 2.5 GHz`, `>= 8 GB` RAM, local SSD, idle host).
-- **Measurement protocol:** Run `tracewerk check --json-out <tmp>/report.json --md-out <tmp>/report.md` once (discarded warmup using OS page cache only, zero tool cache), then measure 5 end-to-end wall-clock runs; median must be `< 3.0s`.
+- Use the same `x86_64` Linux machine with at least 4 available CPU cores for both worker counts.
+- Run `tracewerk check --json-out <tmp>/report.json --md-out <tmp>/report.md`
+  with all available CPU cores and with one worker thread. For the one-worker
+  runs, the harness limits the CLI process to one CPU core through CPU affinity.
+  For each count, discard 1 warmup run and measure 5 end-to-end wall-clock
+  runs. The OS page cache can stay warm between runs.
+- Each run must exit `0` and produce bit-identical JSON and Markdown reports
+  across both counts. Divide the one-worker median wall-clock time by the
+  all-core median wall-clock time. The ratio must be at least 2.0. The harness
+  reports absolute wall-clock times for both counts as measurements only.
 
 ## Architecture References
-- `ADR-0001`: Rust Cargo workspace (`tracewerk-core` library + `tracewerk-cli` binary), single-binary delivery, Baseline 2 `egui`/`eframe`/`wgpu` GUI readiness, and vetted crate set.
 - `ADR-0002`: 16-character uppercase hex UTC-hour+entropy Tracewerk IDs, five link roles (`DEF`, `REF`, `ARCH`, `IMPL`, `VER`), and colon plus known-role underscore trace token grammar.
 - `ADR-0003`: Original plain-text manifest, policy file, and intermediate file decision (superseded by `ADR-0004`).
 - `ADR-0004`: Manifest defaults (fixed `all` parent coverage default with per-requirement `any`), optional intermediate file diagnostic arrays, and `tracewerk-core` subprocess and network isolation.
+- `ADR-0005` sets `implementation/` as the Rust workspace directory.
+- `ADR-0006` defines the Rust workspace and parallel engine and supersedes `ADR-0001`.
 
 ## Test Seams and Verification Plan
-- **Unit (`implementation/crates/tracewerk-core`):** `REQ-0007`, `REQ-0010`, `REQ-0020`, `REQ-0021`, `REQ-0022`, `REQ-0023`, `REQ-0024`, `REQ-0025`, `REQ-0028`.
+- **Unit (`implementation/crates/tracewerk-core`)**
+  `REQ-0007`, `REQ-0010`, `REQ-0020`, `REQ-0021`, `REQ-0022`, `REQ-0023`,
+  `REQ-0024`, `REQ-0025`, `REQ-0028`, `REQ-0037`. Compare output bytes with 1 and
+  2 worker threads and with the default count, and check the effective pool size.
 - **Component (`tests/component/`, black-box `tracewerk` CLI over fixture workspaces):** `REQ-0001`, `REQ-0002`, `REQ-0003`, `REQ-0004`, `REQ-0005`, `REQ-0006`, `REQ-0008`, `REQ-0009`, `REQ-0011`, `REQ-0012`, `REQ-0014`, `REQ-0015`, `REQ-0016`, `REQ-0017`, `REQ-0018`, `REQ-0019`, `REQ-0026`, `REQ-0027`, `REQ-0029`, `REQ-0030`, `REQ-0031`, `REQ-0034`, `REQ-0035`.
 - **Acceptance (`holdout/main`, black-box release binary):** `REQ-0013`, `REQ-0032`, `REQ-0033`, `REQ-0036`, plus end-to-end smoke of `REQ-0001`..`REQ-0035`.
-- **Architectural Fitness (`leitwerk fitness`):** Enforces `ADR-0001` (zero terminal I/O in `tracewerk-core/src/`) and `ADR-0004` (zero subprocess or network calls in `tracewerk-core/src/`), alongside project-level Rust hygiene rules (no `.unwrap()` in non-test code, 600-line file cap).
+- **Architectural Fitness (`leitwerk fitness`)** enforces `ADR-0006` (zero terminal I/O in
+  `tracewerk-core/src/`) and `ADR-0004` (zero subprocess or network calls in
+  `tracewerk-core/src/`). It also checks project Rust rules (no `.unwrap()` in
+  non-test code and a 600-line file cap).
 
 ## Non-Goals
 - No interactive desktop GUI or web server in Baseline 1 (cross-platform single-binary native desktop GUI is planned for Baseline 2 on top of `tracewerk-core`).
@@ -175,7 +203,10 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
 - No test result formats other than JUnit XML in Baseline 1.
 - No text encodings other than UTF-8 and no localized diagnostics (English only) in Baseline 1.
 - No snapshot diffing or suspect-link change tracking in Baseline 1 (planned for Baseline 2).
-- No automatic fixing or rewriting of malformed tokens or source files, and no tool-level incremental caching between runs in Baseline 1 (OS page cache is permitted in warm benchmark runs).
+- No automatic fixing or rewriting of malformed tokens or source files, and
+  no tool-level caching between runs in Baseline 1. The per-file extraction
+  boundary allows a later verified cache with identical outputs (`ADR-0006`).
+  Warm benchmark runs may use the OS page cache.
 - No binary databases, SQL stores, background daemons, or network services.
 - No Windows or macOS release verification gates and no scale or memory-limit gates beyond the 10,000-requirement reference repository in Baseline 1.
 - No formal safety tool qualification kit (such as DO-178C or ISO 26262 certification artifacts) in Baseline 1.

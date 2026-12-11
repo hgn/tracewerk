@@ -1,16 +1,17 @@
 {
-  "baseline": "baseline-1.2",
-  "frozen_at": "2026-12-11T11:24:13Z",
+  "baseline": "baseline-1.3",
+  "frozen_at": "2026-12-11T17:24:12Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
     "specs/adr/0003-plain-text-manifest-policies-and-intermediate-format.md": "888be1d2b81ff7bc27401eb5160b6c24a3b0af75b715dce173916ff3f6d47bed",
     "specs/adr/0004-manifest-defaults-and-core-isolation.md": "ad710702637624a996e0ebafd394deb2a11d05bb7fe005b5fc1017c038027b66",
     "specs/adr/0005-implementation-directory.md": "e256c0bb0ce8f490f3aaf087e3a710156eafc79a590a885e63b5ebf0b3126718",
+    "specs/adr/0006-parallel-engine-architecture.md": "7a06b1778f5f24e176123ecbf902c67af50a996691fc07d656101cb9baee6366",
     "specs/adr/README.md": "5215cb7da178a8de9fedc0fbfd8484cda5a9e8c9baf14818f9d19a280f61d9c7",
     "specs/glossary.yaml": "4d9109d1282775947dc0caef39b601fd665ca40ab2fdc67a4dcb2b8f56af4656",
-    "specs/hlr.yaml": "0ef8798abdfcf7a678b9162cb9edc1a1c6ef1f1109422315299e93c95d7017a8",
-    "specs/requirements.yaml": "28badfc63f0715ca588a55e5b8f78bace2b4e1b6744e4e8b275f8ef407858e4b",
-    "specs/spec.md": "7a41547ba87ee04e04f1b7c8891506d03539711899e59bbe6bd04fc6ca5e3ac1"
+    "specs/hlr.yaml": "cc6e82a9d5582f44ba990fa7eb034830b70730882619339c8e889a062cda6ce1",
+    "specs/requirements.yaml": "a5ef1530ccf770ae58affd2c9fe5891bd1ce3a2677798c5939528dd75b5873a7",
+    "specs/spec.md": "b530024997d010cb04ab182ec5c9d36c71d119ea7bd0942758a46db12dfbec55"
   }
 }
