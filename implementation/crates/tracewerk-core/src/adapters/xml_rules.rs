@@ -45,7 +45,7 @@ pub fn is_name(text: &str) -> bool {
     chars.next().is_some_and(is_name_start) && chars.all(is_name_char)
 }
 
-fn is_space(c: char) -> bool {
+pub fn is_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\r')
 }
 
@@ -129,4 +129,82 @@ pub fn check_char_data(text: &str) -> Result<(), String> {
         return Err("invalid XML: ']]>' in character data".to_string());
     }
     Ok(())
+}
+
+fn is_enc_name(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
+fn is_version_num(text: &str) -> bool {
+    text.strip_prefix("1.")
+        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Reads `name Eq quoted-value` from the start of `rest`. Returns the value and the text after it.
+fn pseudo_attribute<'a>(rest: &'a str, name: &str) -> Result<(&'a str, &'a str), String> {
+    let bad = |what: &str| format!("invalid XML: XML declaration {what} '{name}'");
+    let after = rest
+        .strip_prefix(name)
+        .ok_or_else(|| bad("does not have"))?
+        .trim_start_matches(is_space);
+    let after = after
+        .strip_prefix('=')
+        .ok_or_else(|| bad("has no '=' after"))?
+        .trim_start_matches(is_space);
+    let quote = after
+        .chars()
+        .next()
+        .filter(|&c| c == '"' || c == '\'')
+        .ok_or_else(|| bad("has an unquoted value for"))?;
+    let inner = &after[1..];
+    let end = inner
+        .find(quote)
+        .ok_or_else(|| bad("has an unterminated value for"))?;
+    Ok((&inner[..end], &inner[end + 1..]))
+}
+
+/// Checks the content of an XML declaration (the text between `<?` and `?>`):
+/// `xml S version Eq VersionNum (S encoding Eq EncName)? (S standalone Eq ('yes'|'no'))? S?`.
+pub fn check_declaration(content: &str) -> Result<(), String> {
+    let rest = content
+        .strip_prefix("xml")
+        .ok_or_else(|| "invalid XML: XML declaration does not start with 'xml'".to_string())?;
+    let spaced = |text: &'_ str| -> Result<(), String> {
+        if text.starts_with(is_space) {
+            Ok(())
+        } else {
+            Err("invalid XML: white space is missing in the XML declaration".to_string())
+        }
+    };
+    spaced(rest)?;
+    let (version, rest) = pseudo_attribute(rest.trim_start_matches(is_space), "version")?;
+    if !is_version_num(version) {
+        return Err(format!("invalid XML: '{version}' is not a version number"));
+    }
+    let mut rest = rest;
+    if rest.trim_start_matches(is_space).starts_with("encoding") {
+        spaced(rest)?;
+        let (encoding, after) = pseudo_attribute(rest.trim_start_matches(is_space), "encoding")?;
+        if !is_enc_name(encoding) {
+            return Err(format!("invalid XML: '{encoding}' is not an encoding name"));
+        }
+        rest = after;
+    }
+    if rest.trim_start_matches(is_space).starts_with("standalone") {
+        spaced(rest)?;
+        let (value, after) = pseudo_attribute(rest.trim_start_matches(is_space), "standalone")?;
+        if value != "yes" && value != "no" {
+            return Err(format!(
+                "invalid XML: standalone value '{value}' is not yes or no"
+            ));
+        }
+        rest = after;
+    }
+    if rest.trim_start_matches(is_space).is_empty() {
+        Ok(())
+    } else {
+        Err("invalid XML: unexpected text in the XML declaration".to_string())
+    }
 }

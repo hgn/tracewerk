@@ -235,13 +235,113 @@ fn req_0016_plain_doctype_and_declaration_are_accepted_for_an_empty_suite() {
     }
 }
 
-/// REQ-0004
+/// REQ-0016: a well-formed report may declare internal entities and use them.
 #[test]
-fn req_0004_doctype_entities_are_not_expanded() {
-    let xml = "<!DOCTYPE testsuite [<!ENTITY e \"TW:VER:x\">]>\n\
-        <testsuite><testcase name=\"&e;\"/></testsuite>";
-    let errors = extract_junit("reports/r.xml", xml).expect_err("unknown entity");
-    assert_eq!(errors[0].code, E_PARSE);
+fn req_0016_declared_internal_entities_in_an_empty_suite_are_accepted() {
+    for xml in [
+        "<!DOCTYPE testsuite [<!ENTITY n \"suite\">]>\n<testsuite name=\"&n;\"/>",
+        "<!DOCTYPE testsuites [\n<!-- c -->\n<!ELEMENT testsuites ANY>\n<!ENTITY n 'a>b'>\n<?pi x?>\n]>\n\
+         <testsuites name=\"&n;\"><testsuite name=\"x&n;\"/></testsuites>",
+        "<!DOCTYPE testsuite [<!ENTITY n SYSTEM \"x.ent\">]>\n<testsuite>&n;</testsuite>",
+    ] {
+        let found =
+            extract_junit("reports/r.xml", xml).unwrap_or_else(|e| panic!("{xml:?}: {e:?}"));
+        assert!(found.test_results.is_empty(), "{xml:?}");
+    }
+}
+
+/// REQ-0004: a declared entity is replaced by its text, in identity and in token carriers.
+#[test]
+fn req_0004_declared_entities_are_replaced_in_names_and_system_out() {
+    let id = "TW_VER_0123456789ABCDEF";
+    let xml = format!(
+        "<!DOCTYPE testsuite [<!ENTITY a \"x\"><!ENTITY b \"&a;&#65;&amp;\"><!ENTITY t \"{id}\">]>\n\
+         <testsuite><testcase classname=\"c\" name=\"n&b;\"><system-out>&t;</system-out></testcase></testsuite>"
+    );
+    let found = extract_junit("reports/r.xml", &xml).expect("parse");
+    assert_eq!(found.test_results.len(), 1);
+    assert_eq!(found.test_results[0].name, "nxA&");
+    assert_eq!(found.test_results[0].target_ids, vec!["0123456789ABCDEF"]);
+}
+
+/// REQ-0004: an entity that is not declared, loops, is too large or breaks an attribute is
+/// `E_PARSE`.
+#[test]
+fn req_0004_bad_entity_use_is_e_parse() {
+    let big = "&l9;".repeat(10);
+    let mut bomb = String::from("<!ENTITY l0 \"0123456789\">");
+    for i in 1..10 {
+        bomb.push_str(&format!(
+            "<!ENTITY l{i} \"{}\">",
+            format!("&l{};", i - 1).repeat(10)
+        ));
+    }
+    for xml in [
+        "<testsuite><testcase name=\"&e;\"/></testsuite>".to_string(),
+        "<!DOCTYPE testsuite [<!ENTITY e \"x\">]><testsuite><testcase name=\"&f;\"/></testsuite>"
+            .to_string(),
+        "<!DOCTYPE testsuite [<!ENTITY e \"&e;\">]><testsuite name=\"&e;\"/>".to_string(),
+        "<!DOCTYPE testsuite [<!ENTITY e \"&f;\"><!ENTITY f \"&e;\">]><testsuite name=\"&e;\"/>"
+            .to_string(),
+        "<!DOCTYPE testsuite [<!ENTITY e \"a<b\">]><testsuite name=\"&e;\"/>".to_string(),
+        "<!DOCTYPE testsuite [<!ENTITY e SYSTEM \"x\">]><testsuite name=\"&e;\"/>".to_string(),
+        format!("<!DOCTYPE testsuite [{bomb}]><testsuite name=\"{big}\"/>"),
+        "<!DOCTYPE testsuite [<!ENTITY e \"x>]><testsuite/>".to_string(),
+        "<!DOCTYPE testsuite [<!ENTITY e>]><testsuite/>".to_string(),
+        "<!DOCTYPE testsuite [<!ENTITY 1e \"x\">]><testsuite/>".to_string(),
+        "<!DOCTYPE testsuite [<!ENTITY e \"&;\">]><testsuite/>".to_string(),
+    ] {
+        let errors = extract_junit("reports/r.xml", &xml).expect_err(&xml);
+        assert_eq!(errors.len(), 1, "{xml:?}");
+        assert_eq!(errors[0].code, E_PARSE, "{xml:?}");
+    }
+}
+
+/// REQ-0004: every part of the XML declaration is checked, so a broken one is `E_PARSE`.
+#[test]
+fn req_0004_malformed_xml_declaration_is_e_parse() {
+    let case = "<testsuite><testcase classname=\"c\" name=\"a\"/></testsuite>";
+    for decl in [
+        "<?xml version=\"1.0\" encoding=\"UTF-8?>",
+        "<?xml version=\"1.0\" encoding=UTF-8?>",
+        "<?xml version=\"1.0\" encoding=\"\"?>",
+        "<?xml version=\"1.0\" encoding=\"8bit\"?>",
+        "<?xml version=\"1.0\" standalone=\"maybe\"?>",
+        "<?xml version=\"1.0\" standalone=\"yes\" encoding=\"UTF-8\"?>",
+        "<?xml version=\"1.0\" junk?>",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" x=\"1\"?>",
+        "<?xml version=\"1.0\"encoding=\"UTF-8\"?>",
+        "<?xml version=\"1.0\" version=\"1.0\"?>",
+        "<?xml encoding=\"UTF-8\"?>",
+        "<?xml version=\"2.0\"?>",
+        "<?xml version=\"1.\"?>",
+        "<?xml version=\"1.0'?>",
+        "<?xmlversion=\"1.0\"?>",
+    ] {
+        let xml = format!("{decl}{case}");
+        let errors = extract_junit("reports/r.xml", &xml).expect_err(&xml);
+        assert_eq!(errors.len(), 1, "{xml:?}");
+        assert_eq!(errors[0].code, E_PARSE, "{xml:?}");
+    }
+}
+
+/// REQ-0004: valid XML declarations stay accepted.
+#[test]
+fn req_0004_valid_xml_declarations_are_accepted() {
+    let case = "<testsuite><testcase classname=\"c\" name=\"a\"/></testsuite>";
+    for decl in [
+        "<?xml version=\"1.0\"?>",
+        "<?xml version='1.1'?>",
+        "<?xml version = \"1.0\" encoding = 'utf-8' ?>",
+        "<?xml version=\"1.0\" encoding=\"ISO-8859-1\" standalone=\"no\"?>",
+        "<?xml version=\"1.0\" standalone='yes'?>",
+        "<?xml\tversion=\"1.0\"\r\n encoding=\"US-ASCII\"\n?>",
+    ] {
+        let xml = format!("{decl}{case}");
+        let found =
+            extract_junit("reports/r.xml", &xml).unwrap_or_else(|e| panic!("{xml:?}: {e:?}"));
+        assert_eq!(found.test_results.len(), 1, "{xml:?}");
+    }
 }
 
 /// REQ-0004

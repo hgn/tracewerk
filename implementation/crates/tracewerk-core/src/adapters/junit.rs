@@ -1,14 +1,14 @@
 //! JUnit report adapter (`kind = "junit"`): one `TestResult` per `<testcase>` element.
 //!
-//! The report is read as an event stream with `quick-xml`. A `<!DOCTYPE>` declaration is
-//! accepted and ignored. Only the five predefined entities and character references are
-//! resolved, so no entity is ever expanded from a declaration.
+//! The report is read as an event stream with `quick-xml`. The predefined entities, character
+//! references and the internal general entities of the `<!DOCTYPE>` are resolved, with a limit
+//! on the total size of the replacements. Nothing outside the document is ever read.
 
-use quick_xml::escape::unescape;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::reader::Reader;
 
 use super::Extraction;
+use super::xml_entities::Entities;
 use super::xml_rules;
 use crate::error::{Diagnostic, E_PARSE};
 use crate::model::{LinkRole, MalformedToken, TestResult};
@@ -81,7 +81,13 @@ impl Carrier {
     ///
     /// Literal white space is normalized and each reference is decoded on its own, so the
     /// text equals the value a conforming XML parser reports, and every part keeps its own line.
-    fn push_attribute(&mut self, raw: &str, offset: usize, lines: &Lines) -> Result<(), String> {
+    fn push_attribute(
+        &mut self,
+        raw: &str,
+        offset: usize,
+        lines: &Lines,
+        entities: &Entities,
+    ) -> Result<(), String> {
         let mut at = 0;
         while at < raw.len() {
             let rest = &raw[at..];
@@ -89,7 +95,7 @@ impl Carrier {
                 let end = rest
                     .find(';')
                     .ok_or_else(|| "invalid XML: reference is not closed".to_string())?;
-                let decoded = unescape(&rest[..=end]).map_err(|e| format!("invalid XML: {e}"))?;
+                let decoded = entities.decode(&rest[..=end], true)?;
                 self.push_decoded(&decoded, lines.row(offset + at));
                 at += end + 1;
             } else {
@@ -170,6 +176,7 @@ struct Parser<'a> {
     file: &'a str,
     input: &'a str,
     lines: Lines,
+    entities: Entities,
     stack: Vec<String>,
     cases: Vec<Case>,
     found: Extraction,
@@ -221,7 +228,7 @@ impl Parser<'_> {
             let raw = utf8(&attribute.value).map_err(|m| Self::fail(m, at))?;
             let mut carrier = Carrier::default();
             carrier
-                .push_attribute(raw, offset, &self.lines)
+                .push_attribute(raw, offset, &self.lines, &self.entities)
                 .map_err(|m| Self::fail(m, offset))?;
             return Ok(Some(carrier));
         }
@@ -230,13 +237,16 @@ impl Parser<'_> {
 
     /// Checks the syntax of `tag` and every attribute of it, also the ones the adapter does
     /// not read, so that a report that is not well-formed never gives results.
-    fn check_attributes(tag: &BytesStart, at: usize) -> Result<(), Failure> {
+    fn check_attributes(&self, tag: &BytesStart, at: usize) -> Result<(), Failure> {
         let body = utf8(tag).map_err(|m| Self::fail(m, at))?;
         xml_rules::check_tag(body).map_err(|m| Self::fail(m, at))?;
         for attribute in tag.attributes() {
             let attribute = attribute.map_err(|e| Self::fail(format!("invalid XML: {e}"), at))?;
             let raw = utf8(&attribute.value).map_err(|m| Self::fail(m, at))?;
-            let decoded = unescape(raw).map_err(|e| Self::fail(format!("invalid XML: {e}"), at))?;
+            let decoded = self
+                .entities
+                .decode(raw, true)
+                .map_err(|m| Self::fail(m, at))?;
             if let Some((_, message)) = xml_rules::first_illegal_char(&decoded) {
                 return Err(Self::fail(message, at));
             }
@@ -245,7 +255,7 @@ impl Parser<'_> {
     }
 
     fn open(&mut self, tag: &BytesStart, at: usize, empty: bool) -> Result<(), Failure> {
-        Self::check_attributes(tag, at)?;
+        self.check_attributes(tag, at)?;
         let name = utf8(tag.name().as_ref())
             .map_err(|m| Self::fail(m, at))?
             .to_string();
@@ -393,9 +403,10 @@ impl Parser<'_> {
             ));
         }
         let line = self.lines.row(at);
-        let decoded = unescape(&format!("&{name};"))
-            .map_err(|e| Self::fail(format!("invalid XML: {e}"), at))?
-            .into_owned();
+        let decoded = self
+            .entities
+            .reference(name, false)
+            .map_err(|m| Self::fail(m, at))?;
         if let Some((_, message)) = xml_rules::first_illegal_char(&decoded) {
             return Err(Self::fail(message, at));
         }
@@ -412,19 +423,16 @@ impl Parser<'_> {
             Event::Decl(_) if at != 0 => {
                 Err("invalid XML: XML declaration is not at the start of the document".to_string())
             }
-            Event::Decl(decl) => decl
-                .version()
-                .map(|_| ())
-                .map_err(|e| format!("invalid XML: {e}")),
+            Event::Decl(decl) => utf8(decl).and_then(xml_rules::check_declaration),
             Event::Comment(text) => utf8(text).and_then(xml_rules::check_comment),
             Event::PI(content) => utf8(content).and_then(xml_rules::check_processing_instruction),
             Event::DocType(_) if self.root_seen || !self.stack.is_empty() || self.doctype_seen => {
                 Err("invalid XML: document type declaration is not allowed here".to_string())
             }
-            Event::DocType(_) => {
+            Event::DocType(text) => utf8(text).and_then(Entities::from_doctype).map(|entities| {
                 self.doctype_seen = true;
-                Ok(())
-            }
+                self.entities = entities;
+            }),
             _ => Ok(()),
         };
         outcome.map_err(|m| Self::fail(m, at))
@@ -493,6 +501,7 @@ pub fn extract_junit(relative: &str, content: &str) -> Result<Extraction, Vec<Di
         file: relative,
         input: content,
         lines: Lines::new(content),
+        entities: Entities::default(),
         stack: Vec::new(),
         cases: Vec::new(),
         found: Extraction::default(),
