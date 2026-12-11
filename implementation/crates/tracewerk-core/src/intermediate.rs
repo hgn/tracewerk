@@ -65,8 +65,18 @@ impl IntermediateFile {
 
     /// Sorts every array by its canonical key from `specs/spec.md`.
     pub fn canonicalize(&mut self) {
-        self.requirements
-            .sort_by(|a, b| (&a.id, &a.file, a.line).cmp(&(&b.id, &b.file, b.line)));
+        // Different intermediate files can define the same ID at the same location.
+        self.requirements.sort_by(|a, b| {
+            (&a.id, &a.file, a.line)
+                .cmp(&(&b.id, &b.file, b.line))
+                .then_with(|| a.title.cmp(&b.title))
+                .then_with(|| a.description.cmp(&b.description))
+                .then_with(|| a.status.cmp(&b.status))
+                .then_with(|| a.rationale.cmp(&b.rationale))
+                .then_with(|| a.coverage_rule.cmp(&b.coverage_rule))
+                .then_with(|| a.note.cmp(&b.note))
+                .then_with(|| a.attributes.cmp(&b.attributes))
+        });
         self.links.sort();
         for result in &mut self.test_results {
             result.target_ids.sort();

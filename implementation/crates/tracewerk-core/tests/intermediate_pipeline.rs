@@ -1,9 +1,14 @@
 //! REQ-0006: merge saved intermediate files before validating the graph.
 
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU32, Ordering},
+};
 
 use serde_json::json;
 use tracewerk_core::check::check_intermediates;
+use tracewerk_core::impact::{ImpactDirection, query_impact};
 use tracewerk_core::intermediate::load_intermediates_in;
 use tracewerk_core::model::Requirement;
 
@@ -14,9 +19,11 @@ struct Workspace(PathBuf);
 
 impl Workspace {
     fn new() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
         let path = std::env::temp_dir().join(format!(
-            "tracewerk-intermediate-pipeline-{}",
-            std::process::id()
+            "tracewerk-intermediate-pipeline-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&path).expect("workspace");
         Self(path)
@@ -27,6 +34,53 @@ impl Workspace {
         fs::write(&path, data.to_string()).expect("write fixture");
         path
     }
+}
+
+#[test]
+fn req_0006_req_0027_duplicate_definitions_at_the_same_location_merge_in_stable_order() {
+    let ws = Workspace::new();
+    let mut parent = Requirement::new(PARENT, "requirements.md", 1);
+    parent.title = "First title".into();
+    let first = ws.write(
+        "first.json",
+        json!({
+            "schema_version": 1,
+            "requirements": [parent, Requirement::new(CHILD, "child.md", 1)],
+            "links": [{
+                "role": "REF", "target_id": PARENT, "source_id": CHILD,
+                "file": "child.md", "line": 2,
+            }],
+            "test_results": [],
+        }),
+    );
+    parent.title = "Second title".into();
+    let second = ws.write(
+        "second.json",
+        json!({
+            "schema_version": 1,
+            "requirements": [parent],
+            "links": [],
+            "test_results": [],
+        }),
+    );
+
+    let ids = [CHILD.to_string()];
+    let [(forward, upstream), (reverse, reversed_upstream)] =
+        [[first.clone(), second.clone()], [second, first]].map(|paths| {
+            let (graph, errors) = load_intermediates_in(&ws.0, &paths);
+            assert!(errors.is_empty());
+            assert_eq!(graph.requirements.len(), 3);
+            let checked = check_intermediates(&paths);
+            assert_eq!(checked.exit_code, 1);
+            assert_eq!(checked.violations[0].code, "E_DUPLICATE_DEF");
+            let impact =
+                query_impact(&graph, &ids, ImpactDirection::Upstream).expect("upstream impact");
+            assert_eq!(impact.upstream.len(), 1);
+            assert_eq!(impact.upstream[0].id, PARENT);
+            (graph, impact.upstream)
+        });
+    assert_eq!(forward, reverse);
+    assert_eq!(upstream, reversed_upstream);
 }
 
 impl Drop for Workspace {

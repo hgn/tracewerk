@@ -6,6 +6,7 @@ use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde_json::{Value, json};
+use tracewerk_core::model::Requirement;
 
 const PARENT: &str = "A000000000000001";
 const CHILD: &str = "A000000000000002";
@@ -151,6 +152,53 @@ fn req_0006_saved_intermediates_match_workspace_without_running_adapters() {
     assert!(String::from_utf8_lossy(&check.stderr).contains("W_COVERAGE_ADVISORY"));
     let impact = saved.run(&[&["impact", CHILD][..], &options].concat(), 0);
     assert!(impact.stderr.is_empty());
+}
+
+#[test]
+fn req_0006_req_0031_duplicate_definitions_at_the_same_location_keep_reports_stable() {
+    let saved = Workspace::new();
+    let mut parent = Requirement::new(PARENT, "requirements.md", 1);
+    parent.title = "First title".into();
+    saved.write(
+        "first.json",
+        json!({
+            "schema_version": 1,
+            "requirements": [parent, Requirement::new(CHILD, "child.md", 1)],
+            "links": [{
+                "role": "REF", "target_id": PARENT, "source_id": CHILD,
+                "file": "child.md", "line": 2,
+            }],
+            "test_results": [],
+        })
+        .to_string(),
+    );
+    parent.title = "Second title".into();
+    saved.write(
+        "second.json",
+        json!({
+            "schema_version": 1,
+            "requirements": [parent],
+            "links": [],
+            "test_results": [],
+        })
+        .to_string(),
+    );
+
+    let orders = [["first.json", "second.json"], ["second.json", "first.json"]];
+    for args in [
+        &["check", "--format", "json"][..],
+        &["impact", CHILD, "--format", "json"],
+        &["impact", CHILD, "--format", "markdown"],
+        &["impact", CHILD, "--format", "terminal"],
+    ] {
+        let [forward, reverse] = orders.map(|[first, second]| {
+            let paths = ["--intermediate", first, "--intermediate", second];
+            saved.run(&[args, &paths].concat(), 1)
+        });
+        assert!(String::from_utf8_lossy(&forward.stderr).contains("E_DUPLICATE_DEF"));
+        assert_eq!(forward.stderr, reverse.stderr, "{args:?} stderr");
+        assert_eq!(forward.stdout, reverse.stdout, "{args:?} stdout");
+    }
 }
 
 #[test]
