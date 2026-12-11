@@ -106,7 +106,7 @@ hlr:
       command).
 
   - id: HLR-0007
-    title: Offline Execution, Parallel Reference Benchmark, and Determinism
+    title: Offline Execution, Parallel Performance, and Determinism
     statement: >-
       Run fully offline as a standalone native Linux x86_64 executable with zero
       external runtime dependencies beyond standard OS system libraries (or
@@ -116,14 +116,13 @@ hlr:
       diagnostic line numbers across repeated runs, checkout locations, and
       identical repositories encoded with LF, CRLF, or mixed LF and CRLF line
       endings for extract, check, and impact commands (exempting ID generation,
-      which depends only on system clock and local entropy). Using parallel
-      scanning, complete the single CLI command that extracts, validates,
-      computes coverage, and writes both JSON and Markdown reports on a
-      fixed-seed synthetic reference repository of 10,000 requirements and 5,000
-      source and test files (dataset layout and reference machine class defined
-      in specs/spec.md) in a median end-to-end wall-clock time under 3 seconds
-      across 5 warm runs (1 discarded warmup run using OS page cache only, zero
-      tool-level caching).
+      which depends only on system clock and local entropy). Treat performance
+      as a primary design goal: process source files in parallel and use all
+      available CPU cores by default, with the degree of parallelism given to
+      the core library by its caller. Outputs stay bit-identical for every
+      number of worker threads. On the fixed-seed synthetic reference
+      repository (defined in specs/spec.md), a run with all cores is
+      measurably faster than a run with one worker thread.
 
 non_goals:
   - No interactive desktop GUI or web server in Baseline 1 (cross-platform single-binary native desktop GUI is planned for Baseline 2 on top of the decoupled core library).
@@ -135,7 +134,7 @@ non_goals:
   - No test result formats other than JUnit XML in Baseline 1.
   - No text encodings other than UTF-8 and no localized diagnostics (English only) in Baseline 1.
   - No snapshot diffing or suspect-link change tracking in Baseline 1 (planned for Baseline 2).
-  - No automatic fixing or rewriting of malformed tokens or source files, and no tool-level incremental caching between runs in Baseline 1 (OS page cache is permitted in warm benchmark runs).
+  - No automatic fixing or rewriting of malformed tokens or source files, and no tool-level caching between runs in Baseline 1 (the per-file extraction boundary keeps a later verified cache possible without output changes; OS page cache is permitted in warm benchmark runs).
   - No binary databases, SQL stores, background daemons, or network services.
   - No Windows or macOS release verification gates and no scale or memory-limit gates beyond the 10,000-requirement reference repository in Baseline 1.
   - No formal safety tool qualification kit (such as DO-178C or ISO 26262 certification artifacts) in Baseline 1.
