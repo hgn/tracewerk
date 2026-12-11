@@ -3,6 +3,7 @@
 pub mod check;
 pub mod extract;
 pub mod id;
+mod output;
 
 use crate::{Cli, Command};
 
