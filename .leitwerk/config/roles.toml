@@ -40,7 +40,7 @@ timeout_seconds = 450
 adapter = "claude"
 model = "sonnet"
 effort = "high"
-timeout_seconds = 900
+timeout_seconds = 2400
 
 [roles.reviewer]
 adapter = "codex"
