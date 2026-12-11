@@ -35,7 +35,14 @@ impl Block {
 }
 
 /// `(level, text)` of an ATX heading line. The text has leading blanks removed.
+///
+/// CommonMark allows 0 to 3 leading spaces. Four or more make an indented code line.
 fn heading(line: &str) -> Option<(usize, &str)> {
+    let indent = line.bytes().take_while(|&b| b == b' ').count();
+    if indent > 3 {
+        return None;
+    }
+    let line = &line[indent..];
     let level = line.bytes().take_while(|&b| b == b'#').count();
     let rest = &line[level..];
     if !(1..=6).contains(&level) || !(rest.is_empty() || rest.starts_with(char::is_whitespace)) {
@@ -233,5 +240,46 @@ mod tests {
         assert_eq!(errors.len(), 2, "{errors:?}");
         assert!(errors[0].message.contains("invalid status \"bogus\""));
         assert!(errors[1].message.contains("invalid coverage \"some\""));
+    }
+
+    fn refs_of(found: &Extraction) -> Vec<(Option<String>, String)> {
+        let refs = found.links.iter().filter(|l| l.role == LinkRole::Ref);
+        refs.map(|l| (l.source_id.clone(), l.target_id.clone()))
+            .collect()
+    }
+
+    /// An indented heading of 0 to 3 spaces closes the block, so the later REF has no source.
+    #[test]
+    fn heading_indented_up_to_three_spaces_closes_block() {
+        for indent in ["", " ", "  ", "   "] {
+            let text = format!(
+                "# TW:DEF:A000000000000001 T\n{indent}# Appendix\nTW:REF:A000000000000001\n"
+            );
+            let found = extract_markdown("r.md", &text).expect("parses");
+            assert_eq!(
+                refs_of(&found),
+                vec![(None, "A000000000000001".to_string())],
+                "indent {indent:?}"
+            );
+        }
+    }
+
+    /// An indented definition heading opens a block.
+    #[test]
+    fn indented_definition_heading_opens_block() {
+        let text = "   # TW:DEF:A000000000000001 T\nbody\n";
+        let found = extract_markdown("r.md", text).expect("parses");
+        assert_eq!(found.requirements.len(), 1);
+    }
+
+    /// Four spaces make an indented code line: no heading, so the block stays open.
+    #[test]
+    fn heading_indented_four_spaces_is_body_text() {
+        let text = "# TW:DEF:A000000000000001 T\n    # Appendix\nTW:REF:A000000000000001\n";
+        let found = extract_markdown("r.md", text).expect("parses");
+        let id = "A000000000000001".to_string();
+        assert_eq!(refs_of(&found), vec![(Some(id.clone()), id)]);
+        assert!(found.requirements[0].description.contains("    # Appendix"));
+        assert_eq!(heading("    # x"), None);
     }
 }

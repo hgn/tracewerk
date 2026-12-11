@@ -62,12 +62,48 @@ impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}: ", self.level.label(), self.code)?;
         if let Some(file) = &self.file {
-            write!(f, "{file}")?;
+            write_escaped(f, file)?;
             if let Some(line) = self.line {
                 write!(f, ":{line}")?;
             }
             write!(f, ": ")?;
         }
-        write!(f, "{}", self.message)
+        write_escaped(f, &self.message)
+    }
+}
+
+/// Writes `text` with control characters escaped, so a diagnostic always stays on one line.
+fn write_escaped(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
+    for ch in text.chars() {
+        match ch {
+            '\n' => f.write_str("\\n")?,
+            '\r' => f.write_str("\\r")?,
+            '\t' => f.write_str("\\t")?,
+            c if c.is_control() => write!(f, "\\u{{{:x}}}", u32::from(c))?,
+            c => fmt::Write::write_char(f, c)?,
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Spec diagnostic format: every diagnostic is exactly one line.
+    #[test]
+    fn display_escapes_control_characters_to_stay_one_line() {
+        let d = Diagnostic::error(
+            E_POLICY_CONFLICT,
+            Some("p\n.yaml"),
+            Some(3),
+            "note \"a\nb\r\tc\u{1b}\" differs",
+        );
+        let text = d.to_string();
+        assert!(!text.contains(['\n', '\r', '\t', '\u{1b}']), "{text:?}");
+        assert_eq!(
+            text,
+            "ERROR: E_POLICY_CONFLICT: p\\n.yaml:3: note \"a\\nb\\r\\tc\\u{1b}\" differs"
+        );
     }
 }
