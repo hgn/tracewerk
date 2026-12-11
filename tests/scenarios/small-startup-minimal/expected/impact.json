@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "query_ids": ["0EDC0E932C45A18B"],
+  "direction": "both",
+  "upstream": [
+    {
+      "id": "0EDC0D4A91B7062F",
+      "title": "Support prepaid pickup",
+      "status": "active",
+      "file": "requirements/pickup.yaml",
+      "line": 2
+    }
+  ],
+  "downstream": [
+    {
+      "id": "0EDC04B9D2F718AC",
+      "title": "Print a pickup label",
+      "status": "active",
+      "file": "requirements/counter.md",
+      "line": 18
+    },
+    {
+      "id": "0EDC07A3F0C516DE",
+      "title": "Show a pickup deadline",
+      "status": "active",
+      "file": "requirements/counter.md",
+      "line": 13
+    },
+    {
+      "id": "0EDC0C18B6E2407D",
+      "title": "Mark paid orders ready",
+      "status": "active",
+      "file": "requirements/counter.md",
+      "line": 8
+    }
+  ],
+  "arch_links": [
+    {"target_id": "0EDC0E932C45A18B", "file": "architecture/pickup.md", "line": 3}
+  ],
+  "impl_links": [
+    {"target_id": "0EDC04B9D2F718AC", "file": "src/pickup.py", "line": 9},
+    {"target_id": "0EDC07A3F0C516DE", "file": "src/pickup.py", "line": 14},
+    {"target_id": "0EDC0C18B6E2407D", "file": "src/pickup.py", "line": 4}
+  ],
+  "ver_links": [
+    {
+      "target_id": "0EDC04B9D2F718AC",
+      "kind": "junit",
+      "classname": "tests.test_pickup",
+      "name": "test_number_on_label_TW_VER_0EDC04B9D2F718AC",
+      "outcome": "skipped",
+      "file": "reports/junit.xml",
+      "line": 5
+    },
+    {
+      "target_id": "0EDC04B9D2F718AC",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "tests/test_pickup.py",
+      "line": 12
+    },
+    {
+      "target_id": "0EDC0C18B6E2407D",
+      "kind": "junit",
+      "classname": "tests.test_pickup",
+      "name": "test_paid_order_ready_TW_VER_0EDC0C18B6E2407D",
+      "outcome": "passed",
+      "file": "reports/junit.xml",
+      "line": 4
+    },
+    {
+      "target_id": "0EDC0C18B6E2407D",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "tests/test_pickup.py",
+      "line": 6
+    }
+  ]
+}
