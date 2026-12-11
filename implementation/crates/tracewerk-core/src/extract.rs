@@ -15,7 +15,7 @@ use crate::adapters::yaml::extract_yaml;
 use crate::adapters::{DeclaredField, Extraction};
 use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_MALFORMED_TOKEN, E_UTF8, Level, W_JUNIT_EMPTY};
 use crate::intermediate::IntermediateFile;
-use crate::manifest::{Manifest, SourceKind};
+use crate::manifest::{Manifest, SourceKind, SourceRoot};
 use crate::model::{Requirement, Warning};
 use crate::policy::{LoadedPolicy, PolicyOrigin, label, merge_policies, parse_policy};
 use crate::policy_dir::resolve_policies_dir;
@@ -138,6 +138,7 @@ fn locate_extraction(extraction: &mut Extraction, relative: &str) {
 struct ScannedFile {
     identity: Option<FileIdentity>,
     extraction: Result<Extraction, Vec<Diagnostic>>,
+    warning: Option<Diagnostic>,
 }
 
 fn scan_file(kind: SourceKind, file: &SelectedFile) -> Result<ScannedFile, Diagnostic> {
@@ -151,9 +152,15 @@ fn scan_file(kind: SourceKind, file: &SelectedFile) -> Result<ScannedFile, Diagn
             }
         }
     }
+    let warning = (kind == SourceKind::Junit
+        && result
+            .as_ref()
+            .is_ok_and(|found| found.test_results.is_empty()))
+    .then(|| junit_empty(&file.relative, "JUnit report contains zero testcases"));
     Ok(ScannedFile {
         identity,
         extraction: result,
+        warning,
     })
 }
 
@@ -252,6 +259,48 @@ fn junit_empty(file: &str, message: &str) -> Diagnostic {
     Diagnostic::warning(W_JUNIT_EMPTY, Some(file), None, message)
 }
 
+#[derive(Default)]
+struct ScannedSource {
+    files: Vec<Result<ScannedFile, Diagnostic>>,
+    errors: Vec<Diagnostic>,
+    warning: Option<Diagnostic>,
+}
+
+fn scan_source(workspace: &Path, source: &SourceRoot) -> ScannedSource {
+    let is_junit = source.kind == SourceKind::Junit;
+    if is_junit && root_is_missing(workspace, source) {
+        // A missing root skips the walk, so the globs are checked here.
+        return match validate_globs(source) {
+            Ok(()) => ScannedSource {
+                warning: Some(junit_empty(
+                    &source.root,
+                    "junit source root does not exist",
+                )),
+                ..ScannedSource::default()
+            },
+            Err(error) => ScannedSource {
+                errors: vec![error],
+                ..ScannedSource::default()
+            },
+        };
+    }
+
+    let selection = select_files(workspace, source);
+    let warning = (is_junit && selection.files.is_empty() && selection.errors.is_empty())
+        .then(|| junit_empty(&source.root, "junit include globs match zero files"));
+    let files = selection
+        .files
+        .into_par_iter()
+        .with_min_len(16)
+        .map(|file| scan_file(source.kind, &file))
+        .collect();
+    ScannedSource {
+        files,
+        errors: selection.errors,
+        warning,
+    }
+}
+
 /// Runs the Markdown, YAML, text and JUnit adapters, then merges the policy files.
 ///
 /// A `junit` source with a missing root, zero matched files or a report with zero testcases
@@ -290,64 +339,45 @@ pub(crate) fn extract_workspace_in_pool(
     let mut warnings = Vec::new();
     let mut source_identities = Vec::new();
     let mut declared: BTreeSet<(usize, DeclaredField)> = BTreeSet::new();
-    let mut files = Vec::new();
-    for source in &manifest.sources {
-        let is_junit = source.kind == SourceKind::Junit;
-        if is_junit && root_is_missing(workspace, source) {
-            // A missing root skips the walk, so the globs are checked here.
-            match validate_globs(source) {
-                Ok(()) => warnings.push(junit_empty(
-                    &source.root,
-                    "junit source root does not exist",
-                )),
-                Err(error) => errors.push(error),
-            }
-            continue;
-        }
-        let selection = select_files(workspace, source);
-        if is_junit && selection.files.is_empty() && selection.errors.is_empty() {
-            let message = "junit include globs match zero files";
-            warnings.push(junit_empty(&source.root, message));
-        }
-        errors.extend(selection.errors);
-        files.extend(selection.files.into_iter().map(|file| (source.kind, file)));
-    }
-    let scanned = pool.install(|| {
-        files
+    // Scan a source as soon as its walk finishes. Indexed collection keeps manifest and file order.
+    let sources: Vec<_> = pool.install(|| {
+        manifest
+            .sources
             .par_iter()
-            .with_min_len(16)
-            .map(|(kind, file)| scan_file(*kind, file))
-            .collect::<Vec<_>>()
+            .map(|source| scan_source(workspace, source))
+            .collect()
     });
-    for ((kind, file), result) in files.into_iter().zip(scanned) {
-        let ScannedFile {
-            identity,
-            extraction,
-        } = match result {
-            Ok(scanned) => scanned,
-            Err(error) => {
-                errors.push(error);
-                continue;
-            }
-        };
-        source_identities.push(identity);
-        match extraction {
-            Ok(extraction) => {
-                if kind == SourceKind::Junit && extraction.test_results.is_empty() {
-                    let message = "JUnit report contains zero testcases";
-                    warnings.push(junit_empty(&file.relative, message));
+    for source in sources {
+        errors.extend(source.errors);
+        warnings.extend(source.warning);
+        for result in source.files {
+            let ScannedFile {
+                identity,
+                extraction,
+                warning,
+            } = match result {
+                Ok(scanned) => scanned,
+                Err(error) => {
+                    errors.push(error);
+                    continue;
                 }
-                // Re-index into the requirements of all sources together.
-                let base = intermediate.requirements.len();
-                declared.extend(
-                    extraction
-                        .declared
-                        .iter()
-                        .map(|&(i, field)| (base + i, field)),
-                );
-                intermediate.absorb(extraction);
+            };
+            source_identities.push(identity);
+            warnings.extend(warning);
+            match extraction {
+                Ok(extraction) => {
+                    // Re-index into the requirements of all sources together.
+                    let base = intermediate.requirements.len();
+                    declared.extend(
+                        extraction
+                            .declared
+                            .iter()
+                            .map(|&(i, field)| (base + i, field)),
+                    );
+                    intermediate.absorb(extraction);
+                }
+                Err(found) => errors.extend(found),
             }
-            Err(found) => errors.extend(found),
         }
     }
     warnings.sort();
@@ -432,156 +462,4 @@ fn to_warning(diagnostic: &Diagnostic) -> Warning {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::check::{CheckOutcome, check_workspace_with_workers};
-    use crate::error::E_UNRESOLVED_REF;
-    use crate::impact::{ImpactDirection, ImpactOutcome, impact_workspace_with_workers};
-    use crate::manifest::parse_manifest;
-    use crate::policy::tests::temp_dir;
-    use crate::report::{build_check_report, render_json};
-    use crate::{impact_report, report_markdown};
-    use std::error::Error;
-
-    #[test]
-    fn req_0037_worker_counts_and_outputs() -> Result<(), Box<dyn Error>> {
-        let root = temp_dir("worker-counts");
-        let manifest = parse_manifest(
-            r#"
-coverage_threshold = 0.0
-
-[[sources]]
-name = "requirements"
-kind = "markdown"
-root = "docs"
-include = ["**/*.md"]
-
-[[sources]]
-name = "implementation"
-kind = "text"
-root = "src"
-include = ["**/*.txt"]
-"#,
-            "tracewerk.toml",
-        )
-        .map_err(|error| error.to_string())?;
-        let id = "0123456789ABCDEF";
-        let other_id = "0123456789ABCDE0";
-        let ids = [id.to_owned()];
-        let write = |path: &str, content: &[u8]| -> Result<(), Box<dyn Error>> {
-            let path = root.join(path);
-            let parent = path
-                .parent()
-                .ok_or("fixture file has no parent directory")?;
-            fs::create_dir_all(parent)?;
-            fs::write(path, content)?;
-            Ok(())
-        };
-        write(
-            "docs/z.md",
-            format!("# TW:DEF:{id} First\nstatus: active\n").as_bytes(),
-        )?;
-        write(
-            "docs/a.md",
-            format!("# TW:DEF:{other_id} Second\n").as_bytes(),
-        )?;
-        write("src/impl.txt", format!("TW:IMPL:{id}\n").as_bytes())?;
-        write(
-            &format!(".tracewerk/policies/{other_id}.toml"),
-            b"status = \"waived\"\nrationale = \"Policy rationale\"\n",
-        )?;
-        write(
-            &format!(".tracewerk/policies/{id}.toml"),
-            b"status = \"active\"\nnote = \"Policy note\"\n",
-        )?;
-
-        let extract = |workers| extract_workspace_with_workers(&root, &manifest, workers);
-        let check = |workers| check_workspace_with_workers(&root, &manifest, workers);
-        let impact = |workers| {
-            impact_workspace_with_workers(&root, &manifest, &ids, ImpactDirection::Both, workers)
-        };
-        let check_bytes = |outcome: CheckOutcome| -> Result<_, &'static str> {
-            assert_eq!(outcome.exit_code, 0);
-            let report = build_check_report(&outcome).ok_or("missing check report")?;
-            Ok((
-                render_json(&report),
-                report_markdown::render_markdown(&report),
-                outcome.diagnostics,
-            ))
-        };
-        let impact_bytes = |outcome: ImpactOutcome| -> Result<_, &'static str> {
-            assert_eq!(outcome.exit_code, 0);
-            let report = outcome.report.ok_or("missing impact report")?;
-            Ok((
-                impact_report::render_json(&report),
-                impact_report::render_markdown(&report),
-                outcome.diagnostics,
-            ))
-        };
-        let baseline = extract(Some(1));
-        let baseline_bytes = baseline
-            .intermediate
-            .ok_or("missing one-worker intermediate file")?
-            .to_canonical_json();
-        assert!(baseline_bytes.contains("Policy rationale"));
-        assert!(baseline_bytes.contains("Policy note"));
-        let baseline_check = check_bytes(check(Some(1)))?;
-        let baseline_impact = impact_bytes(impact(Some(1)))?;
-        let available = std::thread::available_parallelism().map_or(1, usize::from);
-        let settings = [
-            (Some(1), 1),
-            (Some(2), 2),
-            (None, available),
-            (Some(0), available),
-        ];
-        for (workers, size) in settings {
-            let pool = scan_pool(workers).map_err(|error| error.to_string())?;
-            assert_eq!(pool.install(rayon::current_num_threads), size);
-            let outcome = extract(workers);
-            assert_eq!(
-                outcome
-                    .intermediate
-                    .ok_or("missing intermediate file")?
-                    .to_canonical_json(),
-                baseline_bytes
-            );
-            assert_eq!(outcome.diagnostics, baseline.diagnostics);
-            assert_eq!(outcome.exit_code, baseline.exit_code);
-            assert_eq!(check_bytes(check(workers))?, baseline_check);
-            assert_eq!(impact_bytes(impact(workers))?, baseline_impact);
-        }
-
-        write("src/unresolved.txt", b"TW:REF:FFFFFFFFFFFFFFFF\n")?;
-        let graph_error = check(Some(1));
-        assert_eq!(graph_error.exit_code, 1);
-        assert!(
-            graph_error
-                .diagnostics
-                .iter()
-                .any(|d| d.code == E_UNRESOLVED_REF)
-        );
-        write("src/utf8.txt", b"\xff")?;
-        write("src/lone-cr.txt", b"line one\nline two\r")?;
-        let errors = extract(Some(1)).diagnostics;
-        assert_eq!(
-            errors.iter().map(|d| d.code).collect::<Vec<_>>(),
-            [E_LONE_CR, E_UTF8]
-        );
-        for (workers, _) in settings {
-            let extraction = extract(workers);
-            let checked = check(workers);
-            let impacted = impact(workers);
-            assert_eq!(extraction.exit_code, 2);
-            assert_eq!(checked.exit_code, 2);
-            assert_eq!(impacted.exit_code, 2);
-            assert_eq!(extraction.diagnostics, errors);
-            assert_eq!(checked.diagnostics, errors);
-            assert_eq!(impacted.diagnostics, errors);
-            assert!(extraction.intermediate.is_none());
-            assert!(checked.violations.is_empty());
-            assert!(impacted.report.is_none());
-        }
-        fs::remove_dir_all(&root)?;
-        Ok(())
-    }
-}
+mod tests;
