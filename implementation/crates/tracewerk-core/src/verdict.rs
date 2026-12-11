@@ -99,6 +99,21 @@ pub struct LinkedVerdicts {
     pub static_links: usize,
 }
 
+impl LinkedVerdicts {
+    /// `true` when the JUnit evidence covers the requirement: at least one passing testcase and
+    /// zero failed or errored ones. Skipped testcases and static links never cover. The
+    /// implementation link check of `REQ-0021` is not part of this evidence.
+    pub fn covers(&self) -> bool {
+        self.passed > 0 && self.failed == 0
+    }
+
+    /// Number of `E_TEST_FAILED` violations: one per failed or errored aggregated testcase.
+    /// A skipped testcase is not a violation.
+    pub fn violations(&self) -> usize {
+        self.failed
+    }
+}
+
 /// Counts the aggregated testcases that name `target_id`.
 pub fn linked_verdicts(
     target_id: &str,
@@ -223,6 +238,12 @@ mod tests {
         assert_eq!(testcases[0].verdict, Verdict::Skipped);
         let counts = linked_verdicts(ID, &testcases, 0);
         assert_eq!((counts.passed, counts.skipped, counts.failed), (0, 1, 0));
+        assert!(!counts.covers());
+        assert_eq!(counts.violations(), 0);
+        assert_eq!(
+            verification_state("active", false, &counts),
+            VerificationState::Skipped
+        );
     }
 
     /// REQ-0020
@@ -230,8 +251,35 @@ mod tests {
     fn req_0020_skip_only_aggregates_skipped_with_zero_failed() {
         assert_eq!(one(&["skipped", "skipped"]).verdict, Verdict::Skipped);
         let counts = linked(&["skipped"], 0);
-        assert_eq!(counts.failed, 0);
         assert_eq!(counts.skipped, 1);
+        assert!(!counts.covers());
+        assert_eq!(counts.violations(), 0);
+        assert_eq!(
+            verification_state("active", false, &counts),
+            VerificationState::Skipped
+        );
+    }
+
+    /// REQ-0020
+    #[test]
+    fn req_0020_failed_testcase_is_a_violation_and_never_covers() {
+        let both = linked(&["passed", "failed"], 0);
+        assert!(!both.covers());
+        assert_eq!(both.violations(), 1);
+        let mixed = collect(&["passed", "passed"]);
+        let identical = [mixed[0].clone(), run("c", "t0", "errored", &[ID])];
+        let counts = linked_verdicts(ID, &aggregate_testcases(&identical), 0);
+        assert_eq!((counts.passed, counts.failed), (0, 1));
+        assert!(!counts.covers());
+        assert_eq!(counts.violations(), 1);
+    }
+
+    /// REQ-0020
+    #[test]
+    fn req_0020_passing_testcase_covers_also_next_to_a_skipped_one() {
+        assert!(linked(&["passed"], 0).covers());
+        assert!(linked(&["passed", "skipped"], 0).covers());
+        assert_eq!(linked(&["passed", "skipped"], 0).violations(), 0);
     }
 
     /// REQ-0020
@@ -347,6 +395,9 @@ mod tests {
             state("active", false, counts(0, 0, 1, 2)),
             VerificationState::Skipped
         );
+        // Static links next to a skipped testcase do not cover either.
+        assert!(!counts(0, 0, 1, 2).covers());
+        assert_eq!(counts(0, 0, 1, 2).violations(), 0);
     }
 
     /// REQ-0020
@@ -356,10 +407,13 @@ mod tests {
             state("active", false, counts(0, 0, 0, 1)),
             VerificationState::StaticOnly
         );
+        let static_only = linked(&[], 1);
         assert_eq!(
-            state("active", false, linked(&[], 1)),
+            state("active", false, static_only),
             VerificationState::StaticOnly
         );
+        assert!(!static_only.covers());
+        assert_eq!(static_only.violations(), 0);
     }
 
     /// REQ-0020

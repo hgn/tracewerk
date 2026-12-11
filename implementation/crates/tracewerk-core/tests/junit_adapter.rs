@@ -160,3 +160,105 @@ fn req_0016_well_formed_report_with_zero_testcases_returns_empty_ok() {
         assert!(found.test_results.is_empty());
     }
 }
+
+/// REQ-0004
+#[test]
+fn req_0004_property_tokens_come_only_from_the_properties_of_the_testcase() {
+    let xml = format!(
+        "<testsuite>\n<testcase name=\"t\"><failure>\n<properties>\n\
+         <property name=\"x\" value=\"TW:VER:{B}\"/></properties></failure>\n\
+         <properties><property name=\"TW:VER:{A}\" value=\"v\"/></properties>\n\
+         <property name=\"loose\" value=\"TW:VER:{C}\"/>\n\
+         </testcase></testsuite>"
+    );
+    let found = extract(&xml);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].target_ids, vec![A.to_string()]);
+}
+
+/// REQ-0004
+#[test]
+fn req_0004_malformed_property_token_has_the_line_of_its_own_attribute() {
+    let xml = "<testsuite>\n<testcase name=\"t\"><properties>\n<property\n\
+        name=\"TW:VER:tiny\"\n  value=\"ok TW_VER_short\"/>\n</properties></testcase>\n</testsuite>";
+    let found = extract_junit("reports/r.xml", xml).expect("parse");
+    let seen: Vec<(String, u32)> = found
+        .malformed_tokens
+        .iter()
+        .map(|t| (t.raw.clone(), t.line))
+        .collect();
+    assert_eq!(
+        seen,
+        vec![
+            ("TW:VER:tiny".to_string(), 4),
+            ("TW_VER_short".to_string(), 5)
+        ]
+    );
+}
+
+/// REQ-0004
+#[test]
+fn req_0004_malformed_token_line_survives_entities_and_cdata_in_system_out() {
+    let xml = format!(
+        "<testsuite>\n<testcase name=\"t\"><system-out>a &amp; b &#10; TW:VER:{A}\n\
+         <![CDATA[x\nTW:VER:bad]]>\nTW:VER:{B} &lt;\nTW_VER_late</system-out></testcase>\n</testsuite>"
+    );
+    let found = extract_junit("reports/r.xml", &xml).expect("parse");
+    assert_eq!(
+        found.test_results[0].target_ids,
+        vec![A.to_string(), B.to_string()]
+    );
+    let seen: Vec<(String, u32)> = found
+        .malformed_tokens
+        .iter()
+        .map(|t| (t.raw.clone(), t.line))
+        .collect();
+    assert_eq!(
+        seen,
+        vec![
+            ("TW:VER:bad".to_string(), 4),
+            ("TW_VER_late".to_string(), 6)
+        ]
+    );
+}
+
+/// REQ-0016
+#[test]
+fn req_0016_plain_doctype_and_declaration_are_accepted_for_an_empty_suite() {
+    for xml in [
+        "<!DOCTYPE testsuite>\n<testsuite/>",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE testsuites>\n<testsuites/>",
+        "\u{feff}<!-- c --><testsuite></testsuite>\n",
+    ] {
+        let found = extract_junit("reports/r.xml", xml).expect(xml);
+        assert!(found.test_results.is_empty(), "{xml:?}");
+    }
+}
+
+/// REQ-0004
+#[test]
+fn req_0004_doctype_entities_are_not_expanded() {
+    let xml = "<!DOCTYPE testsuite [<!ENTITY e \"TW:VER:x\">]>\n\
+        <testsuite><testcase name=\"&e;\"/></testsuite>";
+    let errors = extract_junit("reports/r.xml", xml).expect_err("unknown entity");
+    assert_eq!(errors[0].code, E_PARSE);
+}
+
+/// REQ-0004
+#[test]
+fn req_0004_structurally_broken_xml_is_e_parse_with_a_line() {
+    for xml in [
+        "<testsuite>\n<testcase name=\"a\"/>\n",
+        "<testsuite/><testsuite/>",
+        "<testsuite/>\ntrailing text",
+        "<testsuite><testcase name=\"a\" name=\"b\"/></testsuite>",
+        "<testsuite><testcase name=\"&bogus;\"/></testsuite>",
+        "<testsuite></other>",
+        "<!-- only a comment -->",
+    ] {
+        let errors = extract_junit("reports/r.xml", xml).expect_err(xml);
+        assert_eq!(errors.len(), 1, "{xml:?}");
+        assert_eq!(errors[0].code, E_PARSE, "{xml:?}");
+        assert!(errors[0].line.is_some(), "{xml:?}");
+    }
+}

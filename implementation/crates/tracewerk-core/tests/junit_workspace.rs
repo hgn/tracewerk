@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use tracewerk_core::error::{E_MALFORMED_TOKEN, E_PARSE, Level};
+use tracewerk_core::error::{E_MALFORMED_TOKEN, E_MANIFEST, E_PARSE, Level};
 use tracewerk_core::extract::{ExtractOutcome, extract_workspace};
 use tracewerk_core::manifest::parse_manifest;
 
@@ -32,8 +32,12 @@ impl TempDir {
     }
 
     fn run(&self, include: &str) -> ExtractOutcome {
+        self.run_root("reports", include)
+    }
+
+    fn run_root(&self, root: &str, include: &str) -> ExtractOutcome {
         let text = format!(
-            "[[sources]]\nname = \"j\"\nkind = \"junit\"\nroot = \"reports\"\n\
+            "[[sources]]\nname = \"j\"\nkind = \"junit\"\nroot = \"{root}\"\n\
              include = [\"{include}\"]\n"
         );
         let manifest = parse_manifest(&text, "tracewerk.toml").expect("manifest");
@@ -148,4 +152,47 @@ fn req_0016_warning_alone_never_sets_exit_1_but_follows_errors() {
         levels,
         vec![(Level::Error, E_PARSE), (Level::Warning, "W_JUNIT_EMPTY")]
     );
+}
+
+/// REQ-0016
+#[test]
+fn req_0016_missing_root_with_in_workspace_parent_component_warns_exit_0() {
+    let dir = TempDir::new();
+    dir.write("artifacts/keep.txt", "x");
+    let outcome = dir.run_root("artifacts/../missing-reports", "*.xml");
+    assert_one_warning(&outcome, "artifacts/../missing-reports");
+}
+
+/// REQ-0016
+#[test]
+fn req_0016_missing_root_that_leaves_the_workspace_is_not_a_warning() {
+    let dir = TempDir::new();
+    for root in ["../missing-reports", "artifacts/../../missing-reports"] {
+        dir.write("artifacts/keep.txt", "x");
+        let outcome = dir.run_root(root, "*.xml");
+        assert_eq!(outcome.exit_code, 2, "{root}: {:?}", outcome.diagnostics);
+        assert!(outcome.diagnostics.iter().all(|d| d.level == Level::Error));
+    }
+}
+
+/// HLR-0004 REQ-0016
+#[test]
+fn req_0016_invalid_glob_is_e_manifest_also_when_root_is_missing() {
+    let dir = TempDir::new();
+    for state in ["missing", "present"] {
+        if state == "present" {
+            dir.write("reports/a.xml", "<testsuite/>");
+        }
+        let outcome = dir.run("[");
+        assert_eq!(outcome.exit_code, 2, "{state}: {:?}", outcome.diagnostics);
+        assert!(outcome.intermediate.is_none());
+        assert_eq!(outcome.diagnostics[0].code, E_MANIFEST, "{state}");
+        assert!(
+            outcome
+                .diagnostics
+                .iter()
+                .all(|d| d.code != "W_JUNIT_EMPTY"),
+            "{state}"
+        );
+    }
 }

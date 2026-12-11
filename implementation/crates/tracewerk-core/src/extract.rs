@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::{ErrorKind, Read};
-use std::path::{Component, Path};
+use std::path::Path;
 
 use crate::adapters::junit::extract_junit;
 use crate::adapters::markdown::extract_markdown;
@@ -12,12 +12,12 @@ use crate::adapters::yaml::extract_yaml;
 use crate::adapters::{DeclaredField, Extraction};
 use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_MALFORMED_TOKEN, E_UTF8, Level, W_JUNIT_EMPTY};
 use crate::intermediate::IntermediateFile;
-use crate::manifest::{Manifest, SourceKind, SourceRoot};
+use crate::manifest::{Manifest, SourceKind};
 use crate::model::Warning;
 use crate::policy::{LoadedPolicy, label, merge_policies, parse_policy};
 use crate::policy_dir::resolve_policies_dir;
 use crate::tokens::is_tracewerk_id;
-use crate::walker::{SelectedFile, select_files};
+use crate::walker::{SelectedFile, root_is_missing, select_files, validate_globs};
 
 /// Stable OS identity of an opened file, so two names for one file compare equal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -177,18 +177,6 @@ fn load_policies(
     (policies, errors)
 }
 
-/// `true` when the root stays lexically inside the workspace and nothing exists at it.
-/// A root with `..` or an absolute root goes through `select_files`, which checks the boundary.
-fn root_is_missing(workspace: &Path, source: &SourceRoot) -> bool {
-    let root = Path::new(&source.root);
-    let inside = root
-        .components()
-        .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
-    inside
-        && fs::symlink_metadata(workspace.join(root))
-            .is_err_and(|e| e.kind() == ErrorKind::NotFound)
-}
-
 fn junit_empty(file: &str, message: &str) -> Diagnostic {
     Diagnostic::warning(W_JUNIT_EMPTY, Some(file), None, message)
 }
@@ -206,10 +194,14 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
     for source in &manifest.sources {
         let is_junit = source.kind == SourceKind::Junit;
         if is_junit && root_is_missing(workspace, source) {
-            warnings.push(junit_empty(
-                &source.root,
-                "junit source root does not exist",
-            ));
+            // A missing root skips the walk, so the globs are checked here.
+            match validate_globs(source) {
+                Ok(()) => warnings.push(junit_empty(
+                    &source.root,
+                    "junit source root does not exist",
+                )),
+                Err(error) => errors.push(error),
+            }
             continue;
         }
         let selection = select_files(workspace, source);

@@ -1,25 +1,97 @@
 //! JUnit report adapter (`kind = "junit"`): one `TestResult` per `<testcase>` element.
+//!
+//! The report is read as an event stream with `quick-xml`. A `<!DOCTYPE>` declaration is
+//! accepted and ignored. Only the five predefined entities and character references are
+//! resolved, so no entity is ever expanded from a declaration.
 
-use roxmltree::{Document, Node};
+use quick_xml::escape::unescape;
+use quick_xml::events::{BytesStart, Event};
+use quick_xml::reader::Reader;
 
 use super::Extraction;
 use crate::error::{Diagnostic, E_PARSE};
 use crate::model::{LinkRole, MalformedToken, TestResult};
 use crate::tokens::{TokenMatch, scan_line_at};
 
-/// Collects the tokens of one testcase while its carriers are read.
-struct Collector<'a> {
-    file: &'a str,
-    ids: Vec<String>,
-    malformed: Vec<MalformedToken>,
+/// Byte offsets of the line starts of one document.
+struct Lines(Vec<usize>);
+
+impl Lines {
+    fn new(text: &str) -> Self {
+        let breaks = text.match_indices('\n').map(|(at, _)| at + 1);
+        Lines(std::iter::once(0).chain(breaks).collect())
+    }
+
+    /// 1-based line of the byte `offset`.
+    fn row(&self, offset: usize) -> u32 {
+        let count = self.0.partition_point(|&start| start <= offset);
+        u32::try_from(count).unwrap_or(u32::MAX)
+    }
 }
 
-impl Collector<'_> {
-    /// Scans `text` line by line. `line` is the 1-based line where `text` starts.
-    fn scan(&mut self, text: &str, line: u32) {
-        let mut current = line;
-        for part in text.split('\n') {
-            for (_, token) in scan_line_at(part.strip_suffix('\r').unwrap_or(part)) {
+/// Decoded text of one token carrier, with the source line of each part of it.
+#[derive(Default)]
+struct Carrier {
+    text: String,
+    /// `(byte index in text, source line)`, ascending. The line holds until the next mark.
+    marks: Vec<(usize, u32)>,
+}
+
+impl Carrier {
+    /// Adds source text that is copied as it is, so each raw line break starts a new source line.
+    fn push_raw(&mut self, raw: &str, offset: usize, lines: &Lines) {
+        let base = self.text.len();
+        self.marks.push((base, lines.row(offset)));
+        for (at, _) in raw.match_indices('\n') {
+            self.marks.push((base + at + 1, lines.row(offset + at + 1)));
+        }
+        self.text.push_str(raw);
+    }
+
+    /// Adds text that was decoded from the source line `line`, such as the result of an entity.
+    fn push_decoded(&mut self, decoded: &str, line: u32) {
+        self.marks.push((self.text.len(), line));
+        self.text.push_str(decoded);
+    }
+
+    /// Adds an attribute value. `offset` is the byte offset of its first character.
+    fn push_attribute(&mut self, raw: &str, offset: usize, lines: &Lines) -> Result<(), String> {
+        match unescape(raw).map_err(|e| format!("invalid XML: {e}"))? {
+            std::borrow::Cow::Borrowed(_) => self.push_raw(raw, offset, lines),
+            std::borrow::Cow::Owned(decoded) => self.push_decoded(&decoded, lines.row(offset)),
+        }
+        Ok(())
+    }
+
+    fn line_at(&self, index: usize) -> u32 {
+        let at = self.marks.partition_point(|&(start, _)| start <= index);
+        at.checked_sub(1).map_or(1, |i| self.marks[i].1)
+    }
+}
+
+/// One `<testcase>` while its content is read.
+struct Case {
+    /// Number of open elements around the testcase.
+    depth: usize,
+    classname: String,
+    name: String,
+    line: u32,
+    errored: bool,
+    failed: bool,
+    skipped: bool,
+    ids: Vec<String>,
+    malformed: Vec<MalformedToken>,
+    /// Text of the `<system-out>` element that is open now.
+    out: Option<Carrier>,
+}
+
+impl Case {
+    /// Scans `carrier` line by line for `VER` tokens and malformed tokens.
+    fn scan(&mut self, carrier: &Carrier, file: &str) {
+        let mut start = 0;
+        for part in carrier.text.split('\n') {
+            let line = part.strip_suffix('\r').unwrap_or(part);
+            for (column, token) in scan_line_at(line) {
                 match token {
                     TokenMatch::Valid {
                         role: LinkRole::Ver,
@@ -28,73 +100,289 @@ impl Collector<'_> {
                     TokenMatch::Valid { .. } => {}
                     TokenMatch::Malformed { raw } => self.malformed.push(MalformedToken {
                         raw,
-                        file: self.file.to_string(),
-                        line: current,
+                        file: file.to_string(),
+                        line: carrier.line_at(start + column),
                     }),
                 }
             }
-            current = current.saturating_add(1);
+            start += part.len() + 1;
+        }
+    }
+
+    fn outcome(&self) -> &'static str {
+        if self.errored {
+            "errored"
+        } else if self.failed {
+            "failed"
+        } else if self.skipped {
+            "skipped"
+        } else {
+            "passed"
         }
     }
 }
 
-fn parse_error(file: &str, line: Option<u32>, message: impl Into<String>) -> Vec<Diagnostic> {
-    vec![Diagnostic::error(E_PARSE, Some(file), line, message)]
+/// A parse failure: the message and the byte offset where it was found.
+struct Failure {
+    message: String,
+    offset: usize,
 }
 
-fn row(doc: &Document, offset: usize) -> u32 {
-    doc.text_pos_at(offset).row
+struct Parser<'a> {
+    file: &'a str,
+    input: &'a str,
+    lines: Lines,
+    stack: Vec<String>,
+    cases: Vec<Case>,
+    found: Extraction,
+    root_seen: bool,
 }
 
-fn outcome(testcase: Node) -> &'static str {
-    let has = |name: &str| testcase.children().any(|c| c.has_tag_name(name));
-    if has("error") {
-        "errored"
-    } else if has("failure") {
-        "failed"
-    } else if has("skipped") {
-        "skipped"
-    } else {
-        "passed"
+fn utf8(bytes: &[u8]) -> Result<&str, String> {
+    std::str::from_utf8(bytes).map_err(|_| "invalid XML: text is not valid UTF-8".to_string())
+}
+
+/// Text inside the open `<system-out>` element. `None` when no such element is open.
+fn out_carrier(cases: &mut [Case], open_elements: usize) -> Option<&mut Carrier> {
+    let case = cases.last_mut()?;
+    if open_elements != case.depth + 2 {
+        return None;
     }
+    case.out.as_mut()
 }
 
-fn read_testcase(doc: &Document, testcase: Node, file: &str, found: &mut Extraction) {
-    let mut collector = Collector {
-        file,
-        ids: Vec::new(),
-        malformed: Vec::new(),
-    };
-    let attribute = |name: &str| testcase.attribute(name).unwrap_or_default().to_string();
-    if let Some(name) = testcase.attributes().find(|a| a.name() == "name") {
-        collector.scan(name.value(), row(doc, name.range_value().start));
+impl Parser<'_> {
+    /// Byte offset of `part` inside the input, when `part` borrows from it.
+    fn offset_of(&self, part: &[u8]) -> Option<usize> {
+        let start = self.input.as_ptr() as usize;
+        let at = (part.as_ptr() as usize).checked_sub(start)?;
+        (at + part.len() <= self.input.len()).then_some(at)
     }
-    for node in testcase.descendants().filter(Node::is_element) {
-        if node.has_tag_name("property") {
-            let line = row(doc, node.range().start);
-            for name in ["name", "value"] {
-                collector.scan(node.attribute(name).unwrap_or_default(), line);
-            }
-        } else if node.has_tag_name("system-out") {
-            for text in node.children().filter(Node::is_text) {
-                collector.scan(
-                    text.text().unwrap_or_default(),
-                    row(doc, text.range().start),
-                );
-            }
+
+    fn fail(message: impl Into<String>, offset: usize) -> Failure {
+        Failure {
+            message: message.into(),
+            offset,
         }
     }
-    collector.ids.sort();
-    collector.ids.dedup();
-    found.test_results.push(TestResult {
-        classname: attribute("classname"),
-        name: attribute("name"),
-        outcome: outcome(testcase).to_string(),
-        target_ids: collector.ids,
-        file: file.to_string(),
-        line: row(doc, testcase.range().start),
-    });
-    found.malformed_tokens.extend(collector.malformed);
+
+    /// Reads attribute `wanted` of `tag` into a carrier. `None` when the attribute is absent.
+    fn attribute(
+        &self,
+        tag: &BytesStart,
+        wanted: &str,
+        at: usize,
+    ) -> Result<Option<Carrier>, Failure> {
+        for attribute in tag.attributes() {
+            let attribute = attribute.map_err(|e| Self::fail(format!("invalid XML: {e}"), at))?;
+            if attribute.key.as_ref() != wanted.as_bytes() {
+                continue;
+            }
+            let offset = self.offset_of(&attribute.value).unwrap_or(at);
+            let raw = utf8(&attribute.value).map_err(|m| Self::fail(m, at))?;
+            let mut carrier = Carrier::default();
+            carrier
+                .push_attribute(raw, offset, &self.lines)
+                .map_err(|m| Self::fail(m, offset))?;
+            return Ok(Some(carrier));
+        }
+        Ok(None)
+    }
+
+    fn open(&mut self, tag: &BytesStart, at: usize, empty: bool) -> Result<(), Failure> {
+        let name = utf8(tag.name().as_ref())
+            .map_err(|m| Self::fail(m, at))?
+            .to_string();
+        if self.stack.is_empty() {
+            if self.root_seen {
+                return Err(Self::fail("invalid XML: more than one root element", at));
+            }
+            if name != "testsuite" && name != "testsuites" {
+                let message = format!("root element <{name}> is not <testsuite> or <testsuites>");
+                return Err(Self::fail(message, at));
+            }
+            self.root_seen = true;
+        }
+        if name == "testcase" {
+            self.open_case(tag, at)?;
+        } else if let Some(depth) = self.cases.last().map(|case| case.depth) {
+            if self.stack.len() == depth + 1 {
+                self.child_of_case(&name, empty);
+            } else if self.stack.len() == depth + 2
+                && name == "property"
+                && self
+                    .stack
+                    .last()
+                    .is_some_and(|parent| parent == "properties")
+            {
+                self.read_property(tag, at)?;
+            }
+        }
+        if empty {
+            if name == "testcase" {
+                self.close_case();
+            }
+        } else {
+            self.stack.push(name);
+        }
+        Ok(())
+    }
+
+    fn open_case(&mut self, tag: &BytesStart, at: usize) -> Result<(), Failure> {
+        let mut case = Case {
+            depth: self.stack.len(),
+            classname: String::new(),
+            name: String::new(),
+            line: self.lines.row(at),
+            errored: false,
+            failed: false,
+            skipped: false,
+            ids: Vec::new(),
+            malformed: Vec::new(),
+            out: None,
+        };
+        if let Some(carrier) = self.attribute(tag, "classname", at)? {
+            case.classname = carrier.text;
+        }
+        if let Some(carrier) = self.attribute(tag, "name", at)? {
+            case.scan(&carrier, self.file);
+            case.name = carrier.text;
+        }
+        self.cases.push(case);
+        Ok(())
+    }
+
+    /// An element directly inside the open testcase.
+    fn child_of_case(&mut self, name: &str, empty: bool) {
+        let Some(case) = self.cases.last_mut() else {
+            return;
+        };
+        match name {
+            "error" => case.errored = true,
+            "failure" => case.failed = true,
+            "skipped" => case.skipped = true,
+            "system-out" if !empty => case.out = Some(Carrier::default()),
+            _ => {}
+        }
+    }
+
+    /// `name` and `value` attributes of a property inside `<properties>` of the open testcase.
+    fn read_property(&mut self, tag: &BytesStart, at: usize) -> Result<(), Failure> {
+        let carriers = [
+            self.attribute(tag, "name", at)?,
+            self.attribute(tag, "value", at)?,
+        ];
+        if let Some(case) = self.cases.last_mut() {
+            for carrier in carriers.iter().flatten() {
+                case.scan(carrier, self.file);
+            }
+        }
+        Ok(())
+    }
+
+    fn close_case(&mut self) {
+        let Some(case) = self.cases.pop() else {
+            return;
+        };
+        let mut ids = case.ids.clone();
+        ids.sort();
+        ids.dedup();
+        self.found.test_results.push(TestResult {
+            classname: case.classname.clone(),
+            name: case.name.clone(),
+            outcome: case.outcome().to_string(),
+            target_ids: ids,
+            file: self.file.to_string(),
+            line: case.line,
+        });
+        self.found.malformed_tokens.extend(case.malformed);
+    }
+
+    fn close(&mut self) {
+        let Some(name) = self.stack.pop() else {
+            return;
+        };
+        let Some(case) = self.cases.last_mut() else {
+            return;
+        };
+        if self.stack.len() == case.depth + 1 && name == "system-out" {
+            if let Some(carrier) = case.out.take() {
+                case.scan(&carrier, self.file);
+            }
+        } else if self.stack.len() == case.depth {
+            self.close_case();
+        }
+    }
+
+    fn text(&mut self, raw: &[u8], at: usize) -> Result<(), Failure> {
+        let raw = utf8(raw).map_err(|m| Self::fail(m, at))?;
+        if self.stack.is_empty() {
+            return match raw.trim().is_empty() {
+                true => Ok(()),
+                false => Err(Self::fail("invalid XML: text outside the root element", at)),
+            };
+        }
+        if let Some(carrier) = out_carrier(&mut self.cases, self.stack.len()) {
+            carrier.push_raw(raw, at, &self.lines);
+        }
+        Ok(())
+    }
+
+    fn reference(&mut self, name: &[u8], at: usize) -> Result<(), Failure> {
+        let name = utf8(name).map_err(|m| Self::fail(m, at))?;
+        if self.stack.is_empty() {
+            return Err(Self::fail(
+                "invalid XML: reference outside the root element",
+                at,
+            ));
+        }
+        let line = self.lines.row(at);
+        let decoded = unescape(&format!("&{name};"))
+            .map_err(|e| Self::fail(format!("invalid XML: {e}"), at))?
+            .into_owned();
+        if let Some(carrier) = out_carrier(&mut self.cases, self.stack.len()) {
+            carrier.push_decoded(&decoded, line);
+        }
+        Ok(())
+    }
+
+    fn run(&mut self) -> Result<(), Failure> {
+        let mut reader = Reader::from_str(self.input);
+        loop {
+            let at = usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX);
+            let event = reader.read_event().map_err(|e| {
+                let at = usize::try_from(reader.error_position()).unwrap_or(at);
+                Self::fail(format!("invalid XML: {e}"), at)
+            })?;
+            match event {
+                Event::Start(tag) => self.open(&tag, at, false)?,
+                Event::Empty(tag) => self.open(&tag, at, true)?,
+                Event::End(_) => self.close(),
+                Event::Text(text) => self.text(&text, at)?,
+                Event::CData(data) => {
+                    if self.stack.is_empty() {
+                        return Err(Self::fail(
+                            "invalid XML: CDATA outside the root element",
+                            at,
+                        ));
+                    }
+                    // `<![CDATA[` is nine bytes long.
+                    self.text(&data, at + 9)?;
+                }
+                Event::GeneralRef(reference) => self.reference(&reference, at)?,
+                Event::Eof => break,
+                Event::Comment(_) | Event::Decl(_) | Event::PI(_) | Event::DocType(_) => {}
+            }
+        }
+        if !self.stack.is_empty() {
+            let message = "invalid XML: element is not closed";
+            return Err(Self::fail(message, self.input.len()));
+        }
+        if !self.root_seen {
+            return Err(Self::fail("invalid XML: no root element", self.input.len()));
+        }
+        Ok(())
+    }
 }
 
 /// `relative` is the workspace-relative path with `/` separators. Line numbers are 1-based.
@@ -102,28 +390,26 @@ fn read_testcase(doc: &Document, testcase: Node, file: &str, found: &mut Extract
 /// A zero-byte, unparsable or non-JUnit document is `E_PARSE`. A well-formed report with zero
 /// testcases is `Ok` with no results. The caller decides on `W_JUNIT_EMPTY`.
 pub fn extract_junit(relative: &str, content: &str) -> Result<Extraction, Vec<Diagnostic>> {
+    let content = content.strip_prefix('\u{feff}').unwrap_or(content);
     if content.trim().is_empty() {
-        return Err(parse_error(relative, None, "empty JUnit report"));
+        let error = Diagnostic::error(E_PARSE, Some(relative), None, "empty JUnit report");
+        return Err(vec![error]);
     }
-    let doc = Document::parse(content).map_err(|e| {
-        let message = format!("invalid XML: {e}");
-        parse_error(relative, Some(e.pos().row), message)
-    })?;
-    let root = doc.root_element();
-    if !(root.has_tag_name("testsuite") || root.has_tag_name("testsuites")) {
-        let message = format!(
-            "root element <{}> is not <testsuite> or <testsuites>",
-            root.tag_name().name()
-        );
-        return Err(parse_error(
-            relative,
-            Some(row(&doc, root.range().start)),
-            message,
-        ));
+    let mut parser = Parser {
+        file: relative,
+        input: content,
+        lines: Lines::new(content),
+        stack: Vec::new(),
+        cases: Vec::new(),
+        found: Extraction::default(),
+        root_seen: false,
+    };
+    match parser.run() {
+        Ok(()) => Ok(parser.found),
+        Err(failure) => {
+            let line = parser.lines.row(failure.offset);
+            let error = Diagnostic::error(E_PARSE, Some(relative), Some(line), failure.message);
+            Err(vec![error])
+        }
     }
-    let mut found = Extraction::default();
-    for testcase in root.descendants().filter(|n| n.has_tag_name("testcase")) {
-        read_testcase(&doc, testcase, relative, &mut found);
-    }
-    Ok(found)
 }
