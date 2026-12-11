@@ -58,15 +58,39 @@ struct Fence {
     len: usize,
 }
 
+/// `line` without leading whitespace (any amount) and then, repeatedly, container markers with
+/// their following whitespace: blockquote `>`, bullet markers `-`, `*`, `+` and ordered markers
+/// of 1 to 9 digits with `.` or `)`. A list or bullet marker needs at least one space after it.
+///
+/// This is not a CommonMark container parser. It only lets fence detection see through a list
+/// item or a blockquote.
+fn strip_containers(line: &str) -> &str {
+    let mut rest = line.trim_start();
+    loop {
+        let after = if let Some(tail) = rest.strip_prefix('>') {
+            tail
+        } else if let Some(tail) = rest.strip_prefix(['-', '*', '+']) {
+            if !tail.starts_with([' ', '\t']) {
+                return rest;
+            }
+            tail
+        } else {
+            let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+            let tail = rest[digits..].strip_prefix(['.', ')']);
+            match tail {
+                Some(tail) if (1..=9).contains(&digits) && tail.starts_with([' ', '\t']) => tail,
+                _ => return rest,
+            }
+        };
+        rest = after.trim_start();
+    }
+}
+
 impl Fence {
-    /// The fence that `line` opens. CommonMark: 0 to 3 spaces, then 3 or more backticks or
-    /// tildes. The info string of a backtick fence has no backtick.
+    /// The fence that `line` opens: 3 or more backticks or tildes, after any container markers.
+    /// The info string of a backtick fence has no backtick.
     fn open(line: &str) -> Option<Fence> {
-        let indent = line.bytes().take_while(|&b| b == b' ').count();
-        if indent > 3 {
-            return None;
-        }
-        let line = &line[indent..];
+        let line = strip_containers(line);
         let ch = *line
             .as_bytes()
             .first()
@@ -76,14 +100,10 @@ impl Fence {
         (len >= 3 && !(ch == b'`' && info.contains('`'))).then_some(Fence { ch, len })
     }
 
-    /// True when `line` closes this fence: 0 to 3 spaces, the same character at least as often
-    /// as the opening run, and only trailing whitespace.
+    /// True when `line` closes this fence: after any container markers, the same character at
+    /// least as often as the opening run, and only trailing whitespace.
     fn closed_by(self, line: &str) -> bool {
-        let indent = line.bytes().take_while(|&b| b == b' ').count();
-        if indent > 3 {
-            return false;
-        }
-        let line = &line[indent..];
+        let line = strip_containers(line);
         let run = line.bytes().take_while(|&b| b == self.ch).count();
         run >= self.len && line[run..].trim_end().is_empty()
     }
@@ -408,11 +428,52 @@ mod tests {
         assert!(!open.closed_by("```"));
         assert!(!open.closed_by("~~~~"));
         assert!(!open.closed_by("```` x"));
-        assert!(!open.closed_by("    ````"));
+        assert!(open.closed_by("    ````"));
         assert!(open.closed_by("   `````  \t"));
         assert!(Fence::open("``` a`b").is_none());
         assert!(Fence::open("~~~ a`b").is_some());
-        assert!(Fence::open("    ```").is_none());
+        assert!(Fence::open("    ```").is_some());
         assert!(Fence::open("``").is_none());
+    }
+
+    /// A fence in a bullet list item opens and closes. The later invalid status is reported.
+    #[test]
+    fn fence_in_list_item_keeps_block_open() {
+        let text =
+            format!("# TW:DEF:{ID} T\n- ```sh\n  # Run\n  tw extract\n  ```\nstatus: retired\n");
+        let errors = extract_markdown("r.md", &text).expect_err("must fail");
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].message.contains("invalid status \"retired\""));
+        assert_eq!(errors[0].line, Some(6));
+    }
+
+    /// An ordered list item, a blockquote and a nested list item (4 or more spaces) hold fences.
+    #[test]
+    fn fence_in_other_containers_keeps_block_open() {
+        let cases = [
+            "1. ```\n   # x\n   ```",
+            "> ```\n> # x\n> ```",
+            "- a\n    - ```\n      # x\n      ```",
+            "        * ~~~\n          # x\n          ~~~",
+            "- > 12) ```\n  > # x\n  > ```",
+        ];
+        for case in cases {
+            let text = format!("# TW:DEF:{ID} T\n{case}\nstatus: retired\n");
+            let errors = extract_markdown("r.md", &text).expect_err("must fail");
+            assert_eq!(errors.len(), 1, "{case:?}: {errors:?}");
+            assert!(errors[0].message.contains("invalid status"), "{case:?}");
+        }
+    }
+
+    /// Only real container markers are stripped: a bare dash, a long number or no space is not.
+    #[test]
+    fn strip_containers_rules() {
+        assert_eq!(strip_containers("  - 1) > ```"), "```");
+        assert_eq!(strip_containers("-```"), "-```");
+        assert_eq!(strip_containers("1234567890. x"), "1234567890. x");
+        assert_eq!(strip_containers("1.x"), "1.x");
+        assert_eq!(strip_containers("123456789. x"), "x");
+        assert_eq!(strip_containers("---"), "---");
+        assert!(Fence::open("-```").is_none());
     }
 }
