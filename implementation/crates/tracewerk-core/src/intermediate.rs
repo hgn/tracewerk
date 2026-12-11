@@ -137,6 +137,15 @@ fn check_shape(value: &serde_json::Value, file: &str) -> Result<(), Diagnostic> 
         if records.iter().any(|record| !record.is_object()) {
             return Err(invalid(format!("every \"{key}\" entry must be an object")));
         }
+        if key == "links"
+            && records
+                .iter()
+                .any(|record| record.get("source_id").is_none())
+        {
+            return Err(invalid(
+                "missing required key \"source_id\" in links entry".into(),
+            ));
+        }
     }
     Ok(())
 }

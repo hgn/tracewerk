@@ -202,6 +202,47 @@ fn req_0006_req_0031_duplicate_definitions_at_the_same_location_keep_reports_sta
 }
 
 #[test]
+fn req_0006_intermediate_link_requires_source_id_even_when_null() {
+    let saved = Workspace::new();
+    let mut intermediate = json!({
+        "schema_version": 1,
+        "requirements": [
+            Requirement::new(PARENT, "parent.md", 1),
+            Requirement::new(CHILD, "child.md", 1),
+        ],
+        "links": [{
+            "role": "REF", "target_id": PARENT, "source_id": null,
+            "file": "child.md", "line": 2,
+        }],
+        "test_results": [],
+    });
+    saved.write("standalone.json", intermediate.to_string());
+
+    intermediate["links"][0]
+        .as_object_mut()
+        .expect("link object")
+        .remove("source_id");
+    saved.write("missing.json", intermediate.to_string());
+
+    for (command, valid_code) in [(&["check"][..], 1), (&["impact", CHILD][..], 0)] {
+        let valid = saved.run(
+            &[command, &["--intermediate", "standalone.json"]].concat(),
+            valid_code,
+        );
+        assert!(!valid.stdout.is_empty());
+        assert!(valid.stderr.is_empty());
+
+        let invalid = saved.run(&[command, &["--intermediate", "missing.json"]].concat(), 2);
+        let stderr = String::from_utf8_lossy(&invalid.stderr);
+        assert!(invalid.stdout.is_empty());
+        assert!(
+            stderr.contains("E_PARSE: missing.json") && stderr.contains("source_id"),
+            "{stderr}"
+        );
+    }
+}
+
+#[test]
 fn req_0006_req_0015_input_errors_suppress_reports_and_outrank_violations() {
     let source = Workspace::reference();
     let saved = Workspace::new();
