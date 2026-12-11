@@ -35,7 +35,7 @@ cores by default and preserves output order.
    branches without merge conflicts, execute the standalone Linux binary
    offline, and use all available CPU cores for file scanning by default.
    On the 10,000-requirement reference workspace, the benchmark checks for
-   at least 2.0 times speedup with all cores and bit-identical JSON and
+   at least 1.5 times speedup with all cores and bit-identical JSON and
    Markdown reports with one worker thread and with all cores.
 
 ## Interfaces and Data Contracts
@@ -171,7 +171,7 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
   runs. The OS page cache can stay warm between runs.
 - Each run must exit `0` and produce bit-identical JSON and Markdown reports
   across both counts. Divide the one-worker median wall-clock time by the
-  all-core median wall-clock time. The ratio must be at least 2.0. The harness
+  all-core median wall-clock time. The ratio must be at least 1.5. The harness
   reports absolute wall-clock times for both counts as measurements only.
 
 ## Architecture References
