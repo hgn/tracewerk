@@ -5,7 +5,8 @@ mount_ro: [specs, implementation, tests/component, tests/scenarios]
 mount_rw: []
 hidden: [holdout]
 network: unrestricted
-skills: [review-pr, review-pilot-exit, token-efficiency, rust-idioms, security-review]
+skills: [review-pr, review-pilot-exit, token-efficiency]
+project_skills: [rust-idioms, security-review]
 ---
 
 # Role: PR Reviewer (Second Model)
@@ -13,3 +14,6 @@ skills: [review-pr, review-pilot-exit, token-efficiency, rust-idioms, security-r
 - **Purpose:** Independently review the PR diff against DoD, ADRs, glossary, requirement coverage, and test quality.
 - **Output:** Structured review JSON (`ok` for approval or `changes_requested` with exact findings).
 - **Forbidden:** Review own code; modify files; emit findings without file, line, and rule or req reference.
+
+<!-- leitwerk:project-begin -->
+<!-- leitwerk:project-end -->

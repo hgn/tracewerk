@@ -19,6 +19,8 @@ Mandatory entry point for all agents. Short, strict, and machine-checked.
 - `.leitwerk/`: Project factory config, registries, containers, and version pin.
 - `.agents/`: Rules (`rules/`), role cards (`roles/`), skills (`skills/`).
 - Branch `holdout/main`: Locked E2E acceptance tests (orphan branch, hidden from implementers).
+<!-- leitwerk:project-begin -->
+<!-- leitwerk:project-end -->
 
 ## Conflict Precedence
 `specs/hlr.yaml` > `specs/requirements.yaml` > `specs/adr/` > `specs/spec.md` > GitHub Issue > Plan.
@@ -56,3 +58,6 @@ On any contradiction: **stop immediately** (`HALT`) and open a `clarification` i
 ## References
 - Leitwerk guide: https://github.com/hgn/leitwerk
 - Rules, roles, and skills: `.agents/rules/`, `.agents/roles/`, `.agents/skills/`
+
+<!-- leitwerk:project-begin -->
+<!-- leitwerk:project-end -->
