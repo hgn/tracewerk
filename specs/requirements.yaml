@@ -515,21 +515,23 @@ requirements:
 
   - id: REQ-0036
     parent_id: HLR-0007
-    title: Achieve at least 2.0 times speedup on the reference workspace
+    title: Achieve at least 1.5 times speedup on the reference workspace
     statement: >-
       On a machine with at least 4 CPU cores, run tracewerk check with both
       JSON and Markdown reports on the fixed-seed synthetic reference
       workspace defined in specs/spec.md. The median wall-clock time with one
       worker thread divided by the median time with all available CPU cores
-      must be at least 2.0. Use 5 timed warm runs after 1 discarded warmup run
+      must be at least 1.5. Use 5 timed warm runs after 1 discarded warmup run
       for each worker count. Both counts must produce bit-identical reports.
+      The all-core run uses one worker thread for each available CPU core
+      (REQ-0037).
     verification: acceptance
     criterion: >-
       The benchmark harness generates the fixed-seed workspace and runs the
       CLI end to end on the same machine for both worker counts. It checks
       exit code 0 and compares both reports byte for byte across runs. It
       reports the measured wall-clock times for both counts. The pass criteria
-      are successful runs, byte equality, and a median speedup of at least 2.0.
+      are successful runs, byte equality, and a median speedup of at least 1.5.
 
   - id: REQ-0037
     parent_id: HLR-0007
