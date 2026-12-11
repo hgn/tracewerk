@@ -27,16 +27,16 @@ effort = "high"
 timeout_seconds = 600
 
 [roles.ticket-slicer]
-adapter = "claude"
-model = "sonnet"
-family = "claude"
+adapter = "codex"
+model = "gpt-6.2-sol"
+family = "openai"
 effort = "high"
 timeout_seconds = 450
 
 [roles.planner]
-adapter = "claude"
-model = "opus"
-family = "claude"
+adapter = "codex"
+model = "gpt-6.2-sol"
+family = "openai"
 effort = "high"
 timeout_seconds = 450
 
