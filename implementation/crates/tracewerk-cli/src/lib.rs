@@ -19,6 +19,8 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Validate integrity and report violations.
+    Check(commands::check::CheckArgs),
     /// Run the source adapters and write the canonical intermediate file.
     Extract(commands::extract::ExtractArgs),
     /// Generate Tracewerk IDs and optional policy files.

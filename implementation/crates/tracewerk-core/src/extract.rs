@@ -14,7 +14,7 @@ use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_MALFORMED_TOKEN, E_UTF8, Level
 use crate::intermediate::IntermediateFile;
 use crate::manifest::{Manifest, SourceKind};
 use crate::model::Warning;
-use crate::policy::{LoadedPolicy, label, merge_policies, parse_policy};
+use crate::policy::{LoadedPolicy, PolicyOrigin, label, merge_policies, parse_policy};
 use crate::policy_dir::resolve_policies_dir;
 use crate::tokens::is_tracewerk_id;
 use crate::walker::{SelectedFile, root_is_missing, select_files, validate_globs};
@@ -51,6 +51,8 @@ pub struct ExtractOutcome {
     /// Sorted canonically: input errors or one violation per malformed token, then warnings.
     pub diagnostics: Vec<Diagnostic>,
     pub exit_code: u8,
+    /// Policy files whose ID has no requirement, sorted. Empty on exit 2.
+    pub orphan_policies: Vec<PolicyOrigin>,
     /// Identity of every matched source file, taken from the handle that was read.
     /// `None` marks a file whose identity is unknown.
     pub source_identities: Vec<Option<FileIdentity>>,
@@ -253,9 +255,24 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
             intermediate: None,
             diagnostics,
             exit_code: 2,
+            orphan_policies: Vec::new(),
             source_identities,
         };
     }
+    let defined: BTreeSet<&str> = intermediate
+        .requirements
+        .iter()
+        .map(|r| r.id.as_str())
+        .collect();
+    let mut orphan_policies: Vec<PolicyOrigin> = policies
+        .iter()
+        .filter(|p| !defined.contains(p.id.as_str()))
+        .map(|p| PolicyOrigin {
+            id: p.id.clone(),
+            file: p.file.clone(),
+        })
+        .collect();
+    orphan_policies.sort();
     intermediate.warnings = warnings.iter().map(to_warning).collect();
     intermediate.canonicalize();
     let mut diagnostics: Vec<Diagnostic> = intermediate
@@ -277,6 +294,7 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
         intermediate: Some(intermediate),
         diagnostics,
         exit_code,
+        orphan_policies,
         source_identities,
     }
 }

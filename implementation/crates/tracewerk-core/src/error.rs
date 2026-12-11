@@ -13,6 +13,12 @@ pub const E_PARSE: &str = "E_PARSE";
 pub const E_POLICY_CONFLICT: &str = "E_POLICY_CONFLICT";
 pub const E_CLOCK: &str = "E_CLOCK";
 pub const E_CLI: &str = "E_CLI";
+pub const E_DUPLICATE_DEF: &str = "E_DUPLICATE_DEF";
+pub const E_UNRESOLVED_REF: &str = "E_UNRESOLVED_REF";
+pub const E_REFINEMENT_CYCLE: &str = "E_REFINEMENT_CYCLE";
+pub const E_DEPRECATED_REF: &str = "E_DEPRECATED_REF";
+pub const E_TEST_FAILED: &str = "E_TEST_FAILED";
+pub const E_MISSING_RATIONALE: &str = "E_MISSING_RATIONALE";
 pub const W_JUNIT_EMPTY: &str = "W_JUNIT_EMPTY";
 
 /// `Error` sorts before `Warning`, as the canonical diagnostic order requires.
@@ -31,13 +37,14 @@ impl Level {
     }
 }
 
-/// Field order is the canonical sort key: level, code, file, line, message.
+/// Field order is the canonical sort key: level, code, file, line, target ID, message.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Diagnostic {
     pub level: Level,
     pub code: &'static str,
     pub file: Option<String>,
     pub line: Option<u32>,
+    pub target_id: Option<String>,
     pub message: String,
 }
 
@@ -53,8 +60,15 @@ impl Diagnostic {
             code,
             file: file.map(str::to_string),
             line,
+            target_id: None,
             message: message.into(),
         }
+    }
+
+    /// Names the requirement ID this diagnostic is about. It sorts before the message.
+    pub fn with_target(mut self, id: &str) -> Self {
+        self.target_id = Some(id.to_string());
+        self
     }
 
     pub fn warning(

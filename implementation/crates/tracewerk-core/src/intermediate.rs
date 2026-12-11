@@ -1,8 +1,12 @@
 //! Open intermediate file, `schema_version = 1`, with canonical ordering.
 
+use std::fs;
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::Extraction;
+use crate::error::{Diagnostic, E_IO, E_PARSE, E_UTF8};
 use crate::model::{Link, MalformedToken, Requirement, TestResult, Warning};
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -44,6 +48,20 @@ impl IntermediateFile {
         self.test_results.extend(extraction.test_results);
     }
 
+    /// Merges several files into one and sorts every array canonically.
+    pub fn concat(files: Vec<IntermediateFile>) -> IntermediateFile {
+        let mut all = IntermediateFile::new();
+        for file in files {
+            all.requirements.extend(file.requirements);
+            all.links.extend(file.links);
+            all.test_results.extend(file.test_results);
+            all.malformed_tokens.extend(file.malformed_tokens);
+            all.warnings.extend(file.warnings);
+        }
+        all.canonicalize();
+        all
+    }
+
     /// Sorts every array by its canonical key from `specs/spec.md`.
     pub fn canonicalize(&mut self) {
         self.requirements
@@ -65,4 +83,31 @@ impl IntermediateFile {
         json.push('\n');
         json
     }
+}
+
+/// Parses intermediate JSON. `file` only labels diagnostics.
+///
+/// A syntax or shape error and a `schema_version` other than 1 are `E_PARSE`.
+pub fn parse_intermediate(text: &str, file: &str) -> Result<IntermediateFile, Diagnostic> {
+    let parsed: IntermediateFile = serde_json::from_str(text).map_err(|e| {
+        let line = u32::try_from(e.line()).ok().filter(|&l| l > 0);
+        let message = format!("invalid intermediate file: {e}");
+        Diagnostic::error(E_PARSE, Some(file), line, message)
+    })?;
+    if parsed.schema_version != SCHEMA_VERSION {
+        let message = format!("unsupported schema_version {}", parsed.schema_version);
+        return Err(Diagnostic::error(E_PARSE, Some(file), None, message));
+    }
+    Ok(parsed)
+}
+
+/// Reads and parses one intermediate file. The label is the path as given.
+pub fn load_intermediate(path: &Path) -> Result<IntermediateFile, Diagnostic> {
+    let file = path.to_string_lossy().replace('\\', "/");
+    let bytes = fs::read(path).map_err(|e| {
+        Diagnostic::error(E_IO, Some(&file), None, format!("cannot read file: {e}"))
+    })?;
+    let text = String::from_utf8(bytes)
+        .map_err(|_| Diagnostic::error(E_UTF8, Some(&file), None, "file is not valid UTF-8"))?;
+    parse_intermediate(&text, &file)
 }
