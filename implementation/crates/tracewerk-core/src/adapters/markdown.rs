@@ -51,6 +51,44 @@ fn heading(line: &str) -> Option<(usize, &str)> {
     Some((level, rest.trim_start()))
 }
 
+/// An open fenced code block: the fence character and the length of the opening run.
+#[derive(Clone, Copy)]
+struct Fence {
+    ch: u8,
+    len: usize,
+}
+
+impl Fence {
+    /// The fence that `line` opens. CommonMark: 0 to 3 spaces, then 3 or more backticks or
+    /// tildes. The info string of a backtick fence has no backtick.
+    fn open(line: &str) -> Option<Fence> {
+        let indent = line.bytes().take_while(|&b| b == b' ').count();
+        if indent > 3 {
+            return None;
+        }
+        let line = &line[indent..];
+        let ch = *line
+            .as_bytes()
+            .first()
+            .filter(|&&b| b == b'`' || b == b'~')?;
+        let len = line.bytes().take_while(|&b| b == ch).count();
+        let info = &line[len..];
+        (len >= 3 && !(ch == b'`' && info.contains('`'))).then_some(Fence { ch, len })
+    }
+
+    /// True when `line` closes this fence: 0 to 3 spaces, the same character at least as often
+    /// as the opening run, and only trailing whitespace.
+    fn closed_by(self, line: &str) -> bool {
+        let indent = line.bytes().take_while(|&b| b == b' ').count();
+        if indent > 3 {
+            return false;
+        }
+        let line = &line[indent..];
+        let run = line.bytes().take_while(|&b| b == self.ch).count();
+        run >= self.len && line[run..].trim_end().is_empty()
+    }
+}
+
 /// The ID and title when heading text opens with a `TW:DEF` token.
 fn definition(text: &str) -> Option<(String, &str)> {
     if !text.starts_with(DEF_PREFIX) {
@@ -144,6 +182,8 @@ pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec
     let mut errors = Vec::new();
     // Open blocks, outermost first. Levels rise from bottom to top.
     let mut open: Vec<Block> = Vec::new();
+    // The fence that is open at the start of the current line. An unclosed fence runs to EOF.
+    let mut fence: Option<Fence> = None;
     let last = content.split('\n').count() - 1;
     for (index, raw_line) in content.split('\n').enumerate() {
         // Only a `\r` before a `\n` is a CRLF ending, as in the text adapter.
@@ -152,7 +192,25 @@ pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec
             _ => raw_line,
         };
         let number = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        if let Some((level, text)) = heading(line) {
+        // Fence lines and the lines inside a fence are never headings or metadata. They stay in
+        // the description unchanged. Tokens on them are still scanned below.
+        let in_fence = match fence {
+            Some(open_fence) => {
+                if open_fence.closed_by(line) {
+                    fence = None;
+                }
+                true
+            }
+            None => {
+                fence = Fence::open(line);
+                fence.is_some()
+            }
+        };
+        if in_fence {
+            if let Some(block) = open.last_mut() {
+                block.body.push(line.to_string());
+            }
+        } else if let Some((level, text)) = heading(line) {
             // A heading of equal or higher level closes every block at that level or lower.
             while open.last().is_some_and(|b| level <= b.level) {
                 open.pop().into_iter().for_each(|b| b.finish(&mut found));
@@ -281,5 +339,80 @@ mod tests {
         assert_eq!(refs_of(&found), vec![(Some(id.clone()), id)]);
         assert!(found.requirements[0].description.contains("    # Appendix"));
         assert_eq!(heading("    # x"), None);
+    }
+
+    const ID: &str = "A000000000000001";
+
+    /// A shell comment in a backtick fence is not a heading: the block stays open and a later
+    /// invalid status is reported.
+    #[test]
+    fn shell_comment_in_backtick_fence_keeps_block_open() {
+        let text =
+            format!("# TW:DEF:{ID} T\n```sh\n# Run the tool\ntw extract\n```\nstatus: retired\n");
+        let errors = extract_markdown("r.md", &text).expect_err("must fail");
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].message.contains("invalid status \"retired\""));
+        assert_eq!(errors[0].line, Some(6));
+    }
+
+    /// Metadata-looking lines in a tilde fence are body text, and the fence stays unchanged.
+    #[test]
+    fn metadata_line_in_tilde_fence_is_not_metadata() {
+        let text = format!("# TW:DEF:{ID} T\n~~~\nstatus: x\n~~~\nstatus: waived\n");
+        let found = extract_markdown("r.md", &text).expect("parses");
+        let requirement = &found.requirements[0];
+        assert_eq!(requirement.status, "waived");
+        assert_eq!(requirement.description, "~~~\nstatus: x\n~~~");
+    }
+
+    /// A REF inside a fence still links with the ID of the open block.
+    #[test]
+    fn ref_in_fence_links_with_block_id() {
+        let text = format!("# TW:DEF:{ID} T\n```\n# x\nTW:REF:{ID}\n```\n");
+        let found = extract_markdown("r.md", &text).expect("parses");
+        assert_eq!(
+            refs_of(&found),
+            vec![(Some(ID.to_string()), ID.to_string())]
+        );
+    }
+
+    /// A malformed token inside a fence is still reported.
+    #[test]
+    fn malformed_token_in_fence_is_still_scanned() {
+        let text = format!("# TW:DEF:{ID} T\n```\nTW:REF:short\n```\n");
+        let found = extract_markdown("r.md", &text).expect("parses");
+        assert_eq!(found.malformed_tokens.len(), 1);
+    }
+
+    /// An unclosed fence runs to EOF: later headings and metadata stay body text.
+    #[test]
+    fn unclosed_fence_runs_to_end_of_file() {
+        let text =
+            format!("# TW:DEF:{ID} T\n````\n# Appendix\nstatus: retired\n```\nTW:REF:{ID}\n");
+        let found = extract_markdown("r.md", &text).expect("parses");
+        assert_eq!(
+            refs_of(&found),
+            vec![(Some(ID.to_string()), ID.to_string())]
+        );
+        assert!(
+            found.requirements[0]
+                .description
+                .contains("status: retired")
+        );
+    }
+
+    /// A shorter or mixed closing run, or a closer with text, does not close the fence.
+    #[test]
+    fn fence_closing_rules() {
+        let open = Fence::open("````").expect("opens");
+        assert!(!open.closed_by("```"));
+        assert!(!open.closed_by("~~~~"));
+        assert!(!open.closed_by("```` x"));
+        assert!(!open.closed_by("    ````"));
+        assert!(open.closed_by("   `````  \t"));
+        assert!(Fence::open("``` a`b").is_none());
+        assert!(Fence::open("~~~ a`b").is_some());
+        assert!(Fence::open("    ```").is_none());
+        assert!(Fence::open("``").is_none());
     }
 }
