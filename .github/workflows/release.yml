@@ -18,10 +18,10 @@ permissions:
 
 jobs:
   release:
-    uses: hgn/leitwerk/.github/workflows/reusable-release.yml@v0.9.0
+    uses: hgn/leitwerk/.github/workflows/reusable-release.yml@v0.10.0
     with:
       leitwerk_repo: hgn/leitwerk
-      leitwerk_ref: v0.9.0
+      leitwerk_ref: v0.10.0
       git_hash: sha256
       milestone: ${{ inputs.milestone }}
       release_tag: ${{ inputs.release_tag }}
