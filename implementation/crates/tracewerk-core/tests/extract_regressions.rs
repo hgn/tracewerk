@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use tracewerk_core::extract::{ExtractOutcome, FileIdentity, extract_workspace};
 use tracewerk_core::manifest::{Manifest, parse_manifest};
-use tracewerk_core::model::LinkRole;
+use tracewerk_core::model::{LinkRole, MalformedToken};
 use tracewerk_core::tokens::{TokenMatch, scan_line};
 use tracewerk_core::walker::{SelectedFile, select_files};
 
@@ -463,4 +463,40 @@ fn req_0003_hard_links_share_one_identity() {
     let b = FileIdentity::of(&fs::File::open(temp.ws().join("b.txt")).expect("open"));
     assert!(a.is_some());
     assert_eq!(a, b);
+}
+
+/// REQ-0001, ADR-0002 (issue #9): the `TW:DEF` heading ID must end at whitespace or end of line.
+/// This pins the rule in `specs/spec.md`. The extractor already followed it, so this test guards
+/// coverage and is not a reproduction of a defect.
+#[test]
+fn req_0001_markdown_heading_with_overlong_def_id_is_malformed_and_defines_nothing() {
+    use tracewerk_core::adapters::markdown::extract_markdown;
+    let found = extract_markdown("doc.md", "# TW:DEF:0123456789ABCDEF0 Title\n").expect("extract");
+    assert!(found.requirements.is_empty(), "no requirement is defined");
+    assert!(found.links.is_empty(), "no DEF link and no other link");
+    assert_eq!(
+        found.malformed_tokens,
+        [MalformedToken {
+            raw: "TW:DEF:0123456789ABCDEF0".to_string(),
+            file: "doc.md".to_string(),
+            line: 1,
+        }]
+    );
+}
+
+/// REQ-0001: whitespace or end of line after the 16-character ID still defines a requirement.
+#[test]
+fn req_0001_markdown_heading_with_def_id_at_boundary_still_defines_requirement() {
+    use tracewerk_core::adapters::markdown::extract_markdown;
+    for (heading, title) in [
+        ("# TW:DEF:0123456789ABCDEF Title\n", "Title"),
+        ("# TW:DEF:0123456789ABCDEF\n", ""),
+        ("# TW:DEF:0123456789ABCDEF", ""),
+    ] {
+        let found = extract_markdown("doc.md", heading).expect("extract");
+        assert!(found.malformed_tokens.is_empty(), "{heading:?}");
+        assert_eq!(found.requirements.len(), 1, "{heading:?}");
+        assert_eq!(found.requirements[0].id, "0123456789ABCDEF");
+        assert_eq!(found.requirements[0].title, title);
+    }
 }
