@@ -2,7 +2,7 @@
 //! Runs the real binary against golden files.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -413,4 +413,30 @@ fn req_0026_intermediate_with_manifest_reads_only_gate_settings() {
         "{}",
         stderr(&output)
     );
+}
+
+#[test]
+fn req_0030_intermediate_from_parent_directory_refuses_output_over_a_described_source_file() {
+    let ws = Workspace::reference();
+    extract_snapshot(&ws);
+    let before = ws.files();
+    let parent = ws.root.parent().expect("parent directory");
+    let name = ws.root.file_name().expect("directory name");
+    let source = Path::new(name).join("src/evidence.txt");
+    let output = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+        .current_dir(parent)
+        .args(["check", "--intermediate"])
+        .arg(Path::new(name).join("in.json"))
+        .args(["--format", "json", "--out"])
+        .arg(&source)
+        .output()
+        .expect("run tracewerk");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    assert!(
+        stderr(&output).contains("refusing to overwrite"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(ws.files(), before);
 }

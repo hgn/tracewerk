@@ -64,10 +64,10 @@ fn identity_of(path: &Path) -> Option<FileIdentity> {
         .and_then(|file| FileIdentity::of(&file))
 }
 
-/// Identities of the files an intermediate input describes, found under `root`. A report must
-/// not replace one of them. A named file that does not exist cannot be replaced, so it is
-/// skipped.
-fn referenced_sources(outcome: &CheckOutcome, root: &Path) -> Vec<Option<FileIdentity>> {
+/// Identities of the files an intermediate input describes, found under any of `roots`. A
+/// report must not replace one of them. A named file that does not exist under a root cannot be
+/// replaced there, so it is skipped.
+fn referenced_sources(outcome: &CheckOutcome, roots: &[PathBuf]) -> Vec<Option<FileIdentity>> {
     let Some(graph) = &outcome.intermediate else {
         return Vec::new();
     };
@@ -83,7 +83,7 @@ fn referenced_sources(outcome: &CheckOutcome, root: &Path) -> Vec<Option<FileIde
         .collect();
     names
         .into_iter()
-        .map(|name| root.join(name))
+        .flat_map(|name| roots.iter().map(move |root| root.join(name)))
         .filter(|path| path.exists())
         .map(|path| identity_of(&path))
         .collect()
@@ -108,7 +108,19 @@ fn run_check(args: &CheckArgs) -> Result<CheckOutcome, u8> {
         let mut outcome = check_intermediates_in(root, &args.intermediate, &settings);
         // An output file must replace neither an input file nor a source file it describes.
         let mut identities: Vec<_> = args.intermediate.iter().map(|p| identity_of(p)).collect();
-        identities.extend(referenced_sources(&outcome, root));
+        // Source paths are relative to the workspace that made the intermediate file. That is
+        // the root (current directory or manifest directory) or the directory of the file.
+        let mut roots = vec![root.to_path_buf()];
+        for file in &args.intermediate {
+            let dir = match file.parent() {
+                Some(parent) if !parent.as_os_str().is_empty() => parent,
+                _ => Path::new("."),
+            };
+            if !roots.iter().any(|known| known == dir) {
+                roots.push(dir.to_path_buf());
+            }
+        }
+        identities.extend(referenced_sources(&outcome, &roots));
         outcome.source_identities = identities;
         return Ok(outcome);
     }
