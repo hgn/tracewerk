@@ -54,11 +54,48 @@ impl Carrier {
         self.text.push_str(decoded);
     }
 
+    /// Adds literal attribute text. XML attribute-value normalization turns each literal tab,
+    /// line feed and carriage return (`\r\n` counts as one) into one space. A line break still
+    /// starts a new source line for the text that follows it.
+    fn push_normalized(&mut self, raw: &str, offset: usize, lines: &Lines) {
+        self.marks.push((self.text.len(), lines.row(offset)));
+        let mut chars = raw.char_indices().peekable();
+        while let Some((at, c)) = chars.next() {
+            if !matches!(c, '\t' | '\n' | '\r') {
+                self.text.push(c);
+                continue;
+            }
+            let mut end = at + 1;
+            if c == '\r' && chars.next_if(|&(_, next)| next == '\n').is_some() {
+                end += 1;
+            }
+            self.text.push(' ');
+            if c != '\t' {
+                self.marks.push((self.text.len(), lines.row(offset + end)));
+            }
+        }
+    }
+
     /// Adds an attribute value. `offset` is the byte offset of its first character.
+    ///
+    /// Literal white space is normalized and each reference is decoded on its own, so the
+    /// text equals the value a conforming XML parser reports, and every part keeps its own line.
     fn push_attribute(&mut self, raw: &str, offset: usize, lines: &Lines) -> Result<(), String> {
-        match unescape(raw).map_err(|e| format!("invalid XML: {e}"))? {
-            std::borrow::Cow::Borrowed(_) => self.push_raw(raw, offset, lines),
-            std::borrow::Cow::Owned(decoded) => self.push_decoded(&decoded, lines.row(offset)),
+        let mut at = 0;
+        while at < raw.len() {
+            let rest = &raw[at..];
+            if rest.starts_with('&') {
+                let end = rest
+                    .find(';')
+                    .ok_or_else(|| "invalid XML: reference is not closed".to_string())?;
+                let decoded = unescape(&rest[..=end]).map_err(|e| format!("invalid XML: {e}"))?;
+                self.push_decoded(&decoded, lines.row(offset + at));
+                at += end + 1;
+            } else {
+                let end = rest.find('&').unwrap_or(rest.len());
+                self.push_normalized(&rest[..end], offset + at, lines);
+                at += end;
+            }
         }
         Ok(())
     }
@@ -189,7 +226,22 @@ impl Parser<'_> {
         Ok(None)
     }
 
+    /// Checks every attribute of `tag`, also the ones the adapter does not read, so that a
+    /// report that is not well-formed never gives results.
+    fn check_attributes(tag: &BytesStart, at: usize) -> Result<(), Failure> {
+        for attribute in tag.attributes() {
+            let attribute = attribute.map_err(|e| Self::fail(format!("invalid XML: {e}"), at))?;
+            let raw = utf8(&attribute.value).map_err(|m| Self::fail(m, at))?;
+            if raw.contains('<') {
+                return Err(Self::fail("invalid XML: '<' in an attribute value", at));
+            }
+            unescape(raw).map_err(|e| Self::fail(format!("invalid XML: {e}"), at))?;
+        }
+        Ok(())
+    }
+
     fn open(&mut self, tag: &BytesStart, at: usize, empty: bool) -> Result<(), Failure> {
+        Self::check_attributes(tag, at)?;
         let name = utf8(tag.name().as_ref())
             .map_err(|m| Self::fail(m, at))?
             .to_string();

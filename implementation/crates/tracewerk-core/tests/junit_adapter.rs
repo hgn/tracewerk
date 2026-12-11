@@ -262,3 +262,62 @@ fn req_0004_structurally_broken_xml_is_e_parse_with_a_line() {
         assert!(errors[0].line.is_some(), "{xml:?}");
     }
 }
+
+/// REQ-0004
+#[test]
+fn req_0004_syntax_errors_in_unread_attributes_are_e_parse() {
+    let token = format!("<testcase name=\"t_TW_VER_{A}\"/>");
+    for xml in [
+        format!("<testsuite tests=1>{token}</testsuite>"),
+        format!("<testsuite tests>{token}</testsuite>"),
+        format!("<testsuite tests=\"1\" tests=\"2\">{token}</testsuite>"),
+        format!("<testsuite time=\"a<b\">{token}</testsuite>"),
+        format!("<testsuite note=\"&bogus;\">{token}</testsuite>"),
+        format!("<testsuite>{token}<system-out other=1/></testsuite>"),
+        "<testsuite><testcase name=\"t\" extra=1/></testsuite>".to_string(),
+    ] {
+        let errors = extract_junit("reports/r.xml", &xml).expect_err(&xml);
+        assert_eq!(errors.len(), 1, "{xml:?}");
+        assert_eq!(errors[0].code, E_PARSE, "{xml:?}");
+    }
+}
+
+/// REQ-0004, REQ-0020
+#[test]
+fn req_0020_identity_uses_xml_normalized_attribute_values() {
+    let xml = "<testsuite>\n\
+        <testcase classname=\"a b\" name=\"x y\"/>\n\
+        <testcase classname=\"a\tb\" name=\"x\ny\"><failure/></testcase>\n\
+        <testcase classname=\"a\r\nb\" name=\"x\ry\"/>\n\
+        <testcase classname=\"a&#9;b\" name=\"x&#10;y\"/>\n\
+        </testsuite>";
+    let found = extract(xml);
+    let identities: Vec<(&str, &str)> = found
+        .iter()
+        .map(|t| (t.classname.as_str(), t.name.as_str()))
+        .collect();
+    assert_eq!(
+        identities,
+        vec![
+            ("a b", "x y"),
+            ("a b", "x y"),
+            ("a b", "x y"),
+            ("a\tb", "x\ny")
+        ]
+    );
+}
+
+/// REQ-0004
+#[test]
+fn req_0004_malformed_token_line_in_multiline_attribute_survives_entities() {
+    let xml = "<testsuite>\n<testcase name=\"t\"><properties>\n<property\n\
+        name=\"n\"\n  value=\"a &amp; b\n\
+        c\n TW:VER:tiny\"/>\n</properties></testcase>\n</testsuite>";
+    let found = extract_junit("reports/r.xml", xml).expect("parse");
+    let seen: Vec<(String, u32)> = found
+        .malformed_tokens
+        .iter()
+        .map(|t| (t.raw.clone(), t.line))
+        .collect();
+    assert_eq!(seen, vec![("TW:VER:tiny".to_string(), 7)]);
+}
