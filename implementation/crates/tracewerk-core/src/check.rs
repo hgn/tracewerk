@@ -15,7 +15,7 @@ use crate::graph::{Violation, validate_graph};
 use crate::intermediate::{
     IntermediateFile, load_intermediate, load_intermediate_labeled, workspace_label,
 };
-use crate::manifest::{GateMode, Manifest};
+use crate::manifest::{GateConfig, GateMode, Manifest};
 use crate::model::Requirement;
 use crate::policy::PolicyOrigin;
 
@@ -41,6 +41,15 @@ impl GateSettings {
         GateSettings {
             coverage_threshold: manifest.coverage_threshold,
             gate_mode: manifest.gate_mode,
+        }
+    }
+}
+
+impl From<GateConfig> for GateSettings {
+    fn from(config: GateConfig) -> Self {
+        GateSettings {
+            coverage_threshold: config.coverage_threshold,
+            gate_mode: config.gate_mode,
         }
     }
 }

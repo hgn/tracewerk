@@ -4,6 +4,7 @@
 //! to stderr and the report to stdout or files. The exit code is 2 for an input error, 1 for
 //! a violation or a strict coverage failure, else 0.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -11,12 +12,13 @@ use std::path::{Path, PathBuf};
 use clap::{Args, ValueEnum};
 use tracewerk_core::check::{CheckOutcome, GateSettings, check_intermediates_in, check_workspace};
 use tracewerk_core::error::Diagnostic;
+use tracewerk_core::error::E_CLI;
 use tracewerk_core::extract::FileIdentity;
-use tracewerk_core::manifest::{Manifest, load_manifest};
+use tracewerk_core::manifest::{Manifest, load_gate_config, load_manifest};
 use tracewerk_core::report::{CheckReport, build_check_report, render_json, render_terminal};
 use tracewerk_core::report_markdown::render_markdown;
 
-use super::output::{publish, write_output};
+use super::output::{publish, same_destination, write_output};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Format {
@@ -55,11 +57,48 @@ fn manifest_or_exit(path: &Path) -> Result<Manifest, u8> {
     })
 }
 
+/// Identity of a file, or `None` when it cannot be opened.
+fn identity_of(path: &Path) -> Option<FileIdentity> {
+    fs::File::open(path)
+        .ok()
+        .and_then(|file| FileIdentity::of(&file))
+}
+
+/// Identities of the files an intermediate input describes, found under `root`. A report must
+/// not replace one of them. A named file that does not exist cannot be replaced, so it is
+/// skipped.
+fn referenced_sources(outcome: &CheckOutcome, root: &Path) -> Vec<Option<FileIdentity>> {
+    let Some(graph) = &outcome.intermediate else {
+        return Vec::new();
+    };
+    let names: BTreeSet<&str> = graph
+        .requirements
+        .iter()
+        .map(|r| r.file.as_str())
+        .chain(graph.links.iter().map(|l| l.file.as_str()))
+        .chain(graph.test_results.iter().map(|t| t.file.as_str()))
+        .chain(graph.malformed_tokens.iter().map(|t| t.file.as_str()))
+        .chain(graph.warnings.iter().map(|w| w.file.as_str()))
+        .filter(|name| !name.is_empty())
+        .collect();
+    names
+        .into_iter()
+        .map(|name| root.join(name))
+        .filter(|path| path.exists())
+        .map(|path| identity_of(&path))
+        .collect()
+}
+
 fn run_check(args: &CheckArgs) -> Result<CheckOutcome, u8> {
     if !args.intermediate.is_empty() {
         // An explicit manifest is validated, and only its gate settings are used.
         let settings = match &args.manifest {
-            Some(path) => GateSettings::from_manifest(&manifest_or_exit(path)?),
+            Some(path) => load_gate_config(path)
+                .map(GateSettings::from)
+                .map_err(|error| {
+                    eprintln!("{error}");
+                    2
+                })?,
             None => GateSettings::default(),
         };
         let root = match args.manifest.as_deref().and_then(Path::parent) {
@@ -67,12 +106,10 @@ fn run_check(args: &CheckArgs) -> Result<CheckOutcome, u8> {
             _ => Path::new("."),
         };
         let mut outcome = check_intermediates_in(root, &args.intermediate, &settings);
-        // An output file must not replace an input file either.
-        outcome.source_identities = args
-            .intermediate
-            .iter()
-            .map(|path| fs::File::open(path).ok().and_then(|f| FileIdentity::of(&f)))
-            .collect();
+        // An output file must replace neither an input file nor a source file it describes.
+        let mut identities: Vec<_> = args.intermediate.iter().map(|p| identity_of(p)).collect();
+        identities.extend(referenced_sources(&outcome, root));
+        outcome.source_identities = identities;
         return Ok(outcome);
     }
     let path = args
@@ -115,6 +152,14 @@ fn emit(
 }
 
 pub fn run(args: &CheckArgs) -> u8 {
+    // Both reports cannot share one file. Reject this before any report is written.
+    if let (Some(json), Some(md)) = (&args.json_out, &args.md_out)
+        && same_destination(json, md)
+    {
+        let message = "--json-out and --md-out name the same file";
+        eprintln!("{}", Diagnostic::error(E_CLI, None, None, message));
+        return 2;
+    }
     let outcome = match run_check(args) {
         Ok(outcome) => outcome,
         Err(code) => return code,

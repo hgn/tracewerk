@@ -199,6 +199,51 @@ fn resolve_dangling(path: &Path) -> io::Result<PathBuf> {
     Err(io::Error::other("too many levels of symbolic links"))
 }
 
+/// True when both paths name one destination: the same file (also through links or hard
+/// links), or the same new file name in the same directory.
+pub(crate) fn same_destination(a: &Path, b: &Path) -> bool {
+    let identity = |path: &Path| fs::File::open(path).ok().and_then(|f| FileIdentity::of(&f));
+    if let (Some(left), Some(right)) = (identity(a), identity(b)) {
+        return left == right;
+    }
+    normalized(a) == normalized(b)
+}
+
+/// An absolute path without links, also for a file that does not exist yet.
+fn normalized(path: &Path) -> PathBuf {
+    let target = resolve_dangling(path).unwrap_or_else(|_| path.to_path_buf());
+    if let Ok(full) = fs::canonicalize(&target) {
+        return full;
+    }
+    let parent = match target.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    match (fs::canonicalize(parent), target.file_name()) {
+        (Ok(dir), Some(name)) => dir.join(name),
+        _ => lexical(&target),
+    }
+}
+
+/// Absolute form that only folds `.` and `..` in the name. Used when no parent exists.
+fn lexical(path: &Path) -> PathBuf {
+    let base = if path.is_absolute() {
+        PathBuf::new()
+    } else {
+        std::env::current_dir().unwrap_or_default()
+    };
+    path.components().fold(base, |mut acc, part| {
+        match part {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                acc.pop();
+            }
+            other => acc.push(other.as_os_str()),
+        }
+        acc
+    })
+}
+
 pub(crate) fn write_output(
     out: Option<&Path>,
     json: &str,

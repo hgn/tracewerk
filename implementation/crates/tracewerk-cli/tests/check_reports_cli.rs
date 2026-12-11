@@ -339,3 +339,78 @@ fn req_0029_exit_2_input_error_writes_no_report_to_stdout_or_out_files() {
     assert!(plain.stdout.is_empty());
     assert_eq!(ws.files(), before);
 }
+
+fn extract_snapshot(ws: &Workspace) {
+    let extract = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+        .current_dir(&ws.root)
+        .args(["extract", "--out", "in.json"])
+        .output()
+        .expect("extract");
+    assert_eq!(extract.status.code(), Some(0));
+}
+
+#[test]
+fn req_0030_intermediate_mode_refuses_output_over_a_described_source_file() {
+    let ws = Workspace::reference();
+    extract_snapshot(&ws);
+    let before = ws.files();
+    for args in [
+        &["--format", "json", "--out", "src/evidence.txt"][..],
+        &["--json-out", "src/evidence.txt"][..],
+        &["--md-out", "./docs/requirements.md"][..],
+    ] {
+        let mut full = vec!["--intermediate", "in.json"];
+        full.extend_from_slice(args);
+        let output = ws.check(&full);
+        assert_eq!(output.status.code(), Some(2), "{full:?}");
+        assert!(output.stdout.is_empty());
+        let text = stderr(&output);
+        assert!(text.contains("ERROR: E_IO: "), "{text}");
+        assert!(text.contains("refusing to overwrite"), "{text}");
+        assert_eq!(ws.files(), before, "{full:?}");
+    }
+}
+
+#[test]
+fn req_0029_json_out_and_md_out_naming_one_file_exit_2_e_cli_and_write_nothing() {
+    let ws = Workspace::reference();
+    let before = ws.files();
+    for (json, md) in [
+        ("report", "./report"),
+        ("r.out", "r.out"),
+        ("sub/../r.out", "r.out"),
+    ] {
+        let output = ws.check(&["--json-out", json, "--md-out", md]);
+        assert_eq!(output.status.code(), Some(2), "{json} {md}");
+        assert!(output.stdout.is_empty());
+        assert!(
+            stderr(&output).starts_with("ERROR: E_CLI: "),
+            "{}",
+            stderr(&output)
+        );
+        assert_eq!(ws.files(), before);
+    }
+}
+
+#[test]
+fn req_0026_intermediate_with_manifest_reads_only_gate_settings() {
+    let ws = Workspace::reference();
+    extract_snapshot(&ws);
+    // The source entry is unfinished: it has no name. Only the gate settings count.
+    ws.write(
+        "gate.toml",
+        "gate_mode = \"advisory\"\ncoverage_threshold = 50.0\n[[sources]]\nkind = \"text\"\n",
+    );
+    let output = ws.check(&["--intermediate", "in.json", "--manifest", "gate.toml"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(stderr(&output).is_empty(), "{}", stderr(&output));
+    // An invalid gate setting is still rejected.
+    ws.write("gate.toml", "coverage_threshold = 150.0\n[[sources]]\n");
+    let output = ws.check(&["--intermediate", "in.json", "--manifest", "gate.toml"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("E_MANIFEST"),
+        "{}",
+        stderr(&output)
+    );
+}
