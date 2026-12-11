@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   verify:
-    uses: hgn/leitwerk/.github/workflows/reusable-ci.yml@v0.12.1
+    uses: hgn/leitwerk/.github/workflows/reusable-ci.yml@v0.13.0
     with:
       leitwerk_repo: hgn/leitwerk
-      leitwerk_ref: v0.12.1
+      leitwerk_ref: v0.13.0
       git_hash: sha256

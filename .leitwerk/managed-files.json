@@ -1,11 +1,11 @@
 {
-  "leitwerk_version": "0.12.1",
+  "leitwerk_version": "0.13.0",
   "files": {
-    ".agents/roles/component-test-author.md": "c15d7c54290eacf450fb745b57de50fb02e11e2292ad2c035d976e0520f2f8c5",
+    ".agents/roles/component-test-author.md": "6d15b0086d22a79b451118b035e0a7556812029b9934ded448ec1ad378d00003",
     ".agents/roles/defect-analyst.md": "31d452e8f7bbeabedb464b08c099381ce7ed3ad6cce8aeb5d43e03876db1dee3",
     ".agents/roles/exploratory-qa.md": "7f908945574c2473d8fbf3f0a57d901b92734918423e7c74ebe59d36cff2fe55",
-    ".agents/roles/holdout-test-author.md": "82e74e583ebb6fc06de646e76c069fc1ee621b736ebed7d5ed85b6d037ae5006",
-    ".agents/roles/implementer.md": "82fe0a52a7b878abb8ee36daa16b3497af2e250e382cec58b0f75bab07ae168e",
+    ".agents/roles/holdout-test-author.md": "4a4977431f60adf82cbccf3080be0fe813edc49782a1f47179908f824bcb511e",
+    ".agents/roles/implementer.md": "11a1c34743bc40ed90d2e00da36be581bc1b87b3ad339e564699026ed6f51b13",
     ".agents/roles/planner.md": "6e35f8c84f9e6a35ec4a3b36b584f635c3e618a77b77d2da8ca138f11e31de3d",
     ".agents/roles/reviewer.md": "270469a8c2be60b630703aa81d5bcf21f1b91510b4509e9da289ef915f50bfc2",
     ".agents/roles/role-auditor.md": "87859d6ea5366b8dc63cac135a8175e63e40e7439d67b78bc2061a05d72b7a69",
@@ -61,16 +61,16 @@
     ".github/ISSUE_TEMPLATE/defect.yml": "4795eafe7079a1b24206db9571f8e5c4a7174827719f70cc7ddf745aff0808d7",
     ".github/ISSUE_TEMPLATE/slice.yml": "cca4a5e88b3016abec7d94f4352457c32ae30e20b1b9d210374a2492649494a7",
     ".github/PULL_REQUEST_TEMPLATE.md": "e276f48ca8b5996e18d78a041188c182c4a2e1702c4ada3744a81fb181727e46",
-    ".github/workflows/ci.yml": "dd48c2de4af9c6067e53517db9240411e9c719017106798effb0aaf7fbf62708",
-    ".github/workflows/dispatch.yml": "8e5e4345a8eebe395719aa99ca3869a9e9c0747c5d5af19b0cf8d446818b0cb9",
-    ".github/workflows/nightly.yml": "0b0f3f24c98b443225b0458786c174ad49f28dea9a03ec65321e989d6475b623",
-    ".github/workflows/pr-gate.yml": "27a82495cf1e62cd06b0e34bc7cbd8b05e4f28a6baf1ea807381fffa1ad88878",
-    ".github/workflows/release.yml": "c840645e156cec52d0c4d582ebb678dc42b4cd0723af5e12f21d3d9cf275cbd0",
+    ".github/workflows/ci.yml": "fb459ad97cd640222f6cd48b790ef4b0e1bbd3c0b887d82b0df0ee022e77d8ef",
+    ".github/workflows/dispatch.yml": "d5334459a88a564d8758cb707654667a94b2913404fe4b78a85e00add0f0d3cc",
+    ".github/workflows/nightly.yml": "1454c174b52d1418ce69876d0a7072f9f2eaa10f4fb4717583c4fe21cb01d276",
+    ".github/workflows/pr-gate.yml": "b7cc2a094aea11131b46a6e0ee10cd152ad319be706531f717ec0ad777f365e1",
+    ".github/workflows/release.yml": "04d487580d3b830d6dd5107b9e0fab99e089c043f9f7c9dc058a5ef0b6549d18",
     ".leitwerk/config/diagram-palette.yaml": "684156a2a53c72ef5336cb96c4d410ad70e6ba80c3809927d862880412b32dde",
     ".leitwerk/containers/Containerfile.agent": "fe8b245855e3f7ea0cb47b020ad41b2c2eb244b2856d63180f68260fc7491ded",
     ".leitwerk/containers/Containerfile.verify": "1ea94361cb3fd0fc5fc4478c86d4eaef9b98b51e0a2f6589dd88028079abb79d",
     ".leitwerk/containers/entrypoint.sh": "97ac79f0c8430bed8dd57493aef09782bd375cfd3bdbae14788cbccb0b95aab1",
-    "AGENTS.md": "1ac56693e28a6aec1d9a99a8d0f225cbc5172fe5b7fa13c7853c23f78bc4621b",
+    "AGENTS.md": "921d326d4341a892bebdfdbdc991073178b2ef85840f4b6607e870e74cf599bf",
     "CLAUDE.md": "a54ff182c7e8acf56acfd6e4b9c3ff41e2c41a31c9b211b2deb9df75d9a478f9"
   }
 }
