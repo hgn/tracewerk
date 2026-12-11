@@ -3,6 +3,7 @@
 
 pub mod adapters;
 pub mod check;
+pub mod coverage;
 pub mod error;
 pub mod extract;
 pub mod graph;
@@ -14,6 +15,8 @@ pub mod policy;
 pub mod policy_dir;
 pub(crate) mod policy_merge;
 pub(crate) mod policy_verify;
+pub mod report;
+pub mod report_markdown;
 pub mod tokens;
 pub mod verdict;
 pub mod walker;

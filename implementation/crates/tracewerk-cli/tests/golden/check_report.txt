@@ -1,0 +1,5 @@
+status: pass
+requirements: 3 (active=3, waived=0, deprecated=0)
+coverage: 2/3 (66.67%, threshold=100.00%, mode=advisory)
+violations: 0
+warnings: 1

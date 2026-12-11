@@ -5,17 +5,62 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::error::{Diagnostic, E_MISSING_RATIONALE, Level, W_JUNIT_EMPTY};
-use crate::extract::extract_workspace;
+use crate::coverage::{Coverage, evaluate_coverage};
+use crate::error::{
+    Diagnostic, E_MISSING_RATIONALE, Level, W_COVERAGE_ADVISORY, W_EMPTY_REQUIREMENTS,
+    W_JUNIT_EMPTY,
+};
+use crate::extract::{FileIdentity, extract_workspace};
 use crate::graph::{Violation, validate_graph};
 use crate::intermediate::{
     IntermediateFile, load_intermediate, load_intermediate_labeled, workspace_label,
 };
-use crate::manifest::Manifest;
+use crate::manifest::{GateMode, Manifest};
 use crate::model::Requirement;
 use crate::policy::PolicyOrigin;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The global gate settings of `tracewerk.toml`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GateSettings {
+    pub coverage_threshold: f64,
+    pub gate_mode: GateMode,
+}
+
+impl Default for GateSettings {
+    /// What applies when `check` reads intermediate files and no manifest.
+    fn default() -> Self {
+        GateSettings {
+            coverage_threshold: 100.0,
+            gate_mode: GateMode::Strict,
+        }
+    }
+}
+
+impl GateSettings {
+    pub fn from_manifest(manifest: &Manifest) -> Self {
+        GateSettings {
+            coverage_threshold: manifest.coverage_threshold,
+            gate_mode: manifest.gate_mode,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReportStatus {
+    Pass,
+    Fail,
+}
+
+impl ReportStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            ReportStatus::Pass => "pass",
+            ReportStatus::Fail => "fail",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct CheckOutcome {
     /// `None` when any input error (exit 2) occurred.
     pub intermediate: Option<IntermediateFile>,
@@ -24,8 +69,14 @@ pub struct CheckOutcome {
     pub warnings: Vec<Diagnostic>,
     /// Sorted errors followed by sorted warnings: the lines for stderr.
     pub diagnostics: Vec<Diagnostic>,
-    /// 2 for any input error, 1 for a graph violation, else 0.
+    /// 2 for any input error, 1 for a graph violation or a strict coverage failure, else 0.
     pub exit_code: u8,
+    /// `None` when any input error (exit 2) occurred.
+    pub coverage: Option<Coverage>,
+    pub status: ReportStatus,
+    pub settings: GateSettings,
+    /// Identity of every matched workspace source file. Empty for intermediate input.
+    pub source_identities: Vec<Option<FileIdentity>>,
 }
 
 /// A waived or deprecated requirement needs a rationale that is not blank.
@@ -51,7 +102,11 @@ pub fn missing_rationale(requirements: &[Requirement]) -> Vec<Diagnostic> {
         .collect()
 }
 
-fn input_errors(mut errors: Vec<Diagnostic>, mut warnings: Vec<Diagnostic>) -> CheckOutcome {
+fn input_errors(
+    mut errors: Vec<Diagnostic>,
+    mut warnings: Vec<Diagnostic>,
+    settings: GateSettings,
+) -> CheckOutcome {
     errors.sort();
     warnings.sort();
     CheckOutcome {
@@ -60,6 +115,53 @@ fn input_errors(mut errors: Vec<Diagnostic>, mut warnings: Vec<Diagnostic>) -> C
         diagnostics: [errors, warnings.clone()].concat(),
         warnings,
         exit_code: 2,
+        coverage: None,
+        status: ReportStatus::Fail,
+        settings,
+        source_identities: Vec::new(),
+    }
+}
+
+/// Adds the gate warnings and returns the status. Integrity violations always fail the run.
+/// A coverage shortfall fails it in `strict` mode and only warns in `advisory` mode.
+fn apply_gate(
+    coverage: &Coverage,
+    has_violations: bool,
+    settings: &GateSettings,
+    warnings: &mut Vec<Diagnostic>,
+) -> ReportStatus {
+    let summary = &coverage.summary;
+    if summary.is_empty() {
+        let message = "no requirement counts for coverage; coverage is reported as 100.00%";
+        warnings.push(Diagnostic::warning(
+            W_EMPTY_REQUIREMENTS,
+            None,
+            None,
+            message,
+        ));
+    }
+    if has_violations {
+        return ReportStatus::Fail;
+    }
+    if summary.coverage_percent_exact >= settings.coverage_threshold {
+        return ReportStatus::Pass;
+    }
+    match settings.gate_mode {
+        GateMode::Strict => ReportStatus::Fail,
+        GateMode::Advisory => {
+            let message = format!(
+                "coverage {:.2}% is below coverage_threshold {:.2}% (gate_mode advisory)",
+                summary.coverage_percent(),
+                settings.coverage_threshold
+            );
+            warnings.push(Diagnostic::warning(
+                W_COVERAGE_ADVISORY,
+                None,
+                None,
+                message,
+            ));
+            ReportStatus::Pass
+        }
     }
 }
 
@@ -67,27 +169,36 @@ fn graph_outcome(
     intermediate: IntermediateFile,
     orphans: &[PolicyOrigin],
     mut warnings: Vec<Diagnostic>,
+    settings: GateSettings,
+    source_identities: Vec<Option<FileIdentity>>,
 ) -> CheckOutcome {
     let errors = missing_rationale(&intermediate.requirements);
     if !errors.is_empty() {
-        return input_errors(errors, warnings);
+        return input_errors(errors, warnings, settings);
     }
     let violations = validate_graph(&intermediate, orphans);
+    let coverage = evaluate_coverage(&intermediate);
+    let status = apply_gate(&coverage, !violations.is_empty(), &settings, &mut warnings);
     warnings.sort();
     let mut diagnostics: Vec<Diagnostic> =
         violations.iter().map(Violation::to_diagnostic).collect();
     diagnostics.extend(warnings.iter().cloned());
     CheckOutcome {
-        exit_code: u8::from(!violations.is_empty()),
+        exit_code: u8::from(status == ReportStatus::Fail),
         intermediate: Some(intermediate),
         violations,
         warnings,
         diagnostics,
+        coverage: Some(coverage),
+        status,
+        settings,
+        source_identities,
     }
 }
 
 /// Extracts the workspace of `manifest` under `root`, then checks the graph.
 pub fn check_workspace(root: &Path, manifest: &Manifest) -> CheckOutcome {
+    let settings = GateSettings::from_manifest(manifest);
     let outcome = extract_workspace(root, manifest);
     let (mut errors, warnings): (Vec<_>, Vec<_>) = outcome
         .diagnostics
@@ -95,32 +206,43 @@ pub fn check_workspace(root: &Path, manifest: &Manifest) -> CheckOutcome {
         .partition(|d| d.level == Level::Error);
     match outcome.intermediate {
         // Malformed tokens are reported once, as violations of the graph check.
-        Some(intermediate) => graph_outcome(intermediate, &outcome.orphan_policies, warnings),
+        Some(intermediate) => graph_outcome(
+            intermediate,
+            &outcome.orphan_policies,
+            warnings,
+            settings,
+            outcome.source_identities,
+        ),
         None => {
             // Rationale errors join the other input errors, so one run shows them all.
             errors.extend(missing_rationale(&outcome.readable_requirements));
-            input_errors(errors, warnings)
+            input_errors(errors, warnings, settings)
         }
     }
 }
 
-/// Checks one or more intermediate files, joined into one graph.
+/// Checks one or more intermediate files, joined into one graph, with the default gate.
 pub fn check_intermediates(paths: &[PathBuf]) -> CheckOutcome {
-    check_loaded(paths.iter().map(|path| load_intermediate(path)))
+    let loaded = paths.iter().map(|path| load_intermediate(path));
+    check_loaded(loaded, GateSettings::default())
 }
 
 /// Like [`check_intermediates`]. A file inside the workspace `root` shows its path relative
 /// to `root` in diagnostics. Any other file shows the path as given.
-pub fn check_intermediates_in(root: &Path, paths: &[PathBuf]) -> CheckOutcome {
-    check_loaded(
-        paths
-            .iter()
-            .map(|path| load_intermediate_labeled(path, &workspace_label(root, path))),
-    )
+pub fn check_intermediates_in(
+    root: &Path,
+    paths: &[PathBuf],
+    settings: &GateSettings,
+) -> CheckOutcome {
+    let loaded = paths
+        .iter()
+        .map(|path| load_intermediate_labeled(path, &workspace_label(root, path)));
+    check_loaded(loaded, *settings)
 }
 
 fn check_loaded(
     loaded: impl Iterator<Item = Result<IntermediateFile, Diagnostic>>,
+    settings: GateSettings,
 ) -> CheckOutcome {
     let (mut files, mut errors) = (Vec::new(), Vec::new());
     for result in loaded {
@@ -133,7 +255,7 @@ fn check_loaded(
     if !errors.is_empty() {
         // Rationale errors of the files that did load join the load errors.
         errors.extend(missing_rationale(&intermediate.requirements));
-        return input_errors(errors, Vec::new());
+        return input_errors(errors, Vec::new(), settings);
     }
     let warnings = intermediate
         .warnings
@@ -141,5 +263,5 @@ fn check_loaded(
         .filter(|w| w.code == W_JUNIT_EMPTY)
         .map(|w| Diagnostic::warning(W_JUNIT_EMPTY, Some(&w.file), None, w.message.clone()))
         .collect();
-    graph_outcome(intermediate, &[], warnings)
+    graph_outcome(intermediate, &[], warnings, settings, Vec::new())
 }

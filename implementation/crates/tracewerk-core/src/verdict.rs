@@ -150,6 +150,22 @@ pub enum VerificationState {
     Unverified,
 }
 
+impl VerificationState {
+    /// The name that reports show. It equals the serialized name.
+    pub fn label(self) -> &'static str {
+        match self {
+            VerificationState::Deprecated => "deprecated",
+            VerificationState::Failed => "failed",
+            VerificationState::Waived => "waived",
+            VerificationState::Transitive => "transitive",
+            VerificationState::Verified => "verified",
+            VerificationState::Skipped => "skipped",
+            VerificationState::StaticOnly => "static_only",
+            VerificationState::Unverified => "unverified",
+        }
+    }
+}
+
 /// Applies the eight-step precedence of `specs/spec.md`, highest first.
 ///
 /// `has_non_deprecated_child` is true when an active parent has at least one non-deprecated
