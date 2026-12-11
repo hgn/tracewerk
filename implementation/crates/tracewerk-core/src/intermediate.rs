@@ -1,8 +1,13 @@
 //! Open intermediate file, `schema_version = 1`, with canonical ordering.
 
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::Extraction;
+use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_PARSE, E_UTF8};
+use crate::extract::lone_cr_line;
 use crate::model::{Link, MalformedToken, Requirement, TestResult, Warning};
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -44,6 +49,20 @@ impl IntermediateFile {
         self.test_results.extend(extraction.test_results);
     }
 
+    /// Merges several files into one and sorts every array canonically.
+    pub fn concat(files: Vec<IntermediateFile>) -> IntermediateFile {
+        let mut all = IntermediateFile::new();
+        for file in files {
+            all.requirements.extend(file.requirements);
+            all.links.extend(file.links);
+            all.test_results.extend(file.test_results);
+            all.malformed_tokens.extend(file.malformed_tokens);
+            all.warnings.extend(file.warnings);
+        }
+        all.canonicalize();
+        all
+    }
+
     /// Sorts every array by its canonical key from `specs/spec.md`.
     pub fn canonicalize(&mut self) {
         self.requirements
@@ -65,4 +84,107 @@ impl IntermediateFile {
         json.push('\n');
         json
     }
+}
+
+/// Keys that must be present, each holding an array of objects.
+const REQUIRED_ARRAYS: [&str; 3] = ["requirements", "links", "test_results"];
+const OPTIONAL_ARRAYS: [&str; 2] = ["malformed_tokens", "warnings"];
+
+fn parse_error(file: &str, line: Option<u32>, message: String) -> Diagnostic {
+    Diagnostic::error(E_PARSE, Some(file), line, message)
+}
+
+/// Checks the named-key shape that serde alone does not enforce: serde also reads a JSON array
+/// as a struct, by position. The root and every record must be an object, with the required keys.
+fn check_shape(value: &serde_json::Value, file: &str) -> Result<(), Diagnostic> {
+    let invalid =
+        |why: String| parse_error(file, None, format!("invalid intermediate file: {why}"));
+    let root = value
+        .as_object()
+        .ok_or_else(|| invalid("top level must be an object".to_string()))?;
+    for key in ["schema_version"].into_iter().chain(REQUIRED_ARRAYS) {
+        if !root.contains_key(key) {
+            return Err(invalid(format!("missing required key \"{key}\"")));
+        }
+    }
+    for key in REQUIRED_ARRAYS.into_iter().chain(OPTIONAL_ARRAYS) {
+        let Some(items) = root.get(key) else { continue };
+        let records = items
+            .as_array()
+            .ok_or_else(|| invalid(format!("\"{key}\" must be an array")))?;
+        if records.iter().any(|record| !record.is_object()) {
+            return Err(invalid(format!("every \"{key}\" entry must be an object")));
+        }
+    }
+    Ok(())
+}
+
+/// Parses intermediate JSON. `file` only labels diagnostics.
+///
+/// A lone CR is `E_LONE_CR`. A syntax or shape error, a missing required key and a
+/// `schema_version` other than 1 are `E_PARSE`.
+pub fn parse_intermediate(text: &str, file: &str) -> Result<IntermediateFile, Diagnostic> {
+    if let Some(line) = lone_cr_line(text) {
+        let message = "lone CR line ending";
+        return Err(Diagnostic::error(
+            E_LONE_CR,
+            Some(file),
+            Some(line),
+            message,
+        ));
+    }
+    let value: serde_json::Value = serde_json::from_str(text).map_err(|e| {
+        let line = u32::try_from(e.line()).ok().filter(|&l| l > 0);
+        parse_error(file, line, format!("invalid intermediate file: {e}"))
+    })?;
+    check_shape(&value, file)?;
+    let parsed: IntermediateFile = serde_json::from_value(value)
+        .map_err(|e| parse_error(file, None, format!("invalid intermediate file: {e}")))?;
+    if parsed.schema_version != SCHEMA_VERSION {
+        let message = format!("unsupported schema_version {}", parsed.schema_version);
+        return Err(parse_error(file, None, message));
+    }
+    Ok(parsed)
+}
+
+/// Reads and parses one intermediate file. The label is the path as given.
+pub fn load_intermediate(path: &Path) -> Result<IntermediateFile, Diagnostic> {
+    let label = path.to_string_lossy().replace('\\', "/");
+    load_intermediate_labeled(path, &label)
+}
+
+/// Reads and parses one intermediate file. `label` names the file in diagnostics.
+pub fn load_intermediate_labeled(path: &Path, label: &str) -> Result<IntermediateFile, Diagnostic> {
+    let bytes = fs::read(path).map_err(|e| {
+        Diagnostic::error(E_IO, Some(label), None, format!("cannot read file: {e}"))
+    })?;
+    let text = String::from_utf8(bytes)
+        .map_err(|_| Diagnostic::error(E_UTF8, Some(label), None, "file is not valid UTF-8"))?;
+    parse_intermediate(&text, label)
+}
+
+/// Canonical form of `path`. A missing file keeps its canonical parent directory.
+fn canonical_or_parent(path: &Path) -> Option<PathBuf> {
+    if let Ok(canonical) = path.canonicalize() {
+        return Some(canonical);
+    }
+    let name = path.file_name()?;
+    let parent = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    Some(parent.canonicalize().ok()?.join(name))
+}
+
+/// The label of an intermediate file in diagnostics.
+///
+/// A file inside the workspace `root` gets its path relative to `root`, with `/` separators.
+/// Any other file keeps the path as given.
+pub fn workspace_label(root: &Path, path: &Path) -> String {
+    let relative = canonical_or_parent(root)
+        .zip(canonical_or_parent(path))
+        .and_then(|(root, file)| file.strip_prefix(&root).ok().map(Path::to_path_buf))
+        .filter(|relative| !relative.as_os_str().is_empty());
+    let shown = relative.as_deref().unwrap_or(path);
+    shown.to_string_lossy().replace('\\', "/")
 }

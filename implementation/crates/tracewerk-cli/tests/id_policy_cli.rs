@@ -460,7 +460,7 @@ fn parse(args: &[&str]) -> tracewerk_cli::commands::id::IdArgs {
     argv.extend_from_slice(args);
     match Cli::try_parse_from(argv).expect("valid arguments").command {
         CliCommand::Id(args) => args,
-        CliCommand::Extract(_) => unreachable!("an id subcommand was parsed"),
+        _ => unreachable!("an id subcommand was parsed"),
     }
 }
 

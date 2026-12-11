@@ -2,8 +2,10 @@
 #![forbid(unsafe_code)]
 
 pub mod adapters;
+pub mod check;
 pub mod error;
 pub mod extract;
+pub mod graph;
 pub mod id;
 pub mod intermediate;
 pub mod manifest;

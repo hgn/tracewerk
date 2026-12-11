@@ -170,6 +170,14 @@ pub struct LoadedPolicy {
     pub fields: PolicyFields,
 }
 
+/// Where a policy file lives, by requirement ID. Used to report a policy with no requirement.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PolicyOrigin {
+    pub id: String,
+    /// Workspace-relative path of the policy file.
+    pub file: String,
+}
+
 /// 1-based line of a byte offset.
 fn line_at(text: &str, offset: usize) -> u32 {
     let before = &text.as_bytes()[..offset.min(text.len())];
