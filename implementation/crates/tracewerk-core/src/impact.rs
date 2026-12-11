@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::check::missing_rationale;
 use crate::coverage::{first_definitions, refinement_edges};
 use crate::error::{Diagnostic, E_UNKNOWN_ID, Level};
-use crate::extract::{FileIdentity, extract_workspace};
+use crate::extract::{FileIdentity, extract_workspace_with_workers};
 use crate::graph::{Violation, validate_graph};
 use crate::impact_report::{
     ImpactLink, ImpactReport, ImpactRequirement, ImpactVerification, VerificationKind,
@@ -212,7 +212,18 @@ pub fn impact_workspace(
     ids: &[String],
     direction: ImpactDirection,
 ) -> ImpactOutcome {
-    let extraction = extract_workspace(root, manifest);
+    impact_workspace_with_workers(root, manifest, ids, direction, None)
+}
+
+/// Queries a workspace with the requested scan worker count.
+pub fn impact_workspace_with_workers(
+    root: &Path,
+    manifest: &Manifest,
+    ids: &[String],
+    direction: ImpactDirection,
+    worker_count: Option<usize>,
+) -> ImpactOutcome {
+    let extraction = extract_workspace_with_workers(root, manifest, worker_count);
     match extraction.intermediate {
         Some(graph) => evaluate(
             graph,

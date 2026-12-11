@@ -240,12 +240,13 @@ fn strongly_connected(out: &[Vec<usize>]) -> Vec<usize> {
     let mut component = vec![UNSEEN; n];
     let (mut counter, mut components) = (0usize, 0usize);
     let mut stack: Vec<usize> = Vec::new();
+    let mut calls = Vec::new();
     for root in 0..n {
         if index[root] != UNSEEN {
             continue;
         }
         // Each frame is a node and the position of its next outgoing edge.
-        let mut calls = vec![(root, 0usize)];
+        calls.push((root, 0usize));
         index[root] = counter;
         low[root] = counter;
         counter += 1;
@@ -399,7 +400,9 @@ pub fn validate_graph(
     all.extend(unresolved_refs(graph, &defs, orphan_policies));
     all.extend(malformed_tokens(graph, &defs));
     all.extend(refinement_cycles(graph, &defs));
-    all.extend(deprecated_refs(graph, &defs));
+    if defs.first.values().any(|r| r.status == "deprecated") {
+        all.extend(deprecated_refs(graph, &defs));
+    }
     all.extend(failed_tests(graph, &defs));
     all.sort();
     all.dedup();

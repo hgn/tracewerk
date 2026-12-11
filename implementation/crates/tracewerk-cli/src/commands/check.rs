@@ -6,9 +6,12 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::thread;
 
 use clap::Args;
-use tracewerk_core::check::{CheckOutcome, GateSettings, check_intermediates_in, check_workspace};
+use tracewerk_core::check::{
+    CheckOutcome, GateSettings, check_intermediates_in, check_workspace_with_workers,
+};
 use tracewerk_core::error::Diagnostic;
 use tracewerk_core::error::E_CLI;
 use tracewerk_core::extract::FileIdentity;
@@ -82,7 +85,7 @@ fn run_check(args: &CheckArgs) -> Result<CheckOutcome, u8> {
         .as_deref()
         .unwrap_or(Path::new("tracewerk.toml"));
     let manifest = manifest_or_exit(path)?;
-    let mut outcome = check_workspace(workspace_root(Some(path)), &manifest);
+    let mut outcome = check_workspace_with_workers(workspace_root(Some(path)), &manifest, Some(0));
     if has_file_output(args) {
         outcome.source_identities.push(identity_of(path));
     }
@@ -100,17 +103,35 @@ fn emit(
     report: &CheckReport,
     sources: &[Option<FileIdentity>],
 ) -> Result<(), Diagnostic> {
-    if args.json_out.is_some() || args.md_out.is_some() {
-        let files = [
-            (&args.json_out, render_json(report)),
-            (&args.md_out, render_markdown(report)),
-        ];
-        for (path, text) in &files {
-            if let Some(path) = path {
-                publish(path, sources, |file| file.write_all(text.as_bytes()))?;
-            }
+    let write =
+        |path: &Path, text: String| publish(path, sources, |file| file.write_all(text.as_bytes()));
+    match (&args.json_out, &args.md_out) {
+        (Some(json), Some(markdown))
+            if thread::available_parallelism().is_ok_and(|count| count.get() > 1) =>
+        {
+            return thread::scope(|scope| {
+                let markdown_task =
+                    thread::Builder::new().spawn_scoped(scope, || render_markdown(report));
+                write(json, render_json(report))?;
+                let text = match markdown_task {
+                    Ok(task) => task
+                        .join()
+                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+                    Err(_) => render_markdown(report),
+                };
+                write(markdown, text)
+            });
         }
-        return Ok(());
+        (json, markdown) if json.is_some() || markdown.is_some() => {
+            if let Some(path) = json {
+                write(path, render_json(report))?;
+            }
+            if let Some(path) = markdown {
+                write(path, render_markdown(report))?;
+            }
+            return Ok(());
+        }
+        _ => {}
     }
     let text = match args.format {
         Format::Terminal => render_terminal(report),

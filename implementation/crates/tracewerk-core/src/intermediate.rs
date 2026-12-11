@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::Extraction;
@@ -65,26 +66,66 @@ impl IntermediateFile {
 
     /// Sorts every array by its canonical key from `specs/spec.md`.
     pub fn canonicalize(&mut self) {
-        // Different intermediate files can define the same ID at the same location.
-        self.requirements.sort_by(|a, b| {
-            (&a.id, &a.file, a.line)
-                .cmp(&(&b.id, &b.file, b.line))
-                .then_with(|| a.title.cmp(&b.title))
-                .then_with(|| a.description.cmp(&b.description))
-                .then_with(|| a.status.cmp(&b.status))
-                .then_with(|| a.rationale.cmp(&b.rationale))
-                .then_with(|| a.coverage_rule.cmp(&b.coverage_rule))
-                .then_with(|| a.note.cmp(&b.note))
-                .then_with(|| a.attributes.cmp(&b.attributes))
-        });
-        self.links.sort();
-        for result in &mut self.test_results {
-            result.target_ids.sort();
-            result.target_ids.dedup();
+        self.canonicalize_with(None);
+    }
+
+    pub(crate) fn canonicalize_in_pool(&mut self, pool: &rayon::ThreadPool) {
+        self.canonicalize_with(Some(pool));
+    }
+
+    fn canonicalize_with(&mut self, pool: Option<&rayon::ThreadPool>) {
+        let mut sort_requirements = || {
+            // Different intermediate files can define the same ID at the same location.
+            let compare = |a: &Requirement, b: &Requirement| {
+                (&a.id, &a.file, a.line)
+                    .cmp(&(&b.id, &b.file, b.line))
+                    .then_with(|| a.title.cmp(&b.title))
+                    .then_with(|| a.description.cmp(&b.description))
+                    .then_with(|| a.status.cmp(&b.status))
+                    .then_with(|| a.rationale.cmp(&b.rationale))
+                    .then_with(|| a.coverage_rule.cmp(&b.coverage_rule))
+                    .then_with(|| a.note.cmp(&b.note))
+                    .then_with(|| a.attributes.cmp(&b.attributes))
+            };
+            if pool.is_some() {
+                self.requirements.par_sort_by(compare);
+            } else {
+                self.requirements.sort_by(compare);
+            }
+        };
+        let mut sort_links = || {
+            if pool.is_some() {
+                self.links.par_sort();
+            } else {
+                self.links.sort();
+            }
+        };
+        let mut sort_test_results = || {
+            for result in &mut self.test_results {
+                result.target_ids.sort();
+                result.target_ids.dedup();
+            }
+            self.test_results.sort_by(|a, b| {
+                (&a.classname, &a.name, &a.file, a.line).cmp(&(
+                    &b.classname,
+                    &b.name,
+                    &b.file,
+                    b.line,
+                ))
+            });
+        };
+        match pool {
+            Some(pool) => pool.install(|| {
+                rayon::join(sort_links, || {
+                    rayon::join(sort_requirements, sort_test_results)
+                });
+            }),
+            None => {
+                sort_requirements();
+                sort_links();
+                sort_test_results();
+            }
         }
-        self.test_results.sort_by(|a, b| {
-            (&a.classname, &a.name, &a.file, a.line).cmp(&(&b.classname, &b.name, &b.file, b.line))
-        });
         self.malformed_tokens
             .sort_by(|a, b| (&a.file, a.line, &a.raw).cmp(&(&b.file, b.line, &b.raw)));
         self.warnings

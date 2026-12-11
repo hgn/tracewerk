@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use clap::Args;
 use tracewerk_core::error::Diagnostic;
-use tracewerk_core::extract::extract_workspace;
+use tracewerk_core::extract::extract_workspace_with_workers;
 use tracewerk_core::manifest::load_manifest;
 
 use super::output::write_output;
@@ -35,7 +35,7 @@ pub fn run(args: &ExtractArgs) -> u8 {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
     };
-    let outcome = extract_workspace(workspace, &manifest);
+    let outcome = extract_workspace_with_workers(workspace, &manifest, Some(0));
     outcome.diagnostics.iter().for_each(report);
     if let Some(intermediate) = &outcome.intermediate {
         let json = intermediate.to_canonical_json();

@@ -130,15 +130,23 @@ pub fn linked_verdicts(
     testcases: &[Testcase],
     static_links: usize,
 ) -> LinkedVerdicts {
+    let verdicts = testcases
+        .iter()
+        .filter(|t| t.target_ids.contains(target_id))
+        .map(|t| t.verdict);
+    count_verdicts(verdicts, static_links)
+}
+
+pub(crate) fn count_verdicts(
+    verdicts: impl Iterator<Item = Verdict>,
+    static_links: usize,
+) -> LinkedVerdicts {
     let mut linked = LinkedVerdicts {
         static_links,
         ..LinkedVerdicts::default()
     };
-    for testcase in testcases
-        .iter()
-        .filter(|t| t.target_ids.contains(target_id))
-    {
-        match testcase.verdict {
+    for verdict in verdicts {
+        match verdict {
             Verdict::Passed => linked.passed += 1,
             Verdict::Failed => linked.failed += 1,
             Verdict::Skipped => linked.skipped += 1,
