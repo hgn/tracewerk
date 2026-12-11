@@ -1,4 +1,7 @@
-//! Regression: a FIFO, or a socket, named like a policy file must never hang extraction.
+//! Regression: a FIFO, a socket or a symlink loop named like a policy file must never hang
+//! extraction, and must never be skipped without a diagnostic.
+
+#![cfg(unix)]
 
 use std::fs;
 use std::os::unix::net::UnixListener;
@@ -79,7 +82,31 @@ fn req_0005_fifo_policy_name_does_not_hang_extraction() {
     let manifest = parse_manifest("", "tracewerk.toml").expect("manifest");
     let ws = temp.ws();
     let outcome = finishes(move || extract_workspace(&ws, &manifest));
-    assert_eq!(outcome.exit_code, 0);
+    assert_ne!(outcome.exit_code, 0);
+    assert!(
+        outcome.diagnostics.iter().any(|d| d.code == "E_IO"),
+        "{:?}",
+        outcome.diagnostics
+    );
+}
+
+#[test]
+fn req_0005_policy_symlink_loop_is_reported_not_skipped() {
+    let temp = TempDir::new("loop");
+    let link = temp.ws().join(format!(".tracewerk/policies/{POLICY}.toml"));
+    std::os::unix::fs::symlink(format!("{POLICY}.toml"), &link).expect("symlink");
+    let manifest = parse_manifest("", "tracewerk.toml").expect("manifest");
+    let ws = temp.ws();
+    let outcome = finishes(move || extract_workspace(&ws, &manifest));
+    assert_ne!(outcome.exit_code, 0);
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "E_SYMLINK_LOOP"),
+        "{:?}",
+        outcome.diagnostics
+    );
 }
 
 #[test]

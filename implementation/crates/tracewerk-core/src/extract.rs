@@ -113,6 +113,13 @@ fn run_adapter(
     }
 }
 
+/// `true` only when the metadata lookup works and says directory. An entry whose lookup fails
+/// (symlink loop, dangling link) or that is not a regular file (FIFO, socket) stays a candidate,
+/// so `SelectedFile::open` can report it. A policy-named entry is never dropped silently.
+fn is_directory(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|meta| meta.is_dir())
+}
+
 /// Reads and parses every `<HEX16>.toml` directly inside `policies_dir`, in name order.
 ///
 /// A missing directory means no policies. Each file gets the checks of a source file, so a
@@ -137,7 +144,7 @@ fn load_policies(
     };
     let mut names: Vec<String> = entries
         .flatten()
-        .filter(|entry| entry.path().is_file())
+        .filter(|entry| !is_directory(&entry.path()))
         .filter_map(|entry| entry.file_name().into_string().ok())
         .filter(|name| name.strip_suffix(".toml").is_some_and(is_tracewerk_id))
         .collect();
