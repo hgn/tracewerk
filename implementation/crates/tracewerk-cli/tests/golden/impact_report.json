@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "query_ids": [
+    "A000000000000002"
+  ],
+  "direction": "both",
+  "upstream": [
+    {
+      "id": "A000000000000001",
+      "title": "Parent",
+      "status": "active",
+      "file": "docs/requirements.md",
+      "line": 5
+    }
+  ],
+  "downstream": [
+    {
+      "id": "A000000000000003",
+      "title": "Leaf",
+      "status": "active",
+      "file": "docs/requirements.md",
+      "line": 1
+    }
+  ],
+  "arch_links": [
+    {
+      "target_id": "A000000000000001",
+      "file": "src/evidence.txt",
+      "line": 2
+    }
+  ],
+  "impl_links": [
+    {
+      "target_id": "A000000000000002",
+      "file": "src/evidence.txt",
+      "line": 3
+    },
+    {
+      "target_id": "A000000000000003",
+      "file": "src/evidence.txt",
+      "line": 1
+    }
+  ],
+  "ver_links": [
+    {
+      "target_id": "A000000000000002",
+      "kind": "junit",
+      "classname": "Suite",
+      "name": "TW_VER_A000000000000002",
+      "outcome": "passed",
+      "file": "reports/run.xml",
+      "line": 2
+    },
+    {
+      "target_id": "A000000000000002",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "src/evidence.txt",
+      "line": 4
+    }
+  ]
+}

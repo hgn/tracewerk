@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::Extraction;
-use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_PARSE, E_UTF8};
+use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_PARSE, E_UTF8, W_JUNIT_EMPTY};
 use crate::extract::lone_cr_line;
 use crate::model::{Link, MalformedToken, Requirement, TestResult, Warning};
 
@@ -65,9 +65,23 @@ impl IntermediateFile {
 
     /// Sorts every array by its canonical key from `specs/spec.md`.
     pub fn canonicalize(&mut self) {
-        self.requirements
-            .sort_by(|a, b| (&a.id, &a.file, a.line).cmp(&(&b.id, &b.file, b.line)));
+        // Different intermediate files can define the same ID at the same location.
+        self.requirements.sort_by(|a, b| {
+            (&a.id, &a.file, a.line)
+                .cmp(&(&b.id, &b.file, b.line))
+                .then_with(|| a.title.cmp(&b.title))
+                .then_with(|| a.description.cmp(&b.description))
+                .then_with(|| a.status.cmp(&b.status))
+                .then_with(|| a.rationale.cmp(&b.rationale))
+                .then_with(|| a.coverage_rule.cmp(&b.coverage_rule))
+                .then_with(|| a.note.cmp(&b.note))
+                .then_with(|| a.attributes.cmp(&b.attributes))
+        });
         self.links.sort();
+        for result in &mut self.test_results {
+            result.target_ids.sort();
+            result.target_ids.dedup();
+        }
         self.test_results.sort_by(|a, b| {
             (&a.classname, &a.name, &a.file, a.line).cmp(&(&b.classname, &b.name, &b.file, b.line))
         });
@@ -83,6 +97,14 @@ impl IntermediateFile {
         let mut json = serde_json::to_string_pretty(self).unwrap_or_default();
         json.push('\n');
         json
+    }
+
+    pub(crate) fn warning_diagnostics(&self) -> Vec<Diagnostic> {
+        self.warnings
+            .iter()
+            .filter(|w| w.code == W_JUNIT_EMPTY)
+            .map(|w| Diagnostic::warning(W_JUNIT_EMPTY, Some(&w.file), None, w.message.clone()))
+            .collect()
     }
 }
 
@@ -114,6 +136,15 @@ fn check_shape(value: &serde_json::Value, file: &str) -> Result<(), Diagnostic> 
             .ok_or_else(|| invalid(format!("\"{key}\" must be an array")))?;
         if records.iter().any(|record| !record.is_object()) {
             return Err(invalid(format!("every \"{key}\" entry must be an object")));
+        }
+        if key == "links"
+            && records
+                .iter()
+                .any(|record| record.get("source_id").is_none())
+        {
+            return Err(invalid(
+                "missing required key \"source_id\" in links entry".into(),
+            ));
         }
     }
     Ok(())
@@ -161,6 +192,34 @@ pub fn load_intermediate_labeled(path: &Path, label: &str) -> Result<Intermediat
     let text = String::from_utf8(bytes)
         .map_err(|_| Diagnostic::error(E_UTF8, Some(label), None, "file is not valid UTF-8"))?;
     parse_intermediate(&text, label)
+}
+
+/// Loads each file independently and returns the merged records and sorted load errors.
+/// Files under `root` are named relative to it in diagnostics.
+pub fn load_intermediates_in(
+    root: &Path,
+    paths: &[PathBuf],
+) -> (IntermediateFile, Vec<Diagnostic>) {
+    load_intermediates(Some(root), paths)
+}
+
+pub(crate) fn load_intermediates(
+    root: Option<&Path>,
+    paths: &[PathBuf],
+) -> (IntermediateFile, Vec<Diagnostic>) {
+    let (mut files, mut errors) = (Vec::new(), Vec::new());
+    for path in paths {
+        let result = match root {
+            Some(root) => load_intermediate_labeled(path, &workspace_label(root, path)),
+            None => load_intermediate(path),
+        };
+        match result {
+            Ok(file) => files.push(file),
+            Err(error) => errors.push(error),
+        }
+    }
+    errors.sort();
+    (IntermediateFile::concat(files), errors)
 }
 
 /// Canonical form of `path`. A missing file keeps its canonical parent directory.

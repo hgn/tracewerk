@@ -3,7 +3,7 @@
 use crate::report::{CheckReport, ReportRequirement};
 
 /// Escapes one table cell: `|` would end the cell, a line break would end the row.
-fn cell(text: &str) -> String {
+pub(crate) fn cell(text: &str) -> String {
     text.replace('\r', "")
         .replace('|', "\\|")
         .replace('\n', "<br>")
@@ -13,7 +13,7 @@ fn row(cells: &[String]) -> String {
     format!("| {} |\n", cells.join(" | "))
 }
 
-fn table(header: &[&str], rows: &[Vec<String>]) -> String {
+pub(crate) fn table(header: &[&str], rows: &[Vec<String>]) -> String {
     let mut out = row(&header.iter().map(|h| h.to_string()).collect::<Vec<_>>());
     out.push_str(&row(&vec!["---".to_string(); header.len()]));
     for cells in rows {

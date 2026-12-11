@@ -1,12 +1,65 @@
-//! Safe report output shared by `extract` and `check`: stdout, or a file that is replaced
+//! Safe report output: stdout, or a file that is replaced
 //! atomically and never one of the matched source files.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use tracewerk_core::error::{Diagnostic, E_IO};
 use tracewerk_core::extract::FileIdentity;
+use tracewerk_core::intermediate::IntermediateFile;
+
+use super::workspace_root;
+
+pub(super) fn identity_of(path: &Path) -> Option<FileIdentity> {
+    FileIdentity::from_metadata(&fs::metadata(path).ok()?)
+}
+
+/// Protect intermediate files and any source files they describe that are present locally.
+/// File paths in intermediate records are workspace-relative. Only inspect metadata within
+/// the manifest directory (or current directory) and each intermediate file's directory.
+pub(super) fn intermediate_identities(
+    graph: &IntermediateFile,
+    paths: &[PathBuf],
+    root: &Path,
+) -> Vec<Option<FileIdentity>> {
+    let mut identities: Vec<_> = paths.iter().map(|path| identity_of(path)).collect();
+    let roots: BTreeSet<_> = std::iter::once(root)
+        .chain(paths.iter().map(|path| workspace_root(Some(path))))
+        .filter_map(|root| root.canonicalize().ok())
+        .collect();
+    let names: BTreeSet<_> = graph
+        .requirements
+        .iter()
+        .map(|r| r.file.as_str())
+        .chain(graph.links.iter().map(|l| l.file.as_str()))
+        .chain(graph.test_results.iter().map(|t| t.file.as_str()))
+        .chain(graph.malformed_tokens.iter().map(|t| t.file.as_str()))
+        .chain(graph.warnings.iter().map(|w| w.file.as_str()))
+        .map(Path::new)
+        .filter(|name| {
+            !name.as_os_str().is_empty()
+                && name
+                    .components()
+                    .all(|c| matches!(c, std::path::Component::Normal(_)))
+        })
+        .collect();
+    for root in roots {
+        for name in &names {
+            let Ok(path) = root.join(name).canonicalize() else {
+                continue;
+            };
+            if !path.starts_with(&root) {
+                continue;
+            }
+            if let Some(meta) = path.metadata().ok().filter(fs::Metadata::is_file) {
+                identities.push(FileIdentity::from_metadata(&meta));
+            }
+        }
+    }
+    identities
+}
 
 pub(crate) fn output_error(out: Option<&Path>, message: String) -> Diagnostic {
     let target = out.map(|p| p.to_string_lossy().into_owned());

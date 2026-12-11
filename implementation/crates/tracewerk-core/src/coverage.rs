@@ -11,7 +11,7 @@ use crate::graph::cycle_edges;
 use crate::intermediate::IntermediateFile;
 use crate::model::{LinkRole, Requirement};
 use crate::verdict::{
-    LinkedVerdicts, Testcase, Verdict, VerificationState, aggregate_testcases, linked_verdicts,
+    LinkedVerdicts, Testcase, VerificationState, aggregate_testcases, linked_verdicts,
     verification_state,
 };
 
@@ -109,11 +109,7 @@ fn ver_tests(id: &str, testcases: &[Testcase]) -> Vec<VerTest> {
         .map(|t| VerTest {
             classname: t.classname.clone(),
             name: t.name.clone(),
-            outcome: match t.verdict {
-                Verdict::Passed => "passed",
-                Verdict::Failed => "failed",
-                Verdict::Skipped => "skipped",
-            },
+            outcome: t.verdict.as_str(),
         })
         .collect()
 }
@@ -128,7 +124,7 @@ pub fn first_definitions(graph: &IntermediateFile) -> Vec<&Requirement> {
 
 /// Refinement edges `(child, parent)` as node indexes, sorted and without duplicates.
 /// Links with an undefined end do not form an edge.
-fn refinement_edges(graph: &IntermediateFile, ids: &[&str]) -> Vec<(usize, usize)> {
+pub(crate) fn refinement_edges(graph: &IntermediateFile, ids: &[&str]) -> Vec<(usize, usize)> {
     let node = |id: &str| ids.binary_search(&id).ok();
     let edges: BTreeSet<(usize, usize)> = graph
         .links

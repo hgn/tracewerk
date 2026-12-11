@@ -19,6 +19,7 @@ pub const E_REFINEMENT_CYCLE: &str = "E_REFINEMENT_CYCLE";
 pub const E_DEPRECATED_REF: &str = "E_DEPRECATED_REF";
 pub const E_TEST_FAILED: &str = "E_TEST_FAILED";
 pub const E_MISSING_RATIONALE: &str = "E_MISSING_RATIONALE";
+pub const E_UNKNOWN_ID: &str = "E_UNKNOWN_ID";
 pub const W_JUNIT_EMPTY: &str = "W_JUNIT_EMPTY";
 pub const W_COVERAGE_ADVISORY: &str = "W_COVERAGE_ADVISORY";
 pub const W_EMPTY_REQUIREMENTS: &str = "W_EMPTY_REQUIREMENTS";
