@@ -90,7 +90,8 @@ const ADVISORY: &str = "coverage 66.67% is below coverage_threshold 100.00% (gat
 
 #[test]
 fn req_0030_json_key_order_and_sorting() {
-    let report = build_check_report(&outcome_of(&fixture(vec![]))).expect("report");
+    let outcome = outcome_of(&fixture(vec![]));
+    let report = build_check_report(&outcome).expect("report");
     let json = render_json(&report);
     let expected = format!(
         r#"{{
@@ -206,7 +207,8 @@ fn req_0030_json_key_order_and_sorting() {
 
 #[test]
 fn req_0030_markdown_layout_exact_string() {
-    let report = build_check_report(&outcome_of(&fixture(vec![]))).expect("report");
+    let outcome = outcome_of(&fixture(vec![]));
+    let report = build_check_report(&outcome).expect("report");
     let expected = format!(
         "# Tracewerk Traceability Report\n\
          \n\
@@ -247,7 +249,8 @@ fn req_0030_markdown_violations_section_and_cell_escaping() {
     )]);
     file.requirements[1].title = "Pipe | and\nnewline".to_string();
     file.canonicalize();
-    let report = build_check_report(&outcome_of(&file)).expect("report");
+    let outcome = outcome_of(&file);
+    let report = build_check_report(&outcome).expect("report");
     let markdown = render_markdown(&report);
     assert!(markdown.contains("\n## Violations\n\n| Code | File | Line | Target | Message |\n"));
     assert!(markdown.contains("| E_UNRESOLVED_REF | src/a\\|b.txt | 7 | `FFFFFFFFFFFFFFFF` |"));
@@ -258,7 +261,8 @@ fn req_0030_markdown_violations_section_and_cell_escaping() {
 
 #[test]
 fn req_0030_terminal_five_lines_exact() {
-    let report = build_check_report(&outcome_of(&fixture(vec![]))).expect("report");
+    let outcome = outcome_of(&fixture(vec![]));
+    let report = build_check_report(&outcome).expect("report");
     assert_eq!(
         render_terminal(&report),
         "status: pass\n\

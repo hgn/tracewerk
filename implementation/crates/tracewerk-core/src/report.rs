@@ -25,23 +25,23 @@ pub struct ReportSummary {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct ReportRequirement {
-    pub id: String,
-    pub title: String,
-    pub status: String,
-    pub coverage_rule: String,
+pub struct ReportRequirement<'a> {
+    pub id: &'a str,
+    pub title: &'a str,
+    pub status: &'a str,
+    pub coverage_rule: &'a str,
     pub covered: bool,
     pub verification_state: VerificationState,
-    pub note: String,
-    pub attributes: BTreeMap<String, String>,
-    pub file: String,
+    pub note: &'a str,
+    pub attributes: &'a BTreeMap<String, String>,
+    pub file: &'a str,
     pub line: u32,
-    pub parent_ids: Vec<String>,
-    pub child_ids: Vec<String>,
-    pub arch_links: Vec<Location>,
-    pub impl_links: Vec<Location>,
-    pub ver_static_links: Vec<Location>,
-    pub ver_tests: Vec<VerTest>,
+    pub parent_ids: &'a [String],
+    pub child_ids: &'a [String],
+    pub arch_links: &'a [Location],
+    pub impl_links: &'a [Location],
+    pub ver_static_links: &'a [Location],
+    pub ver_tests: &'a [VerTest],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -63,13 +63,13 @@ pub struct ReportWarning {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct CheckReport {
+pub struct CheckReport<'a> {
     pub schema_version: u32,
     pub status: &'static str,
     pub gate_mode: &'static str,
     pub coverage_threshold: f64,
     pub summary: ReportSummary,
-    pub requirements: Vec<ReportRequirement>,
+    pub requirements: Vec<ReportRequirement<'a>>,
     pub violations: Vec<ReportViolation>,
     pub warnings: Vec<ReportWarning>,
 }
@@ -82,38 +82,37 @@ fn gate_mode_name(mode: GateMode) -> &'static str {
 }
 
 /// Builds the report of a finished check. `None` after an input error: no report exists then.
-pub fn build_check_report(outcome: &CheckOutcome) -> Option<CheckReport> {
+pub fn build_check_report(outcome: &CheckOutcome) -> Option<CheckReport<'_>> {
     let (intermediate, coverage) = outcome
         .intermediate
         .as_ref()
         .zip(outcome.coverage.as_ref())?;
     let summary = &coverage.summary;
-    let definitions: BTreeMap<&str, _> = first_definitions(intermediate)
-        .into_iter()
-        .map(|r| (r.id.as_str(), r))
-        .collect();
+    let mut definitions = first_definitions(intermediate).into_iter().peekable();
     let requirements = coverage
         .requirements
         .iter()
         .filter_map(|c| {
-            let r = definitions.get(c.id.as_str())?;
+            // Both inputs are sorted by ID.
+            while definitions.next_if(|r| r.id < c.id).is_some() {}
+            let r = definitions.next_if(|r| r.id == c.id)?;
             Some(ReportRequirement {
-                id: c.id.clone(),
-                title: r.title.clone(),
-                status: r.status.clone(),
-                coverage_rule: r.coverage_rule.clone(),
+                id: &c.id,
+                title: &r.title,
+                status: &r.status,
+                coverage_rule: &r.coverage_rule,
                 covered: c.covered,
                 verification_state: c.verification_state,
-                note: r.note.clone(),
-                attributes: r.attributes.clone(),
-                file: r.file.clone(),
+                note: &r.note,
+                attributes: &r.attributes,
+                file: &r.file,
                 line: r.line,
-                parent_ids: c.parent_ids.clone(),
-                child_ids: c.child_ids.clone(),
-                arch_links: c.arch_links.clone(),
-                impl_links: c.impl_links.clone(),
-                ver_static_links: c.ver_static_links.clone(),
-                ver_tests: c.ver_tests.clone(),
+                parent_ids: &c.parent_ids,
+                child_ids: &c.child_ids,
+                arch_links: &c.arch_links,
+                impl_links: &c.impl_links,
+                ver_static_links: &c.ver_static_links,
+                ver_tests: &c.ver_tests,
             })
         })
         .collect();
@@ -165,7 +164,7 @@ pub fn build_check_report(outcome: &CheckOutcome) -> Option<CheckReport> {
 }
 
 /// Pretty JSON with a final newline.
-pub fn render_json(report: &CheckReport) -> String {
+pub fn render_json(report: &CheckReport<'_>) -> String {
     // Serialization cannot fail: every map key is a string and no float is NaN or infinite.
     let mut json = serde_json::to_string_pretty(report).unwrap_or_default();
     json.push('\n');
@@ -173,7 +172,7 @@ pub fn render_json(report: &CheckReport) -> String {
 }
 
 /// The five summary lines of `--format terminal`.
-pub fn render_terminal(report: &CheckReport) -> String {
+pub fn render_terminal(report: &CheckReport<'_>) -> String {
     let s = &report.summary;
     format!(
         "status: {}\n\

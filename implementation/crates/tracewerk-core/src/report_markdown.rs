@@ -22,7 +22,7 @@ pub(crate) fn table(header: &[&str], rows: &[Vec<String>]) -> String {
     out
 }
 
-fn requirement_row(r: &ReportRequirement) -> Vec<String> {
+fn requirement_row(r: &ReportRequirement<'_>) -> Vec<String> {
     let count = |outcome: &str| r.ver_tests.iter().filter(|t| t.outcome == outcome).count();
     let attributes: Vec<String> = r
         .attributes
@@ -32,8 +32,8 @@ fn requirement_row(r: &ReportRequirement) -> Vec<String> {
     let state = r.verification_state.label();
     vec![
         format!("`{}`", r.id),
-        cell(&r.title),
-        cell(&r.status),
+        cell(r.title),
+        cell(r.status),
         format!("{} ({state})", if r.covered { "yes" } else { "no" }),
         r.arch_links.len().to_string(),
         r.impl_links.len().to_string(),
@@ -44,12 +44,12 @@ fn requirement_row(r: &ReportRequirement) -> Vec<String> {
             count("skipped"),
             r.ver_static_links.len()
         ),
-        cell(&r.note),
+        cell(r.note),
         cell(&attributes.join(", ")),
     ]
 }
 
-pub fn render_markdown(report: &CheckReport) -> String {
+pub fn render_markdown(report: &CheckReport<'_>) -> String {
     let s = &report.summary;
     let mut out = String::from("# Tracewerk Traceability Report\n\n## Summary\n\n");
     out.push_str(&table(

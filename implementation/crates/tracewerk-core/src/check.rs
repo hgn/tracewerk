@@ -12,7 +12,7 @@ use crate::error::{
     Diagnostic, E_MISSING_RATIONALE, Level, W_COVERAGE_ADVISORY, W_EMPTY_REQUIREMENTS,
 };
 use crate::extract::{FileIdentity, extract_workspace_in_pool, scan_pool};
-use crate::graph::{Violation, validate_graph};
+use crate::graph::{Violation, validate_graph, validate_graph_in_pool};
 use crate::intermediate::{IntermediateFile, load_intermediates, load_intermediates_in};
 use crate::manifest::{GateConfig, GateMode, Manifest};
 use crate::model::Requirement;
@@ -185,11 +185,17 @@ fn graph_outcome(
     if !errors.is_empty() {
         return input_errors(errors, warnings, settings);
     }
-    let validate = || validate_graph(&intermediate, orphans);
     let (violations, coverage) = match pool {
-        Some(pool) => pool
-            .install(|| rayon::join(validate, || evaluate_coverage_in_pool(&intermediate, pool))),
-        None => (validate(), evaluate_coverage(&intermediate)),
+        Some(pool) => pool.install(|| {
+            rayon::join(
+                || validate_graph_in_pool(&intermediate, orphans, pool),
+                || evaluate_coverage_in_pool(&intermediate, pool),
+            )
+        }),
+        None => (
+            validate_graph(&intermediate, orphans),
+            evaluate_coverage(&intermediate),
+        ),
     };
     let status = apply_gate(&coverage, !violations.is_empty(), &settings, &mut warnings);
     warnings.sort();

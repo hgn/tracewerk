@@ -100,7 +100,7 @@ fn has_file_output(args: &CheckArgs) -> bool {
 /// empty. Otherwise `--format` picks one report for `--out` or stdout.
 fn emit(
     args: &CheckArgs,
-    report: &CheckReport,
+    report: &CheckReport<'_>,
     sources: &[Option<FileIdentity>],
 ) -> Result<(), Diagnostic> {
     let write =

@@ -73,9 +73,9 @@ include = ["**/*.txt"]
         impact_workspace_with_workers(&root, &manifest, &ids, ImpactDirection::Both, workers)
     };
     let check_bytes = |outcome: CheckOutcome| -> Result<_, &'static str> {
-        assert_eq!(outcome.exit_code, 0);
         let report = build_check_report(&outcome).ok_or("missing check report")?;
         Ok((
+            outcome.exit_code,
             render_json(&report),
             report_markdown::render_markdown(&report),
             outcome.diagnostics,
@@ -106,6 +106,7 @@ include = ["**/*.txt"]
     assert!(baseline_bytes.contains("Policy rationale"));
     assert!(baseline_bytes.contains("Policy note"));
     let baseline_check = check_bytes(check(Some(1)))?;
+    assert_eq!(baseline_check.0, 0);
     let baseline_impact = impact_bytes(impact(Some(1)))?;
     let available = std::thread::available_parallelism().map_or(1, usize::from);
     let settings = [
@@ -140,6 +141,10 @@ include = ["**/*.txt"]
             .iter()
             .any(|d| d.code == E_UNRESOLVED_REF)
     );
+    let graph_error_bytes = check_bytes(graph_error)?;
+    for (workers, _) in settings {
+        assert_eq!(check_bytes(check(workers))?, graph_error_bytes);
+    }
     write("src/00-lone-cr.txt", b"line one\nline two\r")?;
     write("src/zz-utf8.txt", b"\xff")?;
     let errors = extract(Some(1)).diagnostics;

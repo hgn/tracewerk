@@ -395,15 +395,40 @@ pub fn validate_graph(
     graph: &IntermediateFile,
     orphan_policies: &[PolicyOrigin],
 ) -> Vec<Violation> {
+    validate(graph, orphan_policies, None)
+}
+
+pub(crate) fn validate_graph_in_pool(
+    graph: &IntermediateFile,
+    orphan_policies: &[PolicyOrigin],
+    pool: &rayon::ThreadPool,
+) -> Vec<Violation> {
+    validate(graph, orphan_policies, Some(pool))
+}
+
+fn validate(
+    graph: &IntermediateFile,
+    orphan_policies: &[PolicyOrigin],
+    pool: Option<&rayon::ThreadPool>,
+) -> Vec<Violation> {
     let defs = Definitions::new(&graph.requirements);
-    let mut all = duplicate_defs(&defs);
-    all.extend(unresolved_refs(graph, &defs, orphan_policies));
-    all.extend(malformed_tokens(graph, &defs));
-    all.extend(refinement_cycles(graph, &defs));
-    if defs.first.values().any(|r| r.status == "deprecated") {
-        all.extend(deprecated_refs(graph, &defs));
-    }
-    all.extend(failed_tests(graph, &defs));
+    let unresolved = || unresolved_refs(graph, &defs, orphan_policies);
+    let cycles = || refinement_cycles(graph, &defs);
+    let other_rules = || {
+        let mut found = duplicate_defs(&defs);
+        found.extend(malformed_tokens(graph, &defs));
+        if defs.first.values().any(|r| r.status == "deprecated") {
+            found.extend(deprecated_refs(graph, &defs));
+        }
+        found.extend(failed_tests(graph, &defs));
+        found
+    };
+    let (mut all, (unresolved, cycles)) = match pool {
+        Some(pool) => pool.install(|| rayon::join(other_rules, || rayon::join(unresolved, cycles))),
+        None => (other_rules(), (unresolved(), cycles())),
+    };
+    all.extend(unresolved);
+    all.extend(cycles);
     all.sort();
     all.dedup();
     all
