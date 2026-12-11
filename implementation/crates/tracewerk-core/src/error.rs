@@ -20,6 +20,8 @@ pub const E_DEPRECATED_REF: &str = "E_DEPRECATED_REF";
 pub const E_TEST_FAILED: &str = "E_TEST_FAILED";
 pub const E_MISSING_RATIONALE: &str = "E_MISSING_RATIONALE";
 pub const W_JUNIT_EMPTY: &str = "W_JUNIT_EMPTY";
+pub const W_COVERAGE_ADVISORY: &str = "W_COVERAGE_ADVISORY";
+pub const W_EMPTY_REQUIREMENTS: &str = "W_EMPTY_REQUIREMENTS";
 
 /// `Error` sorts before `Warning`, as the canonical diagnostic order requires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

@@ -45,6 +45,16 @@ pub struct Manifest {
     pub sources: Vec<SourceRoot>,
 }
 
+/// The global gate settings of a manifest. Other manifest keys, even unfinished ones, are
+/// ignored. `check --intermediate` reads only these.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct GateConfig {
+    #[serde(default = "default_threshold")]
+    pub coverage_threshold: f64,
+    #[serde(default = "default_gate_mode")]
+    pub gate_mode: GateMode,
+}
+
 fn default_threshold() -> f64 {
     100.0
 }
@@ -67,19 +77,28 @@ fn invalid(file: &str, detail: &str) -> Diagnostic {
     )
 }
 
+fn check_threshold(threshold: f64, file: &str) -> Result<(), Diagnostic> {
+    if (0.0..=100.0).contains(&threshold) {
+        return Ok(());
+    }
+    Err(invalid(
+        file,
+        &format!("coverage_threshold {threshold} is outside 0.0..=100.0"),
+    ))
+}
+
 /// `file` is only used to label diagnostics.
 pub fn parse_manifest(text: &str, file: &str) -> Result<Manifest, Diagnostic> {
     let manifest: Manifest = toml::from_str(text).map_err(|e| invalid(file, &e.to_string()))?;
-    if !(0.0..=100.0).contains(&manifest.coverage_threshold) {
-        return Err(invalid(
-            file,
-            &format!(
-                "coverage_threshold {} is outside 0.0..=100.0",
-                manifest.coverage_threshold
-            ),
-        ));
-    }
+    check_threshold(manifest.coverage_threshold, file)?;
     Ok(manifest)
+}
+
+/// Parses and validates only `coverage_threshold` and `gate_mode`.
+pub fn parse_gate_config(text: &str, file: &str) -> Result<GateConfig, Diagnostic> {
+    let config: GateConfig = toml::from_str(text).map_err(|e| invalid(file, &e.to_string()))?;
+    check_threshold(config.coverage_threshold, file)?;
+    Ok(config)
 }
 
 pub fn load_manifest(path: &Path) -> Result<Manifest, Diagnostic> {
@@ -87,4 +106,12 @@ pub fn load_manifest(path: &Path) -> Result<Manifest, Diagnostic> {
     let bytes = fs::read(path).map_err(|e| invalid(&file, &format!("cannot read file: {e}")))?;
     let text = String::from_utf8(bytes).map_err(|_| invalid(&file, "file is not valid UTF-8"))?;
     parse_manifest(&text, &file)
+}
+
+/// Like [`load_manifest`], but reads only the global gate settings.
+pub fn load_gate_config(path: &Path) -> Result<GateConfig, Diagnostic> {
+    let file = path.to_string_lossy().replace('\\', "/");
+    let bytes = fs::read(path).map_err(|e| invalid(&file, &format!("cannot read file: {e}")))?;
+    let text = String::from_utf8(bytes).map_err(|_| invalid(&file, "file is not valid UTF-8"))?;
+    parse_gate_config(&text, &file)
 }

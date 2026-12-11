@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use tracewerk_core::check::{CheckOutcome, check_intermediates, check_workspace};
 use tracewerk_core::error::{
     E_DUPLICATE_DEF, E_LONE_CR, E_MALFORMED_TOKEN, E_MISSING_RATIONALE, E_PARSE, E_UNRESOLVED_REF,
-    E_UTF8,
+    E_UTF8, Level,
 };
 use tracewerk_core::intermediate::IntermediateFile;
 use tracewerk_core::manifest::parse_manifest;
@@ -192,10 +192,13 @@ fn req_0017_workspace_malformed_token_is_reported_once() {
     let t = Temp::new();
     t.write("src/code.txt", format!("TW:BAD:{PARENT}\n"));
     let outcome = t.check_text_sources();
-    assert_eq!(
-        (outcome.exit_code, codes(&outcome)),
-        (1, vec![E_MALFORMED_TOKEN])
-    );
+    let errors: Vec<_> = outcome
+        .diagnostics
+        .iter()
+        .filter(|d| d.level == Level::Error)
+        .map(|d| d.code)
+        .collect();
+    assert_eq!((outcome.exit_code, errors), (1, vec![E_MALFORMED_TOKEN]));
 }
 
 #[test]
@@ -246,10 +249,10 @@ fn issue5_intermediate_lone_cr_is_e_lone_cr_exit_2() {
     assert_eq!(outcome.diagnostics[0].line, Some(1));
     // CRLF stays valid.
     let ok = json(&def_graph(PARENT)).replace('\n', "\r\n");
-    assert_eq!(
-        check_intermediates(&[t.write("crlf.json", ok)]).exit_code,
-        0
-    );
+    // The default strict gate fails this uncovered graph, but never as an input error.
+    let crlf = check_intermediates(&[t.write("crlf.json", ok)]);
+    assert_ne!(crlf.exit_code, 2);
+    assert!(!codes(&crlf).contains(&E_LONE_CR));
 }
 
 #[test]

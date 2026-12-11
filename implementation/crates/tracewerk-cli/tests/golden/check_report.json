@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "status": "pass",
+  "gate_mode": "advisory",
+  "coverage_threshold": 100.0,
+  "summary": {
+    "total": 3,
+    "active": 3,
+    "waived": 0,
+    "deprecated": 0,
+    "covered": 2,
+    "uncovered": 1,
+    "coverage_percent": 66.67
+  },
+  "requirements": [
+    {
+      "id": "A000000000000001",
+      "title": "Parent",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "transitive",
+      "note": "",
+      "attributes": {},
+      "file": "docs/requirements.md",
+      "line": 6,
+      "parent_ids": [],
+      "child_ids": [
+        "A000000000000002"
+      ],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "A000000000000002",
+      "title": "Child",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "verified",
+      "note": "See CI evidence",
+      "attributes": {
+        "owner": "operations"
+      },
+      "file": "docs/requirements.md",
+      "line": 2,
+      "parent_ids": [
+        "A000000000000001"
+      ],
+      "child_ids": [],
+      "arch_links": [
+        {
+          "file": "src/evidence.txt",
+          "line": 2
+        }
+      ],
+      "impl_links": [
+        {
+          "file": "src/evidence.txt",
+          "line": 1
+        }
+      ],
+      "ver_static_links": [
+        {
+          "file": "src/evidence.txt",
+          "line": 3
+        }
+      ],
+      "ver_tests": [
+        {
+          "classname": "Suite",
+          "name": "TW_VER_A000000000000002",
+          "outcome": "passed"
+        }
+      ]
+    },
+    {
+      "id": "A000000000000003",
+      "title": "Other",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": false,
+      "verification_state": "unverified",
+      "note": "",
+      "attributes": {},
+      "file": "docs/requirements.md",
+      "line": 1,
+      "parent_ids": [],
+      "child_ids": [],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    }
+  ],
+  "violations": [],
+  "warnings": [
+    {
+      "code": "W_COVERAGE_ADVISORY",
+      "file": "",
+      "message": "coverage 66.67% is below coverage_threshold 100.00% (gate_mode advisory)"
+    }
+  ]
+}
