@@ -3,15 +3,17 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::{ErrorKind, Read};
-use std::path::Path;
+use std::path::{Component, Path};
 
+use crate::adapters::junit::extract_junit;
 use crate::adapters::markdown::extract_markdown;
 use crate::adapters::text::extract_text;
 use crate::adapters::yaml::extract_yaml;
 use crate::adapters::{DeclaredField, Extraction};
-use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_MALFORMED_TOKEN, E_UTF8};
+use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_MALFORMED_TOKEN, E_UTF8, Level, W_JUNIT_EMPTY};
 use crate::intermediate::IntermediateFile;
-use crate::manifest::{Manifest, SourceKind};
+use crate::manifest::{Manifest, SourceKind, SourceRoot};
+use crate::model::Warning;
 use crate::policy::{LoadedPolicy, label, merge_policies, parse_policy};
 use crate::policy_dir::resolve_policies_dir;
 use crate::tokens::is_tracewerk_id;
@@ -46,7 +48,7 @@ impl FileIdentity {
 pub struct ExtractOutcome {
     /// `None` when any input error (exit 2) occurred.
     pub intermediate: Option<IntermediateFile>,
-    /// Sorted canonically: input errors, or one violation per malformed token.
+    /// Sorted canonically: input errors or one violation per malformed token, then warnings.
     pub diagnostics: Vec<Diagnostic>,
     pub exit_code: u8,
     /// Identity of every matched source file, taken from the handle that was read.
@@ -100,7 +102,7 @@ fn lone_cr_line(text: &str) -> Option<u32> {
     Some(u32::try_from(line).unwrap_or(u32::MAX))
 }
 
-/// Runs the adapter of `kind`. `junit` sources are not read yet.
+/// Runs the adapter of `kind`.
 fn run_adapter(
     kind: SourceKind,
     relative: &str,
@@ -109,7 +111,8 @@ fn run_adapter(
     match kind {
         SourceKind::Markdown => extract_markdown(relative, content),
         SourceKind::Yaml => extract_yaml(relative, content),
-        SourceKind::Text | SourceKind::Junit => Ok(extract_text(relative, content)),
+        SourceKind::Text => Ok(extract_text(relative, content)),
+        SourceKind::Junit => extract_junit(relative, content),
     }
 }
 
@@ -174,19 +177,46 @@ fn load_policies(
     (policies, errors)
 }
 
-/// Runs the Markdown, YAML and text adapters, then merges the policy files.
-/// `junit` sources are skipped.
+/// `true` when the root stays lexically inside the workspace and nothing exists at it.
+/// A root with `..` or an absolute root goes through `select_files`, which checks the boundary.
+fn root_is_missing(workspace: &Path, source: &SourceRoot) -> bool {
+    let root = Path::new(&source.root);
+    let inside = root
+        .components()
+        .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
+    inside
+        && fs::symlink_metadata(workspace.join(root))
+            .is_err_and(|e| e.kind() == ErrorKind::NotFound)
+}
+
+fn junit_empty(file: &str, message: &str) -> Diagnostic {
+    Diagnostic::warning(W_JUNIT_EMPTY, Some(file), None, message)
+}
+
+/// Runs the Markdown, YAML, text and JUnit adapters, then merges the policy files.
+///
+/// A `junit` source with a missing root, zero matched files or a report with zero testcases
+/// gives a `W_JUNIT_EMPTY` warning. A warning never changes the exit code.
 pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcome {
     let mut intermediate = IntermediateFile::new();
     let mut errors = Vec::new();
+    let mut warnings = Vec::new();
     let mut source_identities = Vec::new();
     let mut declared: BTreeSet<(usize, DeclaredField)> = BTreeSet::new();
-    for source in manifest
-        .sources
-        .iter()
-        .filter(|s| s.kind != SourceKind::Junit)
-    {
+    for source in &manifest.sources {
+        let is_junit = source.kind == SourceKind::Junit;
+        if is_junit && root_is_missing(workspace, source) {
+            warnings.push(junit_empty(
+                &source.root,
+                "junit source root does not exist",
+            ));
+            continue;
+        }
         let selection = select_files(workspace, source);
+        if is_junit && selection.files.is_empty() && selection.errors.is_empty() {
+            let message = "junit include globs match zero files";
+            warnings.push(junit_empty(&source.root, message));
+        }
         errors.extend(selection.errors);
         for file in &selection.files {
             match read_text(file) {
@@ -194,6 +224,10 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
                     source_identities.push(identity);
                     match run_adapter(source.kind, &file.relative, &content) {
                         Ok(extraction) => {
+                            if is_junit && extraction.test_results.is_empty() {
+                                let message = "JUnit report contains zero testcases";
+                                warnings.push(junit_empty(&file.relative, message));
+                            }
                             // Re-index into the requirements of all sources together.
                             let base = intermediate.requirements.len();
                             declared.extend(
@@ -211,6 +245,8 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
             }
         }
     }
+    warnings.sort();
+    warnings.dedup();
     let (policies, policy_errors) = load_policies(workspace, manifest, &mut source_identities);
     errors.extend(policy_errors);
     errors.extend(merge_policies(
@@ -220,7 +256,7 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
     ));
     if !errors.is_empty() {
         errors.sort();
-        let diagnostics = errors;
+        let diagnostics = [errors, warnings].concat();
         return ExtractOutcome {
             intermediate: None,
             diagnostics,
@@ -228,8 +264,9 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
             source_identities,
         };
     }
+    intermediate.warnings = warnings.iter().map(to_warning).collect();
     intermediate.canonicalize();
-    let diagnostics: Vec<Diagnostic> = intermediate
+    let mut diagnostics: Vec<Diagnostic> = intermediate
         .malformed_tokens
         .iter()
         .map(|token| {
@@ -243,10 +280,20 @@ pub fn extract_workspace(workspace: &Path, manifest: &Manifest) -> ExtractOutcom
         })
         .collect();
     let exit_code = u8::from(!diagnostics.is_empty());
+    diagnostics.extend(warnings);
     ExtractOutcome {
         intermediate: Some(intermediate),
         diagnostics,
         exit_code,
         source_identities,
+    }
+}
+
+fn to_warning(diagnostic: &Diagnostic) -> Warning {
+    debug_assert_eq!(diagnostic.level, Level::Warning);
+    Warning {
+        code: diagnostic.code.to_string(),
+        file: diagnostic.file.clone().unwrap_or_default(),
+        message: diagnostic.message.clone(),
     }
 }

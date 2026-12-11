@@ -12,6 +12,7 @@ name = "tracewerk_core"
 [dependencies]
 getrandom = "0.3"
 globset.workspace = true
+roxmltree.workspace = true
 saphyr-parser = "0.4"
 serde.workspace = true
 serde_json.workspace = true
