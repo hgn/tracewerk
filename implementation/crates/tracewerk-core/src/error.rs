@@ -13,6 +13,7 @@ pub const E_PARSE: &str = "E_PARSE";
 pub const E_POLICY_CONFLICT: &str = "E_POLICY_CONFLICT";
 pub const E_CLOCK: &str = "E_CLOCK";
 pub const E_CLI: &str = "E_CLI";
+pub const W_JUNIT_EMPTY: &str = "W_JUNIT_EMPTY";
 
 /// `Error` sorts before `Warning`, as the canonical diagnostic order requires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -53,6 +54,18 @@ impl Diagnostic {
             file: file.map(str::to_string),
             line,
             message: message.into(),
+        }
+    }
+
+    pub fn warning(
+        code: &'static str,
+        file: Option<&str>,
+        line: Option<u32>,
+        message: impl Into<String>,
+    ) -> Self {
+        Diagnostic {
+            level: Level::Warning,
+            ..Diagnostic::error(code, file, line, message)
         }
     }
 }

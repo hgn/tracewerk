@@ -13,4 +13,5 @@ pub mod policy_dir;
 pub(crate) mod policy_merge;
 pub(crate) mod policy_verify;
 pub mod tokens;
+pub mod verdict;
 pub mod walker;

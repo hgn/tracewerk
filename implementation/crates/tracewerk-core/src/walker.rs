@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use globset::{Glob, GlobBuilder, GlobMatcher, GlobSet, GlobSetBuilder};
 use walkdir::{DirEntry, WalkDir};
@@ -246,6 +246,43 @@ fn resolve_root(workspace: &Path, source: &SourceRoot) -> Result<(PathBuf, PathB
         return Err(Diagnostic::error(E_IO, Some(&source.root), None, message));
     }
     Ok((ws, root))
+}
+
+/// Checks the glob syntax of `source` without touching the file system.
+pub fn validate_globs(source: &SourceRoot) -> Result<(), Diagnostic> {
+    build_globs(source).map(|_| ())
+}
+
+/// `true` when the root of `source` does not exist and its path stays inside the workspace.
+///
+/// A path with `..` components is allowed when it never leaves the workspace, such as
+/// `artifacts/../reports`. An absolute root, a root that leaves the workspace and a root
+/// that exists (also a dangling symlink) are not missing: `select_files` reports them.
+pub fn root_is_missing(workspace: &Path, source: &SourceRoot) -> bool {
+    let Ok(ws) = fs::canonicalize(workspace) else {
+        return false;
+    };
+    let mut depth = 0usize;
+    for part in Path::new(&source.root).components() {
+        match part {
+            Component::Normal(_) => depth += 1,
+            Component::ParentDir => match depth.checked_sub(1) {
+                Some(up) => depth = up,
+                None => return false,
+            },
+            Component::CurDir => {}
+            Component::RootDir | Component::Prefix(_) => return false,
+        }
+    }
+    let full = ws.join(&source.root);
+    if !fs::symlink_metadata(&full).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
+        return false;
+    }
+    // The nearest existing ancestor must be inside the workspace, also after symlinks.
+    full.ancestors()
+        .skip(1)
+        .find_map(|ancestor| fs::canonicalize(ancestor).ok())
+        .is_some_and(|ancestor| ancestor.starts_with(&ws))
 }
 
 /// Checks one symlink entry. Returns false when the entry must not be used or entered.

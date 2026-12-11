@@ -41,6 +41,7 @@ impl IntermediateFile {
         self.requirements.extend(extraction.requirements);
         self.links.extend(extraction.links);
         self.malformed_tokens.extend(extraction.malformed_tokens);
+        self.test_results.extend(extraction.test_results);
     }
 
     /// Sorts every array by its canonical key from `specs/spec.md`.
