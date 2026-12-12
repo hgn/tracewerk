@@ -8,7 +8,9 @@ description: >-
 # Skill: Rust Engineering Idioms (Tracewerk)
 
 ## Crate and Architecture Discipline
-- Target Rust Edition 2024 (MSRV 1.85) under `implementation/Cargo.toml`.
+- Use Rust Edition 2024 with the latest stable Rust through beta (ADR-0010).
+  Check Rust and the compatible GPUI Kit pair when updating the project.
+  Keep the verified versions in the manifest and lockfile. Run CI with locked dependencies.
 - Put `#![forbid(unsafe_code)]` at the crate root of `tracewerk-core` and `tracewerk-cli`.
 - Keep `tracewerk-core` 100 percent headless: zero `println!`, `eprintln!`, `std::io::stdout`, `std::io::stderr`, `clap`, `std::process::Command`, or `std::net` usage (`ADR-0001`, `ADR-0004`).
 - Keep `tracewerk-cli` thin: parse arguments with `clap`, call `tracewerk-core`, write diagnostics to `stderr`, write outputs to `stdout` or explicit file paths, and map errors to exit codes `0`, `1`, or `2`.
