@@ -1,9 +1,11 @@
 //! Open intermediate file, `schema_version = 1`, with canonical ordering.
 
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::{fmt, fs};
 
+use serde::de::{Error, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, map::Entry};
 
 use crate::adapters::Extraction;
 use crate::error::{Diagnostic, E_IO, E_LONE_CR, E_PARSE, E_UTF8, W_JUNIT_EMPTY};
@@ -147,9 +149,76 @@ fn parse_error(file: &str, line: Option<u32>, message: String) -> Diagnostic {
     Diagnostic::error(E_PARSE, Some(file), line, message)
 }
 
+/// Deserializes a JSON value without letting repeated keys overwrite earlier members.
+struct UniqueJsonValue(Value);
+
+impl<'de> Deserialize<'de> for UniqueJsonValue {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(UniqueJsonValueVisitor)
+    }
+}
+
+struct UniqueJsonValueVisitor;
+
+impl<'de> Visitor<'de> for UniqueJsonValueVisitor {
+    type Value = UniqueJsonValue;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a JSON value")
+    }
+
+    fn visit_unit<E: Error>(self) -> Result<Self::Value, E> {
+        Ok(UniqueJsonValue(Value::Null))
+    }
+
+    fn visit_bool<E: Error>(self, value: bool) -> Result<Self::Value, E> {
+        Ok(UniqueJsonValue(Value::from(value)))
+    }
+
+    fn visit_i64<E: Error>(self, value: i64) -> Result<Self::Value, E> {
+        Ok(UniqueJsonValue(Value::from(value)))
+    }
+
+    fn visit_u64<E: Error>(self, value: u64) -> Result<Self::Value, E> {
+        Ok(UniqueJsonValue(Value::from(value)))
+    }
+
+    fn visit_f64<E: Error>(self, value: f64) -> Result<Self::Value, E> {
+        Ok(UniqueJsonValue(Value::from(value)))
+    }
+
+    fn visit_str<E: Error>(self, value: &str) -> Result<Self::Value, E> {
+        Ok(UniqueJsonValue(Value::from(value)))
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut values = Vec::new();
+        while let Some(UniqueJsonValue(value)) = seq.next_element()? {
+            values.push(value);
+        }
+        Ok(UniqueJsonValue(Value::Array(values)))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut object = Map::new();
+        while let Some(key) = map.next_key::<String>()? {
+            match object.entry(key) {
+                Entry::Occupied(entry) => {
+                    return Err(A::Error::custom(format!("duplicate key {:?}", entry.key())));
+                }
+                Entry::Vacant(entry) => {
+                    let UniqueJsonValue(value) = map.next_value()?;
+                    entry.insert(value);
+                }
+            }
+        }
+        Ok(UniqueJsonValue(Value::Object(object)))
+    }
+}
+
 /// Checks the named-key shape that serde alone does not enforce: serde also reads a JSON array
 /// as a struct, by position. The root and every record must be an object, with the required keys.
-fn check_shape(value: &serde_json::Value, file: &str) -> Result<(), Diagnostic> {
+fn check_shape(value: &Value, file: &str) -> Result<(), Diagnostic> {
     let invalid =
         |why: String| parse_error(file, None, format!("invalid intermediate file: {why}"));
     let root = value
@@ -183,8 +252,8 @@ fn check_shape(value: &serde_json::Value, file: &str) -> Result<(), Diagnostic> 
 
 /// Parses intermediate JSON. `file` only labels diagnostics.
 ///
-/// A lone CR is `E_LONE_CR`. A syntax or shape error, a missing required key and a
-/// `schema_version` other than 1 are `E_PARSE`.
+/// A lone CR is `E_LONE_CR`. Syntax and shape errors, duplicate keys, missing required keys,
+/// and a `schema_version` other than 1 are `E_PARSE`.
 pub fn parse_intermediate(text: &str, file: &str) -> Result<IntermediateFile, Diagnostic> {
     if let Some(line) = lone_cr_line(text) {
         let message = "lone CR line ending";
@@ -195,7 +264,7 @@ pub fn parse_intermediate(text: &str, file: &str) -> Result<IntermediateFile, Di
             message,
         ));
     }
-    let value: serde_json::Value = serde_json::from_str(text).map_err(|e| {
+    let UniqueJsonValue(value) = serde_json::from_str(text).map_err(|e| {
         let line = u32::try_from(e.line()).ok().filter(|&l| l > 0);
         parse_error(file, line, format!("invalid intermediate file: {e}"))
     })?;

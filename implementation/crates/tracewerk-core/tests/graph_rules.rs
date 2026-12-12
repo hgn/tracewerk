@@ -367,3 +367,24 @@ fn issue5_failed_testcases_with_same_name_and_line_keep_distinct_classnames() {
     assert!(found[0].message.contains("pkg.One.same"));
     assert!(found[1].message.contains("pkg.Two.same"));
 }
+
+/// REQ-0019, REQ-0020
+#[test]
+fn issue29_keeps_distinct_testcases_with_the_same_rendered_name() {
+    let mut g = graph(
+        vec![req(PARENT, "Parent", "active", "docs/r.md", 1)],
+        vec![],
+    );
+    let mut first = result("test", "failed", &[PARENT], 2);
+    first.classname = "pkg.Suite".to_string();
+    let mut second = result("pkg.Suite.test", "failed", &[PARENT], 2);
+    second.classname.clear();
+    g.test_results = vec![first.clone(), second, first];
+
+    let found = validate_graph(&g, &[]);
+    assert_eq!(places(&found), vec![(E_TEST_FAILED, "reports/t.xml", 2); 2]);
+    for violation in found {
+        assert_eq!(violation.target_id.as_deref(), Some(PARENT));
+        assert!(violation.message.contains("pkg.Suite.test"));
+    }
+}
