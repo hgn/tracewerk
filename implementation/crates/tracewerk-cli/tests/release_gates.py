@@ -240,6 +240,8 @@ def verify_speed(binary, workspace):
     baseline = None
     for iteration in range(6):
         for name, args in commands.items():
+            for path in reports:
+                path.unlink(missing_ok=True)
             started = time.monotonic()
             run(args, workspace)
             elapsed = time.monotonic() - started
