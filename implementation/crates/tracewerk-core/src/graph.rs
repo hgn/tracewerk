@@ -353,6 +353,7 @@ fn deprecated_refs(graph: &IntermediateFile, defs: &Definitions) -> Vec<Violatio
 /// Failed, errored and unknown outcomes count as failed, as in `verdict::aggregate_testcases`.
 fn failed_tests(graph: &IntermediateFile, defs: &Definitions) -> Vec<Violation> {
     let mut found = Vec::new();
+    let mut seen = BTreeSet::new();
     for result in &graph.test_results {
         match Outcome::from_name(&result.outcome) {
             Some(Outcome::Passed | Outcome::Skipped) => continue,
@@ -363,8 +364,18 @@ fn failed_tests(graph: &IntermediateFile, defs: &Definitions) -> Vec<Violation> 
             .iter()
             .filter(|id| defs.first.contains_key(id.as_str()))
         {
+            // Distinct (classname, name) pairs can render as the same name.
+            if !seen.insert((
+                &result.file,
+                result.line,
+                id,
+                &result.classname,
+                &result.name,
+                &result.outcome,
+            )) {
+                continue;
+            }
             let title = defs.title(id);
-            // The identity key is (classname, name), so both stay in the message.
             let name = if result.classname.is_empty() {
                 result.name.clone()
             } else {
@@ -400,9 +411,10 @@ pub fn validate_graph(
     all.extend(malformed_tokens(graph, &defs));
     all.extend(refinement_cycles(graph, &defs));
     all.extend(deprecated_refs(graph, &defs));
-    all.extend(failed_tests(graph, &defs));
     all.sort();
     all.dedup();
+    all.extend(failed_tests(graph, &defs));
+    all.sort();
     all
 }
 

@@ -5,7 +5,9 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use tracewerk_core::check::{CheckOutcome, check_intermediates, check_workspace};
+use tracewerk_core::check::{
+    CheckOutcome, GateSettings, check_intermediates, check_intermediates_in, check_workspace,
+};
 use tracewerk_core::error::{
     E_DUPLICATE_DEF, E_LONE_CR, E_MALFORMED_TOKEN, E_MISSING_RATIONALE, E_PARSE, E_UNRESOLVED_REF,
     E_UTF8, Level,
@@ -130,6 +132,43 @@ fn req_0014_intermediate_schema_version_and_missing_keys_are_parse_errors() {
             matches!(codes(&outcome)[..], [E_PARSE] | [E_UTF8]),
             "{path:?}"
         );
+    }
+}
+
+/// REQ-0006, REQ-0014
+#[test]
+fn issue29_rejects_duplicate_intermediate_keys() {
+    let t = Temp::new();
+    let mut graph = IntermediateFile::new();
+    graph.links.push(Link {
+        role: LinkRole::Ver,
+        target_id: UNKNOWN.to_string(),
+        source_id: None,
+        file: "src/code.txt".to_string(),
+        line: 2,
+    });
+    let good = t.write("graph.json", json(&graph));
+    let nested = json(&def_graph(PARENT)).replace(
+        r#""attributes": {}"#,
+        r#""attributes": {"first": "value"}, "\u0061ttributes": {}"#,
+    );
+    for (name, text) in [
+        (
+            "version.json",
+            r#"{"schema_version": 2, "schema_version": 1, "requirements": [], "links": [], "test_results": []}"#,
+        ),
+        ("attributes.json", nested.as_str()),
+    ] {
+        let bad = t.write(name, text);
+        let outcome =
+            check_intermediates_in(&t.root, &[good.clone(), bad], &GateSettings::default());
+        assert_eq!(
+            (outcome.exit_code, codes(&outcome)),
+            (2, vec![E_PARSE]),
+            "{name}"
+        );
+        assert_eq!(outcome.diagnostics[0].file.as_deref(), Some(name));
+        assert!(outcome.violations.is_empty());
     }
 }
 
