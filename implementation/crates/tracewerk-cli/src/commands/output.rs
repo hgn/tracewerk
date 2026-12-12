@@ -23,29 +23,22 @@ fn intermediate_roots(paths: &[PathBuf], root: &Path) -> BTreeSet<PathBuf> {
         .iter()
         .filter_map(|path| workspace_root(Some(path)).canonicalize().ok())
     {
-        // The intermediate and invocation directories may both be below the workspace root.
-        if let Some(workspace) = directory
+        // An enclosing manifest can belong to a different workspace, so include
+        // every directory between it and the intermediate file.
+        let manifest_root = directory
             .ancestors()
-            .find(|ancestor| ancestor.join("tracewerk.toml").is_file())
-        {
-            roots.insert(workspace.to_path_buf());
-        } else {
-            // A manifest-free intermediate file can still be below its source files.
-            roots.extend(directory.ancestors().map(Path::to_path_buf));
-            continue;
-        }
-        if let Some(invocation) = invocation
-            .as_deref()
-            .filter(|dir| directory.starts_with(dir))
-        {
-            roots.extend(
-                directory
-                    .ancestors()
-                    .take_while(|ancestor| ancestor.starts_with(invocation))
-                    .map(Path::to_path_buf),
-            );
-        } else {
-            roots.insert(directory);
+            .find(|ancestor| ancestor.join("tracewerk.toml").is_file());
+        let boundary = manifest_root.map(|workspace| {
+            invocation
+                .as_deref()
+                .filter(|dir| workspace.starts_with(dir))
+                .unwrap_or(workspace)
+        });
+        for ancestor in directory.ancestors() {
+            roots.insert(ancestor.to_path_buf());
+            if boundary == Some(ancestor) {
+                break;
+            }
         }
     }
     roots
