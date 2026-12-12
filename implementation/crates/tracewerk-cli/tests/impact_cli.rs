@@ -380,3 +380,43 @@ fn req_0031_reports_match_goldens_and_cannot_replace_inputs() {
     }
     assert_eq!(names.map(|name| ws.read(name)), before);
 }
+
+// REQ-0006, REQ-0031
+#[test]
+fn req_0031_intermediate_from_parent_directory_refuses_output_over_a_described_source_file() {
+    let ws = Workspace::reference();
+    ws.write("build/in.json", ws.run(&["extract"], 0).stdout);
+    let intermediate =
+        ws.0.join("build/in.json")
+            .canonicalize()
+            .expect("absolute path");
+    let source =
+        ws.0.join("src/evidence.txt")
+            .canonicalize()
+            .expect("source");
+    let before = ws.read("src/evidence.txt");
+    let parent = ws.0.parent().expect("parent directory");
+    let outside = Workspace::new();
+
+    for directory in [parent, &outside.0] {
+        let output = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+            .current_dir(directory)
+            .args(["impact", CHILD, "--intermediate"])
+            .arg(&intermediate)
+            .args(["--format", "json", "--out"])
+            .arg(&source)
+            .output()
+            .expect("run tracewerk");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "{}: {stderr}",
+            directory.display()
+        );
+        assert!(output.stdout.is_empty());
+        let diagnostic = format!("ERROR: E_IO: {}:", source.display());
+        assert!(stderr.contains(&diagnostic), "{stderr}");
+        assert_eq!(ws.read("src/evidence.txt"), before);
+    }
+}
