@@ -4,8 +4,8 @@
 use std::path::PathBuf;
 
 use gpui::{
-    App, Context, FontWeight, Hsla, IntoElement, ParentElement, PathPromptOptions, Render,
-    SharedString, Styled, Window, div, prelude::*, px, rgb,
+    App, Context, FocusHandle, FontWeight, Hsla, IntoElement, ParentElement, PathPromptOptions,
+    Render, SharedString, Styled, Window, div, prelude::*, px, rgb,
 };
 use gpui_kit::component::button::{Button, ButtonVariants};
 
@@ -25,11 +25,15 @@ fn size(name: &str) -> gpui::Pixels {
 
 pub struct MarketBell {
     model: ViewModel,
+    search_focus: FocusHandle,
 }
 
 impl MarketBell {
-    pub fn new(model: ViewModel) -> Self {
-        Self { model }
+    pub fn new(model: ViewModel, cx: &mut Context<Self>) -> Self {
+        Self {
+            model,
+            search_focus: cx.focus_handle(),
+        }
     }
 
     fn open_chooser(&mut self, cx: &mut Context<Self>) {
@@ -59,13 +63,102 @@ impl MarketBell {
         fonts::with_role(div(), role).child(text.into())
     }
 
-    fn rows(&self) -> impl IntoElement {
+    fn search_box(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let text = self.model.search().to_string();
+        let shown = if text.is_empty() {
+            "Search title or ID".to_string()
+        } else {
+            text.clone()
+        };
+        let ink = if text.is_empty() { "ink-faint" } else { "ink" };
+        div()
+            .id("search")
+            .track_focus(&self.search_focus)
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                let mut text = this.model.search().to_string();
+                if event.keystroke.key == "backspace" {
+                    text.pop();
+                } else if let Some(input) = &event.keystroke.key_char {
+                    if !event.keystroke.modifiers.control && !event.keystroke.modifiers.platform {
+                        text.push_str(input);
+                    }
+                }
+                this.model.set_search(&text);
+                cx.notify();
+            }))
+            .flex_1()
+            .h(size("row-height"))
+            .px(size("space-2"))
+            .flex()
+            .items_center()
+            .bg(color("bg-2"))
+            .border_1()
+            .border_color(color("line-strong"))
+            .rounded(size("radius-sm"))
+            .text_color(color(ink))
+            .child(shown)
+    }
+
+    fn inspector(&self) -> Option<gpui::Div> {
+        let info = self.model.inspector()?;
+        let mut panel = div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(size("inspector-width"))
+            .gap(size("space-1"))
+            .p(size("space-3"))
+            .border_l_1()
+            .border_color(color("line"))
+            .bg(color("bg-1"))
+            .child(Self::text(TextRole::Id, format!("ID {}", info.id)))
+            .child(Self::text(TextRole::Ui, format!("Title {}", info.title)))
+            .child(Self::text(TextRole::Ui, format!("Status {}", info.status)))
+            .child(Self::text(
+                TextRole::Ui,
+                format!("Covered {}", info.covered),
+            ))
+            .child(Self::text(
+                TextRole::Ui,
+                format!("Verification {}", info.verification_state),
+            ))
+            .child(Self::text(TextRole::Ui, "Locations").font_weight(FontWeight::SEMIBOLD));
+        for loc in &info.locations {
+            panel = panel.child(Self::text(
+                TextRole::Path,
+                format!("{} {}:{}", loc.kind, loc.file, loc.line),
+            ));
+        }
+        panel = panel.child(Self::text(TextRole::Ui, "Tests").font_weight(FontWeight::SEMIBOLD));
+        for test in &info.tests {
+            panel = panel.child(Self::text(
+                TextRole::Ui,
+                format!("{} {} {}", test.classname, test.name, test.outcome),
+            ));
+        }
+        Some(panel)
+    }
+
+    fn rows(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mut list = layout::requirement_list();
-        for row in self.model.tree_rows() {
+        let selected = self.model.selected_id().map(str::to_string);
+        for row in self.model.visible_rows() {
+            let row_id = row.id.clone();
+            let is_selected = selected.as_deref() == Some(row.id.as_str());
             let badge = if row.covered { "covered" } else { "uncovered" };
             let badge_color = color(if row.covered { "covered" } else { "uncovered" });
             list = list.child(
                 div()
+                    .id(SharedString::from(format!("row-{}", row.id)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.model.select(&row_id);
+                        cx.notify();
+                    }))
+                    .bg(if is_selected {
+                        color("accent-soft")
+                    } else {
+                        color("bg-0")
+                    })
                     .flex()
                     .items_center()
                     .gap(size("space-2"))
@@ -147,7 +240,8 @@ impl Render for MarketBell {
                         Self::text(TextRole::Path, path)
                             .text_size(size("id"))
                             .text_color(color("ink-muted")),
-                    ),
+                    )
+                    .child(self.search_box(cx)),
             )
             .child(
                 div()
@@ -159,7 +253,14 @@ impl Render for MarketBell {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(summary),
             )
-            .child(self.rows())
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.rows(cx))
+                    .children(self.inspector()),
+            )
     }
 }
 
@@ -179,7 +280,7 @@ pub fn run(model: ViewModel) {
             cx.activate(true);
             let auto_open = model.needs_chooser();
             let opened = gpui_kit::open_window(gpui::WindowOptions::default(), cx, move |_, cx| {
-                cx.new(|_| MarketBell::new(model))
+                cx.new(|cx| MarketBell::new(model, cx))
             });
             cx.spawn(async move |cx| {
                 let Ok((_, view)) = opened.await else {
