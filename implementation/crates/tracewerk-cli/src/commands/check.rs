@@ -8,7 +8,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use clap::Args;
-use tracewerk_core::check::{CheckOutcome, GateSettings, check_intermediates_in, check_workspace};
+use tracewerk_core::check::{
+    CheckOutcome, GateSettings, check_intermediates_in, check_workspace_with_workers,
+};
 use tracewerk_core::error::Diagnostic;
 use tracewerk_core::error::E_CLI;
 use tracewerk_core::extract::FileIdentity;
@@ -82,7 +84,7 @@ fn run_check(args: &CheckArgs) -> Result<CheckOutcome, u8> {
         .as_deref()
         .unwrap_or(Path::new("tracewerk.toml"));
     let manifest = manifest_or_exit(path)?;
-    let mut outcome = check_workspace(workspace_root(Some(path)), &manifest);
+    let mut outcome = check_workspace_with_workers(workspace_root(Some(path)), &manifest, Some(0));
     if has_file_output(args) {
         outcome.source_identities.push(identity_of(path));
     }
@@ -122,8 +124,11 @@ fn emit(
 
 pub fn run(args: &CheckArgs) -> u8 {
     // Both reports cannot share one file. Reject this before any report is written.
-    if let (Some(json), Some(md)) = (&args.json_out, &args.md_out)
-        && same_destination(json, md)
+    if args
+        .json_out
+        .as_ref()
+        .zip(args.md_out.as_ref())
+        .is_some_and(|(json, md)| same_destination(json, md))
     {
         let message = "--json-out and --md-out name the same file";
         eprintln!("{}", Diagnostic::error(E_CLI, None, None, message));
