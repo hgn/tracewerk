@@ -168,3 +168,49 @@ terms:
     definition: Manifest (tracewerk.toml) and per-requirement policy files under <policies_dir>/<HEX16>.toml managed for Tracewerk configuration.
     forbidden_aliases:
       - tool metadata db
+
+  - term: desktop app
+    definition: Standalone Linux x86_64 executable tracewerk-gui, a read-only thin client of tracewerk-core that shows analysis results of one workspace.
+    forbidden_aliases:
+      - GUI shell
+      - desktop server
+
+  - term: design pack
+    definition: Directory specs/design/ whose tokens.json is the authoritative source of colors, spacing, and type sizes for in-scope desktop app features.
+    forbidden_aliases:
+      - style dump
+
+  - term: view model
+    definition: Headless data structure that tracewerk-gui builds from tracewerk-core results and that holds everything the desktop app shows.
+    forbidden_aliases:
+      - ui cache
+
+  - term: requirement tree
+    definition: Desktop app view that lists requirements by parent and refining child relations and can be filtered by title or Tracewerk ID search.
+    forbidden_aliases:
+      - outline pane
+
+  - term: neighbor graph
+    definition: Desktop app view of the selected requirement with its direct parents, direct children, architecture links, implementation links, and verification links.
+    forbidden_aliases:
+      - full graph
+
+  - term: inspector
+    definition: Desktop app view of the selected requirement showing its coverage, source locations, and test outcomes.
+    forbidden_aliases:
+      - detail drawer
+
+  - term: selection
+    definition: The one requirement that the requirement tree, neighbor graph, and inspector show as current.
+    forbidden_aliases:
+      - focus item
+
+  - term: selection history
+    definition: Ordered list of earlier selections that the Back action walks through.
+    forbidden_aliases:
+      - nav stack
+
+  - term: diagnostics view
+    definition: Desktop app view that lists input error diagnostics in canonical order and offers the Retry action.
+    forbidden_aliases:
+      - error popup

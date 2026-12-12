@@ -6,7 +6,7 @@ mount_rw: [implementation]
 hidden: [holdout]
 network: unrestricted
 skills: [implement-ticket, systematic-debugging, verification-before-completion, token-efficiency]
-project_skills: [rust-idioms, security-review]
+project_skills: [rust-idioms, security-review, gpui-ui]
 ---
 
 # Role: Implementer
