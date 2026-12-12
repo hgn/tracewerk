@@ -6,7 +6,7 @@ mount_rw: []
 hidden: [holdout]
 network: unrestricted
 skills: [review-pr, review-pilot-exit, token-efficiency]
-project_skills: [rust-idioms, security-review]
+project_skills: [rust-idioms, security-review, gpui-ui]
 ---
 
 # Role: PR Reviewer (Second Model)

@@ -1,0 +1,44 @@
+<!doctype html>
+<html data-theme="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="../tokens.css"></head><body>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0}
+  .th{background:var(--bg-0);font:400 13px/18px var(--font-sans);color:var(--ink);padding:16px}
+  .thl{font:600 11px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:12px}
+  body{margin:0;background:var(--bg-0);display:flex;flex-direction:column;align-items:flex-start}
+  .wrap{display:inline-block;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg-1);overflow:hidden}
+  table{border-collapse:collapse}
+  th,td{padding:0}
+  thead th{height:96px;vertical-align:bottom;border-bottom:1px solid var(--line)}
+  thead th .v{writing-mode:vertical-rl;transform:rotate(180deg);font:500 11px/14px var(--font-mono);color:var(--ink-muted);padding:8px 0;display:inline-block}
+  thead th.hl .v{color:var(--accent)}
+  .corner{text-align:left;padding:0 12px 8px;font:600 11px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);vertical-align:bottom}
+  tbody th{text-align:left;font-weight:400;height:28px;padding:0 12px;white-space:nowrap;border-right:1px solid var(--line)}
+  tbody th .id{font:500 12px var(--font-mono);color:var(--ink-muted);margin-right:8px}
+  tbody tr.sel{background:var(--accent-soft)}
+  tbody tr.sel th .id{color:var(--ink)}
+  td{width:28px;height:28px;text-align:center;border-left:1px solid var(--line);border-top:1px solid var(--line)}
+  td.hl{background:color-mix(in srgb,var(--accent-soft) 50%,transparent)}
+  .c{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:var(--radius-sm);font-size:10px;line-height:1}
+  .cov{background:var(--covered-soft);color:var(--covered)}
+  .par{background:var(--partial-soft);color:var(--partial)}
+  .sus{background:var(--suspect-soft);color:var(--suspect);outline:1px dashed var(--suspect);outline-offset:-1px}
+  .sum{font:500 11px var(--font-mono);color:var(--ink-muted);padding:0 12px;text-align:right;border-left:1px solid var(--line)}
+  .un th .id,.un th{color:var(--uncovered)}
+</style>
+<div class="th" data-theme="dark"><div class="thl">Dark</div>
+<div class="wrap"><table id="m"></table></div>
+<script>
+const cols=['SW-0866','SW-0867','SW-0868','SW-0869','SW-0870','SW-0871','SW-0872','SW-0873','SW-0874','SW-0875'];
+const rows=[['SYS-BRK-0139','Raddrehzahl erfassen',{2:'c'}],['SYS-BRK-0140','Sensorversorgung überwachen',{0:'c',1:'c'}],['SYS-BRK-0141','Drucksensor plausibilisieren',{3:'c',2:'p'}],['SYS-BRK-0142','Bremsdruckabfall erkennen',{4:'c',5:'s'}],['SYS-BRK-0143','Notbremsung bei Sensorausfall',{}],['SYS-BRK-0144','Warnlampe ansteuern',{6:'c'}],['SYS-BRK-0145','Fehlerspeicher schreiben',{7:'c',8:'c'}],['SYS-BRK-0146','Diagnose über UDS',{9:'p'}]];
+const g={c:['cov','●'],p:['par','◐'],s:['sus','△']};
+let h='<thead><tr><th class="corner">System ↓ · Software →</th>'+cols.map((c,i)=>`<th class="${i==5?'hl':''}"><span class="v">${c}</span></th>`).join('')+'<th class="corner" style="text-align:right">Links</th></tr></thead><tbody>';
+for(const[id,t,m] of rows){const n=Object.keys(m).length;h+=`<tr class="${id=='SYS-BRK-0142'?'sel':''} ${n?'':'un'}"><th><span class="id">${id}</span>${n?'':'○ '}${t}</th>`;cols.forEach((_,i)=>{const v=m[i];h+=`<td class="${i==5?'hl':''}">${v?`<span class="c ${g[v][0]}">${g[v][1]}</span>`:''}</td>`});h+=`<td class="sum">${n}</td></tr>`}
+document.getElementById('m').innerHTML=h+'</tbody>';
+</script>
+</div>
+<script>
+(()=>{const a=document.querySelector('.th');const b=a.cloneNode(true);b.dataset.theme='light';b.querySelector('.thl').textContent='Light';a.after(b);})();
+</script>
+
+</body></html>

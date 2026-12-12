@@ -550,3 +550,326 @@ requirements:
       absent input and zero. The tests also check the effective pool size:
       exactly 1 and 2 for the explicit counts, and the number of available
       CPU cores for an absent input and zero.
+
+  - id: REQ-0038
+    parent_id: HLR-0008
+    title: Ship the desktop app as one standalone Linux x86_64 executable
+    statement: >-
+      Build tracewerk-gui as one native Linux x86_64 executable that needs
+      only standard OS system libraries and bundles its design tokens, Inter
+      font, and JetBrains Mono font.
+    verification: acceptance
+    criterion: >-
+      The release executable starts on a clean Linux x86_64 host with zero
+      shared libraries outside the OS system library set and zero asset files
+      next to it.
+
+  - id: REQ-0039
+    parent_id: HLR-0008
+    title: Run the desktop app without network or daemons
+    statement: >-
+      The desktop app opens zero network connections and starts zero
+      background daemons.
+    verification: acceptance
+    criterion: >-
+      During open, reload, and 10 selection changes, a socket trace shows 0
+      network connections and the process list shows 0 extra daemon processes.
+
+  - id: REQ-0040
+    parent_id: HLR-0008
+    title: Open a workspace from a file chooser
+    statement: >-
+      Offer an Open action that lets the user choose a tracewerk.toml file
+      with a file chooser and then analyzes that workspace.
+    verification: acceptance
+    criterion: >-
+      From a launch without arguments and without a terminal, the user
+      chooses the manifest of the small-startup-minimal workspace and the
+      requirement tree shows 5 requirements.
+
+  - id: REQ-0041
+    parent_id: HLR-0008
+    title: Reload the open workspace
+    statement: >-
+      Offer a Reload action that analyzes the open workspace again from disk
+      and replaces the shown results.
+    verification: component
+    criterion: >-
+      After a fixture file changes on disk, Reload shows the new coverage
+      count within 1 reload and keeps zero stale requirements.
+
+  - id: REQ-0042
+    parent_id: HLR-0008
+    title: Write nothing to the workspace
+    statement: >-
+      The desktop app creates, changes, and deletes zero files inside the
+      open workspace.
+    verification: component
+    criterion: >-
+      SHA-256 digests and modification times of all workspace files are
+      identical before open and after open, reload, and 10 selection changes.
+
+  - id: REQ-0043
+    parent_id: HLR-0008
+    title: Keep analysis logic in tracewerk-core
+    statement: >-
+      tracewerk-gui calls tracewerk-core for all analysis and contains zero
+      extraction, graph validation, or coverage code.
+    verification: unit
+    criterion: >-
+      A source inspection of the tracewerk-gui sources finds 0 uses of source
+      adapter, graph validation, or coverage functions of tracewerk-core, and
+      the tracewerk-gui code calls only the public analysis entry point. The
+      tracewerk-core manifest lists 0 GUI crates.
+
+  - id: REQ-0044
+    parent_id: HLR-0008
+    title: Match CLI check data in the desktop view model
+    statement: >-
+      The desktop view model shows the same summary counts, coverage percent,
+      violations, and per-requirement fields as the tracewerk check JSON
+      report for the same workspace.
+    verification: component
+    criterion: >-
+      For each fixture workspace, a headless test compares the view model with
+      the CLI check JSON report and finds 0 differences in summary, violations,
+      and the fields id, title, status, covered, verification_state, parent_ids,
+      child_ids, and all link lists.
+
+  - id: REQ-0045
+    parent_id: HLR-0008
+    title: Keep results visible after violations
+    statement: >-
+      When check finds violations, show the requirement tree and the
+      violations, with every requirement selectable.
+    verification: component
+    criterion: >-
+      For a fixture workspace with exit code 1, the view model holds all
+      requirements and all violations, and selecting each requirement succeeds.
+
+  - id: REQ-0046
+    parent_id: HLR-0008
+    title: Show diagnostics for input errors
+    statement: >-
+      When an input error prevents analysis, show all diagnostics in canonical
+      order and show no requirement tree.
+    verification: component
+    criterion: >-
+      For a fixture workspace with exit code 2, the view model holds the same
+      diagnostics lines in the same order as CLI stderr and 0 requirements.
+
+  - id: REQ-0047
+    parent_id: HLR-0008
+    title: Retry analysis from the diagnostics view
+    statement: >-
+      Offer a Retry action in the diagnostics view that analyzes the same
+      workspace again.
+    verification: component
+    criterion: >-
+      After the fixture error is fixed on disk, 1 Retry replaces the
+      diagnostics with the requirement tree and 0 diagnostics remain.
+
+  - id: REQ-0048
+    parent_id: HLR-0008
+    title: Pin the GUI toolkit version
+    statement: >-
+      Depend on gpui-kit 0.13.0 with gpui-pre pinned to =0.3.16 and use no
+      other GUI toolkit in tracewerk-gui.
+    verification: unit
+    criterion: >-
+      The tracewerk-gui manifest and lock file name gpui-kit 0.13.0 and
+      gpui-pre 0.3.16 exactly, and list 0 other GUI toolkit crates.
+
+  - id: REQ-0049
+    parent_id: HLR-0008
+    title: Embed the two UI fonts
+    statement: >-
+      Bundle the Inter font and the JetBrains Mono font in the executable. Use
+      Inter for general UI text and JetBrains Mono for Tracewerk IDs, file
+      paths, and hashes. Use an OS fallback font only for a glyph that neither
+      bundled font contains.
+    verification: unit
+    criterion: >-
+      The executable bundles exactly 2 UI font families, Inter and JetBrains
+      Mono. The UI text styles name Inter for general UI text and JetBrains
+      Mono for IDs, paths, and hashes, and name no other primary family. The
+      fallback policy allows an OS font only for a glyph missing from both
+      bundled fonts. The check needs 0 particular system fonts.
+
+  - id: REQ-0050
+    parent_id: HLR-0008
+    title: Take visual values from the design tokens
+    statement: >-
+      Take colors, spacing, and type sizes of in-scope features from
+      specs/design/tokens.json and use no literal color values elsewhere in
+      tracewerk-gui.
+    verification: unit
+    criterion: >-
+      A test finds 0 literal hex colors in tracewerk-gui source outside the
+      generated token module, and every token in that module matches
+      tokens.json.
+
+  - id: REQ-0051
+    parent_id: HLR-0008
+    title: Use English UI text and real data only
+    statement: >-
+      Show all UI text in English, show real 16-character Tracewerk IDs, and
+      show only the verification states that tracewerk-core defines.
+    verification: unit
+    criterion: >-
+      A test finds 0 placeholder IDs and 0 state labels outside the 8
+      verification_state values and the covered flag in the view model output.
+
+  - id: REQ-0052
+    parent_id: HLR-0009
+    title: List requirements in a tree
+    statement: >-
+      Show requirements in a tree where each refining child sits under each
+      of its parent requirements, and roots are requirements with zero
+      parents.
+    verification: component
+    criterion: >-
+      For the fixture workspace, the tree has the same root, parent, and child
+      relations as parent_ids and child_ids in the CLI check JSON report.
+
+  - id: REQ-0053
+    parent_id: HLR-0009
+    title: Find a requirement by title
+    statement: >-
+      Search filters the tree to requirements whose title contains the typed
+      text, ignoring letter case.
+    verification: component
+    criterion: >-
+      Searching "pickup" in small-startup-minimal returns exactly the
+      requirements whose title contains "pickup", and an empty search restores
+      all 5 requirements.
+
+  - id: REQ-0054
+    parent_id: HLR-0009
+    title: Find a requirement by Tracewerk ID
+    statement: >-
+      Search filters the tree to requirements whose Tracewerk ID starts with
+      the typed hex text, ignoring letter case.
+    verification: component
+    criterion: >-
+      Typing the first 6 hex digits of an ID in lower case returns that
+      requirement, and typing a full 16-character ID returns exactly 1
+      requirement.
+
+  - id: REQ-0055
+    parent_id: HLR-0009
+    title: Show coverage in the inspector
+    statement: >-
+      The inspector shows the selected requirement's ID, title, status,
+      covered flag, and verification_state.
+    verification: component
+    criterion: >-
+      For all 5 requirements of small-startup-minimal, the inspector fields
+      equal the CLI check JSON values.
+
+  - id: REQ-0056
+    parent_id: HLR-0009
+    title: Show source locations in the inspector
+    statement: >-
+      The inspector lists the file and line of the definition and of every
+      architecture link, implementation link, and static verification link of
+      the selected requirement.
+    verification: component
+    criterion: >-
+      The listed file:line items equal the file and line values in the CLI
+      check JSON report, with 0 missing and 0 extra items.
+
+  - id: REQ-0057
+    parent_id: HLR-0009
+    title: Show test outcomes in the inspector
+    statement: >-
+      The inspector lists the classname, name, and outcome of every JUnit
+      testcase linked to the selected requirement.
+    verification: component
+    criterion: >-
+      The listed testcases equal ver_tests in the CLI check JSON report, with
+      0 missing and 0 extra items.
+
+  - id: REQ-0058
+    parent_id: HLR-0009
+    title: Draw the graph of immediate neighbors
+    statement: >-
+      The neighbor graph shows the selected requirement with its direct
+      parents, direct children, architecture links, implementation links, and
+      verification links, and shows no node at distance 2 or more.
+    verification: component
+    criterion: >-
+      The graph node set equals the selected requirement plus parent_ids,
+      child_ids, and the link lists of the CLI check JSON report, with 0
+      other nodes.
+
+  - id: REQ-0059
+    parent_id: HLR-0009
+    title: Follow a neighboring requirement in the graph
+    statement: >-
+      Clicking a parent or child requirement node in the neighbor graph
+      selects that requirement. If the active search hides that neighbor, the
+      search text is cleared first, so the tree shows and highlights it.
+    verification: component
+    criterion: >-
+      After 1 click on a child node, the selected ID equals the child ID and
+      the graph is centered on it. In small-startup-minimal, with the full ID
+      of "Print a pickup label" typed in search, following its parent in
+      Market Bell clears the search, and the tree highlight, graph center, and
+      inspector ID all equal the parent ID.
+
+  - id: REQ-0060
+    parent_id: HLR-0009
+    title: Return to the previous selection
+    statement: >-
+      A Back action selects the previous requirement in the selection
+      history and restores the search text that was active for it. Back is
+      disabled when the history is empty.
+    verification: component
+    criterion: >-
+      After selecting A, B, C, 2 Back actions select B then A, and the third
+      Back action is disabled. After the Market Bell parent follow above, Back
+      selects "Print a pickup label" again, restores the exact full ID search
+      text, and the tree highlight, graph center, and inspector ID all equal
+      its ID.
+
+  - id: REQ-0061
+    parent_id: HLR-0009
+    title: Keep one selection across tree, graph, and inspector
+    statement: >-
+      A selection change in the requirement tree or neighbor graph updates the
+      requirement tree, neighbor graph, and inspector to the same requirement.
+    verification: component
+    criterion: >-
+      After each of the 2 selection sources, the tree highlight, graph center,
+      and inspector ID all equal the selected ID.
+
+  - id: REQ-0062
+    parent_id: HLR-0009
+    title: Match Market Bell results in the desktop view model
+    statement: >-
+      For the small-startup-minimal workspace, the view model reports 3 of 5
+      requirements covered, "Show a pickup deadline" as unverified, and
+      "Print a pickup label" as skipped.
+    verification: component
+    criterion: >-
+      A headless test on the existing scenario finds covered 3, total 5, the
+      state unverified for "Show a pickup deadline", and the state skipped for
+      "Print a pickup label".
+
+  - id: REQ-0063
+    parent_id: HLR-0009
+    title: Complete the Market Bell click flow
+    statement: >-
+      A user completes the flow Open, search, select, inspect, follow a
+      neighbor, Back, and Reload on small-startup-minimal with the mouse and
+      keyboard only. Full ID search, the cleared search after a parent
+      selection, and the search restored by Back keep working.
+    verification: acceptance
+    criterion: >-
+      A manual run of the 7 steps on the release executable succeeds with 0
+      terminal use. A search for the full ID of "Print a pickup label" finds
+      it, following its parent clears the search, and Back restores the exact
+      search text, tree highlight, graph center, and inspector. The screen
+      shows 3 of 5 covered, unverified for "Show a
+      pickup deadline", and skipped for "Print a pickup label".

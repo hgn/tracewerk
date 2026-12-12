@@ -1,0 +1,35 @@
+<!doctype html>
+<html data-theme="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="../tokens.css"></head><body>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0}
+  .th{background:var(--bg-1);font:400 13px/18px var(--font-sans);color:var(--ink);padding:12px 6px;width:320px}
+  .thl{font:600 11px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:12px}
+  body{margin:0;background:var(--bg-0);display:flex;flex-direction:row;align-items:flex-start}
+  .th{border-right:1px solid var(--line)} .thl{padding:0 6px}
+  .lbl{font:600 11px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);padding:8px 12px 4px}
+  .row{height:28px;display:flex;align-items:center;gap:6px;padding:0 6px;border-radius:var(--radius-md);white-space:nowrap}
+  .hov{background:var(--bg-2)} .sel{background:var(--accent-soft)} .foc{box-shadow:inset 0 0 0 2px var(--focus)}
+  .chev{width:12px;color:var(--ink-faint);font-size:10px;text-align:center}
+  svg{width:16px;height:16px;fill:none;stroke:var(--ink-muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .n{flex:1;overflow:hidden;text-overflow:ellipsis}
+  .id{font:500 11px var(--font-mono);color:var(--ink-muted)}
+  .bar i{display:block;height:100%}
+  .bar{width:44px;height:4px;border-radius:2px;display:flex;overflow:hidden;background:var(--bg-3)}
+  .pct{width:34px;text-align:right;font:500 11px var(--font-mono);color:var(--ink-muted)}
+  .ind{padding-left:30px}
+</style>
+<div class="th" data-theme="dark"><div class="thl">Dark</div>
+<div class="lbl">Software</div>
+<div class="row"><span class="chev">▾</span><svg viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/></svg><span class="n">SRS_BrakeCtrl.docx</span><span class="bar"><i style="width:88%;background:var(--covered)"></i><i style="width:7%;background:var(--suspect)"></i><i style="width:5%;background:var(--uncovered)"></i></span><span class="pct">88%</span></div>
+<div class="row ind hov"><span class="id">§3.1</span><span class="n">Eingangssignale</span><span class="pct">100%</span></div>
+<div class="row ind sel"><span class="id">§3.2</span><span class="n">Druckabfall-Logik</span><span class="pct">71%</span></div>
+<div class="row ind foc"><span class="id">§3.3</span><span class="n">Konfiguration</span><span class="pct">92%</span></div>
+<div class="row"><span class="chev">▸</span><svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="9" rx="1"/><path d="M2.5 7h11M7 7v5.5"/></svg><span class="n">SRS_Diagnostics.xlsx</span><span class="bar"><i style="width:100%;background:var(--covered)"></i></span><span class="pct">100%</span></div>
+<div class="row" style="color:var(--ink-faint)"><span class="chev"></span><svg viewBox="0 0 16 16" style="stroke:var(--ink-faint)"><path d="M4 2.5h5l3 3v8H4z"/></svg><span class="n">SRS_Legacy.doc · wird geparst …</span></div>
+</div>
+<script>
+(()=>{const a=document.querySelector('.th');const b=a.cloneNode(true);b.dataset.theme='light';b.querySelector('.thl').textContent='Light';a.after(b);})();
+</script>
+
+</body></html>

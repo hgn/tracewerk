@@ -38,6 +38,18 @@ cores by default and preserves output order.
    at least 1.5 times speedup with all cores and bit-identical JSON and
    Markdown reports with one worker thread and with all cores.
 
+6. **Explore a Workspace on the Desktop (`REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0041`, `REQ-0042`, `REQ-0043`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`, `REQ-0063`, `ADR-0009`):**
+   A user starts `tracewerk-gui`, chooses `tracewerk.toml` with Open, and sees
+   the requirement tree. Search by title or Tracewerk ID filters the tree.
+   Selecting a requirement shows the inspector (coverage, source locations,
+   test outcomes) and the neighbor graph. Clicking a parent or child in the
+   graph selects it; if search hides that neighbor, the search is cleared first.
+   A search by full Tracewerk ID finds the requirement. Back returns to the
+   previous selection and its exact search text. Reload analyzes
+   the workspace again. After violations (exit code 1) the tree stays usable.
+   After input errors (exit code 2) the diagnostics view lists the
+   diagnostics and Retry analyzes again.
+
 ## Interfaces and Data Contracts
 
 ### CLI Surface (`REQ-0008`, `REQ-0009`, `REQ-0027`, `REQ-0029`)
@@ -60,6 +72,34 @@ absent input or zero selects all CPU cores available to the process. The CLI
 always passes the setting for all available CPU cores. The core library
 selects the worker count independently of environment variables and global
 state. The worker count does not change the output bytes.
+
+### Desktop App (`tracewerk-gui`, `ADR-0008`, `ADR-0009`, `REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0041`, `REQ-0042`, `REQ-0043`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`, `REQ-0063`)
+- **Scope (pilot):** Linux x86_64 only. One standalone executable,
+  a read-only thin client of `tracewerk-core`. `gpui-kit` 0.13.0 with
+  `gpui-pre` `=0.3.16`. Embedded Inter and JetBrains Mono fonts (`ADR-0009`):
+  Inter for general UI text, JetBrains Mono for IDs, paths, and hashes. An OS
+  fallback font is used only for glyphs missing from both embedded fonts. English UI.
+- **Design pack:** `specs/design/` applies to in-scope features only.
+  `tokens.json` is authoritative for colors, spacing, and type sizes. The UI
+  shows real 16-character hex IDs and only the core states (`verification_state`
+  values and the `covered` flag).
+- **View model:** `tracewerk-gui` builds one headless view model from
+  `tracewerk-core` results. It holds summary, violations, warnings,
+  requirements (same fields as the check JSON report), diagnostics, the
+  selection, and the selection history. Rendering reads only the view model.
+- **Views:** requirement tree with search (title: case-insensitive substring;
+  ID: case-insensitive prefix), inspector, neighbor graph (selected
+  requirement plus direct parents, children, `ARCH`, `IMPL`, and `VER` link
+  nodes), diagnostics view.
+- **Actions:** Open (file chooser for `tracewerk.toml`), Reload, Retry, Back,
+  select in tree, select in graph. Selecting a graph neighbor hidden by the
+  search clears the search first. Each history entry stores the selection and
+  its search text, and Back restores both. No other action writes or edits.
+- **States:** `loaded` (exit code 0 or 1; tree and violations shown),
+  `input_error` (exit code 2; diagnostics in canonical order, no tree).
+  Open, Reload, and Retry move to `loaded` or `input_error`.
+- **Parity:** the view model equals the `tracewerk check` JSON report for the
+  same workspace. The desktop app never writes to the workspace.
 
 ### Exit Codes, Precedence, and `stderr` Diagnostics (`REQ-0014`..`REQ-0019`, `REQ-0026`, `REQ-0029`)
 - **`2` (Usage, Configuration, or Input Error; always outranks `1`):**
@@ -180,6 +220,8 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
 - `ADR-0004`: Manifest defaults (fixed `all` parent coverage default with per-requirement `any`), optional intermediate file diagnostic arrays, and `tracewerk-core` subprocess and network isolation.
 - `ADR-0005` sets `implementation/` as the Rust workspace directory.
 - `ADR-0006` defines the Rust workspace and parallel engine and supersedes `ADR-0001`.
+- `ADR-0008` replaces only the GUI choices of `ADR-0001` and `ADR-0006` decision 2: Linux x86_64 only, `gpui-kit` 0.13.0, `gpui-pre` `=0.3.16`, embedded Inter and JetBrains Mono fonts. The CLI and all other decisions stay.
+- `ADR-0009` supersedes only `ADR-0008` decision 4: Inter for general UI, JetBrains Mono for IDs, paths, and hashes, and OS fallback only for glyphs missing from both embedded fonts.
 
 ## Test Seams and Verification Plan
 - **Unit (`implementation/crates/tracewerk-core`)**
@@ -188,21 +230,48 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
   2 worker threads and with the default count, and check the effective pool size.
 - **Component (`tests/component/`, black-box `tracewerk` CLI over fixture workspaces):** `REQ-0001`, `REQ-0002`, `REQ-0003`, `REQ-0004`, `REQ-0005`, `REQ-0006`, `REQ-0008`, `REQ-0009`, `REQ-0011`, `REQ-0012`, `REQ-0014`, `REQ-0015`, `REQ-0016`, `REQ-0017`, `REQ-0018`, `REQ-0019`, `REQ-0026`, `REQ-0027`, `REQ-0029`, `REQ-0030`, `REQ-0031`, `REQ-0034`, `REQ-0035`.
 - **Acceptance (`holdout/main`, black-box release binary):** `REQ-0013`, `REQ-0032`, `REQ-0033`, `REQ-0036`, plus end-to-end smoke of `REQ-0001`..`REQ-0035`.
+- **Desktop unit (`implementation/crates/tracewerk-gui`):** `REQ-0043`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`.
+  `REQ-0043` uses source inspection of the `tracewerk-gui` sources and the
+  `tracewerk-core` manifest. `REQ-0049` checks the 2 bundled font families, the role of each family
+  (Inter for general UI, JetBrains Mono for IDs, paths, and hashes), and the
+  fallback policy (OS font only for glyphs missing from both). It needs no
+  particular system font.
+- **Desktop external seam (`tests/component/`):** independent headless tests
+  are cargo integration tests in a separate harness under `tests/component/`.
+  They import the public model API of the `tracewerk-gui` library crate (load
+  a workspace, reload, retry, search, select, back, read the model) and need
+  no rendering and no new shipped flag. Each test also runs the `tracewerk
+  check` CLI on the same fixture and compares only analysis data (summary,
+  violations, warnings, requirement fields, diagnostics lines) with the
+  model. The harness has no analysis engine of its own.
+- **Desktop component (headless, through the external seam):**
+  `REQ-0041`, `REQ-0042`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`.
+  Fixtures include the `small-startup-minimal` scenario (Market Bell: 3 of 5
+  covered, "Show a pickup deadline" unverified, "Print a pickup label"
+  skipped). Seam tests search the full ID of "Print a pickup label", follow
+  its parent, check the cleared search, then Back and check the restored
+  search text. Both steps check tree highlight, graph center, and inspector.
+- **Desktop acceptance (manual, release executable):** `REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0063`.
+  A person runs the click flow on Market Bell: Open, search "pickup", select,
+  inspect, follow a neighbor, Back, Reload. The run also searches the full ID of
+  "Print a pickup label", follows its parent (search cleared), and checks that
+  Back restores the search text.
 - **Architectural Fitness (`leitwerk fitness`)** enforces `ADR-0006` (zero terminal I/O in
   `tracewerk-core/src/`) and `ADR-0004` (zero subprocess or network calls in
   `tracewerk-core/src/`). It also checks project Rust rules (no `.unwrap()` in
   non-test code and a 600-line file cap).
 
 ## Non-Goals
-- No interactive desktop GUI or web server in Baseline 1 (cross-platform single-binary native desktop GUI is planned for Baseline 2 on top of `tracewerk-core`).
+- No web server. The only desktop deliverable is the Linux x86_64 desktop app (`ADR-0008`).
+- No Windows or macOS desktop release, coverage matrix, snapshot comparison, suspect-link tracking, new adapters, or editing in the desktop app. No corner-case expansion beyond the listed flows.
 - No cross-repository resolution, remote fetching, or Artifactory, Git, or ALM network access in Baseline 1 (external CI pipelines may gather and convert remote data into local intermediate files).
 - No Git CLI invocation, Git history inspection, or branch analysis at runtime in Baseline 1.
 - No built-in user authentication, authorization, or change-history audit log (authorship and change history are delegated to Git).
 - No requirement authoring or in-place modification of project source, specification, or test files (printing generated Tracewerk IDs to stdout or initializing a new policy file is not source-file authoring).
-- No external or proprietary tool connectors in Baseline 1 (no ReqIF, Word, Excel, PDF, DOORS, Polarion, Jira, Simulink, or CAD adapters; planned for Baseline 2 and later).
+- No external or proprietary tool connectors in Baseline 1 (no ReqIF, Word, Excel, PDF, DOORS, Polarion, Jira, Simulink, or CAD adapters).
 - No test result formats other than JUnit XML in Baseline 1.
 - No text encodings other than UTF-8 and no localized diagnostics (English only) in Baseline 1.
-- No snapshot diffing or suspect-link change tracking in Baseline 1 (planned for Baseline 2).
+- No snapshot diffing or suspect-link change tracking.
 - No automatic fixing or rewriting of malformed tokens or source files, and
   no tool-level caching between runs in Baseline 1. The per-file extraction
   boundary allows a later verified cache with identical outputs (`ADR-0006`).
