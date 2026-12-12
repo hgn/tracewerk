@@ -10,6 +10,8 @@ exclude_dirs = []
 keep_dirs = []
 
 [commands]
+# Workspace tests cover display-independent GUI behavior. The gpui-ui skill
+# describes the separate Linux window check for implementers and reviewers.
 # A non-empty setup stage gives the verify container network access to fetch crates.
 setup = [
   ["cargo", "fetch", "--manifest-path", "implementation/Cargo.toml", "--locked"],

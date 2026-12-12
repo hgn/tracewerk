@@ -1,5 +1,5 @@
 # High-level requirements (HLR-NNNN), maintained by humans only.
-# Baseline 1 (v0.1): Headless multi-source traceability core and CLI within a single local workspace.
+# Baseline 2: Read-only desktop pilot over the Baseline 1 core and CLI.
 
 hlr:
   - id: HLR-0001
@@ -124,16 +124,35 @@ hlr:
       repository (defined in specs/spec.md), a run with all cores is
       measurably faster than a run with one worker thread.
 
+  - id: HLR-0008
+    title: Inspect a Local Workspace on the Desktop
+    statement: >-
+      On Linux x86_64, let a user open and reload a configured local workspace
+      offline in a single native desktop executable without using a terminal
+      or writing to the workspace. Present the same analysis results as the CLI.
+      Keep failed checks available for inspection. When input errors prevent
+      analysis, show the diagnostics and let the user retry.
+
+  - id: HLR-0009
+    title: Explore Requirements and Explain Coverage
+    statement: >-
+      Let a user find a requirement by title or Tracewerk ID in a tree and
+      inspect its coverage, source locations and test outcomes. Show the
+      selected requirement with its direct parents, children, architecture,
+      implementation and verification links in a graph. Let the user follow
+      a neighboring requirement and return to the previous selection.
+      Keep the tree, graph and details on the same selection.
+
 non_goals:
-  - No interactive desktop GUI or web server in Baseline 1 (cross-platform single-binary native desktop GUI is planned for Baseline 2 on top of the decoupled core library).
+  - No Windows or macOS desktop release, web server, coverage matrix, snapshot comparison,
+    suspect-link tracking, new adapters or editing in the Baseline 2 pilot.
   - No cross-repository resolution, remote fetching, or Artifactory, Git, or ALM network access in Baseline 1 (external CI pipelines may gather and convert remote data into local intermediate files).
   - No Git CLI invocation, Git history inspection, or branch analysis at runtime in Baseline 1.
   - No built-in user authentication, authorization, or change-history audit log (authorship and change history are delegated to Git).
   - No requirement authoring or in-place modification of project source, specification, or test files (printing generated IDs to standard output or initializing a new Tracewerk policy file is not source-file authoring).
-  - No external or proprietary tool connectors in Baseline 1 (no ReqIF, Word, Excel, PDF, DOORS, Polarion, Jira, Simulink, or CAD adapters; planned for Baseline 2 and later).
+  - No external or proprietary tool connectors through Baseline 2.
   - No test result formats other than JUnit XML in Baseline 1.
   - No text encodings other than UTF-8 and no localized diagnostics (English only) in Baseline 1.
-  - No snapshot diffing or suspect-link change tracking in Baseline 1 (planned for Baseline 2).
   - No automatic fixing or rewriting of malformed tokens or source files, and no tool-level caching between runs in Baseline 1 (the per-file extraction boundary keeps a later verified cache possible without output changes; OS page cache is permitted in warm benchmark runs).
   - No binary databases, SQL stores, background daemons, or network services.
   - No Windows or macOS release verification gates and no scale or memory-limit gates beyond the 10,000-requirement reference repository in Baseline 1.

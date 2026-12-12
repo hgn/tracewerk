@@ -1,0 +1,69 @@
+/* Tracewerk — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --bg-0: #06152a;
+  --bg-1: #0b1d36;
+  --bg-2: #11284a;
+  --bg-3: #183459;
+  --line: #1d3658;
+  --line-strong: #4f709c;
+  --ink: #e6edf7;
+  --ink-muted: #9aabc3;
+  --ink-faint: #6f83a0;
+  --accent: #4cc2ff;
+  --accent-ink: #04121f;
+  --accent-soft: #0f3b5e;
+  --focus: #7fd4ff;
+  --covered: #3fd6a4;
+  --covered-soft: #0c3a37;
+  --partial: #f2b84b;
+  --partial-soft: #3a2f14;
+  --uncovered: #ff7d6e;
+  --uncovered-soft: #3d1c22;
+  --suspect: #b9a2ff;
+  --suspect-soft: #2a2350;
+  --shadow-popup: 0 12px 32px rgba(0,0,0,0.45);
+}
+[data-theme="light"] {
+  --bg-0: #f4f6fa;
+  --bg-1: #ffffff;
+  --bg-2: #eef2f7;
+  --bg-3: #e2e9f2;
+  --line: #dbe2eb;
+  --line-strong: #7d8ea6;
+  --ink: #0e1a2b;
+  --ink-muted: #4b5c73;
+  --ink-faint: #6e7e93;
+  --accent: #0067b5;
+  --accent-ink: #ffffff;
+  --accent-soft: #dbecfa;
+  --focus: #0067b5;
+  --covered: #0a7a55;
+  --covered-soft: #dcf3e9;
+  --partial: #8f5a00;
+  --partial-soft: #fbefd6;
+  --uncovered: #b8321f;
+  --uncovered-soft: #fbe3df;
+  --suspect: #5e45c4;
+  --suspect-soft: #ece6fd;
+  --shadow-popup: 0 12px 32px rgba(14,26,43,0.14);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --row-height: 28px;
+  --titlebar-height: 40px;
+  --statusbar-height: 24px;
+  --rail-width: 48px;
+  --explorer-width: 280px;
+  --inspector-width: 360px;
+  --icon-size: 16px;
+  --font-sans: Inter, "JetBrains Mono", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Inter, ui-monospace, monospace;
+}

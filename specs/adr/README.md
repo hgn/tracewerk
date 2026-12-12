@@ -13,6 +13,11 @@ Never edit an accepted ADR (`status: accepted`). Create a new ADR with `supersed
 - [ADR-0006: Parallel Engine Architecture][adr-0006]
   (YAML dependency superseded by ADR-0007)
 - [ADR-0007: YAML Parser and MSRV][adr-0007]
+- [ADR-0008: Desktop Pilot Architecture][adr-0008]
+  (GUI choices of ADR-0006 decision 2 and ADR-0001 superseded;
+  decision 4 superseded by ADR-0009)
+- [ADR-0009: Desktop Font Roles and OS Fallback][adr-0009]
+  (supersedes only ADR-0008 decision 4)
 
 [adr-0001]: 0001-rust-workspace-and-engine-first-architecture.md
 [adr-0002]: 0002-trace-token-grammar-and-hex-ids.md
@@ -21,3 +26,5 @@ Never edit an accepted ADR (`status: accepted`). Create a new ADR with `supersed
 [adr-0005]: 0005-implementation-directory.md
 [adr-0006]: 0006-parallel-engine-architecture.md
 [adr-0007]: 0007-yaml-parser-and-msrv.md
+[adr-0008]: 0008-desktop-pilot.md
+[adr-0009]: 0009-font-fallback.md

@@ -1,0 +1,39 @@
+<!doctype html>
+<html data-theme="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="../tokens.css"></head><body>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0}
+  .th{background:var(--bg-0);font:400 13px/18px var(--font-sans);color:var(--ink);padding:32px 40px}
+  .thl{font:600 11px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:12px}
+  body{margin:0;background:var(--bg-0);display:flex;flex-direction:row;align-items:flex-start}
+  .p{width:640px;background:var(--bg-1);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-popup);overflow:hidden}
+  .q{height:48px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);font-size:15px}
+  .q .c{width:1px;height:18px;background:var(--accent)}
+  svg{width:16px;height:16px;fill:none;stroke:var(--ink-muted);stroke-width:1.5;stroke-linecap:round}
+  .g{font:600 11px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);padding:10px 16px 4px}
+  .it{height:32px;display:flex;align-items:center;gap:10px;margin:0 6px;padding:0 10px;border-radius:var(--radius-md)}
+  .it.on{background:var(--accent-soft)}
+  .id{font:500 12px var(--font-mono);color:var(--ink-muted);width:104px}
+  .t{flex:1} mark{background:none;color:var(--accent);font-weight:600}
+  .s{font-size:10px}
+  kbd{font:500 11px var(--font-mono);color:var(--ink-muted);border:1px solid var(--line);border-radius:var(--radius-sm);padding:0 5px}
+  .f{display:flex;gap:16px;padding:8px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-muted);margin-top:6px}
+</style>
+<div class="th" data-theme="dark"><div class="thl">Dark</div>
+<div class="p">
+  <div class="q"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span>druckab</span><span class="c"></span></div>
+  <div class="g">Anforderungen</div>
+  <div class="it on"><span class="id">SYS-BRK-0142</span><span class="t">Brems<mark>druckab</mark>fall erkennen</span><span class="s" style="color:var(--partial)">◐</span><kbd>Enter</kbd></div>
+  <div class="it"><span class="id">SW-0870</span><span class="t"><mark>Druckab</mark>fall: Gradient über 5 Samples</span><span class="s" style="color:var(--covered)">●</span></div>
+  <div class="it"><span class="id">TC-BRK-044</span><span class="t">test_<mark>drop</mark>_within_50ms</span><span class="s" style="color:var(--covered)">●</span></div>
+  <div class="g">Befehle</div>
+  <div class="it"><span class="id" style="font-family:var(--font-sans);font-weight:400">&gt;</span><span class="t">Impact-Analyse für <mark>Druckab</mark>fall-Kapitel</span><kbd>Ctrl I</kbd></div>
+  <div class="it"><span class="id" style="font-family:var(--font-sans);font-weight:400">&gt;</span><span class="t">Abdeckungsbericht exportieren …</span></div>
+  <div class="f"><span><kbd>↑↓</kbd> wählen</span><span><kbd>Enter</kbd> öffnen</span><span><kbd>&gt;</kbd> nur Befehle</span><span style="margin-left:auto"><kbd>Esc</kbd></span></div>
+</div>
+</div>
+<script>
+(()=>{const a=document.querySelector('.th');const b=a.cloneNode(true);b.dataset.theme='light';b.querySelector('.thl').textContent='Light';a.after(b);})();
+</script>
+
+</body></html>
