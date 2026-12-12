@@ -73,10 +73,10 @@ always passes the setting for all available CPU cores. The core library
 selects the worker count independently of environment variables and global
 state. The worker count does not change the output bytes.
 
-### Desktop App (`tracewerk-gui`, `ADR-0008`, `ADR-0009`, `REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0041`, `REQ-0042`, `REQ-0043`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`, `REQ-0063`)
+### Desktop App (`tracewerk-gui`, `ADR-0008`, `ADR-0009`, `ADR-0010`, `REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0041`, `REQ-0042`, `REQ-0043`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`, `REQ-0063`)
 - **Scope (pilot):** Linux x86_64 only. One standalone executable,
-  a read-only thin client of `tracewerk-core`. `gpui-kit` 0.13.0 with
-  `gpui-pre` `=0.3.16`. Embedded Inter and JetBrains Mono fonts (`ADR-0009`):
+  a read-only thin client of `tracewerk-core`. latest compatible `gpui-kit` with
+  its matching `gpui-pre`, pinned exactly (`ADR-0010`). Embedded Inter and JetBrains Mono fonts (`ADR-0009`):
   Inter for general UI text, JetBrains Mono for IDs, paths, and hashes. An OS
   fallback font is used only for glyphs missing from both embedded fonts. English UI.
 - **Design pack:** `specs/design/` applies to in-scope features only.
@@ -221,6 +221,7 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
 - `ADR-0005` sets `implementation/` as the Rust workspace directory.
 - `ADR-0006` defines the Rust workspace and parallel engine and supersedes `ADR-0001`.
 - `ADR-0008` replaces only the GUI choices of `ADR-0001` and `ADR-0006` decision 2: Linux x86_64 only, `gpui-kit` 0.13.0, `gpui-pre` `=0.3.16`, embedded Inter and JetBrains Mono fonts. The CLI and all other decisions stay.
+- `ADR-0010` supersedes only the Rust minimum of `ADR-0007` and `ADR-0008` decision 3: latest Rust stable and latest compatible `gpui-kit` with matching `gpui-pre` throughout development, including the entire beta (decision 2), exact pair in manifest and `Cargo.lock`, no network in the app. Stabilization branches (decision 7) start only after beta, when the human explicitly elects stabilization. No date or beta milestone starts them automatically.
 - `ADR-0009` supersedes only `ADR-0008` decision 4: Inter for general UI, JetBrains Mono for IDs, paths, and hashes, and OS fallback only for glyphs missing from both embedded fonts.
 
 ## Test Seams and Verification Plan

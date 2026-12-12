@@ -673,12 +673,13 @@ requirements:
     parent_id: HLR-0008
     title: Pin the GUI toolkit version
     statement: >-
-      Depend on gpui-kit 0.13.0 with gpui-pre pinned to =0.3.16 and use no
-      other GUI toolkit in tracewerk-gui.
+      Depend on the latest compatible published gpui-kit with its matching
+      gpui-pre, pinned exactly (ADR-0010), and use no other GUI toolkit in
+      tracewerk-gui.
     verification: unit
     criterion: >-
-      The tracewerk-gui manifest and lock file name gpui-kit 0.13.0 and
-      gpui-pre 0.3.16 exactly, and list 0 other GUI toolkit crates.
+      The tracewerk-gui manifest and lock file name the same exact gpui-kit
+      and gpui-pre versions, and list 0 other GUI toolkit crates.
 
   - id: REQ-0049
     parent_id: HLR-0008
