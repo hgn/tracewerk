@@ -99,12 +99,15 @@ impl MarketBell {
             .child(shown)
     }
 
-    fn inspector(&self) -> Option<gpui::Div> {
+    fn inspector(&self) -> Option<gpui::Stateful<gpui::Div>> {
         let info = self.model.inspector()?;
         let mut panel = div()
+            .id("inspector")
             .flex()
             .flex_col()
             .flex_none()
+            .min_h_0()
+            .overflow_y_scroll()
             .w(size("inspector-width"))
             .gap(size("space-1"))
             .p(size("space-3"))

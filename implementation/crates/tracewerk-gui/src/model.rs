@@ -157,10 +157,13 @@ impl ViewModel {
         if query.is_empty() {
             return rows;
         }
+        // A child under several parents is one requirement: keep its first row only.
+        let mut seen = std::collections::HashSet::new();
         rows.into_iter()
             .filter(|row| {
-                row.title.to_lowercase().contains(&query)
-                    || row.id.to_lowercase().starts_with(&query)
+                (row.title.to_lowercase().contains(&query)
+                    || row.id.to_lowercase().starts_with(&query))
+                    && seen.insert(row.id.clone())
             })
             .collect()
     }
