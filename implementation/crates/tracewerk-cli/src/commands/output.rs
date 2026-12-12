@@ -16,19 +16,43 @@ pub(super) fn identity_of(path: &Path) -> Option<FileIdentity> {
     FileIdentity::from_metadata(&fs::metadata(path).ok()?)
 }
 
+fn intermediate_roots(paths: &[PathBuf], root: &Path) -> BTreeSet<PathBuf> {
+    let mut roots: BTreeSet<_> = root.canonicalize().into_iter().collect();
+    let invocation = Path::new(".").canonicalize().ok();
+    for directory in paths
+        .iter()
+        .filter_map(|path| workspace_root(Some(path)).canonicalize().ok())
+    {
+        // An enclosing manifest can belong to a different workspace, so include
+        // every directory between it and the intermediate file.
+        let manifest_root = directory
+            .ancestors()
+            .find(|ancestor| ancestor.join("tracewerk.toml").is_file());
+        let boundary = manifest_root.map(|workspace| {
+            invocation
+                .as_deref()
+                .filter(|dir| workspace.starts_with(dir))
+                .unwrap_or(workspace)
+        });
+        for ancestor in directory.ancestors() {
+            roots.insert(ancestor.to_path_buf());
+            if boundary == Some(ancestor) {
+                break;
+            }
+        }
+    }
+    roots
+}
+
 /// Protect intermediate files and any source files they describe that are present locally.
-/// File paths in intermediate records are workspace-relative. Only inspect metadata within
-/// the manifest directory (or current directory) and each intermediate file's directory.
+/// File paths in intermediate records are workspace-relative, but the workspace
+/// root is not recorded. Look for described files in the candidate roots by metadata.
 pub(super) fn intermediate_identities(
     graph: &IntermediateFile,
     paths: &[PathBuf],
     root: &Path,
 ) -> Vec<Option<FileIdentity>> {
     let mut identities: Vec<_> = paths.iter().map(|path| identity_of(path)).collect();
-    let roots: BTreeSet<_> = std::iter::once(root)
-        .chain(paths.iter().map(|path| workspace_root(Some(path))))
-        .filter_map(|root| root.canonicalize().ok())
-        .collect();
     let names: BTreeSet<_> = graph
         .requirements
         .iter()
@@ -45,7 +69,7 @@ pub(super) fn intermediate_identities(
                     .all(|c| matches!(c, std::path::Component::Normal(_)))
         })
         .collect();
-    for root in roots {
+    for root in intermediate_roots(paths, root) {
         for name in &names {
             let Ok(path) = root.join(name).canonicalize() else {
                 continue;

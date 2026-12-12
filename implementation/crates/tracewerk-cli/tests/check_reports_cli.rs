@@ -340,10 +340,10 @@ fn req_0029_exit_2_input_error_writes_no_report_to_stdout_or_out_files() {
     assert_eq!(ws.files(), before);
 }
 
-fn extract_snapshot(ws: &Workspace) {
+fn extract_snapshot(ws: &Workspace, destination: &str) {
     let extract = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
         .current_dir(&ws.root)
-        .args(["extract", "--out", "in.json"])
+        .args(["extract", "--out", destination])
         .output()
         .expect("extract");
     assert_eq!(extract.status.code(), Some(0));
@@ -352,7 +352,7 @@ fn extract_snapshot(ws: &Workspace) {
 #[test]
 fn req_0030_intermediate_mode_refuses_output_over_a_described_source_file() {
     let ws = Workspace::reference();
-    extract_snapshot(&ws);
+    extract_snapshot(&ws, "in.json");
     let before = ws.files();
     for args in [
         &["--format", "json", "--out", "src/evidence.txt"][..],
@@ -395,7 +395,7 @@ fn req_0029_json_out_and_md_out_naming_one_file_exit_2_e_cli_and_write_nothing()
 #[test]
 fn req_0026_intermediate_with_manifest_reads_only_gate_settings() {
     let ws = Workspace::reference();
-    extract_snapshot(&ws);
+    extract_snapshot(&ws, "in.json");
     // The source entry is unfinished: it has no name. Only the gate settings count.
     ws.write(
         "gate.toml",
@@ -415,28 +415,135 @@ fn req_0026_intermediate_with_manifest_reads_only_gate_settings() {
     );
 }
 
+// REQ-0006, REQ-0029, REQ-0030
 #[test]
 fn req_0030_intermediate_from_parent_directory_refuses_output_over_a_described_source_file() {
+    for (flags, remove_manifest) in [
+        (&["--format", "json", "--out"][..], false),
+        (&["--json-out"][..], false),
+        (&["--md-out"][..], true),
+    ] {
+        let ws = Workspace::reference();
+        fs::create_dir(ws.root.join("build")).expect("build directory");
+        extract_snapshot(&ws, "build/in.json");
+        if remove_manifest {
+            fs::remove_file(ws.root.join("tracewerk.toml")).expect("remove manifest");
+        }
+        let before = ws.read("src/evidence.txt");
+        let parent = ws.root.parent().expect("parent directory");
+        let name = Path::new(ws.root.file_name().expect("directory name"));
+        let source = name.join("src/evidence.txt");
+        let destination = parent.join(&source).canonicalize().expect("destination");
+        let intermediate = name.join("build/in.json");
+        let check = |flags: &[&str], destination: &Path| {
+            Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+                .current_dir(parent)
+                .args(["check", "--intermediate"])
+                .arg(&intermediate)
+                .args(flags)
+                .arg(destination)
+                .output()
+                .expect("run tracewerk")
+        };
+        let output = check(flags, &source);
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "{flags:?}: {}",
+            stderr(&output)
+        );
+        assert!(output.stdout.is_empty());
+        let diagnostic = format!("ERROR: E_IO: {}:", destination.display());
+        assert!(stderr(&output).contains(&diagnostic), "{}", stderr(&output));
+        assert_eq!(ws.read("src/evidence.txt"), before, "{flags:?}");
+
+        if remove_manifest {
+            let report = check(&["--json-out"], &name.join("build/report.json"));
+            let reference = ws.check(&["--intermediate", "build/in.json", "--format", "json"]);
+            assert_eq!(report.status.code(), Some(1), "{}", stderr(&report));
+            assert!(report.stdout.is_empty());
+            assert_eq!(ws.read("build/report.json"), reference.stdout);
+        }
+    }
+}
+
+// REQ-0006, REQ-0029, REQ-0030
+#[test]
+fn req_0030_intermediate_from_build_directory_refuses_output_over_a_described_source_file() {
     let ws = Workspace::reference();
-    extract_snapshot(&ws);
-    let before = ws.files();
-    let parent = ws.root.parent().expect("parent directory");
-    let name = ws.root.file_name().expect("directory name");
-    let source = Path::new(name).join("src/evidence.txt");
-    let output = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
-        .current_dir(parent)
-        .args(["check", "--intermediate"])
-        .arg(Path::new(name).join("in.json"))
-        .args(["--format", "json", "--out"])
-        .arg(&source)
-        .output()
-        .expect("run tracewerk");
-    assert_eq!(output.status.code(), Some(2));
-    assert!(output.stdout.is_empty());
-    assert!(
-        stderr(&output).contains("refusing to overwrite"),
-        "{}",
-        stderr(&output)
+    let build = ws.root.join("build");
+    fs::create_dir(&build).expect("build directory");
+    extract_snapshot(&ws, "build/in.json");
+    let source = ws.root.join("src/evidence.txt");
+    let destination = source.canonicalize().expect("destination");
+    let before = ws.read("src/evidence.txt");
+
+    for remove_manifest in [false, true] {
+        if remove_manifest {
+            fs::remove_file(ws.root.join("tracewerk.toml")).expect("remove manifest");
+        }
+        let output = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+            .current_dir(&build)
+            .args([
+                "check",
+                "--intermediate",
+                "in.json",
+                "--format",
+                "json",
+                "--out",
+                "../src/evidence.txt",
+            ])
+            .output()
+            .expect("run tracewerk");
+        let stderr = stderr(&output);
+        assert_eq!(output.status.code(), Some(2), "{stderr}");
+        assert!(output.stdout.is_empty());
+        let diagnostic = format!("ERROR: E_IO: {}:", destination.display());
+        assert!(stderr.contains(&diagnostic), "{stderr}");
+        assert_eq!(ws.read("src/evidence.txt"), before);
+    }
+}
+
+// REQ-0006, REQ-0029, REQ-0030, REQ-0031
+#[test]
+fn req_0030_req_0031_enclosing_manifest_does_not_hide_intermediate_source_files() {
+    let enclosing = Workspace::new();
+    enclosing.write("tracewerk.toml", "coverage_threshold = 0.0\n");
+    let component = Workspace {
+        root: enclosing.root.join("component"),
+    };
+    component.write(
+        "tracewerk.toml",
+        "[[sources]]\nname = \"s\"\nkind = \"text\"\nroot = \"src\"\ninclude = [\"*.txt\"]\n",
     );
-    assert_eq!(ws.files(), before);
+    let source = "src/evidence.txt";
+    component.write(source, &format!("TW:DEF:{CHILD}\nTW:IMPL:{CHILD}\n"));
+    let build = component.root.join("build");
+    fs::create_dir(&build).expect("build directory");
+    extract_snapshot(&component, "build/in.json");
+    fs::remove_file(component.root.join("tracewerk.toml")).expect("remove component manifest");
+    let before = component.read(source);
+    let destination = component.root.join(source).canonicalize().expect("source");
+    let diagnostic = format!("ERROR: E_IO: {}:", destination.display());
+
+    for command in [&["check"][..], &["impact", CHILD][..]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+            .current_dir(&build)
+            .args(command)
+            .args([
+                "--intermediate",
+                "in.json",
+                "--format",
+                "json",
+                "--out",
+                "../src/evidence.txt",
+            ])
+            .output()
+            .expect("run tracewerk");
+        let stderr = stderr(&output);
+        assert_eq!(output.status.code(), Some(2), "{command:?}: {stderr}");
+        assert!(output.stdout.is_empty());
+        assert!(stderr.contains(&diagnostic), "{command:?}: {stderr}");
+        assert_eq!(component.read(source), before, "{command:?}");
+    }
 }
