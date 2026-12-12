@@ -198,8 +198,21 @@ fn apply(block: &mut Block, found: &mut Extraction, key: &str, value: &str) -> R
 ///
 /// Every metadata and enum error is collected, so one run reports them all.
 pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec<Diagnostic>> {
+    let (found, errors) = extract_markdown_with_diagnostics(relative, content);
+    if errors.is_empty() {
+        Ok(found)
+    } else {
+        Err(errors)
+    }
+}
+
+pub(crate) fn extract_markdown_with_diagnostics(
+    relative: &str,
+    content: &str,
+) -> (Extraction, Vec<Diagnostic>) {
     let mut found = Extraction::default();
     let mut errors = Vec::new();
+    let mut invalid = BTreeSet::new();
     // Open blocks, outermost first. Levels rise from bottom to top.
     let mut open: Vec<Block> = Vec::new();
     // The fence that is open at the start of the current line. An unclosed fence runs to EOF.
@@ -260,6 +273,7 @@ pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec
             match metadata(line) {
                 Some((key, value)) => {
                     if let Err(message) = apply(block, &mut found, key, value) {
+                        invalid.insert(block.index);
                         errors.push(parse_error(relative, number, message));
                     }
                 }
@@ -299,11 +313,29 @@ pub fn extract_markdown(relative: &str, content: &str) -> Result<Extraction, Vec
     while let Some(block) = open.pop() {
         block.finish(&mut found);
     }
-    if errors.is_empty() {
-        Ok(found)
-    } else {
-        Err(errors)
+    if !invalid.is_empty() {
+        found = requirements_for_policy_merge(found, &invalid);
     }
+    (found, errors)
+}
+
+fn requirements_for_policy_merge(found: Extraction, invalid: &BTreeSet<usize>) -> Extraction {
+    let mut retained = Extraction::default();
+    let mut indices = vec![None; found.requirements.len()];
+    for (index, requirement) in found.requirements.into_iter().enumerate() {
+        if invalid.contains(&index) {
+            continue;
+        }
+        indices[index] = Some(retained.requirements.len());
+        retained.requirements.push(requirement);
+    }
+    retained.declared.extend(
+        found
+            .declared
+            .into_iter()
+            .filter_map(|(index, field)| Some((indices[index]?, field))),
+    );
+    retained
 }
 
 #[cfg(test)]

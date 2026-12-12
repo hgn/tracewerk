@@ -299,6 +299,55 @@ fn req_0012_policy_conflict_per_field_is_e_policy_conflict() {
     }
 }
 
+/// REQ-0001, REQ-0012, REQ-0014
+#[test]
+fn req_0012_reports_policy_conflict_with_markdown_parse_error() {
+    let valid = format!("# TW:DEF:{PARENT} Parent\nstatus: active\n");
+    let invalid = format!("# TW:DEF:{CHILD} Child\ncoverage: sometimes\n");
+    let source = "docs/r.md";
+    let policy = format!(".tracewerk/policies/{PARENT}.toml");
+    let workspace_manifest = manifest(&[("markdown", "docs/*.md")]);
+
+    for (content, invalid_line) in [
+        (format!("{valid}{invalid}"), 4),
+        (format!("{invalid}{valid}"), 2),
+    ] {
+        let dir = TempDir::new();
+        dir.write(source, &content);
+        dir.write(&policy, "status = \"waived\"\nrationale = \"Manual\"\n");
+
+        let outcome = dir.run(&workspace_manifest);
+        assert_eq!(outcome.exit_code, 2);
+        assert!(outcome.intermediate.is_none());
+        let [parse, conflict] = outcome.diagnostics.as_slice() else {
+            panic!(
+                "expected a parse error and a conflict: {:?}",
+                outcome.diagnostics
+            );
+        };
+        assert_eq!(parse.code, E_PARSE);
+        assert_eq!(parse.file.as_deref(), Some(source));
+        assert_eq!(parse.line, Some(invalid_line));
+        assert_eq!(conflict.code, E_POLICY_CONFLICT);
+        assert_eq!(conflict.file.as_deref(), Some(policy.as_str()));
+        assert!(conflict.message.contains(PARENT), "{conflict}");
+        assert!(
+            conflict.message.contains("conflicting status"),
+            "{conflict}"
+        );
+
+        let [requirement] = outcome.readable_requirements.as_slice() else {
+            panic!(
+                "expected one readable requirement: {:?}",
+                outcome.readable_requirements
+            );
+        };
+        assert_eq!(requirement.id, PARENT);
+        assert_eq!(requirement.file, source);
+        assert_eq!(requirement.status, "active");
+    }
+}
+
 /// REQ-0012
 #[test]
 fn req_0012_empty_policy_values_do_not_conflict() {
