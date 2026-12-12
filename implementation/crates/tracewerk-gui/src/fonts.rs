@@ -37,3 +37,22 @@ pub fn family_for(role: TextRole) -> &'static str {
 pub fn fallback_allowed(in_inter: bool, in_mono: bool) -> bool {
     !in_inter && !in_mono
 }
+
+/// The other embedded family. It comes before any OS font.
+pub fn embedded_fallback_for(role: TextRole) -> &'static str {
+    match family_for(role) {
+        INTER => JETBRAINS_MONO,
+        _ => INTER,
+    }
+}
+
+/// Set the primary family and the embedded fallback on the element the renderer draws.
+/// The text system falls back to an OS font only after both embedded families.
+#[cfg(feature = "gui")]
+pub fn with_role<E: gpui::Styled>(el: E, role: TextRole) -> E {
+    let mut el = el.font_family(family_for(role));
+    el.text_style().font_fallbacks = Some(gpui::FontFallbacks::from_fonts(vec![
+        embedded_fallback_for(role).to_string(),
+    ]));
+    el
+}

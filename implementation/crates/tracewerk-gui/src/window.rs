@@ -10,6 +10,7 @@ use gpui::{
 use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::{self, TextRole};
+use tracewerk_gui::layout;
 use tracewerk_gui::model::ViewModel;
 use tracewerk_gui::tokens;
 
@@ -55,13 +56,11 @@ impl MarketBell {
     }
 
     fn text(role: TextRole, text: impl Into<SharedString>) -> gpui::Div {
-        div()
-            .font_family(fonts::family_for(role))
-            .child(text.into())
+        fonts::with_role(div(), role).child(text.into())
     }
 
     fn rows(&self) -> impl IntoElement {
-        let mut list = div().flex().flex_col().flex_1().overflow_hidden();
+        let mut list = layout::requirement_list();
         for row in self.model.tree_rows() {
             let badge = if row.covered { "covered" } else { "uncovered" };
             let badge_color = color(if row.covered { "covered" } else { "uncovered" });
@@ -70,6 +69,7 @@ impl MarketBell {
                     .flex()
                     .items_center()
                     .gap(size("space-2"))
+                    .flex_none()
                     .h(size("row-height"))
                     .pl(size("space-3") + size("space-4") * row.depth as f32)
                     .pr(size("space-3"))
@@ -113,19 +113,19 @@ impl Render for MarketBell {
             .map(|p| p.display().to_string())
             .unwrap_or_default();
 
-        div()
+        fonts::with_role(div(), TextRole::Ui)
             .flex()
             .flex_col()
             .size_full()
             .bg(color("bg-0"))
             .text_color(color("ink"))
-            .font_family(fonts::family_for(TextRole::Ui))
             .text_size(size("body"))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(size("space-2"))
+                    .flex_none()
                     .h(size("titlebar-height"))
                     .px(size("space-3"))
                     .bg(color("bg-1"))
@@ -151,6 +151,7 @@ impl Render for MarketBell {
             )
             .child(
                 div()
+                    .flex_none()
                     .h(size("row-height"))
                     .px(size("space-3"))
                     .flex()
@@ -181,9 +182,10 @@ pub fn run(model: ViewModel) {
                 cx.new(|_| MarketBell::new(model))
             });
             cx.spawn(async move |cx| {
-                if let Ok((_, view)) = opened.await
-                    && auto_open
-                {
+                let Ok((_, view)) = opened.await else {
+                    return;
+                };
+                if auto_open {
                     view.update(cx, |this, cx| this.open_chooser(cx));
                 }
             })
