@@ -23,6 +23,13 @@ fn intermediate_roots(paths: &[PathBuf], root: &Path) -> BTreeSet<PathBuf> {
         .iter()
         .filter_map(|path| workspace_root(Some(path)).canonicalize().ok())
     {
+        // The intermediate and invocation directories may both be below the workspace root.
+        if let Some(workspace) = directory
+            .ancestors()
+            .find(|ancestor| ancestor.join("tracewerk.toml").is_file())
+        {
+            roots.insert(workspace.to_path_buf());
+        }
         if let Some(invocation) = invocation
             .as_deref()
             .filter(|dir| directory.starts_with(dir))
@@ -34,12 +41,6 @@ fn intermediate_roots(paths: &[PathBuf], root: &Path) -> BTreeSet<PathBuf> {
                     .map(Path::to_path_buf),
             );
         } else {
-            if let Some(workspace) = directory
-                .ancestors()
-                .find(|ancestor| ancestor.join("tracewerk.toml").is_file())
-            {
-                roots.insert(workspace.to_path_buf());
-            }
             roots.insert(directory);
         }
     }

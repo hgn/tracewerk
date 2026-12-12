@@ -466,3 +466,35 @@ fn req_0030_intermediate_from_parent_directory_refuses_output_over_a_described_s
         }
     }
 }
+
+// REQ-0006, REQ-0029, REQ-0030
+#[test]
+fn req_0030_intermediate_from_build_directory_refuses_output_over_a_described_source_file() {
+    let ws = Workspace::reference();
+    let build = ws.root.join("build");
+    fs::create_dir(&build).expect("build directory");
+    extract_snapshot(&ws, "build/in.json");
+    let source = ws.root.join("src/evidence.txt");
+    let destination = source.canonicalize().expect("destination");
+    let before = ws.read("src/evidence.txt");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+        .current_dir(build)
+        .args([
+            "check",
+            "--intermediate",
+            "in.json",
+            "--format",
+            "json",
+            "--out",
+            "../src/evidence.txt",
+        ])
+        .output()
+        .expect("run tracewerk");
+    let stderr = stderr(&output);
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert!(output.stdout.is_empty());
+    let diagnostic = format!("ERROR: E_IO: {}:", destination.display());
+    assert!(stderr.contains(&diagnostic), "{stderr}");
+    assert_eq!(ws.read("src/evidence.txt"), before);
+}
