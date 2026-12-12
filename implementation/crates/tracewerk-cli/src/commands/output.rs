@@ -29,6 +29,10 @@ fn intermediate_roots(paths: &[PathBuf], root: &Path) -> BTreeSet<PathBuf> {
             .find(|ancestor| ancestor.join("tracewerk.toml").is_file())
         {
             roots.insert(workspace.to_path_buf());
+        } else {
+            // A manifest-free intermediate file can still be below its source files.
+            roots.extend(directory.ancestors().map(Path::to_path_buf));
+            continue;
         }
         if let Some(invocation) = invocation
             .as_deref()

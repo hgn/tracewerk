@@ -478,23 +478,28 @@ fn req_0030_intermediate_from_build_directory_refuses_output_over_a_described_so
     let destination = source.canonicalize().expect("destination");
     let before = ws.read("src/evidence.txt");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
-        .current_dir(build)
-        .args([
-            "check",
-            "--intermediate",
-            "in.json",
-            "--format",
-            "json",
-            "--out",
-            "../src/evidence.txt",
-        ])
-        .output()
-        .expect("run tracewerk");
-    let stderr = stderr(&output);
-    assert_eq!(output.status.code(), Some(2), "{stderr}");
-    assert!(output.stdout.is_empty());
-    let diagnostic = format!("ERROR: E_IO: {}:", destination.display());
-    assert!(stderr.contains(&diagnostic), "{stderr}");
-    assert_eq!(ws.read("src/evidence.txt"), before);
+    for remove_manifest in [false, true] {
+        if remove_manifest {
+            fs::remove_file(ws.root.join("tracewerk.toml")).expect("remove manifest");
+        }
+        let output = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+            .current_dir(&build)
+            .args([
+                "check",
+                "--intermediate",
+                "in.json",
+                "--format",
+                "json",
+                "--out",
+                "../src/evidence.txt",
+            ])
+            .output()
+            .expect("run tracewerk");
+        let stderr = stderr(&output);
+        assert_eq!(output.status.code(), Some(2), "{stderr}");
+        assert!(output.stdout.is_empty());
+        let diagnostic = format!("ERROR: E_IO: {}:", destination.display());
+        assert!(stderr.contains(&diagnostic), "{stderr}");
+        assert_eq!(ws.read("src/evidence.txt"), before);
+    }
 }
