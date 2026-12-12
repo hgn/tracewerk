@@ -1,6 +1,6 @@
 {
-  "baseline": "baseline-2.0",
-  "frozen_at": "2026-12-12T10:22:05Z",
+  "baseline": "baseline-2.1",
+  "frozen_at": "2026-12-12T15:22:57Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
@@ -11,7 +11,8 @@
     "specs/adr/0007-yaml-parser-and-msrv.md": "ead123b4e92d0f7c6c51c78f87d4eb5dc9dc0882d9e5c1aa9c41bfa60fe9fcb8",
     "specs/adr/0008-desktop-pilot.md": "f76c91ad8ba52653a5b3b1a8ccec99e29d87db3ea3ae483bf19b8214e5fe2042",
     "specs/adr/0009-font-fallback.md": "6019959edff9150f3b73d1532cf6642ca27bf678211b40c669fc56419092807a",
-    "specs/adr/README.md": "b52682b5084bb26b6d3d81430863708f49c3740facd8d5f239c2fedbdb7b3795",
+    "specs/adr/0010-toolchain-and-toolkit-beta-policy.md": "7cb265064c946dee5a48ad7056e147d7936303aec78d02af187b9bdeb968a45f",
+    "specs/adr/README.md": "a7b5d7746b6acdb7264aa8e48aa3d72b84ad64e31a45e4cf62d10f9eac360ce7",
     "specs/design/00-START-HERE.md": "0d7af1ac057194223088d708c3c5da309b47d006d16e1579502a6ac17959ba84",
     "specs/design/README.md": "97d5d8b25b27c5f5c22b58034ddf9466eb31a764fbdf065ac46696daa3021f93",
     "specs/design/components/AppShell.md": "0c0f325cda26cea5f858a2c5d40dd3f59366b6d7c5b7a24f13c1c90de02517bd",
@@ -33,7 +34,7 @@
     "specs/design/tracewerk-theme.json": "bd74f2b2dafabee83814c590736dcc5aad0923da53bb906668546a48c0e31eec",
     "specs/glossary.yaml": "805767b1dbeff17bbddba7819a756bd44b07b95273cfe37f088e2ebfd112b9e2",
     "specs/hlr.yaml": "1b818e460960f1e81625c6bf0b7ac79f5c2651e29ea0b15d2cf9534a9b459f70",
-    "specs/requirements.yaml": "1ab9fb4a76275ddb8267efa3a43f6aced8d222accd952a3e9fea5597c2108d4f",
-    "specs/spec.md": "9171338a72b1876a3681fa51969cf59fce8831a1f4d1552328231af5702268c6"
+    "specs/requirements.yaml": "c04a1f4e60e224aa45e774acc5a862b108ab876d9feb6448f9bcb854f22870d5",
+    "specs/spec.md": "1e12cbbc162fb148880e30bcd91bee9f84b6ba2ff7fa1e90dc54dc7a0fb14b8c"
   }
 }
