@@ -310,3 +310,79 @@ fn push_rows<'a>(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LABEL_ID: &str = "0EDC04B9D2F718AC";
+
+    fn market_bell() -> ViewModel {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+        let model = ViewModel::open(&path);
+        assert_eq!(model.error(), None);
+        model
+    }
+
+    #[test]
+    fn search_pickup_matches_titles() {
+        let mut model = market_bell();
+        model.set_search("pickup");
+        let rows = model.visible_rows();
+        assert!(!rows.is_empty());
+        assert!(rows.iter().any(|r| r.title == "Print a pickup label"));
+        assert!(
+            rows.iter()
+                .all(|r| r.title.to_lowercase().contains("pickup"))
+        );
+    }
+
+    #[test]
+    fn search_lowercase_id_prefix_and_full_id() {
+        let mut model = market_bell();
+        model.set_search("0edc04");
+        let rows = model.visible_rows();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, LABEL_ID);
+        model.set_search(&LABEL_ID.to_lowercase());
+        let rows = model.visible_rows();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, LABEL_ID);
+    }
+
+    #[test]
+    fn clearing_search_shows_all_rows() {
+        let mut model = market_bell();
+        model.set_search("pickup");
+        model.set_search("");
+        assert_eq!(model.visible_rows().len(), model.tree_rows().len());
+        assert_eq!(model.visible_rows().len(), 5);
+    }
+
+    #[test]
+    fn select_gives_inspector_with_skipped_and_locations() {
+        let mut model = market_bell();
+        model.select(LABEL_ID);
+        assert_eq!(model.selected_id(), Some(LABEL_ID));
+        let inspector = model.inspector().expect("inspector");
+        assert_eq!(inspector.id, LABEL_ID);
+        assert_eq!(inspector.title, "Print a pickup label");
+        assert_eq!(inspector.verification_state, "skipped");
+        assert!(inspector.tests.iter().any(|t| t.outcome == "skipped"));
+        let first = &inspector.locations[0];
+        assert_eq!(first.kind, "definition");
+        assert!(first.file.ends_with("counter.md"));
+        assert!(first.line > 0);
+        assert!(inspector.locations.iter().all(|l| !l.file.is_empty()));
+    }
+
+    #[test]
+    fn unknown_id_clears_selection_and_inspector() {
+        let mut model = market_bell();
+        model.select(LABEL_ID);
+        model.select("UNKNOWN");
+        assert_eq!(model.selected_id(), None);
+        assert!(model.inspector().is_none());
+    }
+}

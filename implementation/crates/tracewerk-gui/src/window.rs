@@ -78,10 +78,11 @@ impl MarketBell {
                 let mut text = this.model.search().to_string();
                 if event.keystroke.key == "backspace" {
                     text.pop();
-                } else if let Some(input) = &event.keystroke.key_char {
-                    if !event.keystroke.modifiers.control && !event.keystroke.modifiers.platform {
-                        text.push_str(input);
-                    }
+                } else if let Some(input) = &event.keystroke.key_char
+                    && !event.keystroke.modifiers.control
+                    && !event.keystroke.modifiers.platform
+                {
+                    text.push_str(input);
                 }
                 this.model.set_search(&text);
                 cx.notify();
