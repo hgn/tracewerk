@@ -5,7 +5,9 @@ ARG BASE_IMAGE=localhost/leitwerk-agent-base:latest
 FROM ${BASE_IMAGE}
 
 # --- Rust (stable cargo + rustc + clippy + rustfmt + C linker) ---
-RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+# GPUI uses Fontconfig for text and XKB for keyboard input.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      gcc libc6-dev pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=docker.io/library/rust:1-slim-bookworm /usr/local/cargo /usr/local/cargo
 COPY --from=docker.io/library/rust:1-slim-bookworm /usr/local/rustup /usr/local/rustup
