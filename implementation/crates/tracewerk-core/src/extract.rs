@@ -9,7 +9,7 @@ use rayon::prelude::*;
 use rayon::{ThreadPool, ThreadPoolBuilder};
 
 use crate::adapters::junit::extract_junit;
-use crate::adapters::markdown::extract_markdown;
+use crate::adapters::markdown::extract_markdown_with_diagnostics;
 use crate::adapters::text::extract_text;
 use crate::adapters::yaml::extract_yaml;
 use crate::adapters::{DeclaredField, Extraction};
@@ -113,61 +113,57 @@ pub(crate) fn lone_cr_line(text: &str) -> Option<u32> {
 }
 
 /// Parses the content without a workspace or source path.
-fn run_adapter(kind: SourceKind, content: &str) -> Result<Extraction, Vec<Diagnostic>> {
-    match kind {
-        SourceKind::Markdown => extract_markdown("", content),
+fn run_adapter(kind: SourceKind, content: &str) -> (Extraction, Vec<Diagnostic>) {
+    let result = match kind {
+        SourceKind::Markdown => return extract_markdown_with_diagnostics("", content),
         SourceKind::Yaml => extract_yaml("", content),
-        SourceKind::Text => Ok(extract_text("", content)),
+        SourceKind::Text => return (extract_text("", content), Vec::new()),
         SourceKind::Junit => extract_junit("", content),
+    };
+    match result {
+        Ok(records) => (records, Vec::new()),
+        Err(errors) => (Extraction::default(), errors),
     }
 }
 
 struct ScannedFile {
     identity: Option<FileIdentity>,
-    records: Result<Extraction, Vec<Diagnostic>>,
+    records: Extraction,
+    errors: Vec<Diagnostic>,
     warning: Option<Diagnostic>,
 }
 
 fn scan_file(kind: SourceKind, file: &SelectedFile) -> Result<ScannedFile, Diagnostic> {
     let (content, identity) = read_text(file)?;
-    let mut records = run_adapter(kind, &content);
-    match &mut records {
-        Ok(extraction) => {
-            let paths = extraction
-                .requirements
+    let (mut records, mut errors) = run_adapter(kind, &content);
+    let paths = records
+        .requirements
+        .iter_mut()
+        .map(|record| &mut record.file)
+        .chain(records.links.iter_mut().map(|record| &mut record.file))
+        .chain(
+            records
+                .malformed_tokens
                 .iter_mut()
-                .map(|record| &mut record.file)
-                .chain(extraction.links.iter_mut().map(|record| &mut record.file))
-                .chain(
-                    extraction
-                        .malformed_tokens
-                        .iter_mut()
-                        .map(|record| &mut record.file),
-                )
-                .chain(
-                    extraction
-                        .test_results
-                        .iter_mut()
-                        .map(|record| &mut record.file),
-                );
-            for path in paths {
-                path.clone_from(&file.relative);
-            }
-        }
-        Err(errors) => {
-            for path in errors.iter_mut().filter_map(|error| error.file.as_mut()) {
-                path.clone_from(&file.relative);
-            }
-        }
+                .map(|record| &mut record.file),
+        )
+        .chain(
+            records
+                .test_results
+                .iter_mut()
+                .map(|record| &mut record.file),
+        )
+        .chain(errors.iter_mut().filter_map(|error| error.file.as_mut()));
+    for path in paths {
+        path.clone_from(&file.relative);
     }
-    let warning = records
-        .as_ref()
-        .ok()
-        .filter(|extraction| kind == SourceKind::Junit && extraction.test_results.is_empty())
-        .map(|_| junit_empty(&file.relative, "JUnit report contains zero testcases"));
+    let warning =
+        (kind == SourceKind::Junit && errors.is_empty() && records.test_results.is_empty())
+            .then(|| junit_empty(&file.relative, "JUnit report contains zero testcases"));
     Ok(ScannedFile {
         identity,
         records,
+        errors,
         warning,
     })
 }
@@ -369,6 +365,7 @@ pub(crate) fn extract_workspace_in_pool(
             let ScannedFile {
                 identity,
                 records,
+                errors: file_errors,
                 warning,
             } = match result {
                 Ok(scanned) => scanned,
@@ -379,20 +376,11 @@ pub(crate) fn extract_workspace_in_pool(
             };
             source_identities.push(identity);
             warnings.extend(warning);
-            match records {
-                Ok(extraction) => {
-                    // Re-index into the requirements of all sources together.
-                    let base = intermediate.requirements.len();
-                    declared.extend(
-                        extraction
-                            .declared
-                            .iter()
-                            .map(|&(i, field)| (base + i, field)),
-                    );
-                    intermediate.absorb(extraction);
-                }
-                Err(found) => errors.extend(found),
-            }
+            errors.extend(file_errors);
+            // Re-index into the requirements of all sources together.
+            let base = intermediate.requirements.len();
+            declared.extend(records.declared.iter().map(|&(i, field)| (base + i, field)));
+            intermediate.absorb(records);
         }
     }
     warnings.sort();

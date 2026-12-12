@@ -234,6 +234,15 @@ fn req_0002_multiline_flow_scalar_then_comment_with_token() {
     }
 }
 
+/// REQ-0002
+#[test]
+fn req_0002_plain_nbsp_before_hash_keeps_token_line() {
+    for separator in [' ', '\t'] {
+        let note = format!("first\u{00a0}#literal\n    TW:VER:{ID}{separator}# TW:ARCH:{OTHER}");
+        assert_eq!(found(&note), ver(4), "comment separator: {separator:?}");
+    }
+}
+
 /// A single-quoted scalar with `''` escapes and a token after them.
 #[test]
 fn req_0002_single_quoted_escape_before_token() {

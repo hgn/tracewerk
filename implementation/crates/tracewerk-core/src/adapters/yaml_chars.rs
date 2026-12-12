@@ -22,18 +22,18 @@ pub(super) fn content_chars(lines: &[(u32, &str)], style: ScalarStyle) -> Vec<(c
             // The opening quote.
             chars.next();
         }
-        // A `#` after a blank, or at the start of a line, starts a comment.
-        let mut after_blank = true;
+        // A `#` after a space or tab, or at the start of a line, starts a comment.
+        let mut can_start_comment = true;
         while let Some(c) = chars.next() {
             if single && c == '\'' && chars.next_if_eq(&'\'').is_none() {
                 // The closing quote.
                 return found;
             }
-            if plain && c == '#' && after_blank {
+            if plain && c == '#' && can_start_comment {
                 return found;
             }
-            after_blank = c.is_whitespace();
-            if !after_blank {
+            can_start_comment = matches!(c, ' ' | '\t');
+            if !c.is_whitespace() {
                 found.push((c, number));
             }
         }
