@@ -20,6 +20,20 @@ Mandatory entry point for all agents. Short, strict, and machine-checked.
 - `.agents/`: Rules (`rules/`), role cards (`roles/`), skills (`skills/`).
 - Branch `holdout/main`: Locked E2E acceptance tests (orphan branch, hidden from implementers).
 <!-- leitwerk:project-begin -->
+
+## Merge policy by flight level
+This project rule takes precedence over the general human-merge instructions above and in
+`leitwerk guide`. Check `leitwerk flight-level` before each run. Never merge a PR directly.
+
+- `manual`: Run `leitwerk ticket --issue N --no-auto-merge`. The human merges.
+- `queue`: Run `leitwerk fly` for ready tickets in sequence.
+- `fleet`: Run `leitwerk fly` for ready tickets in parallel worktrees.
+
+In `queue` and `fleet`, follow the active `auto_merge` setting. When enabled, let Leitwerk
+request GitHub auto-merge for approved ticket PRs without asking again. When disabled,
+leave PRs open for the human. If auto-merge fails, report the blocker to the human.
+Fast-track tasks and PRs outside the ticket workflow still require a human merge.
+Never bypass review, required checks, `gate:halt` or `gate:decision`.
 <!-- leitwerk:project-end -->
 
 ## Conflict Precedence
