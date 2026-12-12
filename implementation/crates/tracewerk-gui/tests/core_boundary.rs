@@ -1,0 +1,86 @@
+//! REQ-0043: the GUI calls only the public analysis entry point.
+mod common;
+
+use std::fs;
+use std::path::Path;
+
+fn rust_sources(dir: &Path, out: &mut Vec<(String, String)>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            rust_sources(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            out.push((
+                path.display().to_string(),
+                fs::read_to_string(&path).unwrap(),
+            ));
+        }
+    }
+}
+
+#[test]
+fn gui_uses_no_adapter_graph_or_coverage_code() {
+    let mut files = Vec::new();
+    rust_sources(&common::crate_dir().join("src"), &mut files);
+    assert!(!files.is_empty());
+    let forbidden = [
+        "adapters",
+        "extract",
+        "graph",
+        "coverage",
+        "intermediate",
+        "walker",
+        "policy",
+        "verdict",
+        "impact",
+        "model::",
+        "id::",
+        "tokens::",
+    ];
+    let allowed_paths = [
+        "tracewerk_core::check::check_workspace_with_workers",
+        "tracewerk_core::check::check_workspace",
+        "tracewerk_core::manifest::load_manifest",
+        "tracewerk_core::report::",
+    ];
+    for (name, text) in &files {
+        for (i, line) in text.lines().enumerate() {
+            let mut rest = line;
+            while let Some(at) = rest.find("tracewerk_core::") {
+                let tail = &rest[at..];
+                let item: String = tail
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == ':')
+                    .collect();
+                let module = item.trim_start_matches("tracewerk_core::");
+                assert!(
+                    !forbidden.iter().any(|f| module.starts_with(f)),
+                    "{name}:{} uses forbidden core item {item}",
+                    i + 1
+                );
+                assert!(
+                    allowed_paths.iter().any(|a| item.starts_with(a)),
+                    "{name}:{} uses unexpected core item {item}",
+                    i + 1
+                );
+                rest = &tail["tracewerk_core::".len()..];
+            }
+        }
+        // `use tracewerk_core::{...}` groups must stay within the allowed modules.
+        assert!(
+            !text.contains("tracewerk_core::{"),
+            "{name}: use full paths"
+        );
+    }
+}
+
+#[test]
+fn core_manifest_lists_no_gui_crates() {
+    let manifest =
+        fs::read_to_string(common::crate_dir().join("../tracewerk-core/Cargo.toml")).unwrap();
+    for gui in [
+        "gpui", "gpui-kit", "gpui-pre", "egui", "iced", "slint", "tauri", "gtk",
+    ] {
+        assert!(!manifest.contains(gui), "tracewerk-core lists {gui}");
+    }
+}
