@@ -11,7 +11,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::{self, TextRole};
 use tracewerk_gui::layout;
-use tracewerk_gui::model::ViewModel;
+use tracewerk_gui::model::{GraphNodeKind, ViewModel};
 use tracewerk_gui::tokens;
 
 fn color(name: &str) -> Hsla {
@@ -143,6 +143,104 @@ impl MarketBell {
         Some(panel)
     }
 
+    fn graph_row() -> gpui::Div {
+        div()
+            .flex()
+            .flex_wrap()
+            .justify_center()
+            .gap(size("space-1"))
+    }
+
+    /// A short vertical line that joins two rows of the graph.
+    fn graph_edge() -> gpui::Div {
+        div()
+            .w(size("space-1") / 4.0)
+            .h(size("space-3"))
+            .mx_auto()
+            .bg(color("line"))
+    }
+
+    fn graph_panel(&self, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
+        let graph = self.model.graph()?;
+        let mut panel = div()
+            .id("graph")
+            .flex()
+            .flex_col()
+            .flex_none()
+            .min_h_0()
+            .overflow_y_scroll()
+            .w(size("inspector-width"))
+            .gap(size("space-1"))
+            .p(size("space-3"))
+            .border_l_1()
+            .border_color(color("line"))
+            .bg(color("bg-1"));
+        let parents = self
+            .model
+            .selected_requirement()
+            .map(|r| r.parent_ids.clone())
+            .unwrap_or_default();
+        // Parents above, the selection in the center, children below, links last.
+        let mut parent_row = Self::graph_row();
+        let mut center_row = Self::graph_row();
+        let mut child_row = Self::graph_row();
+        let mut link_row = Self::graph_row();
+        let (mut has_parents, mut has_children, mut has_links) = (false, false, false);
+        for node in graph.nodes {
+            let tag = match node.kind {
+                GraphNodeKind::Requirement if node.id == graph.center => "selected",
+                GraphNodeKind::Requirement if parents.contains(&node.id) => "parent",
+                GraphNodeKind::Requirement => "child",
+                GraphNodeKind::Arch => "architecture",
+                GraphNodeKind::Impl => "implementation",
+                GraphNodeKind::Ver => "verification",
+            };
+            let text = format!("{tag} {}", node.label);
+            let mut item = div()
+                .id(SharedString::from(format!("graph-{tag}-{}", node.id)))
+                .p(size("space-1"))
+                .border_1()
+                .border_color(color("line"))
+                .rounded(size("radius-sm"));
+            if node.kind == GraphNodeKind::Requirement && node.id != graph.center {
+                let id = node.id.clone();
+                item = item.on_click(cx.listener(move |this, _, _, cx| {
+                    this.model.follow(&id);
+                    cx.notify();
+                }));
+            } else if node.id == graph.center {
+                item = item.bg(color("accent-soft")).border_color(color("ink"));
+            }
+            let item = item.child(Self::text(TextRole::Ui, text));
+            match tag {
+                "selected" => center_row = center_row.child(item),
+                "parent" => {
+                    has_parents = true;
+                    parent_row = parent_row.child(item);
+                }
+                "child" => {
+                    has_children = true;
+                    child_row = child_row.child(item);
+                }
+                _ => {
+                    has_links = true;
+                    link_row = link_row.child(item);
+                }
+            }
+        }
+        if has_parents {
+            panel = panel.child(parent_row).child(Self::graph_edge());
+        }
+        panel = panel.child(center_row);
+        if has_children {
+            panel = panel.child(Self::graph_edge()).child(child_row);
+        }
+        if has_links {
+            panel = panel.child(Self::graph_edge()).child(link_row);
+        }
+        Some(panel)
+    }
+
     fn rows(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mut list = layout::requirement_list();
         let selected = self.model.selected_id().map(str::to_string);
@@ -234,6 +332,18 @@ impl Render for MarketBell {
                             .label("Open")
                             .on_click(cx.listener(|this, _, _, cx| this.open_chooser(cx))),
                     )
+                    .child({
+                        let mut back = Button::new("back")
+                            .label("Back")
+                            .disabled(!self.model.can_back());
+                        if self.model.can_back() {
+                            back = back.on_click(cx.listener(|this, _, _, cx| {
+                                this.model.back();
+                                cx.notify();
+                            }));
+                        }
+                        back
+                    })
                     .child(Button::new("reload").label("Reload").on_click(cx.listener(
                         |this, _, _, cx| {
                             this.model.reload();
@@ -263,6 +373,7 @@ impl Render for MarketBell {
                     .flex_1()
                     .min_h_0()
                     .child(self.rows(cx))
+                    .children(self.graph_panel(cx))
                     .children(self.inspector()),
             )
     }

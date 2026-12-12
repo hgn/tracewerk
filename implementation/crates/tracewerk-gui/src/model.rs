@@ -32,6 +32,8 @@ pub struct ViewModel {
     selected: Option<String>,
     /// Earlier selections, oldest first: selected id and the search text then.
     history: Vec<(String, String)>,
+    /// The last search text under which the selection was visible in the tree.
+    anchor_search: String,
 }
 
 /// The kind of one node in the neighbor graph.
@@ -172,6 +174,15 @@ impl ViewModel {
     /// Sets the search text. An empty text shows all requirements.
     pub fn set_search(&mut self, text: &str) {
         self.search = text.to_string();
+        if self.selected_visible() {
+            self.anchor_search = self.search.clone();
+        }
+    }
+
+    fn selected_visible(&self) -> bool {
+        self.selected
+            .as_ref()
+            .is_some_and(|id| self.visible_rows().iter().any(|r| &r.id == id))
     }
 
     pub fn search(&self) -> &str {
@@ -206,9 +217,20 @@ impl ViewModel {
             && let Some(current) = self.selected.clone()
             && current != id
         {
-            self.history.push((current, self.search.clone()));
+            // Keep a search under which the outgoing requirement was visible.
+            let saved = if self.selected_visible() {
+                self.search.clone()
+            } else {
+                self.anchor_search.clone()
+            };
+            self.history.push((current, saved));
         }
         self.selected = known.then(|| id.to_string());
+        self.anchor_search = if self.selected_visible() {
+            self.search.clone()
+        } else {
+            String::new()
+        };
     }
 
     /// Selects a parent or child of the selection. A search that hides it is cleared.
@@ -234,7 +256,8 @@ impl ViewModel {
     pub fn back(&mut self) {
         if let Some((id, search)) = self.history.pop() {
             self.selected = Some(id);
-            self.search = search;
+            self.search = search.clone();
+            self.anchor_search = search;
         }
     }
 
@@ -501,6 +524,19 @@ mod tests {
         assert_eq!(model.selected_id(), Some(LABEL_ID));
         assert_eq!(model.search(), LABEL_ID);
         assert!(!model.can_back());
+    }
+
+    #[test]
+    fn back_restores_search_that_shows_outgoing_requirement() {
+        let mut model = market_bell();
+        model.select(LABEL_ID);
+        model.set_search("Show a pickup deadline");
+        let next = model.visible_rows()[0].id.clone();
+        assert_ne!(next, LABEL_ID);
+        model.select(&next);
+        model.back();
+        assert_eq!(model.selected_id(), Some(LABEL_ID));
+        assert!(model.visible_rows().iter().any(|r| r.id == LABEL_ID));
     }
 
     #[test]
