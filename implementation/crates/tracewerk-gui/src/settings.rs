@@ -1,0 +1,56 @@
+//! Headless session-only Settings model (`REQ-0114`).
+//!
+//! Settings apply only to the running session and never write to the workspace.
+
+use crate::model::ViewModel;
+use crate::tokens::Theme;
+
+/// Snapshot of the session-only Settings view state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SettingsViewState {
+    pub open: bool,
+    pub theme: Theme,
+    pub os_reduced_motion: bool,
+    pub session_reduced_motion: bool,
+    pub effective_reduced_motion: bool,
+}
+
+impl ViewModel {
+    pub fn open_settings(&mut self) {
+        self.set_settings_open(true);
+    }
+
+    pub fn close_settings(&mut self) {
+        self.set_settings_open(false);
+    }
+
+    pub fn settings(&self) -> SettingsViewState {
+        SettingsViewState {
+            open: self.settings_open(),
+            theme: self.theme(),
+            os_reduced_motion: self.os_reduced_motion(),
+            session_reduced_motion: self.session_reduced_motion(),
+            effective_reduced_motion: self.effective_reduced_motion(),
+        }
+    }
+
+    /// OS reduced motion acts as a floor: when active, motion remains reduced.
+    pub fn effective_reduced_motion(&self) -> bool {
+        self.os_reduced_motion() || self.session_reduced_motion()
+    }
+
+    /// Handles `Esc`: closes Settings, Help dialogs, or close confirmation without discarding any draft.
+    pub fn handle_escape(&mut self) {
+        if self.close_confirmation_pending() {
+            self.cancel_close_workspace();
+            return;
+        }
+        if self.settings_open() {
+            self.close_settings();
+            return;
+        }
+        if self.shortcuts_dialog_open() || self.about_dialog_open() {
+            self.close_help_dialogs();
+        }
+    }
+}

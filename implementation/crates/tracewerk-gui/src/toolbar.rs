@@ -3,6 +3,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
+use tracewerk_gui::model::AppCommand;
 
 use super::{TracewerkWindow, color, size};
 
@@ -151,7 +152,7 @@ impl TracewerkWindow {
         let mut reload = Self::toolbar_button("reload", "Reload", false, can_reload, theme);
         if can_reload {
             reload = reload.on_click(cx.listener(|this, _, _, cx| {
-                this.model.reload();
+                this.model.dispatch(AppCommand::Reload);
                 cx.notify();
             }));
         }
@@ -164,14 +165,19 @@ impl TracewerkWindow {
             .mx_auto()
             .child(Self::brand(theme))
             .child(
-                Self::toolbar_button("open", "Open", true, self.model.can_open(), theme)
-                    .on_click(cx.listener(|this, _, _, cx| this.open_chooser(cx))),
+                Self::toolbar_button("open", "Open", true, self.model.can_open(), theme).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        if this.model.dispatch(AppCommand::OpenWorkspace) {
+                            this.open_chooser(cx);
+                        }
+                    }),
+                ),
             )
             .child(back)
             .child(
                 Self::toolbar_button("dashboard", "Dashboard", false, true, theme).on_click(
                     cx.listener(|this, _, _, cx| {
-                        this.model.show_dashboard();
+                        this.model.dispatch(AppCommand::ShowDashboard);
                         cx.notify();
                     }),
                 ),

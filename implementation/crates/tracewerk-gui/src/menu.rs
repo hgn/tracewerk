@@ -1,0 +1,308 @@
+//! Headless top menu bar model and command dispatch (`REQ-0113`).
+
+use crate::model::{ViewModel, WorkspaceState};
+use crate::tokens::Theme;
+
+/// Top-level menu identifiers in display order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MenuId {
+    Tracewerk,
+    File,
+    Edit,
+    Help,
+}
+
+/// Individual menu item identifiers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MenuItemId {
+    Settings,
+    ThemeLight,
+    ThemeDark,
+    Quit,
+    OpenWorkspace,
+    Reload,
+    CloseWorkspace,
+    NewId,
+    Undo,
+    Redo,
+    CopyId,
+    CopyDefinition,
+    Find,
+    KeyboardShortcuts,
+    AboutTracewerk,
+}
+
+/// Headless command dispatched by menu items, toolbar buttons, and shortcuts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppCommand {
+    OpenSettings,
+    SetTheme(Theme),
+    Quit,
+    OpenWorkspace,
+    Reload,
+    CloseWorkspace,
+    ShowDashboard,
+    NewId,
+    Undo,
+    Redo,
+    CopyId,
+    CopyDefinition,
+    Find,
+    ShowKeyboardShortcuts,
+    ShowAbout,
+}
+
+/// One menu item in a top-level menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MenuEntry {
+    pub id: MenuItemId,
+    pub label: &'static str,
+    pub shortcut: Option<&'static str>,
+    pub enabled: bool,
+    pub command: AppCommand,
+    pub checked: bool,
+}
+
+/// One top-level menu section.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MenuSection {
+    pub id: MenuId,
+    pub label: &'static str,
+    pub items: Vec<MenuEntry>,
+}
+
+/// Outcome of requesting `File -> Close Workspace`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloseWorkspaceOutcome {
+    Closed,
+    ConfirmationRequired,
+    NoWorkspace,
+}
+
+impl ViewModel {
+    /// Returns the 4 top-level menus and their items in canonical order.
+    pub fn menu_bar(&self) -> Vec<MenuSection> {
+        let has_workspace = self.manifest_path().is_some();
+        let ready = self.workspace_state() == WorkspaceState::Ready;
+        let has_selection = self.selected_id().is_some();
+        let theme = self.theme();
+
+        vec![
+            MenuSection {
+                id: MenuId::Tracewerk,
+                label: "Tracewerk",
+                items: vec![
+                    MenuEntry {
+                        id: MenuItemId::Settings,
+                        label: "Settings",
+                        shortcut: None,
+                        enabled: true,
+                        command: AppCommand::OpenSettings,
+                        checked: self.settings_open(),
+                    },
+                    MenuEntry {
+                        id: MenuItemId::ThemeLight,
+                        label: "Theme: Light",
+                        shortcut: None,
+                        enabled: true,
+                        command: AppCommand::SetTheme(Theme::Light),
+                        checked: theme == Theme::Light,
+                    },
+                    MenuEntry {
+                        id: MenuItemId::ThemeDark,
+                        label: "Theme: Dark",
+                        shortcut: None,
+                        enabled: true,
+                        command: AppCommand::SetTheme(Theme::Dark),
+                        checked: theme == Theme::Dark,
+                    },
+                    MenuEntry {
+                        id: MenuItemId::Quit,
+                        label: "Quit",
+                        shortcut: Some("Ctrl+Q"),
+                        enabled: true,
+                        command: AppCommand::Quit,
+                        checked: false,
+                    },
+                ],
+            },
+            MenuSection {
+                id: MenuId::File,
+                label: "File",
+                items: vec![
+                    MenuEntry {
+                        id: MenuItemId::OpenWorkspace,
+                        label: "Open Workspace",
+                        shortcut: Some("Ctrl+O"),
+                        enabled: self.can_open(),
+                        command: AppCommand::OpenWorkspace,
+                        checked: false,
+                    },
+                    MenuEntry {
+                        id: MenuItemId::Reload,
+                        label: "Reload",
+                        shortcut: Some("Ctrl+R"),
+                        enabled: self.can_reload(),
+                        command: AppCommand::Reload,
+                        checked: false,
+                    },
+                    MenuEntry {
+                        id: MenuItemId::CloseWorkspace,
+                        label: "Close Workspace",
+                        shortcut: None,
+                        enabled: has_workspace,
+                        command: AppCommand::CloseWorkspace,
+                        checked: false,
+                    },
+                ],
+            },
+            MenuSection {
+                id: MenuId::Edit,
+                label: "Edit",
+                items: vec![
+                    MenuEntry {
+                        id: MenuItemId::NewId,
+                        label: "New ID",
+                        shortcut: Some("Ctrl+N"),
+                        enabled: ready,
+                        command: AppCommand::NewId,
+                        checked: false,
+                    },
+                    MenuEntry {
+                        id: MenuItemId::Undo,
+                        label: "Undo",
+                        shortcut: Some("Ctrl+Z"),
+                        enabled: self.can_undo(),
+                        command: AppCommand::Undo,
+                        checked: false,
+                    },
+                    MenuEntry {
+                        id: MenuItemId::Redo,
+                        label: "Redo",
+                        shortcut: Some("Ctrl+Shift+Z"),
+                        enabled: self.can_redo(),
+                        command: AppCommand::Redo,
+                        checked: false,
+                    },
+                    MenuEntry {
+                        id: MenuItemId::CopyId,
+                        label: "Copy ID",
+                        shortcut: None,
+                        enabled: has_selection,
+                        command: AppCommand::CopyId,
+                        checked: false,
+                    },
+                    MenuEntry {
+                        id: MenuItemId::CopyDefinition,
+                        label: "Copy Definition",
+                        shortcut: None,
+                        enabled: has_selection,
+                        command: AppCommand::CopyDefinition,
+                        checked: false,
+                    },
+                    MenuEntry {
+                        id: MenuItemId::Find,
+                        label: "Find",
+                        shortcut: Some("Ctrl+F"),
+                        enabled: ready,
+                        command: AppCommand::Find,
+                        checked: false,
+                    },
+                ],
+            },
+            MenuSection {
+                id: MenuId::Help,
+                label: "Help",
+                items: vec![
+                    MenuEntry {
+                        id: MenuItemId::KeyboardShortcuts,
+                        label: "Keyboard Shortcuts",
+                        shortcut: None,
+                        enabled: true,
+                        command: AppCommand::ShowKeyboardShortcuts,
+                        checked: self.shortcuts_dialog_open(),
+                    },
+                    MenuEntry {
+                        id: MenuItemId::AboutTracewerk,
+                        label: "About Tracewerk",
+                        shortcut: None,
+                        enabled: true,
+                        command: AppCommand::ShowAbout,
+                        checked: self.about_dialog_open(),
+                    },
+                ],
+            },
+        ]
+    }
+
+    /// Dispatches a menu, toolbar, or shortcut command. Returns `false` if disabled.
+    pub fn dispatch(&mut self, cmd: AppCommand) -> bool {
+        match cmd {
+            AppCommand::OpenSettings => {
+                self.open_settings();
+                true
+            }
+            AppCommand::SetTheme(theme) => {
+                self.set_theme(theme);
+                true
+            }
+            AppCommand::Quit => {
+                self.request_quit();
+                true
+            }
+            AppCommand::OpenWorkspace => self.can_open(),
+            AppCommand::Reload => {
+                if self.can_reload() {
+                    self.reload();
+                    true
+                } else {
+                    false
+                }
+            }
+            AppCommand::CloseWorkspace => {
+                !matches!(self.close_workspace(), CloseWorkspaceOutcome::NoWorkspace)
+            }
+            AppCommand::ShowDashboard => {
+                self.show_dashboard();
+                true
+            }
+            AppCommand::NewId => self.workspace_state() == WorkspaceState::Ready,
+            AppCommand::Undo => self.can_undo(),
+            AppCommand::Redo => self.can_redo(),
+            AppCommand::CopyId | AppCommand::CopyDefinition => self.selected_id().is_some(),
+            AppCommand::Find => self.workspace_state() == WorkspaceState::Ready,
+            AppCommand::ShowKeyboardShortcuts => {
+                self.open_shortcuts_dialog();
+                true
+            }
+            AppCommand::ShowAbout => {
+                self.open_about_dialog();
+                true
+            }
+        }
+    }
+
+    /// Closes the current workspace, asking for confirmation if an edited draft exists.
+    pub fn close_workspace(&mut self) -> CloseWorkspaceOutcome {
+        if self.manifest_path().is_none() {
+            return CloseWorkspaceOutcome::NoWorkspace;
+        }
+        if self.has_dirty_draft() {
+            self.set_close_confirmation_pending(true);
+            return CloseWorkspaceOutcome::ConfirmationRequired;
+        }
+        self.clear_workspace();
+        CloseWorkspaceOutcome::Closed
+    }
+
+    /// Confirms closing the workspace and discards any active draft.
+    pub fn confirm_close_workspace(&mut self) {
+        self.set_close_confirmation_pending(false);
+        self.clear_workspace();
+    }
+
+    /// Cancels closing the workspace, keeping the workspace and draft intact.
+    pub fn cancel_close_workspace(&mut self) {
+        self.set_close_confirmation_pending(false);
+    }
+}

@@ -1,7 +1,12 @@
+use std::collections::BTreeMap;
+
 use gpui::{Context, FontWeight, SharedString, div, prelude::*, px, relative};
+use gpui_kit::base::plot::shape::SankeyLink;
+use gpui_kit::component::chart::SankeyChart;
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
+use tracewerk_gui::model::{SankeyColumn, SankeyNode};
 use tracewerk_gui::tokens::Theme;
 
 use super::{TracewerkWindow, color, size};
@@ -151,6 +156,48 @@ impl TracewerkWindow {
                             .child(Self::badge(entry.count.to_string(), fg, bg, theme))
                     }),
                 ));
+            if let Some(flow) = self.model.sankey_flow() {
+                let mut index_by_key: BTreeMap<(SankeyColumn, String), usize> = BTreeMap::new();
+                for (ix, node) in flow.nodes.iter().enumerate() {
+                    index_by_key.insert((node.column, node.id.clone()), ix);
+                }
+                let links: Vec<SankeyLink> = flow
+                    .edges
+                    .iter()
+                    .filter_map(|e| {
+                        let src = *index_by_key.get(&(e.source_column, e.source_id.clone()))?;
+                        let dst = *index_by_key.get(&(e.target_column, e.target_id.clone()))?;
+                        Some(SankeyLink::new(src, dst, e.weight as f64))
+                    })
+                    .collect();
+                let appear = !self.model.effective_reduced_motion();
+                let chart = SankeyChart::new(flow.nodes, links)
+                    .id("dashboard-sankey")
+                    .accessibility_label("Requirement traceability flow")
+                    .appear(appear)
+                    .node_label(|n: &SankeyNode| SharedString::from(n.label.clone()))
+                    .node_color(move |n: &SankeyNode| match n.column {
+                        SankeyColumn::RootGroup => color("accent", theme),
+                        SankeyColumn::Binding => color("line-strong", theme),
+                        SankeyColumn::VerificationState => {
+                            let (fg, _) = Self::tone(&n.id);
+                            color(fg, theme)
+                        }
+                    });
+                body = body
+                    .child(Self::section_title("TRACEABILITY FLOW", theme))
+                    .child(
+                        div()
+                            .h(size("inspector-width"))
+                            .w_full()
+                            .p(size("space-3"))
+                            .rounded(size("radius-md"))
+                            .border_1()
+                            .border_color(color("line", theme))
+                            .bg(color("bg-1", theme))
+                            .child(chart),
+                    );
+            }
             if let Some(dd) = self.model.category_drilldown() {
                 body = body.child(
                     div()
