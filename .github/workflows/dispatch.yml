@@ -51,7 +51,7 @@ jobs:
           INPUT_ROLE: ${{ inputs.role }}
           INPUT_PROMPT: ${{ inputs.prompt }}
         run: |
-          LEITWERK=(uvx --from "git+https://github.com/hgn/leitwerk@d901bfdba7a13e9bc7669beb2f29a17bca09b19e" leitwerk)
+          LEITWERK=(uvx --from "git+https://github.com/hgn/leitwerk@d613c24e750e3406aa3c339cbfc55f60632f3134" leitwerk)
           if [ "$EVENT_NAME" = "issues" ] || [ "${INPUT_MODE:-ticket}" = "ticket" ]; then
             ISSUE="${INPUT_ISSUE:-$EVENT_ISSUE}"
             if [ -z "$ISSUE" ]; then
