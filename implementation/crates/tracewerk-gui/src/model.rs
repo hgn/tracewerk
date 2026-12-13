@@ -27,7 +27,8 @@ pub struct TreeRow {
 pub struct ViewModel {
     manifest_path: Option<PathBuf>,
     report: Option<CheckReport>,
-    error: Option<String>,
+    /// One entry per input error line, in the order the command-line tool prints them.
+    diagnostics: Vec<String>,
     search: String,
     selected: Option<String>,
     /// Earlier selections, oldest first: selected id and the search text then.
@@ -195,11 +196,11 @@ impl ViewModel {
     fn analyze_inner(&mut self, path: &Path) {
         self.manifest_path = Some(path.to_path_buf());
         self.report = None;
-        self.error = None;
+        self.diagnostics.clear();
         let manifest = match load_manifest(path) {
             Ok(manifest) => manifest,
             Err(diagnostic) => {
-                self.error = Some(diagnostic.to_string());
+                self.diagnostics = vec![diagnostic.to_string()];
                 return;
             }
         };
@@ -212,12 +213,11 @@ impl ViewModel {
         match build_check_report(&outcome) {
             Some(report) => self.report = Some(report),
             None => {
-                let text: Vec<String> = outcome.diagnostics.iter().map(|d| d.to_string()).collect();
-                self.error = Some(if text.is_empty() {
-                    "the workspace has input errors".to_string()
-                } else {
-                    text.join("\n")
-                });
+                self.diagnostics = outcome.diagnostics.iter().map(|d| d.to_string()).collect();
+                if self.diagnostics.is_empty() {
+                    self.diagnostics
+                        .push("the workspace has input errors".to_string());
+                }
             }
         }
     }
@@ -406,8 +406,19 @@ impl ViewModel {
         self.manifest_path.as_deref()
     }
 
-    pub fn error(&self) -> Option<&str> {
-        self.error.as_deref()
+    /// The input error lines. Empty when the workspace was analyzed.
+    pub fn diagnostics(&self) -> &[String] {
+        &self.diagnostics
+    }
+
+    /// All error lines as one text, or `None` when there are none.
+    pub fn error(&self) -> Option<String> {
+        (!self.diagnostics.is_empty()).then(|| self.diagnostics.join("\n"))
+    }
+
+    /// Analyzes the same workspace again, for example after the file was fixed.
+    pub fn retry(&mut self) {
+        self.reload();
     }
 
     pub fn report(&self) -> Option<&CheckReport> {
@@ -491,3 +502,7 @@ fn push_rows<'a>(
 #[cfg(test)]
 #[path = "model-tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "diagnostics-tests.rs"]
+mod diagnostics_tests;

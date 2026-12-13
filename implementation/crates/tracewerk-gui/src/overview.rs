@@ -2,9 +2,9 @@ use gpui::{Context, FontWeight, SharedString, div, prelude::*, px, relative};
 
 use tracewerk_gui::fonts::TextRole;
 
-use super::{MarketBell, color, size};
+use super::{TracewerkWindow, color, size};
 
-impl MarketBell {
+impl TracewerkWindow {
     pub(super) fn stat_card(label: &str, value: String, fg: &str, bg: &str) -> gpui::Div {
         div()
             .flex()
@@ -39,16 +39,7 @@ impl MarketBell {
             .gap(size("space-3"))
             .p(size("space-4"))
             .bg(color("bg-0"));
-        if let Some(error) = self.model.error() {
-            body = body
-                .child(
-                    Self::text(TextRole::Ui, "The workspace could not be analyzed")
-                        .text_size(size("title"))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(color("uncovered")),
-                )
-                .child(Self::text(TextRole::Path, error.to_string()).text_size(size("id")));
-        } else if let Some(o) = self.model.overview() {
+        if let Some(o) = self.model.overview() {
             let fraction = if o.total == 0 {
                 0.0
             } else {

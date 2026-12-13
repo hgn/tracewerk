@@ -3,9 +3,9 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::TextRole;
 
-use super::{MarketBell, color, size};
+use super::{TracewerkWindow, color, size};
 
-impl MarketBell {
+impl TracewerkWindow {
     pub(super) fn search_box(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let text = self.model.search().to_string();
         let empty = text.is_empty();

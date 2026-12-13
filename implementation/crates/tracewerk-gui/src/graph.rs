@@ -3,9 +3,9 @@ use gpui::{Context, FontWeight, SharedString, div, prelude::*, px};
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::model::GraphNodeKind;
 
-use super::{MarketBell, color, size};
+use super::{TracewerkWindow, color, size};
 
-impl MarketBell {
+impl TracewerkWindow {
     pub(super) fn graph_node(
         &self,
         node: &tracewerk_gui::model::GraphNode,

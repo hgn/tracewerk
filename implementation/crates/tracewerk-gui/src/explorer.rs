@@ -3,9 +3,9 @@ use gpui::{Context, FontWeight, IntoElement, SharedString, div, prelude::*};
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout;
 
-use super::{MarketBell, color, size};
+use super::{TracewerkWindow, color, size};
 
-impl MarketBell {
+impl TracewerkWindow {
     pub(super) fn rows(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mut list = layout::requirement_list()
             .px(size("space-1"))
