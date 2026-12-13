@@ -266,7 +266,14 @@ impl ViewModel {
                 self.show_dashboard();
                 true
             }
-            AppCommand::NewId => self.workspace_state() == WorkspaceState::Ready,
+            AppCommand::NewId => {
+                if self.workspace_state() == WorkspaceState::Ready {
+                    let _ = self.new_id();
+                    true
+                } else {
+                    false
+                }
+            }
             AppCommand::Undo => self.can_undo(),
             AppCommand::Redo => self.can_redo(),
             AppCommand::CopyId | AppCommand::CopyDefinition => self.selected_id().is_some(),

@@ -27,6 +27,10 @@ pub use details::{
     NeighborGraph, Overview,
 };
 
+#[path = "draft.rs"]
+mod draft;
+pub use draft::{CoreIdGenerator, Draft, DraftFormat, DraftState, IdGenerator};
+
 #[path = "menu.rs"]
 mod menu;
 pub use menu::{AppCommand, CloseWorkspaceOutcome, MenuEntry, MenuId, MenuItemId, MenuSection};
@@ -76,6 +80,9 @@ pub struct ViewModel {
     draft_dirty: bool,
     draft_can_undo: bool,
     draft_can_redo: bool,
+    drafts: Vec<Draft>,
+    active_draft: Option<usize>,
+    id_generation_error: Option<String>,
 }
 
 impl Default for ViewModel {
@@ -105,6 +112,9 @@ impl Default for ViewModel {
             draft_dirty: false,
             draft_can_undo: false,
             draft_can_redo: false,
+            drafts: Vec::new(),
+            active_draft: None,
+            id_generation_error: None,
         }
     }
 }
@@ -357,3 +367,7 @@ mod sankey_tests;
 #[cfg(test)]
 #[path = "widget-audit-tests.rs"]
 mod widget_audit_tests;
+
+#[cfg(test)]
+#[path = "draft-tests.rs"]
+mod draft_tests;

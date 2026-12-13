@@ -8,6 +8,7 @@ pub mod error;
 pub mod extract;
 pub mod graph;
 pub mod id;
+pub use id::{GeneratedId, generate_id};
 pub mod impact;
 pub mod impact_report;
 pub mod intermediate;
