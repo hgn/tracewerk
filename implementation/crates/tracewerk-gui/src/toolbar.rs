@@ -35,6 +35,7 @@ impl TracewerkWindow {
                     || event.keystroke.modifiers.alt
                     || event.keystroke.modifiers.platform
                     || event.keystroke.key == "escape"
+                    || event.keystroke.key == "tab"
                 {
                     return;
                 }

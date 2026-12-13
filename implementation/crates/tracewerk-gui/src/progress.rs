@@ -101,6 +101,10 @@ impl ProgressTracker {
         }
     }
 
+    pub(crate) fn is_active(&self, id: u64) -> bool {
+        self.active.is_some_and(|op| op.id == id)
+    }
+
     pub(crate) fn indicator(&self, now_ms: u64, reduced_motion: bool) -> Option<ProgressIndicator> {
         let active = self.active?;
         let elapsed_ms = now_ms.saturating_sub(active.started_ms);
@@ -136,6 +140,11 @@ impl ViewModel {
     /// Marks an operation as failed; stale IDs are ignored.
     pub fn fail_operation(&mut self, id: u64) {
         self.progress.clear(id);
+    }
+
+    /// Returns whether `id` is still the active tracked operation.
+    pub fn is_operation_active(&self, id: u64) -> bool {
+        self.progress.is_active(id)
     }
 
     /// Returns the active progress indicator once the operation exceeds 100 ms.

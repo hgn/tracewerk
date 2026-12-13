@@ -102,6 +102,10 @@ pub struct RevisionImpactResult {
 }
 
 impl RevisionImpactRequest {
+    pub fn progress_id(&self) -> u64 {
+        self.progress_id
+    }
+
     pub fn run(self) -> RevisionImpactResult {
         let state = match tracewerk_core::impact(&self.workspace, &[self.id], ImpactDirection::Both)
         {

@@ -172,7 +172,7 @@ fn req_0087_slow_reload_shows_progress_within_150ms_stays_responsive_and_clears(
     let clock = Arc::new(FakeClock::new());
     model.set_clock(clock.clone());
 
-    let op_id = model.begin_operation(ProgressOperation::Reload);
+    let request = model.begin_reload().expect("reload request");
     assert_eq!(model.progress(), None);
 
     clock.advance(Duration::from_millis(100));
@@ -202,9 +202,12 @@ fn req_0087_slow_reload_shows_progress_within_150ms_stays_responsive_and_clears(
         "Esc must remain responsive without cancelling active progress"
     );
 
+    let result = request.run();
     clock.advance(Duration::from_millis(380)); // 500 ms total
-    model.finish_operation(op_id);
+    model.finish_analysis(result);
     assert_eq!(model.progress(), None);
+    assert!(model.report().is_some());
+    assert!(model.diagnostics().is_empty());
 }
 
 /// REQ-0087: Failing or replaced operations end progress; reduced motion removes all animation.
@@ -275,4 +278,41 @@ fn req_0087_failing_or_replaced_operation_ends_progress_and_reduced_motion_disab
         .expect("progress visible with OS reduced motion");
     assert!(!indicator.animated);
     model.finish_operation(id);
+
+    // Slow failing Retry and slow StartTask clear progress on completion.
+    model.set_os_reduced_motion(false);
+    let retry_req = model.begin_retry().expect("retry request");
+    clock.advance(Duration::from_millis(120));
+    assert_eq!(
+        model.progress().map(|p| (p.operation, p.label)),
+        Some((ProgressOperation::Retry, "Retry"))
+    );
+    let retry_res = retry_req.run_with(|_| Err(vec!["invalid manifest".to_string()]));
+    model.finish_analysis(retry_res);
+    assert_eq!(model.progress(), None);
+    assert_eq!(model.diagnostics(), ["invalid manifest"]);
+
+    let open_req = model.begin_open(&manifest);
+    clock.advance(Duration::from_millis(120));
+    assert_eq!(
+        model.progress().map(|p| (p.operation, p.label)),
+        Some((ProgressOperation::Open, "Open"))
+    );
+    let open_res = open_req.run();
+    model.finish_analysis(open_res);
+    assert_eq!(model.progress(), None);
+    assert!(model.report().is_some());
+
+    let task_op = model.begin_start_task(DashboardTask::PrepareRequirement);
+    clock.advance(Duration::from_millis(120));
+    assert_eq!(
+        model.progress().map(|p| (p.operation, p.label)),
+        Some((
+            ProgressOperation::StartTask(DashboardTask::PrepareRequirement),
+            "Prepare a requirement"
+        ))
+    );
+    let outcome = model.finish_start_task(task_op, DashboardTask::PrepareRequirement);
+    assert_eq!(outcome, TaskStartOutcome::Opened(ActiveView::NewId));
+    assert_eq!(model.progress(), None);
 }

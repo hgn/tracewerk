@@ -6,7 +6,7 @@ use gpui_kit::component::chart::SankeyChart;
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
-use tracewerk_gui::model::{SankeyColumn, SankeyNode, TaskStartOutcome};
+use tracewerk_gui::model::{SankeyColumn, SankeyNode};
 use tracewerk_gui::tokens::Theme;
 
 use super::{TracewerkWindow, color, size};
@@ -135,22 +135,7 @@ impl TracewerkWindow {
                                     .border_color(color("accent", theme))
                             })
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                match this.model.start_task(task) {
-                                    TaskStartOutcome::Opened(view) => {
-                                        if matches!(
-                                            view,
-                                            tracewerk_gui::model::ActiveView::NewId
-                                                | tracewerk_gui::model::ActiveView::Revision
-                                        ) {
-                                            this.draft_title_focus.focus(window, cx);
-                                        }
-                                        Self::sync_app_menus(&this.model, cx);
-                                        this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                                    }
-                                    TaskStartOutcome::SelectionRequired(_)
-                                    | TaskStartOutcome::Failed(_) => {}
-                                }
-                                cx.notify();
+                                this.start_dashboard_task(task, window, cx);
                             }))
                             .child(
                                 Self::text(TextRole::Ui, entry.label)

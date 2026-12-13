@@ -2,7 +2,7 @@
 
 use tracewerk_core::report::ReportRequirement;
 
-use crate::model::{FocusTarget, ViewModel};
+use crate::model::{FocusTarget, ProgressOperation, ViewModel};
 
 /// The 8 health categories shown on the workspace dashboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -258,6 +258,22 @@ impl ViewModel {
 
     pub fn show_dashboard(&mut self) {
         self.show_overview();
+    }
+
+    /// Starts tracking a dashboard task in the delayed progress tracker (`REQ-0087`).
+    pub fn begin_start_task(&mut self, task: DashboardTask) -> u64 {
+        self.begin_operation(ProgressOperation::StartTask(task))
+    }
+
+    /// Completes a tracked dashboard task and clears its progress indicator (`REQ-0082`, `REQ-0087`).
+    pub fn finish_start_task(&mut self, op_id: u64, task: DashboardTask) -> TaskStartOutcome {
+        let outcome = self.start_task(task);
+        if matches!(outcome, TaskStartOutcome::Failed(_)) {
+            self.fail_operation(op_id);
+        } else {
+            self.finish_operation(op_id);
+        }
+        outcome
     }
 
     /// Starts one of the four dashboard tasks in a single action (`REQ-0082`).
