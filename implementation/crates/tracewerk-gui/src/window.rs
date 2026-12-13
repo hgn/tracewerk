@@ -5,8 +5,8 @@
 use std::path::PathBuf;
 
 use gpui::{
-    App, Context, FocusHandle, Hsla, IntoElement, ParentElement, PathPromptOptions, Render, Styled,
-    Window, div, prelude::*, px, rgb,
+    App, Context, FocusHandle, Hsla, IntoElement, ParentElement, PathPromptOptions, Render,
+    ScrollHandle, Styled, Window, div, prelude::*, px, rgb,
 };
 
 use tracewerk_gui::fonts::{self, TextRole};
@@ -40,6 +40,8 @@ fn size(name: &str) -> gpui::Pixels {
 pub struct TracewerkWindow {
     model: ViewModel,
     search_focus: FocusHandle,
+    tree_scroll: ScrollHandle,
+    last_tree_scroll_offset: usize,
 }
 
 impl TracewerkWindow {
@@ -47,6 +49,8 @@ impl TracewerkWindow {
         Self {
             model,
             search_focus: cx.focus_handle(),
+            tree_scroll: ScrollHandle::new(),
+            last_tree_scroll_offset: 0,
         }
     }
 
@@ -76,8 +80,19 @@ impl TracewerkWindow {
 
 impl Render for TracewerkWindow {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let offset = self.model.tree_scroll_offset();
+        if offset != self.last_tree_scroll_offset {
+            self.tree_scroll.scroll_to_item(offset);
+            self.last_tree_scroll_offset = offset;
+        }
         if !self.model.diagnostics().is_empty() {
             return fonts::with_role(div(), TextRole::Ui)
+                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                    if event.keystroke.modifiers.control && event.keystroke.key == "r" {
+                        this.model.handle_ctrl_r();
+                        cx.notify();
+                    }
+                }))
                 .flex()
                 .flex_col()
                 .size_full()
@@ -93,6 +108,12 @@ impl Render for TracewerkWindow {
             None => self.overview_panel(cx),
         };
         fonts::with_role(div(), TextRole::Ui)
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                if event.keystroke.modifiers.control && event.keystroke.key == "r" {
+                    this.model.handle_ctrl_r();
+                    cx.notify();
+                }
+            }))
             .flex()
             .flex_col()
             .size_full()
@@ -127,18 +148,10 @@ pub fn run(model: ViewModel) {
                 )
                 .expect("embedded fonts load");
             cx.activate(true);
-            let auto_open = model.needs_chooser();
             let opened = gpui_kit::open_window(gpui::WindowOptions::default(), cx, move |_, cx| {
                 cx.new(|cx| TracewerkWindow::new(model, cx))
             });
-            cx.spawn(async move |cx| {
-                let Ok((_, view)) = opened.await else {
-                    return;
-                };
-                if auto_open {
-                    view.update(cx, |this, cx| this.open_chooser(cx));
-                }
-            })
-            .detach();
+            cx.spawn(async move |_| opened.await.map(|_| ()))
+                .detach_and_log_err(cx);
         });
 }

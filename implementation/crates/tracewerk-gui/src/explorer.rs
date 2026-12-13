@@ -8,12 +8,36 @@ use super::{TracewerkWindow, color, size};
 impl TracewerkWindow {
     pub(super) fn rows(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mut list = layout::requirement_list()
+            .track_scroll(&self.tree_scroll)
             .px(size("space-1"))
             .py(size("space-1"));
         let selected = self.model.selected_id().map(str::to_string);
         for row in self.model.visible_rows() {
             let row_id = row.id.clone();
+            let toggle_id = row.id.clone();
             let is_selected = selected.as_deref() == Some(row.id.as_str());
+            let toggle = if row.has_children {
+                let glyph = if self.model.is_collapsed(&row.id) {
+                    "\u{25B6}"
+                } else {
+                    "\u{25BC}"
+                };
+                div()
+                    .id(SharedString::from(format!("toggle-{}", row.id)))
+                    .flex_none()
+                    .px(size("space-1"))
+                    .cursor_pointer()
+                    .text_color(color("ink-muted"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.model.toggle_collapsed(&toggle_id);
+                        cx.stop_propagation();
+                        cx.notify();
+                    }))
+                    .child(glyph)
+                    .into_any_element()
+            } else {
+                div().w(size("space-3")).flex_none().into_any_element()
+            };
             list = list.child(
                 layout::tree_row(SharedString::from(format!("row-{}", row.id)))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -31,6 +55,7 @@ impl TracewerkWindow {
                     .pl(size("space-2") + size("space-4") * row.depth as f32)
                     .pr(size("space-2"))
                     .text_size(size("body"))
+                    .child(toggle)
                     .child(
                         Self::text(TextRole::Ui, row.title.clone())
                             .flex_1()
