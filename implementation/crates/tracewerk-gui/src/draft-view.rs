@@ -168,7 +168,7 @@ impl TracewerkWindow {
                     .child(Self::badge(draft.draft_label, "ink-muted", "bg-3", theme))
                     .children(state_badge)
                     .child(
-                        Self::text(TextRole::Id, draft.id)
+                        Self::text(TextRole::Id, draft.id.clone())
                             .text_size(size("id"))
                             .text_color(color("ink-muted", theme)),
                     ),
