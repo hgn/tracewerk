@@ -17,8 +17,9 @@ In a running GUI, choose **Open** and select the same manifest.
 2. Replace the search with `OPS-000031`, select it, and follow its parent
    `OPS-000006` in the graph. The search clears. Choose **Back** to return
    to `OPS-000031` with its search restored.
-3. Search for the leaves `OPS-004998` and `OPS-005000` in turn. The first
-   has a skipped test. The second has a failed test listed in diagnostics.
+3. Search for `OPS-004998` and select it. In the Inspector, look under **Tests**
+   to see the skipped test. Search for `OPS-005000` and select it. Its failed
+   test appears under **Tests** in the Inspector.
 
 ## Check from the CLI
 
