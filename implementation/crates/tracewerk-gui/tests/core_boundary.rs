@@ -46,7 +46,12 @@ fn gui_uses_no_adapter_graph_or_coverage_code() {
         "tracewerk_core::check::check_workspace_with_workers",
         "tracewerk_core::check::check_workspace",
         "tracewerk_core::manifest::load_manifest",
-        "tracewerk_core::report::",
+        "tracewerk_core::report::CheckReport",
+        "tracewerk_core::report::ReportRequirement",
+        "tracewerk_core::report::ReportSummary",
+        "tracewerk_core::report::ReportViolation",
+        "tracewerk_core::report::ReportWarning",
+        "tracewerk_core::report::build_check_report",
         "tracewerk_core::generate_id",
         "tracewerk_core::GeneratedId",
         "tracewerk_core::LinkRole",
@@ -56,6 +61,11 @@ fn gui_uses_no_adapter_graph_or_coverage_code() {
         "tracewerk_core::render_definition",
         "tracewerk_core::render_link",
         "tracewerk_core::validate_definition",
+        "tracewerk_core::RevisionWorkspace",
+        "tracewerk_core::RevisionBase",
+        "tracewerk_core::ImpactDirection",
+        "tracewerk_core::ImpactReport",
+        "tracewerk_core::impact",
     ];
     for (name, text) in &files {
         for (i, line) in text.lines().enumerate() {
@@ -67,24 +77,27 @@ fn gui_uses_no_adapter_graph_or_coverage_code() {
                     .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == ':')
                     .collect();
                 let module = item.trim_start_matches("tracewerk_core::");
+                assert!(!item.ends_with("::"), "{name}:{} use full paths", i + 1);
+                let facade_impact =
+                    module == "impact" && tail[item.len()..].trim_start().starts_with('(');
                 assert!(
-                    !forbidden.iter().any(|f| module.starts_with(f)),
+                    facade_impact || !forbidden.iter().any(|f| module.starts_with(f)),
                     "{name}:{} uses forbidden core item {item}",
                     i + 1
                 );
                 assert!(
-                    allowed_paths.iter().any(|a| item.starts_with(a)),
+                    allowed_paths.iter().any(|&path| {
+                        item == path
+                            || item
+                                .strip_prefix(path)
+                                .is_some_and(|member| member.starts_with("::"))
+                    }),
                     "{name}:{} uses unexpected core item {item}",
                     i + 1
                 );
                 rest = &tail["tracewerk_core::".len()..];
             }
         }
-        // `use tracewerk_core::{...}` groups must stay within the allowed modules.
-        assert!(
-            !text.contains("tracewerk_core::{"),
-            "{name}: use full paths"
-        );
     }
 }
 

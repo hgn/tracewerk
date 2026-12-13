@@ -178,7 +178,10 @@ impl ViewModel {
                 covered: req.covered,
                 verification_state: req.verification_state.label().to_string(),
                 is_draft: false,
-                draft_label: None,
+                draft_label: self
+                    .active_draft()
+                    .filter(|draft| draft.id == req.id)
+                    .map(|_| DRAFT_LABEL),
                 locations,
                 tests: req
                     .ver_tests

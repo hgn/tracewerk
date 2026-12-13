@@ -169,6 +169,12 @@ impl ViewModel {
             push_rows(requirements, root, 0, &mut path, &mut rows);
         }
         for draft in self.drafts() {
+            if draft.revision_base().is_some() {
+                for row in rows.iter_mut().filter(|row| row.id == draft.id) {
+                    row.draft_label = Some(DRAFT_LABEL);
+                }
+                continue;
+            }
             rows.push(TreeRow {
                 id: draft.id.clone(),
                 title: draft.title.clone(),

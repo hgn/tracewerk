@@ -134,6 +134,8 @@ impl ViewModel {
     pub(crate) fn clear_workspace(&mut self) {
         self.manifest_path = None;
         self.report = None;
+        self.revision_workspace = None;
+        self.revision_impact = None;
         self.diagnostics.clear();
         self.search.clear();
         self.selected = None;

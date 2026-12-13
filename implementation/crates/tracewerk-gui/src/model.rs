@@ -5,12 +5,15 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use tracewerk_core::RevisionWorkspace;
 use tracewerk_core::check::check_workspace_with_workers;
 use tracewerk_core::manifest::load_manifest;
-use tracewerk_core::report::{
-    CheckReport, ReportRequirement, ReportSummary, ReportViolation, ReportWarning,
-    build_check_report,
-};
+use tracewerk_core::report::CheckReport;
+use tracewerk_core::report::ReportRequirement;
+use tracewerk_core::report::ReportSummary;
+use tracewerk_core::report::ReportViolation;
+use tracewerk_core::report::ReportWarning;
+use tracewerk_core::report::build_check_report;
 
 use crate::tokens::Theme;
 
@@ -39,6 +42,10 @@ mod menu;
 pub use menu::{
     AppCommand, CloseWorkspaceOutcome, MenuEntry, MenuId, MenuItemId, MenuSection, Shortcut,
 };
+
+#[path = "revision.rs"]
+mod revision;
+pub use revision::{RevisionImpact, RevisionImpactRequest, RevisionImpactResult};
 
 #[path = "sankey.rs"]
 mod sankey;
@@ -72,6 +79,9 @@ pub enum FocusTarget {
 pub struct ViewModel {
     manifest_path: Option<PathBuf>,
     report: Option<CheckReport>,
+    revision_workspace: Option<RevisionWorkspace>,
+    revision_impact: Option<(u64, String, RevisionImpact)>,
+    impact_request_id: u64,
     /// One entry per input error line, in the order the command-line tool prints them.
     diagnostics: Vec<String>,
     search: String,
@@ -113,6 +123,9 @@ impl Default for ViewModel {
         Self {
             manifest_path: None,
             report: None,
+            revision_workspace: None,
+            revision_impact: None,
+            impact_request_id: 0,
             diagnostics: Vec::new(),
             search: String::new(),
             selected: None,
@@ -211,6 +224,8 @@ impl ViewModel {
     fn analyze_inner(&mut self, path: &Path) {
         self.manifest_path = Some(path.to_path_buf());
         self.report = None;
+        self.revision_workspace = None;
+        self.revision_impact = None;
         self.diagnostics.clear();
         let manifest = match load_manifest(path) {
             Ok(manifest) => manifest,
@@ -226,7 +241,10 @@ impl ViewModel {
             .unwrap_or(Path::new("."));
         let outcome = check_workspace_with_workers(root, &manifest, Some(0));
         match build_check_report(&outcome) {
-            Some(report) => self.report = Some(report),
+            Some(report) => {
+                self.report = Some(report);
+                self.revision_workspace = RevisionWorkspace::from_check(outcome);
+            }
             None => {
                 self.diagnostics = outcome.diagnostics.iter().map(|d| d.to_string()).collect();
                 if self.diagnostics.is_empty() {
@@ -242,11 +260,10 @@ impl ViewModel {
     /// its search text in the selection history.
     pub fn select(&mut self, id: &str) {
         self.overview_shown = false;
-        if self.drafts.iter().any(|d| d.id == id) {
-            self.select_draft(id);
+        let known = self.requirements().iter().any(|r| r.id == id);
+        if !known && self.select_draft(id) {
             return;
         }
-        let known = self.requirements().iter().any(|r| r.id == id);
         if known
             && let Some(current) = self.selected.clone()
             && current != id
@@ -260,6 +277,9 @@ impl ViewModel {
             self.history.push((current, saved));
         }
         self.selected = known.then(|| id.to_string());
+        if !self.select_draft(id) {
+            self.deactivate_revision();
+        }
         self.anchor_search = if self.selected_visible() {
             self.search.clone()
         } else {
@@ -301,7 +321,10 @@ impl ViewModel {
     pub fn back(&mut self) {
         if let Some((id, search)) = self.history.pop() {
             self.overview_shown = false;
-            self.selected = Some(id);
+            if !self.select_draft(&id) {
+                self.selected = Some(id);
+                self.deactivate_revision();
+            }
             self.search = search.clone();
             self.anchor_search = search;
             self.reveal_selected();
@@ -408,3 +431,7 @@ mod draft_tests;
 #[cfg(test)]
 #[path = "draft-copy-tests.rs"]
 mod draft_copy_tests;
+
+#[cfg(test)]
+#[path = "revision-tests.rs"]
+mod revision_tests;

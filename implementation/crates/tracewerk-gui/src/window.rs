@@ -88,6 +88,7 @@ pub struct TracewerkWindow {
     draft_description_focus: FocusHandle,
     tree_scroll: ScrollHandle,
     last_tree_scroll_offset: usize,
+    revision_error: Option<(String, String)>,
 }
 
 impl TracewerkWindow {
@@ -104,6 +105,7 @@ impl TracewerkWindow {
             draft_description_focus: cx.focus_handle(),
             tree_scroll: ScrollHandle::new(),
             last_tree_scroll_offset: 0,
+            revision_error: None,
         }
     }
 
@@ -370,6 +372,10 @@ impl Render for TracewerkWindow {
                         }),
                     ),
                 )
+        }))
+        .children(self.revision_error.as_ref().and_then(|(id, reason)| {
+            (self.model.selected_id() == Some(id.as_str()))
+                .then(|| Self::caption(reason.clone(), self.theme).px(size("space-3")))
         }))
         .children(self.draft_form_panel(cx))
         .children(self.model.discard_confirmation_pending().then(|| {

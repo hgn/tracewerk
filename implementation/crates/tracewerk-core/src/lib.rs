@@ -10,7 +10,9 @@ pub mod graph;
 pub mod id;
 pub use id::{GeneratedId, generate_id};
 pub mod impact;
+pub use impact::{ImpactDirection, impact};
 pub mod impact_report;
+pub use impact_report::ImpactReport;
 pub mod intermediate;
 pub mod manifest;
 pub mod model;
@@ -26,6 +28,8 @@ pub use render::{
 };
 pub mod report;
 pub mod report_markdown;
+mod revision;
+pub use revision::{RevisionBase, RevisionWorkspace};
 pub mod tokens;
 pub mod verdict;
 pub mod walker;

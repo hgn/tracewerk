@@ -1,9 +1,11 @@
 //! Pure rendering and validation of requirement definitions and trace tokens (`REQ-0066`, `REQ-0067`, `REQ-0069`, `REQ-0096`).
 
-use std::fmt;
+use std::collections::BTreeMap;
+use std::fmt::{self, Write as _};
 
 use crate::model::LinkRole;
-use crate::tokens::{find_malformed_token, is_tracewerk_id};
+use crate::revision::RevisionBase;
+use crate::tokens::{TokenMatch, find_malformed_token, is_tracewerk_id, scan_line};
 
 /// Output syntax for a rendered requirement definition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -33,6 +35,7 @@ pub enum RenderError {
     MalformedToken { raw: String },
     InvalidId(String),
     UnsupportedLinkRole(LinkRole),
+    MarkdownMetadata,
 }
 
 fn role_name(role: LinkRole) -> &'static str {
@@ -55,6 +58,7 @@ impl fmt::Display for RenderError {
             Self::UnsupportedLinkRole(role) => {
                 write!(f, "Unsupported link role: {}", role_name(*role))
             }
+            Self::MarkdownMetadata => write!(f, "Use YAML to preserve this metadata"),
         }
     }
 }
@@ -141,16 +145,139 @@ pub fn render_definition(
     fields: &DefinitionFields<'_>,
     format: DefinitionFormat,
 ) -> Result<String, RenderError> {
+    render_fields(fields, format, None)
+}
+
+fn metadata(base: &RevisionBase) -> [(&str, &str); 4] {
+    [
+        ("status", &base.status),
+        ("rationale", &base.rationale),
+        ("coverage", &base.coverage_rule),
+        ("note", &base.note),
+    ]
+}
+
+fn render_markdown_metadata(out: &mut String, base: &RevisionBase) -> Result<(), RenderError> {
+    let values = metadata(base);
+    if values
+        .iter()
+        .map(|(_, value)| *value)
+        .chain(base.attributes.values().map(String::as_str))
+        .any(|value| value.contains(['\n', '\r']) || value.trim() != value)
+        || base
+            .attributes
+            .keys()
+            .any(|key| key.is_empty() || key.contains(':') || key.contains(char::is_whitespace))
+    {
+        return Err(RenderError::MarkdownMetadata);
+    }
+    for (key, value) in values {
+        if !value.is_empty() {
+            let _ = writeln!(out, "{key}: {value}");
+        }
+    }
+    for (key, value) in &base.attributes {
+        let _ = writeln!(out, "attr.{key}: {value}");
+    }
+    Ok(())
+}
+
+pub(crate) fn link_counts<'a>(
+    fields: impl IntoIterator<Item = &'a str>,
+) -> BTreeMap<(LinkRole, String), usize> {
+    let mut present = BTreeMap::new();
+    for token in fields.into_iter().flat_map(str::lines).flat_map(scan_line) {
+        if let TokenMatch::Valid { role, id } = token {
+            *present.entry((role, id)).or_default() += 1;
+        }
+    }
+    present
+}
+
+fn missing_links(
+    mut present: BTreeMap<(LinkRole, String), usize>,
+    expected: impl IntoIterator<Item = (LinkRole, String)>,
+) -> impl Iterator<Item = (LinkRole, String)> {
+    expected.into_iter().filter(move |link| {
+        let count = present.entry(link.clone()).or_default();
+        let missing = *count == 0;
+        *count = count.saturating_sub(1);
+        missing
+    })
+}
+
+fn preserve_markdown_links(out: &mut String, base: &RevisionBase) {
+    let expected = base.refines.iter().map(|id| (LinkRole::Ref, id.clone()));
+    let missing = missing_links(
+        link_counts([out.as_str()]),
+        expected.chain(base.evidence.iter().cloned()),
+    );
+    // Markdown scans comments for trace tokens and has no separate refines field.
+    for (role, id) in missing {
+        let _ = writeln!(out, "<!-- TW:{}:{id} -->", role_name(role));
+    }
+}
+
+fn preserve_yaml_evidence(title: &str, description: &mut String, base: &RevisionBase) {
+    let present = link_counts(
+        [title, description.as_str(), &base.note, &base.rationale]
+            .into_iter()
+            .chain(base.attributes.values().map(String::as_str)),
+    );
+    for (role, id) in missing_links(present, base.evidence.iter().cloned()) {
+        if !description.is_empty() && !description.ends_with('\n') {
+            description.push('\n');
+        }
+        let _ = write!(description, "TW:{}:{id}", role_name(role));
+    }
+}
+
+fn render_yaml_metadata(out: &mut String, base: &RevisionBase) {
+    for (key, value) in metadata(base) {
+        if !value.is_empty() {
+            let _ = writeln!(out, "    {key}: {}", yaml_double_quoted(value));
+        }
+    }
+    if !base.attributes.is_empty() {
+        out.push_str("    attributes:\n");
+        for (key, value) in &base.attributes {
+            let _ = writeln!(
+                out,
+                "      {}: {}",
+                yaml_double_quoted(key),
+                yaml_double_quoted(value)
+            );
+        }
+    }
+    if !base.refines.is_empty() {
+        out.push_str("    refines:\n");
+        for id in &base.refines {
+            let _ = writeln!(out, "      - \"{id}\"");
+        }
+    }
+}
+
+pub(crate) fn render_fields(
+    fields: &DefinitionFields<'_>,
+    format: DefinitionFormat,
+    base: Option<&RevisionBase>,
+) -> Result<String, RenderError> {
     validate_definition(fields)?;
     let title = fields.title.trim();
-    let description = fields.description.replace("\r\n", "\n");
+    let mut description = fields.description.replace("\r\n", "\n");
     match format {
         DefinitionFormat::Markdown => {
-            if description.is_empty() {
-                Ok(format!("# TW:DEF:{} {title}\n", fields.id))
-            } else {
-                Ok(format!("# TW:DEF:{} {title}\n\n{description}\n", fields.id))
+            let mut out = format!("# TW:DEF:{} {title}\n", fields.id);
+            if let Some(base) = base {
+                render_markdown_metadata(&mut out, base)?;
             }
+            if !description.is_empty() {
+                let _ = write!(out, "\n{description}\n");
+            }
+            if let Some(base) = base {
+                preserve_markdown_links(&mut out, base);
+            }
+            Ok(out)
         }
         DefinitionFormat::Yaml => {
             let mut out = format!(
@@ -158,6 +285,10 @@ pub fn render_definition(
                 fields.id,
                 yaml_double_quoted(title)
             );
+            if let Some(base) = base {
+                preserve_yaml_evidence(title, &mut description, base);
+                render_yaml_metadata(&mut out, base);
+            }
             render_yaml_description(&mut out, &description);
             Ok(out)
         }

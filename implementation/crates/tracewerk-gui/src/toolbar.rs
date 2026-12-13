@@ -1,4 +1,5 @@
 use gpui::{Context, FontWeight, IntoElement, MouseButton, div, prelude::*, px};
+use gpui_kit::component::Sizable;
 use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::TextRole;
@@ -205,6 +206,29 @@ impl TracewerkWindow {
             )
             .child(reload)
             .child(new_id)
+            .children(
+                (!self.model.dashboard_shown() && self.model.selected_requirement().is_some())
+                    .then(|| {
+                        Button::new("revise")
+                            .outline()
+                            .small()
+                            .label("Revise")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.revision_error = match this.model.revise_selected() {
+                                    Ok(_) => {
+                                        this.draft_title_focus.focus(window, cx);
+                                        Self::sync_app_menus(&this.model, cx);
+                                        this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                        None
+                                    }
+                                    Err(reason) => {
+                                        this.model.selected_id().map(|id| (id.to_string(), reason))
+                                    }
+                                };
+                                cx.notify();
+                            }))
+                    }),
+            )
             .child(div().flex_1())
             .child(self.search_box(cx));
         div()

@@ -17,6 +17,7 @@ use crate::intermediate::{IntermediateFile, SCHEMA_VERSION, load_intermediates_i
 use crate::manifest::Manifest;
 use crate::model::{LinkRole, Requirement, TestResult};
 use crate::policy::PolicyOrigin;
+use crate::revision::RevisionWorkspace;
 use crate::tokens::is_tracewerk_id;
 use crate::verdict::aggregate_testcases;
 
@@ -26,6 +27,15 @@ pub enum ImpactDirection {
     Upstream,
     Downstream,
     Both,
+}
+
+/// Queries the same workspace snapshot the user is viewing.
+pub fn impact(
+    workspace: &RevisionWorkspace,
+    ids: &[String],
+    direction: ImpactDirection,
+) -> Result<ImpactReport, Vec<Diagnostic>> {
+    query_impact(&workspace.0, ids, direction)
 }
 
 impl ImpactDirection {
