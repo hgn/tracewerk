@@ -1,6 +1,6 @@
 {
   "baseline": "baseline-3.0",
-  "frozen_at": "2026-12-13T12:33:17Z",
+  "frozen_at": "2026-12-13T12:33:57Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
@@ -20,8 +20,8 @@
     "specs/design/README.md": "8755ef64dcd752ce710956dbaa575bf4ff63369e2bb297a1ecded2dd25093c59",
     "specs/design/baseline-3/README.md": "ee50ff20b7b9538194608d0d628b6863b1322ea237946bd829a3904d6e9f0d43",
     "specs/design/baseline-3/evaluation.md": "664b8b1bc334792ce4643e6eb6aa11e426277ac1295cf59f4db64fbd2c756cff",
-    "specs/design/baseline-3/presentation.md": "617c13cbff8f300825a0cfd4a3e7fb0810c9e223e700e54cf2432fe63a3e9c52",
-    "specs/design/baseline-3/prototype.html": "172e634dc33505aca22d0a5928ee9f64c320e671fca45253adcb6563f680f395",
+    "specs/design/baseline-3/presentation.md": "17fc4637981afc65da68c857a7a2494806d486a375b82e3df88e919c65d21b40",
+    "specs/design/baseline-3/prototype.html": "66f207f406e5dfda3336c12eee9bdad6242e3405e8ddde3e1958c85ab666182b",
     "specs/design/baseline-3/tokens.json": "ca90068ce059a21d2c2a126df4afec0c39e1dec869875279e4058ee7a6de06e7",
     "specs/design/components/AppShell.md": "0c0f325cda26cea5f858a2c5d40dd3f59366b6d7c5b7a24f13c1c90de02517bd",
     "specs/design/components/CommandPalette.md": "38c187c3af8fcb66613ed89ec5027dab0ffb0e3b8a3345d534443d2ba2c53db9",
@@ -42,7 +42,7 @@
     "specs/design/tracewerk-theme.json": "bd74f2b2dafabee83814c590736dcc5aad0923da53bb906668546a48c0e31eec",
     "specs/glossary.yaml": "6a48eefab9c6191a700c8ef7e8dc7260e4eaa0a9e9f32ed24cc4a11206844a34",
     "specs/hlr.yaml": "5e7bccd1382decc2c8919eab9407550b14bafdd3c8f32f643a7c50588fc9f74b",
-    "specs/requirements.yaml": "8f6d94ac33f99bdcaf334220db301888f1ed865b837e9299be584224f0cc0542",
+    "specs/requirements.yaml": "829ff56bdeadce245fb7e88f3c7a37cf0f61bbd7f163fb8ec4cefb2a7ddc8511",
     "specs/spec.md": "621c37168fe331490bcb7ad526a8a6859d3cdd8f6a8c080c4c3692cb5f0a44f9"
   }
 }

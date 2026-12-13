@@ -22,7 +22,8 @@ Only the graph and data grids may pan horizontally inside their own region.
 | 1280 to 1919 | Explorer, central work and inspector. At 1280 use 280 and 360 side panes by default. Allow the center to reflow. |
 | 1920 and up | Keep the three regions anchored. Bound side panes, center dashboard and forms. Let the graph display additional context at the same density. |
 
-For a wide dashboard, center a twelve-column grid up to 1440 logical px. Use equal
+Align header controls and the wide dashboard to one centered twelve-column grid
+up to 1440 logical px. Keep header actions together with gaps of at most 24 px. Use equal
 outer margins within one pixel. Coverage occupies four columns and next actions eight.
 Put evidence lists below, aligned to the same grid. Collapse to one reading column
 in compact mode. Keep a draft within 720 px and prose within 72ch. Left align labels

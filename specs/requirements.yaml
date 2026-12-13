@@ -1255,7 +1255,8 @@ requirements:
     parent_id: HLR-0012
     title: Limit content widths and gaps
     statement: >-
-      The dashboard is centered with a maximum width of 1440. The draft form has
+      The dashboard and header controls each stay within a centered grid of at
+      most 1440 logical pixels. The draft form has
       a maximum width of 720. Prose has a maximum line length of 72ch. Gaps
       between groups are at most 24. The explorer is 280 to 400 wide and the
       inspector is 360 to 480 wide, in modes that show them. In the neighbor
@@ -1264,7 +1265,7 @@ requirements:
     verification: component
     criterion: >-
       At the 9 supported sizes, the layout model gives dashboard width at most
-      1440 and centered, form width at most 720, prose at most 72ch, group gaps
+      1440 and centered, header control span at most 1440, form width at most 720, prose at most 72ch, group gaps
       at most 24, explorer within 280 to 400, inspector within 360 to 480, and
       graph neighbor gap at most 96. 0 values are outside the limits.
 
