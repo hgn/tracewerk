@@ -1,8 +1,5 @@
-# Model and adapter assignment per role (11 consolidated roles).
-# Zero AGY usage (conserving AGY weekly quota). Combines Anthropic Claude Code
-# (opus for deep planning/spec/architecture work, sonnet for implementation)
-# with OpenAI Codex CLI (gpt-6.2-astra and gpt-6.2-sol) for independent
-# second-family review, spec auditing, and blind test authoring.
+# Default to the openai-only roles in fresh checkouts and CI.
+# Preserve independent models for implementation and verification.
 
 [independence]
 distinct_pairs = [
@@ -13,8 +10,8 @@ distinct_pairs = [
 ]
 
 [roles.specifier]
-adapter = "claude"
-model = "opus"
+adapter = "codex"
+model = "gpt-6.2-sol"
 effort = "high"
 timeout_seconds = 600
 
@@ -26,7 +23,7 @@ timeout_seconds = 600
 
 [roles.ticket-slicer]
 adapter = "codex"
-model = "gpt-6.2-sol"
+model = "gpt-6.2-astra"
 effort = "high"
 timeout_seconds = 450
 
@@ -37,20 +34,20 @@ effort = "high"
 timeout_seconds = 450
 
 [roles.implementer]
-adapter = "claude"
-model = "sonnet"
+adapter = "codex"
+model = "gpt-6.2-sol"
 effort = "high"
 timeout_seconds = 2400
 
 [roles.reviewer]
 adapter = "codex"
-model = "gpt-6.2-sol"
+model = "gpt-6.2-astra"
 effort = "medium"
 timeout_seconds = 900
 
 [roles.component-test-author]
 adapter = "codex"
-model = "gpt-6.2-sol"
+model = "gpt-6.2-astra"
 effort = "high"
 timeout_seconds = 600
 
@@ -61,19 +58,19 @@ effort = "high"
 timeout_seconds = 600
 
 [roles.defect-analyst]
-adapter = "claude"
-model = "opus"
+adapter = "codex"
+model = "gpt-6.2-astra"
 effort = "medium"
 timeout_seconds = 450
 
 [roles.role-auditor]
-adapter = "claude"
-model = "opus"
+adapter = "codex"
+model = "gpt-6.2-astra"
 effort = "medium"
 timeout_seconds = 600
 
 [roles.exploratory-qa]
-adapter = "claude"
-model = "sonnet"
+adapter = "codex"
+model = "gpt-6.2-astra"
 effort = "medium"
 timeout_seconds = 600
