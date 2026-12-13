@@ -152,6 +152,14 @@ impl TracewerkWindow {
             )
             .child(back)
             .child(
+                Self::toolbar_button("overview", "Overview", false, true).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.model.show_overview();
+                        cx.notify();
+                    },
+                )),
+            )
+            .child(
                 Self::toolbar_button("reload", "Reload", false, true).on_click(cx.listener(
                     |this, _, _, cx| {
                         this.model.reload();

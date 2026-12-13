@@ -35,6 +35,8 @@ pub struct ViewModel {
     history: Vec<(String, String)>,
     /// The last search text under which the selection was visible in the tree.
     anchor_search: String,
+    /// True when the user asked for the coverage overview while a selection exists.
+    overview_shown: bool,
 }
 
 /// The kind of one node in the neighbor graph.
@@ -263,6 +265,7 @@ impl ViewModel {
     /// A known id that differs from the selection saves the old selection and
     /// its search text in the selection history.
     pub fn select(&mut self, id: &str) {
+        self.overview_shown = false;
         let known = self.requirements().iter().any(|r| r.id == id);
         if known
             && let Some(current) = self.selected.clone()
@@ -299,6 +302,16 @@ impl ViewModel {
         }
     }
 
+    /// Shows the coverage overview with all violations. The selection and Back history stay.
+    pub fn show_overview(&mut self) {
+        self.overview_shown = true;
+    }
+
+    /// True when the overview replaces the graph.
+    pub fn overview_shown(&self) -> bool {
+        self.overview_shown
+    }
+
     pub fn can_back(&self) -> bool {
         !self.history.is_empty()
     }
@@ -306,6 +319,7 @@ impl ViewModel {
     /// Returns to the previous selection and its search text.
     pub fn back(&mut self) {
         if let Some((id, search)) = self.history.pop() {
+            self.overview_shown = false;
             self.selected = Some(id);
             self.search = search.clone();
             self.anchor_search = search;

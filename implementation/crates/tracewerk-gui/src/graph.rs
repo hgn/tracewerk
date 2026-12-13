@@ -91,6 +91,9 @@ impl TracewerkWindow {
     }
 
     pub(super) fn graph_panel(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        if self.model.overview_shown() {
+            return None;
+        }
         let graph = self.model.graph()?;
         let (mut parents, mut center, mut children, mut links) = (vec![], vec![], vec![], vec![]);
         let parent_ids = self
