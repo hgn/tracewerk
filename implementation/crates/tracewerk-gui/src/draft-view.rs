@@ -1,6 +1,6 @@
 use gpui::{Context, FocusHandle, FontWeight, MouseButton, div, prelude::*, px};
 use tracewerk_gui::fonts::TextRole;
-use tracewerk_gui::model::FocusTarget;
+use tracewerk_gui::model::{DraftFormat, FocusTarget};
 use tracewerk_gui::tokens::{self, Theme};
 
 use super::{TracewerkWindow, color, size};
@@ -68,6 +68,79 @@ impl TracewerkWindow {
 
         let undo_btn = self.draft_history_button("draft-undo", "Undo", draft.can_undo, true, cx);
         let redo_btn = self.draft_history_button("draft-redo", "Redo", draft.can_redo, false, cx);
+
+        let md_btn = Self::toolbar_button(
+            "draft-format-markdown",
+            "Markdown",
+            draft.format == DraftFormat::Markdown,
+            true,
+            theme,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.model.set_draft_format(DraftFormat::Markdown);
+            Self::sync_app_menus(&this.model, cx);
+            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+            cx.notify();
+        }));
+        let yaml_btn = Self::toolbar_button(
+            "draft-format-yaml",
+            "YAML",
+            draft.format == DraftFormat::Yaml,
+            true,
+            theme,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.model.set_draft_format(DraftFormat::Yaml);
+            Self::sync_app_menus(&this.model, cx);
+            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+            cx.notify();
+        }));
+
+        let can_copy_id = self.model.can_copy_id();
+        let mut copy_id_btn =
+            Self::toolbar_button("draft-copy-id", "Copy ID", false, can_copy_id, theme);
+        if can_copy_id {
+            copy_id_btn = copy_id_btn.on_click(cx.listener(|this, _, _, cx| {
+                this.copy_id(cx);
+            }));
+        }
+
+        let can_copy_def = draft.copy_definition_blocked_reason.is_none();
+        let mut copy_def_btn = Self::toolbar_button(
+            "draft-copy-definition",
+            "Copy definition",
+            false,
+            can_copy_def,
+            theme,
+        );
+        if can_copy_def {
+            copy_def_btn = copy_def_btn.on_click(cx.listener(|this, _, _, cx| {
+                this.copy_definition(cx);
+            }));
+        }
+
+        let mut link_buttons = div()
+            .flex()
+            .items_center()
+            .gap(size("space-1"))
+            .child(Self::caption("Copy link:", theme));
+        for &role in self.model.copy_link_roles() {
+            let role_label = Self::link_role_label(role);
+            let btn_id: &'static str = match role {
+                tracewerk_core::LinkRole::Ref => "draft-copy-link-ref",
+                tracewerk_core::LinkRole::Arch => "draft-copy-link-arch",
+                tracewerk_core::LinkRole::Impl => "draft-copy-link-impl",
+                tracewerk_core::LinkRole::Ver => "draft-copy-link-ver",
+                tracewerk_core::LinkRole::Def => "draft-copy-link-def",
+            };
+            link_buttons = link_buttons.child(
+                Self::toolbar_button(btn_id, role_label, false, can_copy_id, theme).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.copy_link(role, cx);
+                    }),
+                ),
+            );
+        }
 
         let header = div()
             .flex()
@@ -206,19 +279,94 @@ impl TracewerkWindow {
                 .py(size("space-1"))
                 .child(desc_content);
 
-        Some(
+        let actions_row = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(size("space-2"))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(size("space-1"))
+                    .child(md_btn)
+                    .child(yaml_btn)
+                    .child(copy_id_btn)
+                    .child(copy_def_btn),
+            )
+            .child(link_buttons);
+
+        let preview_box = if let Some(reason) = &draft.copy_definition_blocked_reason {
             div()
+                .px(size("space-2"))
+                .py(size("space-1"))
+                .bg(color("bg-2", theme))
+                .border_1()
+                .border_color(color("line", theme))
+                .rounded(size("radius-sm"))
+                .child(Self::caption(reason.clone(), theme))
+        } else {
+            let preview_text = draft.preview.unwrap_or_default();
+            let mut lines = div()
                 .flex()
                 .flex_col()
-                .gap(size("space-2"))
-                .px(size("space-3"))
-                .py(size("space-2"))
-                .bg(color("bg-1", theme))
-                .border_b_1()
+                .px(size("space-2"))
+                .py(size("space-1"))
+                .bg(color("bg-0", theme))
+                .border_1()
                 .border_color(color("line", theme))
-                .child(header)
-                .child(title_input)
-                .child(desc_input),
-        )
+                .rounded(size("radius-sm"));
+            for line in preview_text.split('\n') {
+                lines = lines.child(
+                    Self::text(TextRole::Id, line.to_string())
+                        .text_size(size("id"))
+                        .text_color(color("ink-muted", theme)),
+                );
+            }
+            lines
+        };
+
+        let mut panel = div()
+            .flex()
+            .flex_col()
+            .gap(size("space-2"))
+            .px(size("space-3"))
+            .py(size("space-2"))
+            .bg(color("bg-1", theme))
+            .border_b_1()
+            .border_color(color("line", theme))
+            .child(header)
+            .child(title_input)
+            .child(desc_input)
+            .child(actions_row)
+            .child(preview_box);
+
+        if let Some(err) = self.model.copy_error() {
+            let mut banner = div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(size("space-2"))
+                .px(size("space-2"))
+                .py(size("space-1"))
+                .bg(color("bg-2", theme))
+                .border_1()
+                .border_color(color("line-strong", theme))
+                .rounded(size("radius-sm"))
+                .child(Self::caption(err.to_string(), theme));
+            if self.model.can_retry_copy() {
+                banner = banner.child(
+                    Self::toolbar_button("draft-copy-retry", "Retry", false, true, theme).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.retry_copy(cx);
+                        }),
+                    ),
+                );
+            }
+            panel = panel.child(banner);
+        }
+
+        Some(panel)
     }
 }

@@ -1,8 +1,14 @@
 //! Session-only requirement drafts, undo/redo, discard confirmation, and offline ID generation
 //! (`REQ-0064`, `REQ-0065`, `REQ-0071`, `REQ-0072`, `REQ-0098`, `REQ-0099`, `REQ-0100`).
 
+use tracewerk_core::DefinitionFields;
+use tracewerk_core::DefinitionFormat;
 use tracewerk_core::GeneratedId;
+use tracewerk_core::LINK_ROLES;
 use tracewerk_core::LinkRole;
+use tracewerk_core::render_definition;
+use tracewerk_core::render_link;
+use tracewerk_core::validate_definition;
 
 use crate::model::{FocusTarget, ViewModel};
 
@@ -18,6 +24,15 @@ pub enum DraftFormat {
     #[default]
     Markdown,
     Yaml,
+}
+
+impl DraftFormat {
+    pub fn to_core(self) -> DefinitionFormat {
+        match self {
+            Self::Markdown => DefinitionFormat::Markdown,
+            Self::Yaml => DefinitionFormat::Yaml,
+        }
+    }
 }
 
 /// Edit state of an in-memory draft.
@@ -84,7 +99,19 @@ impl Draft {
     pub(crate) fn can_redo(&self) -> bool {
         !self.redo_stack.is_empty()
     }
+
+    pub fn undo_len(&self) -> usize {
+        self.undo_stack.len()
+    }
 }
+
+/// Port for system clipboard writes so tests can inject deterministic or failing clipboards.
+pub trait Clipboard {
+    fn write(&mut self, text: &str) -> Result<(), String>;
+}
+
+/// Roles offered by Copy link (`REQ-0096`). `DEF` is excluded.
+pub const COPY_LINK_ROLES: [LinkRole; 4] = LINK_ROLES;
 
 /// Headless view of the active draft form (`REQ-0065`, `REQ-0071`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +124,8 @@ pub struct DraftFormView {
     pub draft_label: &'static str,
     pub can_undo: bool,
     pub can_redo: bool,
+    pub preview: Option<String>,
+    pub copy_definition_blocked_reason: Option<String>,
 }
 
 /// Outcome of requesting to discard the active draft (`REQ-0099`, `REQ-0100`).
@@ -320,7 +349,145 @@ impl ViewModel {
             draft_label: DRAFT_LABEL,
             can_undo: draft.can_undo(),
             can_redo: draft.can_redo(),
+            preview: self.draft_preview(),
+            copy_definition_blocked_reason: self.copy_definition_blocked_reason(),
         })
+    }
+
+    fn active_definition_fields(&self) -> Option<(String, String, String, DefinitionFormat)> {
+        if let Some(draft) = self.active_draft() {
+            return Some((
+                draft.id.clone(),
+                draft.title.clone(),
+                draft.description.clone(),
+                draft.format.to_core(),
+            ));
+        }
+        let req = self.selected_requirement()?;
+        Some((
+            req.id.clone(),
+            req.title.clone(),
+            String::new(),
+            DefinitionFormat::Markdown,
+        ))
+    }
+
+    pub fn can_copy_id(&self) -> bool {
+        self.selected_id().is_some()
+    }
+
+    pub fn can_copy_definition(&self) -> bool {
+        let Some((id, title, description, _)) = self.active_definition_fields() else {
+            return false;
+        };
+        validate_definition(&DefinitionFields {
+            id: &id,
+            title: &title,
+            description: &description,
+        })
+        .is_ok()
+    }
+
+    pub fn copy_definition_blocked_reason(&self) -> Option<String> {
+        let (id, title, description, _) = self.active_definition_fields()?;
+        validate_definition(&DefinitionFields {
+            id: &id,
+            title: &title,
+            description: &description,
+        })
+        .err()
+        .map(|err| err.to_string())
+    }
+
+    pub fn draft_preview(&self) -> Option<String> {
+        let draft = self.active_draft()?;
+        render_definition(
+            &DefinitionFields {
+                id: &draft.id,
+                title: &draft.title,
+                description: &draft.description,
+            },
+            draft.format.to_core(),
+        )
+        .ok()
+    }
+
+    pub fn copy_link_roles(&self) -> &'static [LinkRole] {
+        &COPY_LINK_ROLES
+    }
+
+    fn write_clipboard_payload(
+        &mut self,
+        payload: String,
+        clipboard: &mut dyn Clipboard,
+    ) -> Result<(), String> {
+        match clipboard.write(&payload) {
+            Ok(()) => {
+                self.copy_error = None;
+                self.pending_copy_payload = None;
+                Ok(())
+            }
+            Err(err) => {
+                self.copy_error = Some(err.clone());
+                self.pending_copy_payload = Some(payload);
+                Err(err)
+            }
+        }
+    }
+
+    pub fn copy_id_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        let Some(id) = self.selected_id().map(str::to_string) else {
+            return Err("No requirement or draft selected".to_string());
+        };
+        self.write_clipboard_payload(id, clipboard)
+    }
+
+    pub fn copy_definition_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        let Some((id, title, description, format)) = self.active_definition_fields() else {
+            return Err("No requirement or draft selected".to_string());
+        };
+        let rendered = render_definition(
+            &DefinitionFields {
+                id: &id,
+                title: &title,
+                description: &description,
+            },
+            format,
+        )
+        .map_err(|err| err.to_string())?;
+        self.write_clipboard_payload(rendered, clipboard)
+    }
+
+    pub fn copy_link_with(
+        &mut self,
+        role: LinkRole,
+        clipboard: &mut dyn Clipboard,
+    ) -> Result<(), String> {
+        let Some(id) = self.selected_id().map(str::to_string) else {
+            return Err("No requirement or draft selected".to_string());
+        };
+        let token = render_link(role, &id).map_err(|err| err.to_string())?;
+        self.write_clipboard_payload(token, clipboard)
+    }
+
+    pub fn retry_copy_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        let Some(payload) = self.pending_copy_payload.clone() else {
+            return Err("Nothing to retry".to_string());
+        };
+        self.write_clipboard_payload(payload, clipboard)
+    }
+
+    pub fn copy_error(&self) -> Option<&str> {
+        self.copy_error.as_deref()
+    }
+
+    pub fn can_retry_copy(&self) -> bool {
+        self.copy_error.is_some() && self.pending_copy_payload.is_some()
+    }
+
+    pub fn dismiss_copy_error(&mut self) {
+        self.copy_error = None;
+        self.pending_copy_payload = None;
     }
 
     /// Requests discarding the active draft (`REQ-0099`, `REQ-0100`).
