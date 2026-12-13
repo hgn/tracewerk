@@ -279,3 +279,19 @@ terms:
     definition: "Desktop app action that copies one trace token TW:<ROLE>:<HEX16> with role REF, ARCH, IMPL, or VER for an existing Tracewerk ID."
     forbidden_aliases:
       - share link
+
+  - term: virtualized tree
+    definition: "Requirement tree that builds rows for the visible range as the user scrolls."
+    forbidden_aliases: []
+
+  - term: dashboard focus
+    definition: "Session setting that puts the user's preferred card and drilldown first."
+    forbidden_aliases: []
+
+  - term: artifact kind
+    definition: >-
+      Type of item shown in the desktop app. HLR is a high-level requirement, REQ a requirement,
+      ARCH architecture evidence, IMPL implementation evidence, VER verification evidence and ADR
+      an architecture decision record. File kinds include source file, manifest, policy file,
+      intermediate file and JUnit report. A testcase and a draft also have their own kind.
+    forbidden_aliases: []

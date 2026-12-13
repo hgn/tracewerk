@@ -42,7 +42,8 @@ and an adaptive layout. It still writes nothing to the workspace. The CLI syntax
 
 6. **Explore a Workspace on the Desktop (`REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0041`, `REQ-0042`, `REQ-0043`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`, `REQ-0063`, `ADR-0009`):**
    A user starts `tracewerk-gui`, chooses `tracewerk.toml` with Open, and sees
-   the requirement tree. Search by title or Tracewerk ID filters the tree.
+   the dashboard. Explore requirements opens the requirement tree. Search by
+   title or Tracewerk ID filters the tree.
    Selecting a requirement shows the inspector (coverage, source locations,
    test outcomes) and the neighbor graph. Clicking a parent or child in the
    graph selects it; if search hides that neighbor, the search is cleared first.
@@ -72,6 +73,16 @@ and an adaptive layout. It still writes nothing to the workspace. The CLI syntax
    feedback in under 400 ms on Northline. The header keeps Dashboard, Search, New ID, and Reload at hand, each view has 1 primary action, and the graph works by keyboard. Resume restores the task context.
    The layout fits all listed sizes, from Full HD (1920x1080) through WQXGA (2560x1600) to
    3840x2160 (also checked on a real 4K display at 100%), centered within 1 px, with no clipping, and a resize keeps focus, selection, and drafts.
+
+10. **Choose what to inspect on the dashboard**
+    (`REQ-0113`, `REQ-0114`, `REQ-0115`, `REQ-0116`, `REQ-0117`, `REQ-0123`, `REQ-0124`)
+    Open Settings and choose a dashboard focus. Read the first card and its count.
+    Open its list or choose another card. Follow the kind label from summary to evidence.
+11. **Work through a long list**
+    (`REQ-0118`, `REQ-0119`, `REQ-0120`, `REQ-0121`, `REQ-0122`)
+    Scroll or search the tree. Open Covered or Violations and move through one page at a time.
+    For a reference violation, use Next item to fix, open the listed file in your editor, save
+    the fix and press Reload. Continue from that position while references remain.
 
 ## Interfaces and Data Contracts
 
@@ -266,6 +277,39 @@ All items run offline on Linux x86_64 and write nothing to the workspace. The CL
 - **Contrast (`REQ-0089`):** text at least 4.5:1; large text and UI parts at least 3:1, in light and dark themes. Values come from the baseline 3 design extension (`specs/design/baseline-3/README.md`, `tokens.json`), which extends `specs/design/tokens.json`.
 - **Failure cases:** ID generation failure (`REQ-0098`), clipboard write failure (`REQ-0068`), blocked draft (`REQ-0069`), ID collision (`REQ-0070`), stale or missing revision and input errors (`REQ-0076`, `REQ-0078`), no workspace (`REQ-0081`), Revise with no selection (`REQ-0082`).
 
+### Baseline 3.2 dashboard and lists
+
+The dashboard opens on the summary. Promote the card in the table to first place. Keep the
+relative order of the other cards. Enter on the first card opens its drilldown. Resume still
+opens the previous task. Settings keeps the dashboard focus in memory for the session.
+
+| Dashboard focus | First card and default drilldown |
+|---|---|
+| Requirements engineer (initial) | Uncovered requirements |
+| Architect | Requirements with architecture links |
+| Tester | Failed requirements |
+| Quality lead | Violations |
+
+Count each requirement with architecture links once, even if it has several links. Violations
+counts entries in the CLI violation list. Both lists use the same page controls as Covered.
+Use one-based positions. Disable Previous on the first page and Next on the last. For an empty
+list show `0 of 0`. Selecting a requirement reveals it even when its tree row was off screen.
+
+Next item to fix visits `E_UNRESOLVED_REF` and `E_DEPRECATED_REF` entries in the violation list.
+It moves to the page that contains the entry. After Reload, keep the current entry if it still
+exists. If it was fixed, show the next remaining entry in CLI order, wrapping to the first
+remaining entry at the end. Show completion when neither code occurs in the new result.
+
+Use the artifact kind of the item shown. A requirement defaults to REQ. An explicit
+`attributes.kind` of `HLR` or `ADR` identifies that kind for display. An architecture,
+implementation or verification link supplies ARCH, IMPL or VER. A Failed card counts requirements. It carries
+the REQ mark and the word Failed.
+In the Sankey flow, a root takes its requirement kind. A binding node carries the kind marks of
+its evidence, including both IMPL and VER for `impl_and_ver`. A binding without evidence uses
+REQ. The last column carries VER and the exact verification state. A ribbon repeats its source
+marks and identifies its endpoints in its label. The legend pairs every displayed mark with text.
+These marks use the weights and three columns of REQ-0115.
+
 ### Technical Plan for Baseline 3
 1. Add `generate_id`, `render_definition`, and `impact` as public entry points of `tracewerk-core`, with unit tests.
 2. Add the draft, dashboard, task, key, progress, and layout model to the `tracewerk-gui` library with a clipboard port and an injected clock.
@@ -318,6 +362,20 @@ All items run offline on Linux x86_64 and write nothing to the workspace. The CL
   inspect, follow a neighbor, Back, Reload. The run also searches the full ID of
   "Print a pickup label", follows its parent (search cleared), and checks that
   Back restores the search text.
+- **Baseline 3.2 unit checks** (`REQ-0121`, `REQ-0123`). Count index builds, tree traversals,
+  category scans and Sankey calculations during redraw. Resolve kind tokens and cues for each
+  surface and run the existing contrast check on every added pair in both themes.
+- **Baseline 3.2 component checks** (`REQ-0117`, `REQ-0118`, `REQ-0119`, `REQ-0120`,
+  `REQ-0122`, `REQ-0124`). Count actual row and detail builds. Compare all pages to the CLI.
+  Cross a page boundary, fix a reference in the fixture, reload and continue. Hold a core call
+  while tabbing. Check each focus against the table and compare workspace digests.
+- **Desktop acceptance** (`REQ-0117`, `REQ-0118`, `REQ-0119`, `REQ-0122`). Run Northline with
+  5000 requirements and warm local files on the Core i9-13900K reference host with Hyprland
+  Wayland at 3840x2160 and 60 Hz. Launch with the manifest path. End startup timing at the
+  first frame that shows usable dashboard counts. Time analysis from the start of the core
+  call until its result is ready. Time each action from input to the first frame that shows
+  the result. For clicks, start at button release. Also record the Covered click in debug.
+  Measure progress feedback separately under `REQ-0088`.
 - **Architectural Fitness (`leitwerk fitness`)** enforces `ADR-0006` (zero terminal I/O in
   `tracewerk-core/src/`) and `ADR-0004` (zero subprocess or network calls in
   `tracewerk-core/src/`). It also checks project Rust rules (no `.unwrap()` in

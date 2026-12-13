@@ -6,6 +6,9 @@ The [technical specification](../../spec.md) defines shipped behavior for this b
 See [presentation rules](presentation.md), [token bindings](tokens.json) and
 [task tests and inspection](evaluation.md).
 
+Use the `artifactKinds` colors in `tokens.json` for kind labels and marks on each surface.
+Keep the kind name or a named icon beside the color in both themes.
+
 ## Start with the work
 
 At a bakery, an engineer needs to know why a pickup label has no passing evidence.

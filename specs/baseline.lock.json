@@ -1,6 +1,6 @@
 {
-  "baseline": "baseline-3.1",
-  "frozen_at": "2026-12-13T16:27:16Z",
+  "baseline": "baseline-3.2",
+  "frozen_at": "2026-12-13T21:08:51Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
@@ -18,11 +18,11 @@
     "specs/adr/README.md": "f9fad2013e36a1d3459dc51a97f2255741a2eea6fae8ebc43f231552b716d5bc",
     "specs/design/00-START-HERE.md": "21f0c17cc23cf63e715686e7535ef1ee29fd378778cfb4083f8286e9e46ba8f2",
     "specs/design/README.md": "8755ef64dcd752ce710956dbaa575bf4ff63369e2bb297a1ecded2dd25093c59",
-    "specs/design/baseline-3/README.md": "9884583daf1a745f0f885ae5db81b9b90bd1d9d39b69e3e7c8de5f2a04345423",
+    "specs/design/baseline-3/README.md": "ac62ad56eb2aea1ccaf84ccd1efabcf258b66f31f39735326bb7a3f929f8a24e",
     "specs/design/baseline-3/evaluation.md": "664b8b1bc334792ce4643e6eb6aa11e426277ac1295cf59f4db64fbd2c756cff",
     "specs/design/baseline-3/presentation.md": "3b711c55cc922b8835bca6129c04e49c3b59ec8b3668aa5165fc05e04951ad9f",
     "specs/design/baseline-3/prototype.html": "b7f8d9a0f1f1bafb57559aa4a9b22145699969c300b36d338283e22def9720db",
-    "specs/design/baseline-3/tokens.json": "d92e119e01d11d0ab2b75b7e00423b46e3ae6fa50f782bc69a9c60edf7c3ba5a",
+    "specs/design/baseline-3/tokens.json": "df78af460c405f32f7f8bdafb922626e6c79a4ab79dc3ec7670d819c4d807168",
     "specs/design/components/AppShell.md": "0c0f325cda26cea5f858a2c5d40dd3f59366b6d7c5b7a24f13c1c90de02517bd",
     "specs/design/components/CommandPalette.md": "38c187c3af8fcb66613ed89ec5027dab0ffb0e3b8a3345d534443d2ba2c53db9",
     "specs/design/components/Controls.md": "8dfd2df470b955603b32274e341d8d59a462c00318e00a11c97eac6ad8f4f537",
@@ -40,9 +40,9 @@
     "specs/design/tokens.css": "463d63288ffb701149663e767b64ca2774b1e8b7d357d6cef20a2f291e651d1a",
     "specs/design/tokens.json": "cb91d3b5060ba0aafc314841303f708b42e03e2974179a0ba02ee6d2102d18cb",
     "specs/design/tracewerk-theme.json": "bd74f2b2dafabee83814c590736dcc5aad0923da53bb906668546a48c0e31eec",
-    "specs/glossary.yaml": "6a48eefab9c6191a700c8ef7e8dc7260e4eaa0a9e9f32ed24cc4a11206844a34",
+    "specs/glossary.yaml": "aa57c1e8768830086ce53915293e155adaae01068387d4033755c577d85687b9",
     "specs/hlr.yaml": "5e7bccd1382decc2c8919eab9407550b14bafdd3c8f32f643a7c50588fc9f74b",
-    "specs/requirements.yaml": "a079979bd75060a8bb9866da6800e50c4df2170d71558fe1714ed81911605060",
-    "specs/spec.md": "33af686e91aa2794e7447424285da3820f47b4e52f96e35292572b66efafbd4d"
+    "specs/requirements.yaml": "ddbd39d2db811e56be2d8eaa7535c6f5208baa71baffbea13bda986f301f41c8",
+    "specs/spec.md": "e62edc0235abc8169481dee95e50edd565c9d5de7e91641b18303d33223aa315"
   }
 }
