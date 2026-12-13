@@ -6,7 +6,7 @@ Its checked-in workspace contains 5,000 requirements for depot and warehouse ope
 From the repository root, launch the release GUI with the sample manifest:
 
 ```sh
-./implementation/target/release/tracewerk-gui tests/scenarios/mass-items/workspace/tracewerk.toml
+./implementation/target/release/tracewerk-gui tests/scenarios/northline/workspace/tracewerk.toml
 ```
 
 In a running GUI, choose **Open** and select the same manifest.
@@ -25,7 +25,7 @@ In a running GUI, choose **Open** and select the same manifest.
 Run the check independently from the repository root:
 
 ```sh
-./implementation/target/release/tracewerk check --manifest tests/scenarios/mass-items/workspace/tracewerk.toml
+./implementation/target/release/tracewerk check --manifest tests/scenarios/northline/workspace/tracewerk.toml
 ```
 
 Exit code 1 is intentional because the sample includes failed tests. Expect
