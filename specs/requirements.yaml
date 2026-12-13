@@ -1430,3 +1430,39 @@ requirements:
     verification: component
     criterion: >-
       The CLI help text and the exit codes of the golden fixtures equal the Baseline 1 values. A source inspection of tracewerk-gui finds 0 uses of non-public tracewerk-core items and 0 analysis code. The fitness checks of ADR-0004 and ADR-0006 pass.
+
+  - id: REQ-0113
+    parent_id: HLR-0012
+    title: Provide a standard top menu bar
+    statement: >-
+      The desktop window displays a standard top menu bar with the four top-level menus Tracewerk, File, Edit, and Help, built on gpui-kit AppMenuBar with 0 additional GUI toolkit crates. Menus map directly to headless model commands: Tracewerk (Settings, Theme Light/Dark, Quit Ctrl+Q), File (Open Workspace Ctrl+O, Reload Ctrl+R, Close Workspace), Edit (New ID Ctrl+N, Undo Ctrl+Z, Redo Ctrl+Shift+Z, Copy ID, Copy Definition, Find Ctrl+F), and Help (Keyboard Shortcuts, About Tracewerk). Actions unavailable in the current state are disabled without error. Close Workspace returns to the no-workspace state and asks for confirmation before discarding an edited draft.
+    verification: component
+    criterion: >-
+      Headless menu model tests confirm all 4 top-level menus and their items appear in order with 0 duplicate entries, disabled states match no-workspace and active-workspace states, Close Workspace protects an edited draft, and each enabled action dispatches the same model command as its toolbar button or shortcut.
+
+  - id: REQ-0114
+    parent_id: HLR-0012
+    title: Provide a session-only Settings view
+    statement: >-
+      A Settings view built on gpui-kit Setting opens from Tracewerk -> Settings and closes on Esc without discarding any draft. It lets the user switch Light or Dark theme and reduced motion for the current session without writing to the workspace. System reduced motion (REQ-0107) acts as a floor: when OS reduced motion is active, motion remains reduced; otherwise the session toggle controls it.
+    verification: component
+    criterion: >-
+      Headless model tests verify opening and closing Settings (including Esc keeping an active draft), switching Light or Dark theme, verifying reduced-motion floor precedence with OS reduced motion on and off, and leaving workspace files unchanged with 0 bytes modified.
+
+  - id: REQ-0115
+    parent_id: HLR-0012
+    title: Show a Sankey traceability flow on the dashboard
+    statement: >-
+      When a workspace is open, the dashboard displays a Sankey traceability flow built on gpui-kit SankeyChart with three columns where every requirement is counted exactly once. Column 1 groups each requirement by its lexicographically smallest root ancestor ID (or itself if it has no parents). Column 2 classifies binding in precedence order: deprecated, waived, transitive_parent, impl_and_ver, impl_only, ver_only, unlinked. Column 3 uses the exact tracewerk-core verification_state (verified, transitive, waived, deprecated, failed, unverified, skipped, static_only). Every link weight comes directly from the tracewerk-core analysis result without inventing counts.
+    verification: component
+    criterion: >-
+      Headless Sankey flow model tests on Market Bell (5 requirements) and Northline (5,000 requirements) confirm total weight across columns 1->2 and 2->3 each equal summary.total, 0 links have negative weight, multi-parent requirements are not double-counted, and column 3 node totals equal the CLI check JSON verification_state counts with 0 difference.
+
+  - id: REQ-0116
+    parent_id: HLR-0012
+    title: Use native gpui-kit widgets for standard desktop controls
+    statement: >-
+      tracewerk-gui uses native gpui-kit widgets (AppMenuBar for the top menu bar, Setting for the Settings view, SankeyChart for the dashboard flow, and gpui-kit Toolbar, StatusBar, Tree, Tabs, GridLayout, DataTable, and List/VirtualList where those controls appear) instead of adding extra GUI toolkit crates.
+    verification: unit
+    criterion: >-
+      A source inspection test in tracewerk-gui confirms AppMenuBar, Setting, and SankeyChart are imported from gpui-kit (or its re-exported component module) and Cargo.toml lists 0 other GUI toolkit crates beyond ADR-0010.
