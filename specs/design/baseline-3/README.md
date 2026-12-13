@@ -110,6 +110,7 @@ Give each a route from the relevant task. Do not populate the pilot with disable
 | R3 | Generation or clipboard failure | State the failed step, preserve entered text and retry only that step. Never report success early. |
 | R4 | Zero matches | Show the query and Clear filter. Retain the previous selection in history. |
 | R5 | Unsaved work | Use Undo and Redo for edits. Dismiss temporary panes without losing work. Confirm only the irreversible loss of a draft. |
+| R6 | Source disappeared | Keep edits. Copy plain title and description only. Restore the source and reconcile before copying the definition. |
 
 ## Information architecture
 

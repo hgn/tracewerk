@@ -1,6 +1,6 @@
 {
   "baseline": "baseline-3.0",
-  "frozen_at": "2026-12-13T12:33:57Z",
+  "frozen_at": "2026-12-13T13:02:28Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
@@ -12,17 +12,17 @@
     "specs/adr/0008-desktop-pilot.md": "f76c91ad8ba52653a5b3b1a8ccec99e29d87db3ea3ae483bf19b8214e5fe2042",
     "specs/adr/0009-font-fallback.md": "6019959edff9150f3b73d1532cf6642ca27bf678211b40c669fc56419092807a",
     "specs/adr/0010-toolchain-and-toolkit-beta-policy.md": "7cb265064c946dee5a48ad7056e147d7936303aec78d02af187b9bdeb968a45f",
-    "specs/adr/0011-clipboard-drafts.md": "f25a27d1bf8b4478704cfdaca03dd3f50983e5674aa143ce350b9bbd15a10c2e",
+    "specs/adr/0011-clipboard-drafts.md": "b6cd3d7edade2ca70442c157a340071691a0e9751be9b9021968e0a43247d071",
     "specs/adr/0012-task-navigation.md": "67ae15db69e820d6ab02cbb8833a237003d3ce51fd536164bfb9e3a478d90abc",
-    "specs/adr/0013-adaptive-layout.md": "c5b92b1a7e10ff64857740ad7bda5b5f7d2eaf6bfa794c9ece775b2f359778df",
+    "specs/adr/0013-adaptive-layout.md": "6a99b95b3a25e4a3aba37408ad30eac8df4be620b7485ebec21252474eadd1e8",
     "specs/adr/README.md": "f9fad2013e36a1d3459dc51a97f2255741a2eea6fae8ebc43f231552b716d5bc",
     "specs/design/00-START-HERE.md": "21f0c17cc23cf63e715686e7535ef1ee29fd378778cfb4083f8286e9e46ba8f2",
     "specs/design/README.md": "8755ef64dcd752ce710956dbaa575bf4ff63369e2bb297a1ecded2dd25093c59",
-    "specs/design/baseline-3/README.md": "ee50ff20b7b9538194608d0d628b6863b1322ea237946bd829a3904d6e9f0d43",
+    "specs/design/baseline-3/README.md": "9884583daf1a745f0f885ae5db81b9b90bd1d9d39b69e3e7c8de5f2a04345423",
     "specs/design/baseline-3/evaluation.md": "664b8b1bc334792ce4643e6eb6aa11e426277ac1295cf59f4db64fbd2c756cff",
-    "specs/design/baseline-3/presentation.md": "17fc4637981afc65da68c857a7a2494806d486a375b82e3df88e919c65d21b40",
-    "specs/design/baseline-3/prototype.html": "66f207f406e5dfda3336c12eee9bdad6242e3405e8ddde3e1958c85ab666182b",
-    "specs/design/baseline-3/tokens.json": "ca90068ce059a21d2c2a126df4afec0c39e1dec869875279e4058ee7a6de06e7",
+    "specs/design/baseline-3/presentation.md": "3b711c55cc922b8835bca6129c04e49c3b59ec8b3668aa5165fc05e04951ad9f",
+    "specs/design/baseline-3/prototype.html": "b7f8d9a0f1f1bafb57559aa4a9b22145699969c300b36d338283e22def9720db",
+    "specs/design/baseline-3/tokens.json": "d92e119e01d11d0ab2b75b7e00423b46e3ae6fa50f782bc69a9c60edf7c3ba5a",
     "specs/design/components/AppShell.md": "0c0f325cda26cea5f858a2c5d40dd3f59366b6d7c5b7a24f13c1c90de02517bd",
     "specs/design/components/CommandPalette.md": "38c187c3af8fcb66613ed89ec5027dab0ffb0e3b8a3345d534443d2ba2c53db9",
     "specs/design/components/Controls.md": "8dfd2df470b955603b32274e341d8d59a462c00318e00a11c97eac6ad8f4f537",
@@ -42,7 +42,7 @@
     "specs/design/tracewerk-theme.json": "bd74f2b2dafabee83814c590736dcc5aad0923da53bb906668546a48c0e31eec",
     "specs/glossary.yaml": "6a48eefab9c6191a700c8ef7e8dc7260e4eaa0a9e9f32ed24cc4a11206844a34",
     "specs/hlr.yaml": "5e7bccd1382decc2c8919eab9407550b14bafdd3c8f32f643a7c50588fc9f74b",
-    "specs/requirements.yaml": "829ff56bdeadce245fb7e88f3c7a37cf0f61bbd7f163fb8ec4cefb2a7ddc8511",
-    "specs/spec.md": "621c37168fe331490bcb7ad526a8a6859d3cdd8f6a8c080c4c3692cb5f0a44f9"
+    "specs/requirements.yaml": "55d4a47846c206adcb0a8b6c5ec7c4f991d9ed073344038d2142b280c3974c45",
+    "specs/spec.md": "1234b3c5f5e25bc9890748c385331fad5aaf2dbeae8f4640098fd93e2e03d732"
   }
 }

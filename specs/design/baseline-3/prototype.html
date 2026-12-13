@@ -53,7 +53,9 @@ const reqs = [
  {id:'0EDC0D4A91B7062F',title:'Support prepaid pickup',state:'Covered · transitive',covered:true,file:'requirements/pickup.yaml',line:2,desc:'Let customers collect orders they have paid for before arrival.',impl:'Inherited through child requirements',test:'Transitive',note:'The pilot starts at one bakery.',attributes:{area:'pickup'}},
  {id:'0EDC0E932C45A18B',title:'Manage prepaid orders at the counter',state:'Covered · transitive',covered:true,file:'requirements/counter.md',line:3,desc:'',impl:'Inherited through child requirements',test:'Transitive',note:'Start with the readiness check while the team adds counter features.',coverage:'any'}
 ];
-let view='dashboard', selected=reqs[0], filter='', search='', history=[], draftId='0EDC0F55A0C2B319', draftTitle='', draftDesc='', reviseTitle=null, reviseDesc=null, format='Markdown';
+let view='dashboard', selected=reqs[0], filter='', search='', history=[],
+  draftId='0EDC0F55A0C2B319', draftTitle='', draftDesc='',
+  revisions={}, resumeTarget=null, format='Markdown';
 const main = document.querySelector('#main');
 const menu = document.querySelector('#menuitems');
 
@@ -85,6 +87,9 @@ function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[char]);
+}
+function sourceMissingForSelected() {
+  return view === 'revise' && Boolean(revisions[selected.id]?.sourceMissing);
 }
 function listRows(items) {
   return `<table class="table"><thead><tr><th>Requirement</th><th>ID</th>
@@ -133,10 +138,11 @@ function searchPage() {
 function filtered() {
   const items = filter === 'Skipped' ? reqs.filter(r => r.state === 'Skipped') :
     filter === 'Unverified' ? reqs.filter(r => r.state === 'Unverified') :
-    filter === 'Uncovered' ? reqs.filter(r => !r.covered) : reqs;
+    filter === 'Uncovered' ? reqs.filter(r => !r.covered) :
+    filter === 'Failed tests' ? [] : reqs;
   return `<button class="back" id="back">← Dashboard</button><div class="eyebrow">Dashboard task</div>
   <h1>${esc(filter)}</h1><p class="muted">${items.length} item${items.length === 1 ? '' : 's'} · Market Bell</p>
-  <div class="panel">${listRows(items)}</div>`;
+  <div class="panel">${items.length ? listRows(items) : '<div class="panelbody">No failed tests in this workspace.</div>'}</div>`;
 }
 function detail() {
   return `<button class="back" id="back">← Back</button>
@@ -189,26 +195,33 @@ function impact() {
 }
 function draftPage(revise = false) {
   const id = revise ? selected.id : draftId;
-  const title = revise ? (reviseTitle ?? selected.title) : draftTitle;
-  const description = revise ? (reviseDesc ?? selected.desc) : draftDesc;
+  const revision = revisions[id] || (revisions[id] = {
+    title: selected.title, description: selected.desc, sourceMissing: false
+  });
+  const title = revise ? revision.title : draftTitle;
+  const description = revise ? revision.description : draftDesc;
+  const blocked = revise && revision.sourceMissing;
   return `<button class="back" id="back">← Back</button>
   <div class="eyebrow">${revise ? 'Draft revision' : 'New definition draft'} · simulated offline</div>
   <h1>${revise ? 'Revise description' : 'Prepare a requirement'}</h1>
-  <div class="notice">${revise ? 'This draft keeps the selected ID. It shows the description and note available in this example. Other source fields are not reproduced here. Save in your editor, then Reload.' : 'This generated ID is a prototype placeholder, not a real Tracewerk operation. Copying does not write to the workspace.'}</div>
+  <div class="notice">${blocked ? 'The source definition is missing. Your draft is retained. Copy definition is blocked until the source is reconciled. Use the plain text recovery preview below.' : revise ? 'This draft keeps the selected ID. It shows the description and note available in this example. Other source fields are not reproduced here. Save in your editor, then Reload.' : 'This generated ID is a prototype placeholder, not a real Tracewerk operation. Copying does not write to the workspace.'}</div>
   <div class="columns"><div><div class="kv"><span class="muted">Tracewerk ID</span>
   <strong class="id">${esc(id)}</strong></div><label class="field">Title<input id="title" value="${esc(title)}"
   placeholder="Short requirement title"></label><label class="field">Description<textarea id="description"
   placeholder="Describe the required behavior">${esc(description)}</textarea></label>
   ${revise ? `<div class="kv"><span class="muted">Retained note</span>
   <span>${esc(selected.note || 'No note shown in this prototype')}</span></div>` : ''}
-  <div class="row"><button id="copyid">Copy ID</button><button id="copydraft">Copy definition</button>
+  <div class="row"><button id="copyid" ${blocked ? 'disabled' : ''}>Copy ID</button>
+  <button id="copydraft" ${blocked ? 'disabled' : ''}>Copy definition</button>
+  ${blocked ? '<button id="copytext">Copy text (simulation)</button>' : ''}
   ${revise ? '<button id="impactfromrevise" data-view="impact">Review impact</button>' :
   '<button id="another">Generate another ID</button>'}</div>
   <div id="status" role="status" aria-live="polite" class="small muted"></div></div><div>
-  <div class="row spread"><h2>Preview</h2><select id="format" aria-label="Preview format">
+  <div class="row spread"><h2>${blocked ? 'Plain text recovery' : 'Preview'}</h2>
+  ${blocked ? '' : `<select id="format" aria-label="Preview format">
   <option ${format === 'Markdown' ? 'selected' : ''}>Markdown</option>
-  <option ${format === 'YAML' ? 'selected' : ''}>YAML</option></select></div>
-  <pre class="preview" id="preview"></pre><p class="small muted">
+  <option ${format === 'YAML' ? 'selected' : ''}>YAML</option></select>`}</div>
+  <pre class="preview" id="preview" tabindex="0"></pre><p class="small muted">
   Preview and copy are simulations. No clipboard access is used.</p></div></div>`;
 }
 function render() {
@@ -236,12 +249,13 @@ function render() {
   This diagnostic is illustrative. No files were checked.</div>
   <button id="retry">Retry analysis</button> <button data-view="dashboard">Return to dashboard</button>
   <p id="status" role="status" class="small muted"></p>`;
-  else if (view === 'conflict') main.innerHTML = `<button class="back" id="back">← Dashboard</button>
+  else if (view === 'conflict') main.innerHTML = `<button class="back" id="back">← Back</button>
   <div class="eyebrow">Reload · simulated conflict</div>
-  <h1>Source changed since this workspace was opened</h1>
-  <p class="muted">Reload before preparing replacement text so newer fields are not lost.</p>
-  <div class="notice">The draft is retained in this prototype. Reload would refresh the workspace analysis.</div>
-  <button id="reloadconflict">Reload workspace</button>
+  <h1>Source definition is missing</h1>
+  <p class="muted">The external source no longer contains this definition. The revision text stays available.</p>
+  <div class="notice">Copy definition is blocked while the source is missing. Use the plain text recovery preview, then reconcile the source before copying a definition.</div>
+  <button id="reloadconflict">Confirm source missing</button>
+  <button id="reconcile">Reconcile source</button>
   <button data-view="revise">Return to revision draft</button>`;
   wire();
 }
@@ -256,7 +270,7 @@ function wire() {
     const parent = reqs.find(r => r.id === b.dataset.id);
     if (!parent) return;
     history.push(state());
-    if (view === 'impact' || view === 'detail') { search = ''; filter = ''; }
+    if (view === 'impact') search = '';
     selected = parent;
     view = 'detail';
     render();
@@ -292,22 +306,25 @@ function wire() {
     const formatSelect = main.querySelector('#format');
     function updatePreview() {
       if (view === 'new') { draftTitle = titleInput.value; draftDesc = descriptionInput.value; }
-      else { reviseTitle = titleInput.value; reviseDesc = descriptionInput.value; }
+      else revisions[selected.id] = { ...revisions[selected.id],
+        title: titleInput.value, description: descriptionInput.value };
       const id = view === 'revise' ? selected.id : draftId;
       const titleText = titleInput.value || (view === 'new' ? 'Requirement title' : '');
       const descText = descriptionInput.value || (view === 'new' ? 'Requirement description' : '');
-      const parentIds = {
+      const parentIds = view === 'revise' ? ({
         '0EDC04B9D2F718AC': ['0EDC0E932C45A18B'],
         '0EDC07A3F0C516DE': ['0EDC0E932C45A18B'],
         '0EDC0C18B6E2407D': ['0EDC0E932C45A18B'],
         '0EDC0E932C45A18B': ['0EDC0D4A91B7062F']
-      }[selected.id] || [];
+      }[selected.id] || []) : [];
       const retainedLinks = view === 'revise' ? parentIds.map(parentId =>
         `TW:REF:${parentId}`).join('\n') : '';
       const coverage = view === 'revise' ? selected.coverage : '';
       const attributes = view === 'revise' ? selected.attributes : null;
       const retainedNote = view === 'revise' && selected.note ? selected.note : '';
-      main.querySelector('#preview').textContent = formatSelect.value === 'Markdown' ?
+      const plainText = `${titleText}\n\n${descText}`;
+      const preview = main.querySelector('#preview');
+      preview.textContent = sourceMissingForSelected() ? plainText : formatSelect.value === 'Markdown' ?
         `## TW:DEF:${id} ${titleText}\n${descText}` +
         `${coverage ? `\ncoverage: ${coverage}` : ''}` +
         `${retainedNote ? `\nnote: ${retainedNote}` : ''}` +
@@ -320,11 +337,16 @@ function wire() {
         `${parentIds.length ? `\n    refines: [${parentIds.map(JSON.stringify).join(', ')}]` : ''}`;
     }
     [titleInput, descriptionInput].forEach(input => input.oninput = updatePreview);
-    formatSelect.onchange = () => { format = formatSelect.value; updatePreview(); };
+    if (formatSelect) formatSelect.onchange = () => { format = formatSelect.value; updatePreview(); };
     updatePreview();
     main.querySelector('#copydraft').onclick = () =>
       main.querySelector('#status').textContent =
         'Simulated copy complete. Workspace bytes and coverage are unchanged.';
+    const copyText = main.querySelector('#copytext');
+    if (copyText) copyText.onclick = () => {
+      main.querySelector('#status').textContent =
+        'Plain text recovery is selected for copying. Clipboard access is simulated.';
+    };
     const another = main.querySelector('#another');
     if (another) another.onclick = () => {
       draftId = '0EDC0F55A0C2B321';
@@ -336,14 +358,36 @@ function wire() {
   const retry = main.querySelector('#retry');
   if (retry) retry.onclick = () => go('retry');
   const reloadConflict = main.querySelector('#reloadconflict');
-  if (reloadConflict) reloadConflict.onclick = () => go('dashboard');
+  if (reloadConflict) reloadConflict.onclick = () => {
+    const revision = revisions[selected.id] || (revisions[selected.id] = {
+      title: selected.title, description: selected.desc
+    });
+    revision.sourceMissing = true;
+    go('revise');
+  };
+  const reconcile = main.querySelector('#reconcile');
+  if (reconcile) reconcile.onclick = () => {
+    const revision = revisions[selected.id] || (revisions[selected.id] = {
+      title: selected.title, description: selected.desc
+    });
+    revision.sourceMissing = false;
+    go('revise');
+  };
 }
 document.querySelectorAll('nav [data-view]').forEach(b => b.onclick = () => go(b.dataset.view));
 document.querySelector('#reload').onclick = () => {
-  go('dashboard');
+  resumeTarget = state();
+  view = 'dashboard';
+  render();
   main.insertAdjacentHTML('afterbegin', '<div class="notice" role="status">Reload simulated · Market Bell example refreshed</div>');
 };
-document.querySelector('#resume').onclick = () => go('detail');
+document.querySelector('#resume').onclick = () => {
+  if (resumeTarget) {
+    const target = resumeTarget;
+    resumeTarget = null;
+    restore(target);
+  } else go('detail');
+};
 document.querySelector('#session-reload').onclick = () => document.querySelector('#reload').click();
 document.querySelector('#more').onclick = event => {
   menu.classList.toggle('hidden');

@@ -70,8 +70,8 @@ and an adaptive layout. It still writes nothing to the workspace. The CLI syntax
    shows Open. The user chooses a task, uses Ctrl+N, Ctrl+F, Ctrl+R,
    Alt+Left, Tab, Enter, and Esc, sees progress for slow operations, and gets
    feedback in under 400 ms on Northline. The header keeps Dashboard, Search, New ID, and Reload at hand, each view has 1 primary action, and the graph works by keyboard. Resume restores the task context.
-   The layout fits all listed sizes, from 960x500 client to logical
-   3840x2160 (also checked on a real 4K display at 4 scale factors), centered within 1 px, with no clipping, and a resize keeps focus, selection, and drafts.
+   The layout fits all listed sizes, from Full HD (1920x1080) through WQXGA (2560x1600) to
+   3840x2160 (also checked on a real 4K display at 100%), centered within 1 px, with no clipping, and a resize keeps focus, selection, and drafts.
 
 ## Interfaces and Data Contracts
 
@@ -243,7 +243,7 @@ All items run offline on Linux x86_64 and write nothing to the workspace. The CL
 - **Core entry points (`tracewerk-core`):** `generate_id(role)`, `render_definition(fields, format)`, `render_link(role, id)`, and `impact(ids, direction)`. They return the same data as `tracewerk id`, the extractor input, the token `TW:<ROLE>:<HEX16>` for REF, ARCH, IMPL, or VER, and `tracewerk impact --format json`. A generation failure returns an error and creates no draft (`REQ-0098`). Revise reads title, description, and rationale from the extract intermediate file and the other fields from the check JSON report or the intermediate file (`REQ-0073`). Preserved links are compared as semantic links (role, source ID, target ID), not by line (`REQ-0074`). Rendered Markdown starts with `# TW:DEF:<HEX16> <title>`, then metadata lines, then the description. Rendered YAML is one `requirements:` entry. A revision keeps `refines`, `status`, `rationale`, `coverage`, `note`, and attributes.
 - **Clipboard port:** `write(text) -> Result`. Copy ID writes 16 characters. Copy definition writes the rendered bytes. Copy link writes one token for an existing ID with role REF, ARCH, IMPL, or VER (`REQ-0096`). On error the model keeps the draft, shows the error, and offers Retry with the same text.
 - **Blocked copy (`REQ-0069`):** empty trimmed title, line break in title, or malformed TW token in title or description. Copy ID stays available.
-- **Revision states after Reload (`REQ-0076`..`REQ-0078`):** the order of checks is `missing` (ID gone), `pending` (workspace definition, links, and metadata equal the base; a draft equal to its base is always `pending`), `applied` (they equal the draft), then `stale`. A changed note or REF link also gives `stale`. Copy definition is blocked when the revision is stale, missing, ambiguous, or unsupported; the draft stays. Refresh shows the workspace version and the explicit Reconcile action sets it as the new base. Keep draft changes no base. Exit code 2 keeps all drafts. The app never replaces text alone.
+- **Revision states after Reload (`REQ-0076`..`REQ-0078`):** the order of checks is `missing` (ID gone), `pending` (workspace definition, links, and metadata equal the base; a draft equal to its base is always `pending`), `applied` (they equal the draft), then `stale`. A changed note or REF link also gives `stale`. Copy definition is blocked when the revision is stale, missing, ambiguous, or unsupported; the draft stays. For a missing source, expose only plain title and description text for recovery until restoration and reconciliation. Refresh shows the workspace version and the explicit Reconcile action sets it as the new base. Keep draft changes no base. Exit code 2 keeps all drafts. The app never replaces text alone.
 - **Draft dialogs (`REQ-0099`, `REQ-0100`):** Cancel keeps the active draft. Only the discard of a draft with an edit or undo history asks for confirmation.
 - **Dashboard categories (`REQ-0079`, `REQ-0080`):** covered, uncovered, failed, unverified, skipped, static_only, waived, deprecated. Counts and member IDs equal the CLI check JSON (`summary` and `verification_state`).
 - **Tasks and context (`ADR-0012`):** Explore requirements, Prepare a requirement, Revise a requirement, Review failed requirements. The context holds task, selection, search text, selection history, open draft with undo history, and tree scroll position. It ends with the session.
@@ -251,22 +251,16 @@ All items run offline on Linux x86_64 and write nothing to the workspace. The CL
 - **Timing (`REQ-0087`, `REQ-0088`):** progress after 100 ms. The first presented feedback frame comes strictly less than 400 ms after dispatch, for select, search, drilldown, Back, New ID, edit, undo, copy, task start, Resume, Open, Reload, Retry, and impact, slow commands included. The release executable on Northline is the acceptance check. Telemetry records dispatch and presented frame with a monotonic clock. The impact request gives feedback, not completion, within 400 ms (`REQ-0075`).
 - **Interaction (`REQ-0101`..`REQ-0104`, `REQ-0107`):** every control and graph node has an accessible name and state. Arrow keys and Enter reach graph nodes. Each view has at most 1 primary action. The header shows Dashboard, Search, New ID, and Reload; rare controls are within 2 activations. Reduced motion removes animation.
 - **Visual (`REQ-0105`, `REQ-0106`, `REQ-0108`):** tokens only, in light and dark; only Regular 400 and Semibold 600; one icon family.
-- **Layout checks (`REQ-0109`..`REQ-0111`):** real 4K check at 100, 125, 150, and 200 percent including maximum widths; dashboard and form centered within 1 px; a click hits exactly the node it draws.
+- **Layout checks (`REQ-0109`..`REQ-0111`):** real 4K check at 100% including maximum widths; dashboard and form centered within 1 px; a click hits exactly the node it draws.
 - **Layout function (`ADR-0013`):** `layout(logical_width, logical_height) -> {mode, panes, widths, gaps}`; logical = physical / scale.
 
 | Physical | Scale | Logical | Mode |
 |---|---|---|---|
-| 1024x600 (client 960x500) | 100% | 960x500 | compact |
-| 1280x720 | 100% | 1280x720 | 3 panes |
-| 1366x768 | 100% | 1366x768 | 3 panes |
-| 1920x1080 | 100% | 1920x1080 | wide |
-| 2560x1440 | 100% | 2560x1440 | wide |
+| 1920x1080 (Full HD minimum) | 100% | 1920x1080 | wide |
+| 2560x1600 (WQXGA standard) | 100% | 2560x1600 | wide |
 | 3840x2160 | 100% | 3840x2160 | wide |
-| 3840x2160 | 125% | 3072x1728 | wide |
-| 3840x2160 | 150% | 2560x1440 | wide |
-| 3840x2160 | 200% | 1920x1080 | wide |
 
-- **Modes (`REQ-0093`):** compact below 1080 logical width (1 pane), 2 panes from 1080 to 1279, 3 panes from 1280, wide from 1920.
+- **Modes (`REQ-0093`):** Use actual window width after desktop decorations. Smaller windows do not change the minimum monitor size. Use compact below 1080 logical width (1 pane), 2 panes from 1080 to 1279, 3 panes from 1280, wide from 1920.
 - **Limits (`REQ-0094`):** dashboard centered, at most 1440; form at most 720; prose at most 72ch; group gaps at most 24; explorer 280 to 400; inspector 360 to 480; graph neighbor edge gap at most 96. No clipping and no horizontal shell scroll (`REQ-0091`). A resize keeps focus, selection, search, and drafts (`REQ-0092`).
 - **Contrast (`REQ-0089`):** text at least 4.5:1; large text and UI parts at least 3:1, in light and dark themes. Values come from the baseline 3 design extension (`specs/design/baseline-3/README.md`, `tokens.json`), which extends `specs/design/tokens.json`.
 - **Failure cases:** ID generation failure (`REQ-0098`), clipboard write failure (`REQ-0068`), blocked draft (`REQ-0069`), ID collision (`REQ-0070`), stale or missing revision and input errors (`REQ-0076`, `REQ-0078`), no workspace (`REQ-0081`), Revise with no selection (`REQ-0082`).
@@ -318,7 +312,7 @@ All items run offline on Linux x86_64 and write nothing to the workspace. The CL
   skipped). Seam tests search the full ID of "Print a pickup label", follow
   its parent, check the cleared search, then Back and check the restored
   search text. Both steps check tree highlight, graph center, and inspector.
-- **Desktop acceptance (manual, release executable):** `REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0063`, `REQ-0088`, `REQ-0091`, `REQ-0095`, `REQ-0109`. `REQ-0091` and `REQ-0095` run on Market Bell and Northline at the 9 configurations of the resolution table. `REQ-0088` runs on the release executable with Northline and reads the dispatch and presented-frame telemetry. `REQ-0109` runs on a real 3840x2160 display at 4 scale factors.
+- **Desktop acceptance (manual, release executable):** `REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0063`, `REQ-0088`, `REQ-0091`, `REQ-0095`, `REQ-0109`. `REQ-0091` and `REQ-0095` run on Market Bell and Northline at the 3 configurations of the resolution table. `REQ-0088` runs on the release executable with Northline and reads the dispatch and presented-frame telemetry. `REQ-0109` runs on a real 3840x2160 display at 100%.
   A person runs the click flow on Market Bell: Open, search "pickup", select,
   inspect, follow a neighbor, Back, Reload. The run also searches the full ID of
   "Print a pickup label", follows its parent (search cleared), and checks that

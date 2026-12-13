@@ -26,7 +26,9 @@ the app free of workspace writes. The user saves changes in their own editor.
 5. A revision stores the SHA-256 of its base: the normalized definition plus
    links and metadata. After Reload it is `missing`, `pending`, `applied`, or
    `stale`, checked in this order (`REQ-0076`..`REQ-0078`). Copy definition is
-   blocked when the source changed, is missing, ambiguous, or unsupported. The
+   blocked when the source changed, is missing, ambiguous, or unsupported.
+   For a missing source, recover only plain title and description text until
+   the source is restored and reconciled. The
    user refreshes and reconciles by hand. The app never rebases alone.
 8. Copy link renders `TW:<ROLE>:<HEX16>` in the core for REF, ARCH, IMPL, and
    VER (`REQ-0096`). ID generation failure creates no draft (`REQ-0098`).

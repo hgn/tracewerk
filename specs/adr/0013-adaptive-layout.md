@@ -16,11 +16,10 @@ a semantic extension of that file for themes, contrast, and layout limits.
 ## Decision
 1. Compute the layout from the logical window size by a pure function in
    `tracewerk-gui`. Logical size = physical size / scale factor.
-2. Supported logical sizes: 960x500 client (minimum desktop 1024x600),
-   1280x720, 1366x768, 1920x1080, 2560x1440, and physical 3840x2160 at 100,
-   125, 150, and 200 percent (3840x2160, 3072x1728, 2560x1440, 1920x1080)
-   (`REQ-0090`).
-3. Mode by logical width: compact below 1080 (1 pane), 2 panes from 1080 to
+2. Physical displays are Full HD 1920x1080 minimum and WQXGA 2560x1600
+   standard, plus UHD 3840x2160. Only these three configurations at
+   100 percent are in the test matrix (`REQ-0090`).
+3. Mode by logical window width: compact below 1080 (1 pane), 2 panes from 1080 to
    1279, 3 panes from 1280, wide from 1920 (`REQ-0093`).
 4. Limits: dashboard centered, at most 1440; form at most 720; prose at most
    72ch; group gaps at most 24; explorer 280 to 400; inspector 360 to 480;
@@ -35,11 +34,11 @@ a semantic extension of that file for themes, contrast, and layout limits.
    weights Regular 400 and Semibold 600 (`REQ-0106`). Use one icon family,
    respect reduced motion, and bind all values to tokens (`REQ-0105`,
    `REQ-0107`, `REQ-0108`).
-8. Check real 4K at 100, 125, 150, and 200 percent, centering within 1 px, and
+8. Check real 4K at 100 percent, centering within 1 px, and
    exact node hit-testing (`REQ-0109`..`REQ-0111`).
 
 ## Rejected Alternatives
-- **Fixed window size.** It fails at 960x500 and at scale 200 percent.
+- **Fixed window size.** It fails when the available desktop space changes.
 - **Scale by pixel zoom.** It blurs text and breaks the 72ch limit.
 
 ## Consequences

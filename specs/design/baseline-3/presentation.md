@@ -7,17 +7,17 @@ theme or performance authority.
 
 ## From screen to usable space
 
-GNOME [recommends 1024 × 600 for desktop displays](https://developer.gnome.org/hig/guidelines/adaptive.html).
-This is a product floor for Tracewerk on Linux. A desktop panel consumes pixels.
-Use the actual client width after compositor scaling and window decorations to select
-layout. Measure in logical pixels inside the application including the app header.
-Run the smallest screen at 100% with a 960 × 500 client. Allow vertical scrolling
+Full HD (1920 × 1080) is the smallest supported physical display. Design first
+for WQXGA (2560 × 1600). Verify these two displays and 4K UHD only, each at 100%.
+A smaller window on a supported screen can still use a compact layout. Select
+the layout from the actual logical client width after scaling and decorations.
+Include the app header in client measurements. Allow vertical scrolling
 inside content. The user must reach the focused control and the primary action.
 Only the graph and data grids may pan horizontally inside their own region.
 
 | Client width | Reading order and space allocation |
 | --- | --- |
-| 960 to 1079 | One work surface. List → detail → evidence. Back restores the list. Keep the primary actions reachable. Secondary details open inline. |
+| Below 1080 | One work surface. List → detail → evidence. Back restores the list. Keep the primary actions reachable. Secondary details open inline. |
 | 1080 to 1279 | Results and selected detail side by side. Impact and evidence share the detail area. |
 | 1280 to 1919 | Explorer, central work and inspector. At 1280 use 280 and 360 side panes by default. Allow the center to reflow. |
 | 1920 and up | Keep the three regions anchored. Bound side panes, center dashboard and forms. Let the graph display additional context at the same density. |
@@ -39,24 +39,18 @@ selection by stable ID, independent of list index and scroll offset.
 
 | Physical display | OS scale | Logical full area | What to exercise |
 | --- | ---: | --- | --- |
-| 1024 × 600 | 100% | 1024 × 600 | 960 × 500 client, long text, Retry, draft and keyboard |
-| 1280 × 720 | 100% | 1280 × 720 | Boundary at three panes, list and form |
-| 1366 × 768 | 100% | 1366 × 768 | Laptop workflow with native chooser |
-| 1920 × 1080 | 100% | 1920 × 1080 | Wide transition, resize through both narrow modes |
-| 2560 × 1440 | 100% | 2560 × 1440 | More rows, constant group gaps |
+| 1920 × 1080 | 100% | 1920 × 1080 | Full HD minimum, check maximized with desktop panels |
+| 2560 × 1600 | 100% | 2560 × 1600 | WQXGA reference, full daily workflow, long text and keyboard |
 | 3840 × 2160 | 100% | 3840 × 2160 | Dashboard centering and bounded graph neighborhood |
-| 3840 × 2160 | 125% | 3072 × 1728 | Fractional scaling, focus and graph hit tests |
-| 3840 × 2160 | 150% | 2560 × 1440 | Compare layout to native 2560 width |
-| 3840 × 2160 | 200% | 1920 × 1080 | Compare layout to native 1920 width |
 
 Run both examples and both themes. Record physical display size, scale, actual client
-bounds, font scale, compositor, app revision and a screenshot outside Git. Test one
-pixel below and at 1080, 1280 and 1920. Resize while a draft is dirty and again
+bounds, font scale, compositor, app revision and a screenshot outside Git. Switch between
+these three resolutions while a draft is dirty and again
 with OPS-000031 selected. Check focus, typed text, selected ID, query and visible
 row. No overlapping controls, clipped actions or hidden keyboard targets. Click
 the center of each visible graph node after resize. Each hit must match its label.
-A browser viewport test is preliminary. Repeat in the native build with compositor
-scaling before accepting the requirement.
+A browser viewport test is preliminary. Repeat in the native build at 100%
+scale before accepting the requirement.
 
 ## Visual vocabulary
 

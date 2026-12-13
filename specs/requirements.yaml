@@ -1046,12 +1046,16 @@ requirements:
     title: Keep a revision when its requirement or analysis is gone
     statement: >-
       If Reload no longer finds the requirement ID, the revision is marked
-      missing and stays copyable. If Reload ends with input errors (exit code
+      missing. Keep all edits. Allow recovery of the title and description as
+      plain text only. Block Copy definition with a reason until the source
+      is restored and reconciled. If Reload ends with input errors (exit code
       2), every draft stays unchanged and available after Retry.
     verification: component
     criterion: >-
       After the fixture removes the requirement and Reload runs, the state is
-      missing and Copy definition still works. After a fixture with an input
+      missing. Copy text returns only the edited title and description. Copy
+      definition leaves the clipboard unchanged and explains why. Restoring
+      the source and reconciling enables Copy definition. After a fixture with an input
       error, the diagnostics view shows, the draft count and texts are
       unchanged, and Retry on a fixed fixture returns the previous state.
 
@@ -1198,16 +1202,13 @@ requirements:
     parent_id: HLR-0012
     title: Support the listed desktop resolutions
     statement: >-
-      The desktop app supports the minimum desktop size of 1024x600 with client
-      area 960x500, and 1280x720, 1366x768, 1920x1080, 2560x1440. It also
-      supports physical 3840x2160 at scale 100, 125, 150, and 200 percent, which
-      gives logical sizes 3840x2160, 3072x1728, 2560x1440, and 1920x1080.
+      The minimum physical display is Full HD (1920x1080). The standard
+      design and test display is WQXGA (2560x1600), and the large display
+      is 4K UHD (3840x2160). Test only these three configurations at 100%.
     verification: component
     criterion: >-
-      The layout model accepts all 9 listed logical sizes (960x500, 1280x720,
-      1366x768, 1920x1080, 2560x1440, 3840x2160, 3072x1728, 2560x1440,
-      1920x1080) and gives a layout mode for each. The scale rule logical =
-      physical / scale gives the 4 listed sizes.
+      The layout test matrix contains exactly 1920x1080, 2560x1600 and
+      3840x2160 at 100%. The model accepts each pair and reports its mode.
 
   - id: REQ-0091
     parent_id: HLR-0012
@@ -1219,21 +1220,21 @@ requirements:
     verification: acceptance
     criterion: >-
       On the release executable, a person checks the dashboard, tree, graph,
-      inspector, and draft form of Market Bell and Northline at all 9 sizes. 0
+      inspector, and draft form of Market Bell and Northline at all 3 display configurations. 0
       clipped items and 0 horizontal shell scroll bars are found. The layout
       model reports content width less than or equal to the client width for all
-      9 sizes.
+      3 display configurations.
 
   - id: REQ-0092
     parent_id: HLR-0012
     title: Keep focus, selection, and draft on resize
     statement: >-
-      A resize or scale change keeps the focused control, the selection, the
+      A resize keeps the focused control, the selection, the
       search text, and every draft with its text, cursor, and undo history, even
       when the layout mode changes.
     verification: component
     criterion: >-
-      On Market Bell, the model resizes through 1920x1080, 1280x720, 960x500,
+      On Market Bell, the model resizes through 3840x2160, 2560x1600, 1920x1080,
       and back with focus on the draft title, 1 selection, search text pickup,
       and 1 draft with 2 undo steps. The 4 values and the 2 undo steps are equal
       after each resize.
@@ -1242,14 +1243,13 @@ requirements:
     parent_id: HLR-0012
     title: Choose the layout mode by logical width
     statement: >-
-      Below 1080 logical width the layout is compact with 1 pane at a time. From
+      Below 1080 logical pixels of client width the layout is compact with 1 pane at a time. From
       1080 to 1279 it has 2 panes. From 1280 it has 3 panes. From 1920 it is
       also wide.
     verification: component
     criterion: >-
-      The layout model gives compact for widths 960 and 1079, 2 panes for 1080
-      and 1279, 3 panes for 1280 and 1366, and wide with 3 panes for 1920, 2560,
-      and 3840. All 9 results hold.
+      At each full logical size in REQ-0090, the model reports wide mode
+      with 3 panes for the explorer, work surface and inspector.
 
   - id: REQ-0094
     parent_id: HLR-0012
@@ -1264,7 +1264,7 @@ requirements:
       node is at most 96.
     verification: component
     criterion: >-
-      At the 9 supported sizes, the layout model gives dashboard width at most
+      At the 3 display configurations, the layout model gives dashboard width at most
       1440 and centered, header control span at most 1440, form width at most 720, prose at most 72ch, group gaps
       at most 24, explorer within 280 to 400, inspector within 360 to 480, and
       graph neighbor gap at most 96. 0 values are outside the limits.
@@ -1276,7 +1276,7 @@ requirements:
       A user completes the flow dashboard, health check, drilldown, select, Revise, edit, undo, copy, Reload, Resume, and New ID, copy ID on Market Bell and on Northline with pointer and keyboard only.
     verification: acceptance
     criterion: >-
-      A manual run on the release executable succeeds for both workspaces with 0 terminal use and 0 workspace writes. The checks of REQ-0064 to REQ-0094 and REQ-0096 to REQ-0112 pass on screen at 1280x720 and 1920x1080. Digests of workspace files stay identical.
+      A manual run on the release executable succeeds for both workspaces with 0 terminal use and 0 workspace writes. The checks of REQ-0064 to REQ-0094 and REQ-0096 to REQ-0112 pass on screen at all 3 display configurations in REQ-0090. Digests of workspace files stay identical.
 
   - id: REQ-0096
     parent_id: HLR-0011
@@ -1397,12 +1397,12 @@ requirements:
 
   - id: REQ-0109
     parent_id: HLR-0012
-    title: Check the real 4K display at 4 scale factors
+    title: Check the real 4K display at 100%
     statement: >-
-      On a real or native 3840x2160 display, the release executable passes the checks of REQ-0091 at 100, 125, 150, and 200 percent scale, including the maximum content widths of REQ-0094.
+      On a real or native 3840x2160 display, the release executable passes the checks of REQ-0091 at 100%, including the maximum content widths of REQ-0094.
     verification: acceptance
     criterion: >-
-      A person runs the release executable on a 3840x2160 display at the 4 scale factors with Market Bell and Northline. 0 clipped items, 0 horizontal shell scroll bars, and content within the maximum widths are found at each of the 4 factors. A virtual or scaled-down window does not count.
+      A person runs the release executable on a 3840x2160 display at 100% with Market Bell and Northline. 0 clipped items, 0 horizontal shell scroll bars, and content within the maximum widths are found for both examples. A virtual or scaled-down window does not count.
 
   - id: REQ-0110
     parent_id: HLR-0012
@@ -1411,7 +1411,7 @@ requirements:
       The dashboard and the draft form are centered in the client area. The left and right margins differ by at most 1 logical pixel at every supported size.
     verification: component
     criterion: >-
-      At the 9 supported sizes, the layout model gives left and right margins of the dashboard and form with an absolute difference of at most 1. 0 sizes are outside the limit.
+      At the 3 display configurations, the layout model gives left and right margins of the dashboard and form with an absolute difference of at most 1. 0 sizes are outside the limit.
 
   - id: REQ-0111
     parent_id: HLR-0012
@@ -1420,7 +1420,7 @@ requirements:
       A pointer click inside the bounds of a graph node selects that node and no other. A click outside all nodes selects nothing. The hit area equals the drawn bounds at every supported size and scale.
     verification: component
     criterion: >-
-      For the graph of the Market Bell requirement with 4 neighbors, clicks at the center, at each corner inside, and 1 pixel outside of each node bound give the expected node or none at the 4 scale factors. 0 clicks select a wrong node.
+      For the graph of the Market Bell requirement with 4 neighbors, clicks at the center, at each corner inside, and 1 pixel outside of each node bound give the expected node or none at the 3 resolutions in REQ-0090. 0 clicks select a wrong node.
 
   - id: REQ-0112
     parent_id: HLR-0012
