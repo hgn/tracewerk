@@ -1466,3 +1466,114 @@ requirements:
     verification: unit
     criterion: >-
       A source inspection test in tracewerk-gui confirms AppMenuBar, Setting, and SankeyChart are imported from gpui-kit (or its re-exported component module) and Cargo.toml lists 0 other GUI toolkit crates beyond ADR-0010.
+
+  - id: REQ-0117
+    parent_id: HLR-0012
+    title: Open on a summary and load detail on selection
+    statement: >-
+      Open shows the health counts, Sankey flow and task choices first. Build the tree rows
+      when the user enters the tree. Build graph and inspector detail for the selection on demand.
+    verification: component
+    criterion: >-
+      On Northline, the first loaded dashboard has the CLI counts and zero tree, drilldown or
+      violation rows. Build zero reference detail rows until requested, then show detail
+      only for the selected ID. The graph and inspector match the CLI. Over 30 warm Northline
+      launches per build, p95 time from launch to the first usable dashboard frame is at most
+      200 ms in release and 750 ms in debug.
+
+  - id: REQ-0118
+    parent_id: HLR-0009
+    title: Render the visible part of the requirement tree
+    statement: >-
+      Use a virtualized tree with fixed-height rows. Search and reveal work over all requirements.
+      Scrolling, expanding a parent and using Back reveal the same rows as in the full tree.
+    verification: component
+    criterion: >-
+      With all Northline branches expanded, scroll from first to last. At each position, build
+      only rows that intersect the viewport and at most one extra row at each end. All 5000 IDs
+      occur in the traversal. Build at most 100 tree rows at once, including the extra rows.
+      Search for the last ID and check its highlight and inspector. In release, the p95 frame
+      interval during a 10 s scroll is at most 20 ms. Over 30 release trials per action,
+      p95 time to show a selection, expand a branch, collapse it or update a search is at most 50 ms.
+
+  - id: REQ-0119
+    parent_id: HLR-0012
+    title: Page through a category or a violation list
+    statement: >-
+      Show at most 50 rows per page. Show Next, Previous and the inclusive position
+      "n-m of total". Use CLI order across all pages. Count every match.
+    verification: component
+    criterion: >-
+      For 4760 Covered results, Next takes "1-50 of 4760" to "51-100 of 4760".
+      Previous restores the same first page. The last page reads "4751-4760 of 4760".
+      For each category and a violation list of more than 50 entries, joining all pages gives
+      exactly the CLI entries in order. Build at most 50 result rows per page.
+      Over 30 Northline release trials, p95 time from a Covered click to its results is at most 50 ms.
+
+  - id: REQ-0120
+    parent_id: HLR-0008
+    title: Step through references that need a fix
+    statement: >-
+      From the violation list, Next item to fix opens the next unresolved or deprecated reference
+      in CLI order, across page boundaries. Show its target ID, source path and line so the user
+      can edit the source in their editor. After Reload, continue with the remaining references.
+    verification: component
+    criterion: >-
+      From reference 50 of 52, one activation opens reference 51 on page 2. After an external
+      edit fixes reference 51, Reload offers reference 52 next. After all references are fixed,
+      Reload shows zero references to fix. The only workspace changes are the external edits.
+
+  - id: REQ-0121
+    parent_id: HLR-0009
+    title: Reuse the index and tree order between redraws
+    statement: >-
+      Index the core result by Tracewerk ID once per analysis result. Cache category membership,
+      Sankey weights and tree order in memory. Rebuild tree order when the result, search or
+      expanded branches change. A redraw or scroll reads cached data.
+    verification: unit
+    criterion: >-
+      On Northline, building the tree order uses indexed ID lookups and one traversal.
+      After the first draw, ten redraws and a scroll add zero index builds, tree traversals,
+      category scans or Sankey calculations. Across 100 navigation actions, run zero workspace
+      scans. Selection and hover alone cause zero full tree rebuilds. Build the ID index once
+      per report. Reload after an external edit uses the new result.
+
+  - id: REQ-0122
+    parent_id: HLR-0008
+    title: Run workspace analysis off the UI thread
+    statement: >-
+      Open, Reload, Retry and impact call the public core facade on a worker. The UI thread
+      accepts input and presents progress while the worker runs.
+    verification: component
+    criterion: >-
+      Hold each worker for 500 ms. Before releasing it, observe the named progress indicator
+      and a Tab focus change. Release the worker and check its result against the CLI.
+      The release feedback limit in REQ-0088 applies to all four commands.
+      Over 30 warm Northline release launches, p95 workspace analysis time is at most 75 ms.
+
+  - id: REQ-0123
+    parent_id: HLR-0012
+    title: Give each artifact kind a consistent visual identity
+    statement: >-
+      Define a token per artifact kind and theme in specs/design/baseline-3/tokens.json.
+      Use the same token and kind label or named icon on dashboard cards, Sankey nodes and ribbons,
+      tree badges, neighbor graph cards, inspector chips and legends wherever the kind appears.
+    verification: unit
+    criterion: >-
+      Resolve all kind bindings on each surface in Light and Dark. Each kind has a distinct color
+      within each theme and an identifiable cue with color removed. The REQ-0089 contrast check
+      covers text on its actual background and non-text marks against their adjacent surfaces,
+      including ribbons. Zero pairs fail.
+
+  - id: REQ-0124
+    parent_id: HLR-0012
+    title: Set the dashboard focus for this session
+    statement: >-
+      Settings offers four choices for the dashboard focus. Put the matching card
+      first and make it the default drilldown. Keep the summary visible until the user acts.
+      All other cards, categories and tasks stay reachable.
+    verification: component
+    criterion: >-
+      On Northline, choose each focus by keyboard. Check the first card and activate the default
+      drilldown against the focus table. A pointer opens the same list. Changing focus preserves
+      the counts, other cards and Resume context. The flow runs offline with zero workspace writes.
