@@ -1,6 +1,6 @@
 //! Headless top menu bar model and command dispatch (`REQ-0113`).
 
-use crate::model::{ViewModel, WorkspaceState};
+use crate::model::{FocusTarget, ViewModel, WorkspaceState};
 use crate::tokens::Theme;
 
 /// Top-level menu identifiers in display order.
@@ -48,8 +48,21 @@ pub enum AppCommand {
     CopyId,
     CopyDefinition,
     Find,
+    Back,
     ShowKeyboardShortcuts,
     ShowAbout,
+}
+
+/// Global and draft-editor keyboard shortcuts (`REQ-0072`, `REQ-0085`, `REQ-0086`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shortcut {
+    CtrlN,
+    CtrlF,
+    CtrlR,
+    AltLeft,
+    CtrlZ,
+    CtrlShiftZ,
+    Esc,
 }
 
 /// One menu item in a top-level menu.
@@ -266,17 +279,56 @@ impl ViewModel {
                 self.show_dashboard();
                 true
             }
-            AppCommand::NewId => self.workspace_state() == WorkspaceState::Ready,
-            AppCommand::Undo => self.can_undo(),
-            AppCommand::Redo => self.can_redo(),
+            AppCommand::NewId => {
+                if self.workspace_state() == WorkspaceState::Ready {
+                    let _ = self.new_id();
+                    true
+                } else {
+                    false
+                }
+            }
+            AppCommand::Undo => self.undo_draft(),
+            AppCommand::Redo => self.redo_draft(),
             AppCommand::CopyId | AppCommand::CopyDefinition => self.selected_id().is_some(),
-            AppCommand::Find => self.workspace_state() == WorkspaceState::Ready,
+            AppCommand::Find => {
+                if self.workspace_state() == WorkspaceState::Ready {
+                    self.focus = FocusTarget::Search;
+                    self.search_selected = true;
+                    true
+                } else {
+                    false
+                }
+            }
+            AppCommand::Back => {
+                if self.can_back() {
+                    self.back();
+                    true
+                } else {
+                    false
+                }
+            }
             AppCommand::ShowKeyboardShortcuts => {
                 self.open_shortcuts_dialog();
                 true
             }
             AppCommand::ShowAbout => {
                 self.open_about_dialog();
+                true
+            }
+        }
+    }
+
+    /// Dispatches a keyboard shortcut through the same command path as buttons and menus (`REQ-0085`).
+    pub fn handle_shortcut(&mut self, shortcut: Shortcut) -> bool {
+        match shortcut {
+            Shortcut::CtrlN => self.dispatch(AppCommand::NewId),
+            Shortcut::CtrlF => self.dispatch(AppCommand::Find),
+            Shortcut::CtrlR => self.dispatch(AppCommand::Reload),
+            Shortcut::AltLeft => self.dispatch(AppCommand::Back),
+            Shortcut::CtrlZ => self.dispatch(AppCommand::Undo),
+            Shortcut::CtrlShiftZ => self.dispatch(AppCommand::Redo),
+            Shortcut::Esc => {
+                self.handle_escape();
                 true
             }
         }

@@ -39,8 +39,12 @@ impl ViewModel {
         self.os_reduced_motion() || self.session_reduced_motion()
     }
 
-    /// Handles `Esc`: closes Settings, Help dialogs, or close confirmation without discarding any draft.
+    /// Handles `Esc`: closes pending discard/close confirmations, Settings, or Help dialogs without discarding any draft.
     pub fn handle_escape(&mut self) {
+        if self.discard_confirmation_pending() {
+            self.cancel_discard_draft();
+            return;
+        }
         if self.close_confirmation_pending() {
             self.cancel_close_workspace();
             return;

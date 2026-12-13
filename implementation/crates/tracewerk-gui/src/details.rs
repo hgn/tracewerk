@@ -1,6 +1,6 @@
 //! Derived detail views for the selected requirement and coverage overview.
 
-use crate::model::ViewModel;
+use crate::model::{DRAFT_LABEL, ViewModel};
 
 /// The kind of one node in the neighbor graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -51,6 +51,8 @@ pub struct Inspector {
     pub status: String,
     pub covered: bool,
     pub verification_state: String,
+    pub is_draft: bool,
+    pub draft_label: Option<&'static str>,
     pub locations: Vec<InspectorLocation>,
     pub tests: Vec<InspectorTest>,
 }
@@ -149,42 +151,58 @@ impl ViewModel {
         })
     }
 
-    /// The inspector values of the selected requirement.
+    /// The inspector values of the selected requirement or active draft.
     pub fn inspector(&self) -> Option<Inspector> {
-        let req = self.selected_requirement()?;
-        let mut locations = vec![InspectorLocation {
-            kind: "definition",
-            file: req.file.clone(),
-            line: req.line,
-        }];
-        let links = [
-            ("architecture", &req.arch_links),
-            ("implementation", &req.impl_links),
-            ("verification", &req.ver_static_links),
-        ];
-        for (kind, list) in links {
-            locations.extend(list.iter().map(|l| InspectorLocation {
-                kind,
-                file: l.file.clone(),
-                line: l.line,
-            }));
+        if let Some(req) = self.selected_requirement() {
+            let mut locations = vec![InspectorLocation {
+                kind: "definition",
+                file: req.file.clone(),
+                line: req.line,
+            }];
+            let links = [
+                ("architecture", &req.arch_links),
+                ("implementation", &req.impl_links),
+                ("verification", &req.ver_static_links),
+            ];
+            for (kind, list) in links {
+                locations.extend(list.iter().map(|l| InspectorLocation {
+                    kind,
+                    file: l.file.clone(),
+                    line: l.line,
+                }));
+            }
+            return Some(Inspector {
+                id: req.id.clone(),
+                title: req.title.clone(),
+                status: req.status.clone(),
+                covered: req.covered,
+                verification_state: req.verification_state.label().to_string(),
+                is_draft: false,
+                draft_label: None,
+                locations,
+                tests: req
+                    .ver_tests
+                    .iter()
+                    .map(|t| InspectorTest {
+                        classname: t.classname.clone(),
+                        name: t.name.clone(),
+                        outcome: t.outcome.to_string(),
+                    })
+                    .collect(),
+            });
         }
+        let selected_id = self.selected_id()?;
+        let draft = self.drafts().iter().find(|d| d.id == selected_id)?;
         Some(Inspector {
-            id: req.id.clone(),
-            title: req.title.clone(),
-            status: req.status.clone(),
-            covered: req.covered,
-            verification_state: req.verification_state.label().to_string(),
-            locations,
-            tests: req
-                .ver_tests
-                .iter()
-                .map(|t| InspectorTest {
-                    classname: t.classname.clone(),
-                    name: t.name.clone(),
-                    outcome: t.outcome.to_string(),
-                })
-                .collect(),
+            id: draft.id.clone(),
+            title: draft.title.clone(),
+            status: DRAFT_LABEL.to_lowercase(),
+            covered: false,
+            verification_state: DRAFT_LABEL.to_lowercase(),
+            is_draft: true,
+            draft_label: Some(DRAFT_LABEL),
+            locations: Vec::new(),
+            tests: Vec::new(),
         })
     }
 }

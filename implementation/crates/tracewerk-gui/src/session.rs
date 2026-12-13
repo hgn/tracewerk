@@ -1,6 +1,6 @@
 //! Session-only UI, dialog, and draft state accessors on `ViewModel`.
 
-use crate::model::ViewModel;
+use crate::model::{FocusTarget, ViewModel};
 use crate::tokens::Theme;
 
 impl ViewModel {
@@ -65,6 +65,32 @@ impl ViewModel {
         self.close_confirmation_pending = pending;
     }
 
+    pub fn discard_confirmation_pending(&self) -> bool {
+        self.discard_confirmation_pending
+    }
+
+    pub fn focus(&self) -> FocusTarget {
+        self.focus
+    }
+
+    pub fn set_focus(&mut self, target: FocusTarget) {
+        self.focus = target;
+        if target != FocusTarget::Search {
+            self.search_selected = false;
+        }
+    }
+
+    pub fn search_selected(&self) -> bool {
+        self.search_selected
+    }
+
+    pub fn is_draft_focused(&self) -> bool {
+        matches!(
+            self.focus,
+            FocusTarget::DraftTitle | FocusTarget::DraftDescription
+        )
+    }
+
     pub fn quit_requested(&self) -> bool {
         self.quit_requested
     }
@@ -81,19 +107,28 @@ impl ViewModel {
     }
 
     pub fn has_active_draft(&self) -> bool {
-        self.draft_active
+        self.draft_active || !self.drafts.is_empty()
     }
 
     pub fn has_dirty_draft(&self) -> bool {
-        self.draft_active && self.draft_dirty
+        (self.draft_active && self.draft_dirty)
+            || self.drafts.iter().any(|d| d.has_edits_or_history())
     }
 
     pub(crate) fn can_undo(&self) -> bool {
-        self.draft_active && self.draft_can_undo
+        if let Some(draft) = self.active_draft() {
+            self.is_draft_focused() && draft.can_undo()
+        } else {
+            self.draft_active && self.draft_can_undo
+        }
     }
 
     pub(crate) fn can_redo(&self) -> bool {
-        self.draft_active && self.draft_can_redo
+        if let Some(draft) = self.active_draft() {
+            self.is_draft_focused() && draft.can_redo()
+        } else {
+            self.draft_active && self.draft_can_redo
+        }
     }
 
     pub(crate) fn clear_workspace(&mut self) {
@@ -112,5 +147,11 @@ impl ViewModel {
         self.draft_dirty = false;
         self.draft_can_undo = false;
         self.draft_can_redo = false;
+        self.drafts.clear();
+        self.active_draft = None;
+        self.id_generation_error = None;
+        self.discard_confirmation_pending = false;
+        self.search_selected = false;
+        self.focus = FocusTarget::Tree;
     }
 }

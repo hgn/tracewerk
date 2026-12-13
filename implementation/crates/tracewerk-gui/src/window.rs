@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use gpui::{
-    App, Context, Entity, FocusHandle, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
+    App, Context, Entity, FocusHandle, FontWeight, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
     ParentElement, PathPromptOptions, Render, ScrollHandle, Styled, Window, div, prelude::*, px,
     rgb,
 };
@@ -13,11 +13,13 @@ use gpui_kit::base::GlobalState;
 use gpui_kit::component::menu::AppMenuBar;
 
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::model::{AppCommand, MenuItemId, ViewModel};
+use tracewerk_gui::model::{AppCommand, MenuItemId, Shortcut, ViewModel};
 use tracewerk_gui::tokens;
 
 #[path = "diagnostics.rs"]
 mod diagnostics;
+#[path = "draft-view.rs"]
+mod draft_view;
 #[path = "explorer.rs"]
 mod explorer;
 #[path = "graph.rs"]
@@ -49,6 +51,7 @@ gpui_kit::actions!(
         CopyId,
         CopyDefinition,
         FindAction,
+        BackAction,
         ShowKeyboardShortcuts,
         ShowAbout
     ]
@@ -68,6 +71,8 @@ pub struct TracewerkWindow {
     theme: tokens::Theme,
     menu_bar: Entity<AppMenuBar>,
     search_focus: FocusHandle,
+    draft_title_focus: FocusHandle,
+    draft_description_focus: FocusHandle,
     tree_scroll: ScrollHandle,
     last_tree_scroll_offset: usize,
 }
@@ -82,6 +87,8 @@ impl TracewerkWindow {
             theme,
             menu_bar,
             search_focus: cx.focus_handle(),
+            draft_title_focus: cx.focus_handle(),
+            draft_description_focus: cx.focus_handle(),
             tree_scroll: ScrollHandle::new(),
             last_tree_scroll_offset: 0,
         }
@@ -129,12 +136,18 @@ impl TracewerkWindow {
         GlobalState::global_mut(cx).set_app_menus(owned);
     }
 
-    fn dispatch_command(&mut self, cmd: AppCommand, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn dispatch_command(
+        &mut self,
+        cmd: AppCommand,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let handled = self.model.dispatch(cmd);
         if handled {
             match cmd {
                 AppCommand::OpenWorkspace => self.open_chooser(cx),
                 AppCommand::Find => self.search_focus.focus(window, cx),
+                AppCommand::NewId => self.draft_title_focus.focus(window, cx),
                 AppCommand::Quit => cx.quit(),
                 AppCommand::SetTheme(_) => self.theme = self.model.theme(),
                 _ => {}
@@ -224,24 +237,20 @@ impl Render for TracewerkWindow {
             .on_action(cx.listener(|this, _: &FindAction, window, cx| {
                 this.dispatch_command(AppCommand::Find, window, cx);
             }))
+            .on_action(cx.listener(|this, _: &BackAction, window, cx| {
+                this.dispatch_command(AppCommand::Back, window, cx);
+            }))
             .on_action(cx.listener(|this, _: &ShowKeyboardShortcuts, window, cx| {
                 this.dispatch_command(AppCommand::ShowKeyboardShortcuts, window, cx);
             }))
             .on_action(cx.listener(|this, _: &ShowAbout, window, cx| {
                 this.dispatch_command(AppCommand::ShowAbout, window, cx);
             }))
-            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" {
-                    this.model.handle_escape();
+                    this.model.handle_shortcut(Shortcut::Esc);
+                    cx.stop_propagation();
                     cx.notify();
-                } else if event.keystroke.modifiers.control && event.keystroke.key == "r" {
-                    this.dispatch_command(AppCommand::Reload, window, cx);
-                } else if event.keystroke.modifiers.control && event.keystroke.key == "o" {
-                    this.dispatch_command(AppCommand::OpenWorkspace, window, cx);
-                } else if event.keystroke.modifiers.control && event.keystroke.key == "q" {
-                    this.dispatch_command(AppCommand::Quit, window, cx);
-                } else if event.keystroke.modifiers.control && event.keystroke.key == "f" {
-                    this.dispatch_command(AppCommand::Find, window, cx);
                 }
             }))
             .flex()
@@ -277,7 +286,73 @@ impl Render for TracewerkWindow {
             Some(graph) => graph,
             None => self.overview_panel(cx, &metrics),
         };
-        root.children(self.model.close_confirmation_pending().then(|| {
+        root.children(self.model.id_generation_error().map(|err| {
+            let theme = self.theme;
+            let message = format!("ID generation failed: {err}");
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(size("space-3"))
+                .py(size("space-2"))
+                .bg(color("uncovered-soft", theme))
+                .border_b_1()
+                .border_color(color("line-strong", theme))
+                .child(
+                    Self::text(TextRole::Ui, message)
+                        .text_color(color("uncovered", theme))
+                        .font_weight(FontWeight::SEMIBOLD),
+                )
+                .child(
+                    Self::toolbar_button("retry-new-id", "Retry", true, true, theme).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            let _ = this.model.retry_new_id();
+                            Self::sync_app_menus(&this.model, cx);
+                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                            cx.notify();
+                        }),
+                    ),
+                )
+        }))
+        .children(self.draft_form_panel(cx))
+        .children(self.model.discard_confirmation_pending().then(|| {
+            let theme = self.theme;
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(size("space-3"))
+                .py(size("space-2"))
+                .bg(color("uncovered-soft", theme))
+                .border_b_1()
+                .border_color(color("line-strong", theme))
+                .child(Self::text(
+                    TextRole::Ui,
+                    "Discard draft changes and undo history?",
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .gap(size("space-2"))
+                        .child(
+                            Self::toolbar_button("cancel-discard", "Cancel", false, true, theme)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.model.cancel_discard_draft();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Self::toolbar_button("confirm-discard", "Discard", true, true, theme)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.model.confirm_discard_draft();
+                                    Self::sync_app_menus(&this.model, cx);
+                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                    cx.notify();
+                                })),
+                        ),
+                )
+        }))
+        .children(self.model.close_confirmation_pending().then(|| {
             let theme = self.theme;
             div()
                 .flex()
@@ -350,6 +425,7 @@ pub fn run(model: ViewModel) {
                 KeyBinding::new("ctrl-z", UndoAction, None),
                 KeyBinding::new("ctrl-shift-z", RedoAction, None),
                 KeyBinding::new("ctrl-f", FindAction, None),
+                KeyBinding::new("alt-left", BackAction, None),
             ]);
             cx.text_system()
                 .add_fonts(

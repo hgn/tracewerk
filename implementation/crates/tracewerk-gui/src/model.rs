@@ -27,9 +27,18 @@ pub use details::{
     NeighborGraph, Overview,
 };
 
+#[path = "draft.rs"]
+mod draft;
+pub use draft::{
+    CoreIdGenerator, DRAFT_LABEL, DiscardDraftOutcome, Draft, DraftFormView, DraftFormat,
+    DraftState, IdGenerator,
+};
+
 #[path = "menu.rs"]
 mod menu;
-pub use menu::{AppCommand, CloseWorkspaceOutcome, MenuEntry, MenuId, MenuItemId, MenuSection};
+pub use menu::{
+    AppCommand, CloseWorkspaceOutcome, MenuEntry, MenuId, MenuItemId, MenuSection, Shortcut,
+};
 
 #[path = "sankey.rs"]
 mod sankey;
@@ -45,6 +54,19 @@ pub use settings::SettingsViewState;
 #[path = "tree.rs"]
 mod tree;
 pub use tree::TreeRow;
+
+/// Which UI region or draft input currently holds keyboard focus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FocusTarget {
+    Dashboard,
+    Search,
+    #[default]
+    Tree,
+    Graph,
+    Inspector,
+    DraftTitle,
+    DraftDescription,
+}
 
 #[derive(Debug, Clone)]
 pub struct ViewModel {
@@ -71,11 +93,17 @@ pub struct ViewModel {
     shortcuts_dialog_open: bool,
     about_dialog_open: bool,
     close_confirmation_pending: bool,
+    discard_confirmation_pending: bool,
     quit_requested: bool,
+    focus: FocusTarget,
+    search_selected: bool,
     draft_active: bool,
     draft_dirty: bool,
     draft_can_undo: bool,
     draft_can_redo: bool,
+    drafts: Vec<Draft>,
+    active_draft: Option<usize>,
+    id_generation_error: Option<String>,
 }
 
 impl Default for ViewModel {
@@ -100,11 +128,17 @@ impl Default for ViewModel {
             shortcuts_dialog_open: false,
             about_dialog_open: false,
             close_confirmation_pending: false,
+            discard_confirmation_pending: false,
             quit_requested: false,
+            focus: FocusTarget::Tree,
+            search_selected: false,
             draft_active: false,
             draft_dirty: false,
             draft_can_undo: false,
             draft_can_redo: false,
+            drafts: Vec::new(),
+            active_draft: None,
+            id_generation_error: None,
         }
     }
 }
@@ -162,6 +196,7 @@ impl ViewModel {
         }
         if let Some(id) = self.selected.clone()
             && !self.requirements().iter().any(|r| r.id == id)
+            && !self.drafts.iter().any(|d| d.id == id)
         {
             self.selected = None;
         }
@@ -203,6 +238,10 @@ impl ViewModel {
     /// its search text in the selection history.
     pub fn select(&mut self, id: &str) {
         self.overview_shown = false;
+        if self.drafts.iter().any(|d| d.id == id) {
+            self.select_draft(id);
+            return;
+        }
         let known = self.requirements().iter().any(|r| r.id == id);
         if known
             && let Some(current) = self.selected.clone()
@@ -357,3 +396,7 @@ mod sankey_tests;
 #[cfg(test)]
 #[path = "widget-audit-tests.rs"]
 mod widget_audit_tests;
+
+#[cfg(test)]
+#[path = "draft-tests.rs"]
+mod draft_tests;
