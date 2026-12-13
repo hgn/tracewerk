@@ -10,6 +10,7 @@ impl TracewerkWindow {
     /// Lists the error lines in the order the command-line tool prints them.
     /// No requirement tree is shown in this state.
     pub(super) fn diagnostics_panel(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let theme = self.theme;
         let mut body = div()
             .id("diagnostics")
             .flex()
@@ -19,15 +20,15 @@ impl TracewerkWindow {
             .overflow_y_scroll()
             .gap(size("space-3"))
             .p(size("space-4"))
-            .bg(color("bg-0"))
+            .bg(color("bg-0", theme))
             .child(
                 Self::text(TextRole::Ui, "The workspace could not be analyzed")
                     .text_size(size("title"))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(color("uncovered")),
+                    .text_color(color("uncovered", theme)),
             )
             .child(
-                Self::toolbar_button("retry", "Retry", true, true).on_click(cx.listener(
+                Self::toolbar_button("retry", "Retry", true, true, theme).on_click(cx.listener(
                     |this, _, _, cx| {
                         this.model.retry();
                         cx.notify();

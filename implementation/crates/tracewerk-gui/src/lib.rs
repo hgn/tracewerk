@@ -3,6 +3,7 @@
 //! No GUI types live here, so tests run without a screen.
 
 pub mod fonts;
+pub mod icons;
 pub mod layout;
 pub mod model;
 pub mod tokens;

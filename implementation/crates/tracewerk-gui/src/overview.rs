@@ -2,29 +2,36 @@ use gpui::{Context, FontWeight, SharedString, div, prelude::*, px, relative};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
+use tracewerk_gui::tokens::Theme;
 
 use super::{TracewerkWindow, color, size};
 
 impl TracewerkWindow {
-    pub(super) fn stat_card(label: &str, value: String, fg: &str, bg: &str) -> gpui::Div {
+    pub(super) fn stat_card(
+        label: &str,
+        value: String,
+        fg: &str,
+        bg: &str,
+        theme: Theme,
+    ) -> gpui::Div {
         div()
             .flex()
             .flex_col()
             .flex_1()
-            .min_w(px(120.0))
+            .min_w(size("rail-width"))
             .gap(size("space-1"))
             .p(size("space-3"))
             .rounded(size("radius-md"))
             .border_1()
-            .border_color(color("line"))
-            .bg(color(bg))
+            .border_color(color("line", theme))
+            .bg(color(bg, theme))
             .child(
                 Self::text(TextRole::Ui, value)
                     .text_size(size("display"))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(color(fg)),
+                    .text_color(color(fg, theme)),
             )
-            .child(Self::caption(label.to_string()))
+            .child(Self::caption(label.to_string(), theme))
     }
 
     /// The opening view: live workspace health counts, 8 health categories, and drilldown.
@@ -34,6 +41,7 @@ impl TracewerkWindow {
         cx: &mut Context<Self>,
         metrics: &LayoutMetrics,
     ) -> gpui::Div {
+        let theme = self.theme;
         let mut body = div()
             .flex()
             .flex_col()
@@ -66,13 +74,13 @@ impl TracewerkWindow {
                         .h(size("space-2"))
                         .w_full()
                         .rounded(size("radius-sm"))
-                        .bg(color("uncovered-soft"))
+                        .bg(color("uncovered-soft", theme))
                         .child(
                             div()
                                 .h_full()
                                 .w(relative(fraction))
                                 .rounded(size("radius-sm"))
-                                .bg(color("covered")),
+                                .bg(color("covered", theme)),
                         ),
                 )
                 .child(
@@ -85,21 +93,24 @@ impl TracewerkWindow {
                             d.total.to_string(),
                             "ink",
                             "bg-1",
+                            theme,
                         ))
                         .child(Self::stat_card(
                             "Covered",
                             d.covered.to_string(),
                             "covered",
                             "covered-soft",
+                            theme,
                         ))
                         .child(Self::stat_card(
                             "Uncovered",
                             d.uncovered.to_string(),
                             "uncovered",
                             "uncovered-soft",
+                            theme,
                         )),
                 )
-                .child(Self::section_title("HEALTH CATEGORIES"))
+                .child(Self::section_title("HEALTH CATEGORIES", theme))
                 .child(div().flex().flex_wrap().gap(size("space-2")).children(
                     d.categories.into_iter().map(|entry| {
                         let cat = entry.category;
@@ -115,17 +126,20 @@ impl TracewerkWindow {
                             .rounded(size("radius-md"))
                             .border_1()
                             .border_color(if is_active {
-                                color("focus")
+                                color("focus", theme)
                             } else {
-                                color("line-strong")
+                                color("line-strong", theme)
                             })
                             .bg(if is_active {
-                                color("accent-soft")
+                                color("accent-soft", theme)
                             } else {
-                                color("bg-2")
+                                color("bg-2", theme)
                             })
                             .cursor_pointer()
-                            .hover(|s| s.bg(color("bg-3")).border_color(color("accent")))
+                            .hover(move |s| {
+                                s.bg(color("bg-3", theme))
+                                    .border_color(color("accent", theme))
+                            })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.model.open_category(cat);
                                 cx.notify();
@@ -134,7 +148,7 @@ impl TracewerkWindow {
                                 Self::text(TextRole::Ui, entry.label)
                                     .font_weight(FontWeight::SEMIBOLD),
                             )
-                            .child(Self::badge(entry.count.to_string(), fg, bg))
+                            .child(Self::badge(entry.count.to_string(), fg, bg, theme))
                     }),
                 ));
             if let Some(dd) = self.model.category_drilldown() {
@@ -143,18 +157,20 @@ impl TracewerkWindow {
                         .flex()
                         .items_center()
                         .justify_between()
-                        .child(Self::section_title(&format!("{} ({})", dd.label, dd.count)))
+                        .child(Self::section_title(
+                            &format!("{} ({})", dd.label, dd.count),
+                            theme,
+                        ))
                         .child(
-                            Self::toolbar_button("close-category", "Close", false, true).on_click(
-                                cx.listener(|this, _, _, cx| {
+                            Self::toolbar_button("close-category", "Close", false, true, theme)
+                                .on_click(cx.listener(|this, _, _, cx| {
                                     this.model.close_category();
                                     cx.notify();
-                                }),
-                            ),
+                                })),
                         ),
                 );
                 if let Some(msg) = dd.empty_message {
-                    body = body.child(Self::caption(msg));
+                    body = body.child(Self::caption(msg, theme));
                 } else {
                     for item in dd.items {
                         let id = item.id.clone();
@@ -169,10 +185,13 @@ impl TracewerkWindow {
                                 .py(size("space-2"))
                                 .rounded(size("radius-md"))
                                 .border_1()
-                                .border_color(color("line-strong"))
-                                .bg(color("bg-2"))
+                                .border_color(color("line-strong", theme))
+                                .bg(color("bg-2", theme))
                                 .cursor_pointer()
-                                .hover(|s| s.bg(color("bg-3")).border_color(color("accent")))
+                                .hover(move |s| {
+                                    s.bg(color("bg-3", theme))
+                                        .border_color(color("accent", theme))
+                                })
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.model.select_from_category(&id);
                                     cx.notify();
@@ -187,18 +206,18 @@ impl TracewerkWindow {
                                         .child(
                                             Self::text(TextRole::Id, item.id)
                                                 .text_size(size("id-sm"))
-                                                .text_color(color("ink-muted")),
+                                                .text_color(color("ink-muted", theme)),
                                         ),
                                 )
-                                .child(Self::coverage_badge(item.covered))
-                                .child(Self::state_badge(&item.verification_state)),
+                                .child(Self::coverage_badge(item.covered, theme))
+                                .child(Self::state_badge(&item.verification_state, theme)),
                         );
                     }
                 }
             }
-            body = body.child(Self::section_title("VIOLATIONS"));
+            body = body.child(Self::section_title("VIOLATIONS", theme));
             if self.model.violations().is_empty() {
-                body = body.child(Self::caption("The check found no violations."));
+                body = body.child(Self::caption("The check found no violations.", theme));
             }
             for v in self.model.violations() {
                 let place = if v.file.is_empty() {
@@ -215,13 +234,13 @@ impl TracewerkWindow {
                         .py(size("space-2"))
                         .rounded(size("radius-md"))
                         .border_1()
-                        .border_color(color("line-strong"))
-                        .bg(color("uncovered-soft"))
+                        .border_color(color("line-strong", theme))
+                        .bg(color("uncovered-soft", theme))
                         .child(Self::text(TextRole::Ui, v.message.clone()))
                         .child(
                             Self::text(TextRole::Path, place)
                                 .text_size(size("id-sm"))
-                                .text_color(color("ink-muted")),
+                                .text_color(color("ink-muted", theme)),
                         ),
                 );
             }
@@ -239,10 +258,11 @@ impl TracewerkWindow {
                 )
                 .child(Self::caption(
                     "Choose a manifest file (tracewerk.toml) with Open to see workspace health.",
+                    theme,
                 ))
                 .child(
                     div().flex().child(
-                        Self::toolbar_button("dashboard-open", "Open", true, true)
+                        Self::toolbar_button("dashboard-open", "Open", true, true, theme)
                             .on_click(cx.listener(|this, _, _, cx| this.open_chooser(cx))),
                     ),
                 );
@@ -255,7 +275,7 @@ impl TracewerkWindow {
             .min_h_0()
             .overflow_y_scroll()
             .p(size("space-4"))
-            .bg(color("bg-0"))
+            .bg(color("bg-0", theme))
             .child(body);
         div()
             .flex()
@@ -263,7 +283,7 @@ impl TracewerkWindow {
             .flex_1()
             .min_w_0()
             .min_h_0()
-            .child(Self::panel_header("Dashboard", None))
+            .child(Self::panel_header("Dashboard", None, theme))
             .child(scroll_body)
     }
 }

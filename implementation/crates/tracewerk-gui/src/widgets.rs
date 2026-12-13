@@ -1,5 +1,6 @@
-use gpui::{FontWeight, SharedString, div, prelude::*, px};
+use gpui::{FontWeight, SharedString, div, prelude::*};
 use tracewerk_gui::fonts::{self, TextRole};
+use tracewerk_gui::tokens::Theme;
 
 use super::{TracewerkWindow, color, size};
 
@@ -8,22 +9,27 @@ impl TracewerkWindow {
         fonts::with_role(div(), role).child(text.into())
     }
 
-    pub(super) fn caption(text: impl Into<SharedString>) -> gpui::Div {
+    pub(super) fn caption(text: impl Into<SharedString>, theme: Theme) -> gpui::Div {
         Self::text(TextRole::Ui, text)
             .text_size(size("caption"))
-            .text_color(color("ink-muted"))
+            .text_color(color("ink-muted", theme))
     }
 
-    pub(super) fn badge(text: impl Into<SharedString>, fg: &str, bg: &str) -> gpui::Div {
+    pub(super) fn badge(
+        text: impl Into<SharedString>,
+        fg: &str,
+        bg: &str,
+        theme: Theme,
+    ) -> gpui::Div {
         Self::text(TextRole::Ui, text)
             .flex_none()
             .px(size("space-2"))
-            .py(px(1.0))
+            .py(size("space-1"))
             .rounded(size("radius-sm"))
             .text_size(size("caption"))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_color(color(fg))
-            .bg(color(bg))
+            .text_color(color(fg, theme))
+            .bg(color(bg, theme))
     }
 
     /// Foreground and background tokens of a verification state or test outcome.
@@ -36,21 +42,21 @@ impl TracewerkWindow {
         }
     }
 
-    pub(super) fn coverage_badge(covered: bool) -> gpui::Div {
+    pub(super) fn coverage_badge(covered: bool, theme: Theme) -> gpui::Div {
         if covered {
-            Self::badge("\u{25CF} covered", "covered", "covered-soft")
+            Self::badge("\u{25CF} covered", "covered", "covered-soft", theme)
         } else {
-            Self::badge("\u{25CB} uncovered", "uncovered", "uncovered-soft")
+            Self::badge("\u{25CB} uncovered", "uncovered", "uncovered-soft", theme)
         }
     }
 
-    pub(super) fn state_badge(label: &str) -> gpui::Div {
+    pub(super) fn state_badge(label: &str, theme: Theme) -> gpui::Div {
         let (fg, bg) = Self::tone(label);
-        Self::badge(label.to_string(), fg, bg)
+        Self::badge(label.to_string(), fg, bg, theme)
     }
 
     /// A panel heading: title on the left, optional note on the right.
-    pub(super) fn panel_header(title: &str, note: Option<String>) -> gpui::Div {
+    pub(super) fn panel_header(title: &str, note: Option<String>, theme: Theme) -> gpui::Div {
         div()
             .flex()
             .flex_none()
@@ -60,24 +66,24 @@ impl TracewerkWindow {
             .h(size("titlebar-height"))
             .px(size("space-3"))
             .border_b_1()
-            .border_color(color("line"))
-            .bg(color("bg-1"))
+            .border_color(color("line", theme))
+            .bg(color("bg-1", theme))
             .child(
                 Self::text(TextRole::Ui, title.to_string())
                     .text_size(size("title"))
                     .font_weight(FontWeight::SEMIBOLD),
             )
-            .children(note.map(Self::caption))
+            .children(note.map(|n| Self::caption(n, theme)))
     }
 
-    pub(super) fn section_title(text: &str) -> gpui::Div {
+    pub(super) fn section_title(text: &str, theme: Theme) -> gpui::Div {
         Self::text(TextRole::Ui, text.to_string())
             .text_size(size("label"))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_color(color("ink-muted"))
+            .text_color(color("ink-muted", theme))
             .pt(size("space-2"))
             .pb(size("space-1"))
             .border_b_1()
-            .border_color(color("line"))
+            .border_color(color("line", theme))
     }
 }

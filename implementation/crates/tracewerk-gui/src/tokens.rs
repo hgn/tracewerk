@@ -245,3 +245,278 @@ pub fn length(name: &str) -> Option<f32> {
         .find(|t| t.name == name)
         .map(|t| t.px)
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Theme {
+    Light,
+    Dark,
+}
+
+impl Theme {
+    pub const ALL: [Theme; 2] = [Theme::Light, Theme::Dark];
+
+    pub const fn from_system_dark(is_dark: bool) -> Self {
+        if is_dark { Self::Dark } else { Self::Light }
+    }
+
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+}
+
+impl ColorToken {
+    pub const fn value(self, theme: Theme) -> u32 {
+        match theme {
+            Theme::Light => self.light,
+            Theme::Dark => self.dark,
+        }
+    }
+}
+
+pub fn color_value(name: &str, theme: Theme) -> Option<u32> {
+    color(name).map(|t| t.value(theme))
+}
+
+fn srgb_channel_linear(c: u8) -> f64 {
+    let v = f64::from(c) / 255.0;
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+pub fn relative_luminance(rgb: u32) -> f64 {
+    let r = ((rgb >> 16) & 0xff) as u8;
+    let g = ((rgb >> 8) & 0xff) as u8;
+    let b = (rgb & 0xff) as u8;
+    0.2126 * srgb_channel_linear(r)
+        + 0.7152 * srgb_channel_linear(g)
+        + 0.0722 * srgb_channel_linear(b)
+}
+
+pub fn contrast_ratio(fg: u32, bg: u32) -> f64 {
+    let l1 = relative_luminance(fg);
+    let l2 = relative_luminance(bg);
+    let (bright, dark) = if l1 >= l2 { (l1, l2) } else { (l2, l1) };
+    (bright + 0.05) / (dark + 0.05)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContrastPair {
+    pub role: &'static str,
+    pub fg: &'static str,
+    pub bg: &'static str,
+}
+
+pub const TEXT_PAIRS: &[ContrastPair] = &[
+    ContrastPair {
+        role: "body",
+        fg: "ink",
+        bg: "bg-1",
+    },
+    ContrastPair {
+        role: "secondary",
+        fg: "ink-muted",
+        bg: "bg-1",
+    },
+    ContrastPair {
+        role: "suggested",
+        fg: "accent-ink",
+        bg: "accent",
+    },
+    ContrastPair {
+        role: "verified",
+        fg: "covered",
+        bg: "covered-soft",
+    },
+    ContrastPair {
+        role: "attention",
+        fg: "partial",
+        bg: "partial-soft",
+    },
+    ContrastPair {
+        role: "error",
+        fg: "uncovered",
+        bg: "uncovered-soft",
+    },
+    ContrastPair {
+        role: "selection",
+        fg: "ink",
+        bg: "accent-soft",
+    },
+];
+
+pub const SURFACES: &[&str] = &["bg-0", "bg-1", "bg-2", "bg-3", "accent-soft"];
+pub const TEXT_ON_SURFACES: &[&str] = &["ink", "ink-muted"];
+pub const CONTROL_ON_SURFACES: &[&str] = &["ink-muted", "focus"];
+
+pub const UI_CONTRAST_PAIRS: &[ContrastPair] = &[
+    ContrastPair {
+        role: "focus-ring-bg-0",
+        fg: "focus",
+        bg: "bg-0",
+    },
+    ContrastPair {
+        role: "focus-ring-bg-1",
+        fg: "focus",
+        bg: "bg-1",
+    },
+    ContrastPair {
+        role: "focus-ring-bg-2",
+        fg: "focus",
+        bg: "bg-2",
+    },
+    ContrastPair {
+        role: "focus-ring-bg-3",
+        fg: "focus",
+        bg: "bg-3",
+    },
+    ContrastPair {
+        role: "focus-ring-accent-soft",
+        fg: "focus",
+        bg: "accent-soft",
+    },
+    ContrastPair {
+        role: "control-border-bg-0",
+        fg: "line-strong",
+        bg: "bg-0",
+    },
+    ContrastPair {
+        role: "control-border-bg-1",
+        fg: "line-strong",
+        bg: "bg-1",
+    },
+    ContrastPair {
+        role: "draft-mark",
+        fg: "ink-muted",
+        bg: "bg-3",
+    },
+    ContrastPair {
+        role: "suspect-mark",
+        fg: "suspect",
+        bg: "suspect-soft",
+    },
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextStyleToken {
+    pub name: &'static str,
+    pub font_weight: u16,
+}
+
+pub const ALLOWED_FONT_WEIGHTS: [u16; 2] = [400, 600];
+
+pub const TYPE_STYLES: &[TextStyleToken] = &[
+    TextStyleToken {
+        name: "display",
+        font_weight: 600,
+    },
+    TextStyleToken {
+        name: "title",
+        font_weight: 600,
+    },
+    TextStyleToken {
+        name: "body",
+        font_weight: 400,
+    },
+    TextStyleToken {
+        name: "body-strong",
+        font_weight: 600,
+    },
+    TextStyleToken {
+        name: "caption",
+        font_weight: 400,
+    },
+    TextStyleToken {
+        name: "label",
+        font_weight: 600,
+    },
+    TextStyleToken {
+        name: "id",
+        font_weight: 400,
+    },
+    TextStyleToken {
+        name: "id-sm",
+        font_weight: 400,
+    },
+];
+
+pub const TYPE_ROLES: &[(&str, &str)] = &[
+    ("metric", "display"),
+    ("heading", "title"),
+    ("body", "body"),
+    ("emphasis", "body-strong"),
+    ("meta", "caption"),
+    ("identifier", "id"),
+];
+
+pub const SPACING_KEYS: &[&str] = &[
+    "space-1", "space-2", "space-3", "space-4", "space-6", "space-8",
+];
+
+pub const RADII_ROLES: &[(&str, &str)] = &[
+    ("control", "radius-sm"),
+    ("panel", "radius-md"),
+    ("dialog", "radius-lg"),
+];
+
+pub const FOCUS_RING_PX: f32 = 2.0;
+pub const FOCUS_OFFSET_PX: f32 = 2.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MotionTokens {
+    pub hover: u32,
+    pub pane: u32,
+    pub reduced: u32,
+}
+
+pub const MOTION_MS: MotionTokens = MotionTokens {
+    hover: 80,
+    pane: 160,
+    reduced: 0,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LayoutTokens {
+    pub two_pane_at: f32,
+    pub three_pane_at: f32,
+    pub wide_at: f32,
+    pub dashboard_max: f32,
+    pub form_max: f32,
+    pub prose_max_ch: u32,
+    pub explorer_min: f32,
+    pub explorer_max: f32,
+    pub inspector_min: f32,
+    pub inspector_max: f32,
+    pub group_gap_max: f32,
+    pub graph_edge_gap_max: f32,
+    pub primary_target: f32,
+}
+
+pub const LAYOUT: LayoutTokens = LayoutTokens {
+    two_pane_at: 1080.0,
+    three_pane_at: 1280.0,
+    wide_at: 1920.0,
+    dashboard_max: 1440.0,
+    form_max: 720.0,
+    prose_max_ch: 72,
+    explorer_min: 280.0,
+    explorer_max: 400.0,
+    inspector_min: 360.0,
+    inspector_max: 480.0,
+    group_gap_max: 24.0,
+    graph_edge_gap_max: 96.0,
+    primary_target: 36.0,
+};
+
+pub fn text_styles(_theme: Theme) -> &'static [TextStyleToken] {
+    TYPE_STYLES
+}
+
+#[cfg(test)]
+#[path = "tokens-tests.rs"]
+mod tokens_tests;
