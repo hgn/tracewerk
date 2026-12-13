@@ -18,6 +18,8 @@ use tracewerk_gui::tokens;
 
 #[path = "diagnostics.rs"]
 mod diagnostics;
+#[path = "draft-view.rs"]
+mod draft_view;
 #[path = "explorer.rs"]
 mod explorer;
 #[path = "graph.rs"]
@@ -69,6 +71,8 @@ pub struct TracewerkWindow {
     theme: tokens::Theme,
     menu_bar: Entity<AppMenuBar>,
     search_focus: FocusHandle,
+    draft_title_focus: FocusHandle,
+    draft_description_focus: FocusHandle,
     tree_scroll: ScrollHandle,
     last_tree_scroll_offset: usize,
 }
@@ -83,6 +87,8 @@ impl TracewerkWindow {
             theme,
             menu_bar,
             search_focus: cx.focus_handle(),
+            draft_title_focus: cx.focus_handle(),
+            draft_description_focus: cx.focus_handle(),
             tree_scroll: ScrollHandle::new(),
             last_tree_scroll_offset: 0,
         }
@@ -130,12 +136,18 @@ impl TracewerkWindow {
         GlobalState::global_mut(cx).set_app_menus(owned);
     }
 
-    fn dispatch_command(&mut self, cmd: AppCommand, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn dispatch_command(
+        &mut self,
+        cmd: AppCommand,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let handled = self.model.dispatch(cmd);
         if handled {
             match cmd {
                 AppCommand::OpenWorkspace => self.open_chooser(cx),
                 AppCommand::Find => self.search_focus.focus(window, cx),
+                AppCommand::NewId => self.draft_title_focus.focus(window, cx),
                 AppCommand::Quit => cx.quit(),
                 AppCommand::SetTheme(_) => self.theme = self.model.theme(),
                 _ => {}
@@ -234,29 +246,11 @@ impl Render for TracewerkWindow {
             .on_action(cx.listener(|this, _: &ShowAbout, window, cx| {
                 this.dispatch_command(AppCommand::ShowAbout, window, cx);
             }))
-            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" {
                     this.model.handle_shortcut(Shortcut::Esc);
+                    cx.stop_propagation();
                     cx.notify();
-                } else if event.keystroke.modifiers.control
-                    && event.keystroke.modifiers.shift
-                    && event.keystroke.key.eq_ignore_ascii_case("z")
-                {
-                    this.dispatch_command(AppCommand::Redo, window, cx);
-                } else if event.keystroke.modifiers.control && event.keystroke.key == "z" {
-                    this.dispatch_command(AppCommand::Undo, window, cx);
-                } else if event.keystroke.modifiers.control && event.keystroke.key == "n" {
-                    this.dispatch_command(AppCommand::NewId, window, cx);
-                } else if event.keystroke.modifiers.control && event.keystroke.key == "r" {
-                    this.dispatch_command(AppCommand::Reload, window, cx);
-                } else if event.keystroke.modifiers.control && event.keystroke.key == "o" {
-                    this.dispatch_command(AppCommand::OpenWorkspace, window, cx);
-                } else if event.keystroke.modifiers.control && event.keystroke.key == "q" {
-                    this.dispatch_command(AppCommand::Quit, window, cx);
-                } else if event.keystroke.modifiers.control && event.keystroke.key == "f" {
-                    this.dispatch_command(AppCommand::Find, window, cx);
-                } else if event.keystroke.modifiers.alt && event.keystroke.key == "left" {
-                    this.dispatch_command(AppCommand::Back, window, cx);
                 }
             }))
             .flex()
@@ -310,85 +304,7 @@ impl Render for TracewerkWindow {
                     ),
                 )
         }))
-        .children(self.model.draft_form().map(|draft| {
-            let theme = self.theme;
-            let title_text = if draft.title.is_empty() {
-                "Untitled draft".to_string()
-            } else {
-                draft.title.clone()
-            };
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .px(size("space-3"))
-                .py(size("space-2"))
-                .bg(color("bg-1", theme))
-                .border_b_1()
-                .border_color(color("line", theme))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(size("space-3"))
-                        .child(Self::badge(draft.draft_label, "ink-muted", "bg-3", theme))
-                        .child(
-                            Self::text(TextRole::Ui, title_text).font_weight(FontWeight::SEMIBOLD),
-                        )
-                        .child(
-                            Self::text(TextRole::Id, draft.id)
-                                .text_size(size("id"))
-                                .text_color(color("ink-muted", theme)),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(size("space-2"))
-                        .child(
-                            Self::toolbar_button(
-                                "draft-undo",
-                                "Undo",
-                                false,
-                                draft.can_undo,
-                                theme,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if this.model.undo_draft() {
-                                    Self::sync_app_menus(&this.model, cx);
-                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                                    cx.notify();
-                                }
-                            })),
-                        )
-                        .child(
-                            Self::toolbar_button(
-                                "draft-redo",
-                                "Redo",
-                                false,
-                                draft.can_redo,
-                                theme,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if this.model.redo_draft() {
-                                    Self::sync_app_menus(&this.model, cx);
-                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                                    cx.notify();
-                                }
-                            })),
-                        )
-                        .child(
-                            Self::toolbar_button("draft-discard", "Discard", false, true, theme)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.model.request_discard_draft();
-                                    Self::sync_app_menus(&this.model, cx);
-                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                                    cx.notify();
-                                })),
-                        ),
-                )
-        }))
+        .children(self.draft_form_panel(cx))
         .children(self.model.discard_confirmation_pending().then(|| {
             let theme = self.theme;
             div()

@@ -1,9 +1,9 @@
-use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
+use gpui::{Context, FontWeight, IntoElement, MouseButton, div, prelude::*, px};
 use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
-use tracewerk_gui::model::{AppCommand, WorkspaceState};
+use tracewerk_gui::model::{AppCommand, FocusTarget, WorkspaceState};
 
 use super::{TracewerkWindow, color, size};
 
@@ -21,17 +21,33 @@ impl TracewerkWindow {
         div()
             .id("search")
             .track_focus(&self.search_focus)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    this.search_focus.focus(window, cx);
+                    this.model.set_focus(FocusTarget::Search);
+                    cx.notify();
+                }),
+            )
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                if event.keystroke.modifiers.control
+                    || event.keystroke.modifiers.alt
+                    || event.keystroke.modifiers.platform
+                    || event.keystroke.key == "escape"
+                {
+                    return;
+                }
                 let mut text = this.model.search().to_string();
                 if event.keystroke.key == "backspace" {
                     text.pop();
-                } else if let Some(input) = &event.keystroke.key_char
-                    && !event.keystroke.modifiers.control
-                    && !event.keystroke.modifiers.platform
-                {
+                } else if let Some(input) = &event.keystroke.key_char {
                     text.push_str(input);
+                } else {
+                    return;
                 }
+                this.model.set_focus(FocusTarget::Search);
                 this.model.set_search(&text);
+                cx.stop_propagation();
                 cx.notify();
             }))
             .flex()
@@ -143,28 +159,22 @@ impl TracewerkWindow {
         let can_back = self.model.can_back();
         let mut back = Self::toolbar_button("back", "Back", false, can_back, theme);
         if can_back {
-            back = back.on_click(cx.listener(|this, _, _, cx| {
-                this.model.dispatch(AppCommand::Back);
-                cx.notify();
+            back = back.on_click(cx.listener(|this, _, window, cx| {
+                this.dispatch_command(AppCommand::Back, window, cx);
             }));
         }
         let can_reload = self.model.can_reload();
         let mut reload = Self::toolbar_button("reload", "Reload", false, can_reload, theme);
         if can_reload {
-            reload = reload.on_click(cx.listener(|this, _, _, cx| {
-                this.model.dispatch(AppCommand::Reload);
-                cx.notify();
+            reload = reload.on_click(cx.listener(|this, _, window, cx| {
+                this.dispatch_command(AppCommand::Reload, window, cx);
             }));
         }
         let can_new_id = self.model.workspace_state() == WorkspaceState::Ready;
         let mut new_id = Self::toolbar_button("new-id", "New ID", false, can_new_id, theme);
         if can_new_id {
-            new_id = new_id.on_click(cx.listener(|this, _, _, cx| {
-                if this.model.dispatch(AppCommand::NewId) {
-                    Self::sync_app_menus(&this.model, cx);
-                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                    cx.notify();
-                }
+            new_id = new_id.on_click(cx.listener(|this, _, window, cx| {
+                this.dispatch_command(AppCommand::NewId, window, cx);
             }));
         }
         let controls = div()
