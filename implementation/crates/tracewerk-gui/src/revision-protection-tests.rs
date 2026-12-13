@@ -291,7 +291,7 @@ fn req_0070_session_only_zero_writes_collisions_and_revision_id_preserved() {
     // Trace file writes in a child process via strace
     let trace_path = dir.path().join("writes.strace");
     let exe = std::env::current_exe().expect("current exe");
-    let status = Command::new("strace")
+    match Command::new("strace")
         .args([
             "-f",
             "-e",
@@ -307,21 +307,28 @@ fn req_0070_session_only_zero_writes_collisions_and_revision_id_preserved() {
         ])
         .env("TRACEWERK_STRACE_MANIFEST", &manifest)
         .status()
-        .expect("run strace");
-    assert!(status.success(), "strace child failed: {status}");
+    {
+        Ok(status) => {
+            assert!(status.success(), "strace child failed: {status}");
 
-    let tempdir_canon = fs::canonicalize(dir.path()).expect("canonical tempdir");
-    let trace_text = fs::read_to_string(&trace_path).expect("read strace log");
-    for line in trace_text.lines() {
-        if !is_write_syscall(line) {
-            continue;
+            let tempdir_canon = fs::canonicalize(dir.path()).expect("canonical tempdir");
+            let trace_text = fs::read_to_string(&trace_path).expect("read strace log");
+            for line in trace_text.lines() {
+                if !is_write_syscall(line) {
+                    continue;
+                }
+                let paths = quoted_paths_in_strace_line(line);
+                for raw_path in paths {
+                    let p = Path::new(raw_path);
+                    let inside = p.starts_with(dir.path()) || p.starts_with(&tempdir_canon);
+                    assert!(inside, "unexpected file write outside test tempdir: {line}");
+                }
+            }
         }
-        let paths = quoted_paths_in_strace_line(line);
-        for raw_path in paths {
-            let p = Path::new(raw_path);
-            let inside = p.starts_with(dir.path()) || p.starts_with(&tempdir_canon);
-            assert!(inside, "unexpected file write outside test tempdir: {line}");
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("skipping strace write-check: strace not found on PATH");
         }
+        Err(err) => panic!("run strace: {err}"),
     }
 
     run_session_only_sequence(&manifest);
