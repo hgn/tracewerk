@@ -10,7 +10,7 @@ use tracewerk_core::render_definition;
 use tracewerk_core::render_link;
 use tracewerk_core::validate_definition;
 
-use super::{Clipboard, Draft, FocusTarget, ViewModel};
+use super::{Clipboard, Draft, FocusTarget, ProgressOperation, ViewModel};
 
 /// Reload classification of a session-only revision (`REQ-0076`, `REQ-0077`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,12 +90,14 @@ pub enum RevisionImpact {
 
 pub struct RevisionImpactRequest {
     number: u64,
+    progress_id: u64,
     id: String,
     workspace: RevisionWorkspace,
 }
 
 pub struct RevisionImpactResult {
     number: u64,
+    progress_id: u64,
     state: RevisionImpact,
 }
 
@@ -114,6 +116,7 @@ impl RevisionImpactRequest {
         };
         RevisionImpactResult {
             number: self.number,
+            progress_id: self.progress_id,
             state,
         }
     }
@@ -169,15 +172,22 @@ impl ViewModel {
         }
         self.impact_request_id += 1;
         let number = self.impact_request_id;
+        let progress_id = self.begin_operation(ProgressOperation::Impact);
         self.revision_impact = Some((number, id.clone(), RevisionImpact::Loading));
         Some(RevisionImpactRequest {
             number,
+            progress_id,
             id,
             workspace,
         })
     }
 
     pub fn finish_revision_impact(&mut self, result: RevisionImpactResult) {
+        if matches!(result.state, RevisionImpact::Failed(_)) {
+            self.fail_operation(result.progress_id);
+        } else {
+            self.finish_operation(result.progress_id);
+        }
         if let Some((number, _, state)) = &mut self.revision_impact
             && *number == result.number
         {

@@ -63,6 +63,7 @@ pub enum Shortcut {
     CtrlZ,
     CtrlShiftZ,
     Esc,
+    Tab,
 }
 
 /// One menu item in a top-level menu.
@@ -331,6 +332,7 @@ impl ViewModel {
                 self.handle_escape();
                 true
             }
+            Shortcut::Tab => self.handle_tab(),
         }
     }
 

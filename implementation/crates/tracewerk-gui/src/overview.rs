@@ -6,7 +6,7 @@ use gpui_kit::component::chart::SankeyChart;
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
-use tracewerk_gui::model::{SankeyColumn, SankeyNode};
+use tracewerk_gui::model::{SankeyColumn, SankeyNode, TaskStartOutcome};
 use tracewerk_gui::tokens::Theme;
 
 use super::{TracewerkWindow, color, size};
@@ -115,6 +115,65 @@ impl TracewerkWindow {
                             theme,
                         )),
                 )
+                .child(Self::section_title("TASKS", theme))
+                .child(div().flex().flex_wrap().gap(size("space-2")).children(
+                    d.tasks.into_iter().map(|entry| {
+                        let task = entry.task;
+                        div()
+                            .id(SharedString::from(format!("task-{}", task.key())))
+                            .flex()
+                            .items_center()
+                            .px(size("space-3"))
+                            .py(size("space-2"))
+                            .rounded(size("radius-md"))
+                            .border_1()
+                            .border_color(color("line-strong", theme))
+                            .bg(color("bg-2", theme))
+                            .cursor_pointer()
+                            .hover(move |s| {
+                                s.bg(color("bg-3", theme))
+                                    .border_color(color("accent", theme))
+                            })
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                match this.model.start_task(task) {
+                                    TaskStartOutcome::Opened(view) => {
+                                        if matches!(
+                                            view,
+                                            tracewerk_gui::model::ActiveView::NewId
+                                                | tracewerk_gui::model::ActiveView::Revision
+                                        ) {
+                                            this.draft_title_focus.focus(window, cx);
+                                        }
+                                        Self::sync_app_menus(&this.model, cx);
+                                        this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                    }
+                                    TaskStartOutcome::SelectionRequired(_)
+                                    | TaskStartOutcome::Failed(_) => {}
+                                }
+                                cx.notify();
+                            }))
+                            .child(
+                                Self::text(TextRole::Ui, entry.label)
+                                    .font_weight(FontWeight::SEMIBOLD),
+                            )
+                    }),
+                ))
+                .children(self.model.task_message().map(|msg| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .px(size("space-3"))
+                        .py(size("space-2"))
+                        .rounded(size("radius-md"))
+                        .border_1()
+                        .border_color(color("line-strong", theme))
+                        .bg(color("uncovered-soft", theme))
+                        .child(
+                            Self::text(TextRole::Ui, msg.to_string())
+                                .text_color(color("uncovered", theme))
+                                .font_weight(FontWeight::SEMIBOLD),
+                        )
+                }))
                 .child(Self::section_title("HEALTH CATEGORIES", theme))
                 .child(div().flex().flex_wrap().gap(size("space-2")).children(
                     d.categories.into_iter().map(|entry| {

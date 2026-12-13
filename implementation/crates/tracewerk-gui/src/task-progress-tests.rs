@@ -1,0 +1,278 @@
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use super::*;
+
+fn northline_manifest() -> PathBuf {
+    let scenarios_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/scenarios");
+    for entry in std::fs::read_dir(&scenarios_dir).expect("read scenarios dir") {
+        let entry = entry.expect("dir entry");
+        let manifest = entry.path().join("workspace/tracewerk.toml");
+        if !manifest.is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_lowercase();
+        if name.contains("northline") {
+            return manifest;
+        }
+        let reqs = entry.path().join("workspace/requirements.md");
+        if reqs.is_file()
+            && std::fs::read_to_string(&reqs)
+                .map(|s| s.contains("OPS-000031"))
+                .unwrap_or(false)
+        {
+            return manifest;
+        }
+    }
+    panic!("Northline manifest not found under {:?}", scenarios_dir);
+}
+
+#[derive(Debug, Default)]
+struct FakeClock {
+    now_ms: Mutex<u64>,
+}
+
+impl FakeClock {
+    fn new() -> Self {
+        Self {
+            now_ms: Mutex::new(0),
+        }
+    }
+
+    fn advance(&self, delta: Duration) {
+        let mut guard = self.now_ms.lock().expect("clock lock");
+        *guard += delta.as_millis() as u64;
+    }
+}
+
+impl Clock for FakeClock {
+    fn now_millis(&self) -> u64 {
+        *self.now_ms.lock().expect("clock lock")
+    }
+}
+
+/// REQ-0082: The dashboard lists the four tasks and each opens its view in 1 action on Northline.
+#[test]
+fn req_0082_dashboard_lists_four_tasks_and_each_opens_its_view_in_one_action() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.dashboard_shown());
+
+    let dashboard = model.dashboard().expect("northline dashboard");
+    let tasks: Vec<(DashboardTask, &'static str)> = dashboard
+        .tasks
+        .iter()
+        .map(|entry| (entry.task, entry.label))
+        .collect();
+    assert_eq!(
+        tasks,
+        vec![
+            (DashboardTask::ExploreRequirements, "Explore requirements"),
+            (DashboardTask::PrepareRequirement, "Prepare a requirement"),
+            (DashboardTask::ReviseRequirement, "Revise a requirement"),
+            (
+                DashboardTask::ReviewFailedRequirements,
+                "Review failed requirements"
+            ),
+        ]
+    );
+
+    // 1. Explore requirements opens the requirement tree in 1 action.
+    let explore = model.start_task(DashboardTask::ExploreRequirements);
+    assert_eq!(explore, TaskStartOutcome::Opened(ActiveView::Tree));
+    assert_eq!(model.active_view(), ActiveView::Tree);
+    assert!(!model.dashboard_shown());
+    assert_eq!(model.focus(), FocusTarget::Tree);
+
+    // 2. Review failed requirements on Northline lists the requirements of the failed category.
+    model.show_dashboard();
+    let failed_outcome = model.start_task(DashboardTask::ReviewFailedRequirements);
+    assert_eq!(
+        failed_outcome,
+        TaskStartOutcome::Opened(ActiveView::FailedList)
+    );
+    assert_eq!(model.active_view(), ActiveView::FailedList);
+    assert_eq!(model.active_category(), Some(HealthCategory::Failed));
+    let drilldown = model
+        .category_drilldown()
+        .expect("failed category drilldown");
+    let expected_failed: Vec<String> = model
+        .requirements()
+        .iter()
+        .filter(|r| HealthCategory::Failed.matches(r))
+        .map(|r| r.id.clone())
+        .collect();
+    let actual_failed: Vec<String> = drilldown.items.iter().map(|i| i.id.clone()).collect();
+    assert_eq!(actual_failed, expected_failed);
+
+    // 3. Prepare a requirement opens the New ID view in 1 action.
+    model.show_dashboard();
+    let prepare = model.start_task(DashboardTask::PrepareRequirement);
+    assert_eq!(prepare, TaskStartOutcome::Opened(ActiveView::NewId));
+    assert_eq!(model.active_view(), ActiveView::NewId);
+    let new_draft = model.active_draft().expect("new ID draft created");
+    assert!(new_draft.revision_base().is_none());
+    assert_eq!(model.focus(), FocusTarget::DraftTitle);
+
+    // 4. Revise a requirement opens the revision view for the selection in 1 action.
+    let target_id = model
+        .requirements()
+        .first()
+        .expect("northline has requirements")
+        .id
+        .clone();
+    model.select(&target_id);
+    model.show_dashboard();
+    let revise = model.start_task(DashboardTask::ReviseRequirement);
+    assert_eq!(revise, TaskStartOutcome::Opened(ActiveView::Revision));
+    assert_eq!(model.active_view(), ActiveView::Revision);
+    let rev_draft = model.active_draft().expect("revision draft opened");
+    assert_eq!(rev_draft.id, target_id);
+    assert!(rev_draft.revision_base().is_some());
+}
+
+/// REQ-0082: Revise a requirement with no selection asks the user to select 1 requirement and creates no draft.
+#[test]
+fn req_0082_revise_without_selection_prompts_and_changes_no_state() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.dashboard_shown());
+    assert_eq!(model.selected_id(), None);
+    let initial_focus = model.focus();
+    let initial_category = model.active_category();
+
+    let outcome = model.start_task(DashboardTask::ReviseRequirement);
+    match outcome {
+        TaskStartOutcome::SelectionRequired(msg) => {
+            let lower = msg.to_lowercase();
+            assert!(
+                lower.contains("select") && lower.contains("requirement"),
+                "expected prompt to select a requirement, got: {msg}"
+            );
+            assert_eq!(model.task_message(), Some(msg.as_str()));
+        }
+        other => panic!("expected SelectionRequired, got {other:?}"),
+    }
+
+    assert!(model.drafts().is_empty());
+    assert!(model.active_draft().is_none());
+    assert!(model.dashboard_shown());
+    assert_eq!(model.selected_id(), None);
+    assert_eq!(model.focus(), initial_focus);
+    assert_eq!(model.active_category(), initial_category);
+}
+
+/// REQ-0087: With a test delay of 500 ms, the model shows progress named Reload within 150 ms,
+/// stays responsive to Tab and Esc, and shows no progress after the result.
+#[test]
+fn req_0087_slow_reload_shows_progress_within_150ms_stays_responsive_and_clears() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    let clock = Arc::new(FakeClock::new());
+    model.set_clock(clock.clone());
+
+    let op_id = model.begin_operation(ProgressOperation::Reload);
+    assert_eq!(model.progress(), None);
+
+    clock.advance(Duration::from_millis(100));
+    assert_eq!(
+        model.progress(),
+        None,
+        "progress must not appear at or before 100 ms"
+    );
+
+    clock.advance(Duration::from_millis(20)); // 120 ms (< 150 ms)
+    let indicator = model.progress().expect("progress visible within 150 ms");
+    assert_eq!(indicator.operation, ProgressOperation::Reload);
+    assert_eq!(indicator.label, "Reload");
+    assert!(indicator.animated);
+
+    let focus_before_tab = model.focus();
+    assert!(model.handle_shortcut(Shortcut::Tab));
+    assert_ne!(
+        model.focus(),
+        focus_before_tab,
+        "Tab must stay responsive while progress is shown"
+    );
+
+    assert!(model.handle_shortcut(Shortcut::Esc));
+    assert!(
+        model.progress().is_some(),
+        "Esc must remain responsive without cancelling active progress"
+    );
+
+    clock.advance(Duration::from_millis(380)); // 500 ms total
+    model.finish_operation(op_id);
+    assert_eq!(model.progress(), None);
+}
+
+/// REQ-0087: Failing or replaced operations end progress; reduced motion removes all animation.
+#[test]
+fn req_0087_failing_or_replaced_operation_ends_progress_and_reduced_motion_disables_animation() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    let clock = Arc::new(FakeClock::new());
+    model.set_clock(clock.clone());
+
+    for op in [
+        ProgressOperation::Open,
+        ProgressOperation::Retry,
+        ProgressOperation::Impact,
+        ProgressOperation::StartTask(DashboardTask::ExploreRequirements),
+    ] {
+        let id = model.begin_operation(op);
+        clock.advance(Duration::from_millis(120));
+        assert!(model.progress().is_some());
+        model.fail_operation(id);
+        assert_eq!(model.progress(), None, "failing {op:?} must clear progress");
+    }
+
+    // Newer operation replaces older one and ignores stale completion.
+    let op1 = model.begin_operation(ProgressOperation::Open);
+    clock.advance(Duration::from_millis(120));
+    assert_eq!(
+        model.progress().map(|p| p.operation),
+        Some(ProgressOperation::Open)
+    );
+
+    let op2 = model.begin_operation(ProgressOperation::Retry);
+    assert_eq!(
+        model.progress(),
+        None,
+        "new operation resets the 100 ms threshold"
+    );
+    clock.advance(Duration::from_millis(120));
+    assert_eq!(
+        model.progress().map(|p| p.operation),
+        Some(ProgressOperation::Retry)
+    );
+
+    model.finish_operation(op1);
+    model.fail_operation(op1);
+    assert_eq!(
+        model.progress().map(|p| p.operation),
+        Some(ProgressOperation::Retry),
+        "stale operation id must not clear newer operation"
+    );
+    model.finish_operation(op2);
+    assert_eq!(model.progress(), None);
+
+    // Reduced motion removes all animation.
+    model.set_session_reduced_motion(true);
+    let id = model.begin_operation(ProgressOperation::Reload);
+    clock.advance(Duration::from_millis(120));
+    let indicator = model.progress().expect("progress visible");
+    assert!(!indicator.animated);
+    model.finish_operation(id);
+
+    model.set_session_reduced_motion(false);
+    model.set_os_reduced_motion(true);
+    let id = model.begin_operation(ProgressOperation::Reload);
+    clock.advance(Duration::from_millis(120));
+    let indicator = model
+        .progress()
+        .expect("progress visible with OS reduced motion");
+    assert!(!indicator.animated);
+    model.finish_operation(id);
+}

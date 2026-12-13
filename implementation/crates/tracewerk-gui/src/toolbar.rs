@@ -257,6 +257,7 @@ impl TracewerkWindow {
             .manifest_path()
             .map(|p| p.display().to_string())
             .unwrap_or_default();
+        let progress = self.model.progress();
         div()
             .flex()
             .flex_none()
@@ -273,6 +274,28 @@ impl TracewerkWindow {
                     .text_size(size("caption"))
                     .font_weight(FontWeight::SEMIBOLD),
             )
+            .children(progress.map(|indicator| {
+                let text = if indicator.animated {
+                    format!("{}...", indicator.label)
+                } else {
+                    indicator.label.to_string()
+                };
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .px(size("space-2"))
+                    .rounded(size("radius-sm"))
+                    .border_1()
+                    .border_color(color("accent", theme))
+                    .bg(color("accent-soft", theme))
+                    .child(
+                        Self::text(TextRole::Ui, text)
+                            .text_size(size("caption"))
+                            .text_color(color("accent", theme))
+                            .font_weight(FontWeight::SEMIBOLD),
+                    )
+            }))
             .child(
                 div().flex().flex_1().min_w_0().justify_end().child(
                     Self::text(TextRole::Path, path)

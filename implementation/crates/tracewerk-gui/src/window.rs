@@ -14,7 +14,9 @@ use gpui_kit::component::menu::AppMenuBar;
 
 use tracewerk_core::LinkRole;
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::model::{AppCommand, Clipboard, MenuItemId, Shortcut, ViewModel};
+use tracewerk_gui::model::{
+    AppCommand, Clipboard, MenuItemId, ProgressOperation, Shortcut, ViewModel,
+};
 use tracewerk_gui::tokens;
 
 #[path = "diagnostics.rs"]
@@ -159,7 +161,16 @@ impl TracewerkWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let progress_id = matches!(cmd, AppCommand::Reload)
+            .then(|| self.model.begin_operation(ProgressOperation::Reload));
         let handled = self.model.dispatch(cmd);
+        if let Some(op_id) = progress_id {
+            if handled && self.model.error().is_none() {
+                self.model.finish_operation(op_id);
+            } else {
+                self.model.fail_operation(op_id);
+            }
+        }
         if handled {
             match cmd {
                 AppCommand::OpenWorkspace => self.open_chooser(cx),
@@ -241,7 +252,13 @@ impl TracewerkWindow {
             };
             if let Some(path) = chosen {
                 this.update(cx, |this, cx| {
+                    let op_id = this.model.begin_operation(ProgressOperation::Open);
                     this.model.open_path(&path);
+                    if this.model.error().is_some() {
+                        this.model.fail_operation(op_id);
+                    } else {
+                        this.model.finish_operation(op_id);
+                    }
                     Self::sync_app_menus(&this.model, cx);
                     this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                     cx.notify();
@@ -320,6 +337,10 @@ impl Render for TracewerkWindow {
                     this.model.handle_shortcut(Shortcut::Esc);
                     cx.stop_propagation();
                     cx.notify();
+                } else if event.keystroke.key == "tab" {
+                    this.model.handle_shortcut(Shortcut::Tab);
+                    cx.stop_propagation();
+                    cx.notify();
                 }
             }))
             .flex()
@@ -375,7 +396,11 @@ impl Render for TracewerkWindow {
                 .child(
                     Self::toolbar_button("retry-new-id", "Retry", true, true, theme).on_click(
                         cx.listener(|this, _, _, cx| {
-                            let _ = this.model.retry_new_id();
+                            let op_id = this.model.begin_operation(ProgressOperation::Retry);
+                            match this.model.retry_new_id() {
+                                Ok(_) => this.model.finish_operation(op_id),
+                                Err(_) => this.model.fail_operation(op_id),
+                            }
                             Self::sync_app_menus(&this.model, cx);
                             this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                             cx.notify();

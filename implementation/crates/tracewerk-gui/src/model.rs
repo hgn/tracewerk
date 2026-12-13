@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use tracewerk_core::RevisionWorkspace;
 use tracewerk_core::check::check_workspace_with_workers;
@@ -20,7 +21,8 @@ use crate::tokens::Theme;
 #[path = "dashboard.rs"]
 mod dashboard;
 pub use dashboard::{
-    CategoryDrilldown, CategoryEntry, CategoryItem, Dashboard, HealthCategory, WorkspaceState,
+    ActiveView, CategoryDrilldown, CategoryEntry, CategoryItem, Dashboard, DashboardTask,
+    HealthCategory, TaskEntry, TaskStartOutcome, WorkspaceState,
 };
 
 #[path = "details.rs"]
@@ -41,6 +43,12 @@ pub use draft::{
 mod menu;
 pub use menu::{
     AppCommand, CloseWorkspaceOutcome, MenuEntry, MenuId, MenuItemId, MenuSection, Shortcut,
+};
+
+#[path = "progress.rs"]
+mod progress;
+pub use progress::{
+    Clock, MonotonicClock, PROGRESS_THRESHOLD, ProgressIndicator, ProgressOperation,
 };
 
 #[path = "revision.rs"]
@@ -119,6 +127,10 @@ pub struct ViewModel {
     id_generation_error: Option<String>,
     copy_error: Option<String>,
     pending_copy_payload: Option<String>,
+    clock: Arc<dyn Clock + Send + Sync>,
+    progress: progress::ProgressTracker,
+    task_message: Option<String>,
+    exploring_tree: bool,
 }
 
 impl Default for ViewModel {
@@ -159,6 +171,10 @@ impl Default for ViewModel {
             id_generation_error: None,
             copy_error: None,
             pending_copy_payload: None,
+            clock: Arc::new(MonotonicClock::new()),
+            progress: progress::ProgressTracker::default(),
+            task_message: None,
+            exploring_tree: false,
         }
     }
 }
@@ -196,6 +212,8 @@ impl ViewModel {
         self.history.clear();
         self.anchor_search.clear();
         self.overview_shown = false;
+        self.exploring_tree = false;
+        self.task_message = None;
         self.active_category = None;
         self.collapsed.clear();
         self.tree_scroll_offset = 0;
@@ -449,3 +467,7 @@ mod revision_state_tests;
 #[cfg(test)]
 #[path = "revision-protection-tests.rs"]
 mod revision_protection_tests;
+
+#[cfg(test)]
+#[path = "task-progress-tests.rs"]
+mod task_progress_tests;
