@@ -30,8 +30,8 @@ pub use details::{
 #[path = "draft.rs"]
 mod draft;
 pub use draft::{
-    CoreIdGenerator, DRAFT_LABEL, DiscardDraftOutcome, Draft, DraftFormView, DraftFormat,
-    DraftState, IdGenerator,
+    COPY_LINK_ROLES, Clipboard, CoreIdGenerator, DRAFT_LABEL, DiscardDraftOutcome, Draft,
+    DraftFormView, DraftFormat, DraftState, IdGenerator,
 };
 
 #[path = "menu.rs"]
@@ -104,6 +104,8 @@ pub struct ViewModel {
     drafts: Vec<Draft>,
     active_draft: Option<usize>,
     id_generation_error: Option<String>,
+    copy_error: Option<String>,
+    pending_copy_payload: Option<String>,
 }
 
 impl Default for ViewModel {
@@ -139,6 +141,8 @@ impl Default for ViewModel {
             drafts: Vec::new(),
             active_draft: None,
             id_generation_error: None,
+            copy_error: None,
+            pending_copy_payload: None,
         }
     }
 }
@@ -400,3 +404,7 @@ mod widget_audit_tests;
 #[cfg(test)]
 #[path = "draft-tests.rs"]
 mod draft_tests;
+
+#[cfg(test)]
+#[path = "draft-copy-tests.rs"]
+mod draft_copy_tests;

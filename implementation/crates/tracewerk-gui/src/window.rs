@@ -12,8 +12,9 @@ use gpui::{
 use gpui_kit::base::GlobalState;
 use gpui_kit::component::menu::AppMenuBar;
 
+use tracewerk_core::LinkRole;
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::model::{AppCommand, MenuItemId, Shortcut, ViewModel};
+use tracewerk_gui::model::{AppCommand, Clipboard, MenuItemId, Shortcut, ViewModel};
 use tracewerk_gui::tokens;
 
 #[path = "diagnostics.rs"]
@@ -64,6 +65,18 @@ fn color(name: &str, theme: tokens::Theme) -> Hsla {
 
 fn size(name: &str) -> gpui::Pixels {
     px(tokens::length(name).expect("token exists"))
+}
+
+struct GpuiClipboard<'a, 'b> {
+    cx: &'a mut Context<'b, TracewerkWindow>,
+}
+
+impl Clipboard for GpuiClipboard<'_, '_> {
+    fn write(&mut self, text: &str) -> Result<(), String> {
+        self.cx
+            .write_to_clipboard(gpui::ClipboardItem::new_string(text.to_string()));
+        Ok(())
+    }
 }
 
 pub struct TracewerkWindow {
@@ -148,6 +161,8 @@ impl TracewerkWindow {
                 AppCommand::OpenWorkspace => self.open_chooser(cx),
                 AppCommand::Find => self.search_focus.focus(window, cx),
                 AppCommand::NewId => self.draft_title_focus.focus(window, cx),
+                AppCommand::CopyId => self.copy_id(cx),
+                AppCommand::CopyDefinition => self.copy_definition(cx),
                 AppCommand::Quit => cx.quit(),
                 AppCommand::SetTheme(_) => self.theme = self.model.theme(),
                 _ => {}
@@ -156,6 +171,48 @@ impl TracewerkWindow {
             self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
             cx.notify();
         }
+    }
+
+    pub(super) fn link_role_label(role: LinkRole) -> &'static str {
+        match role {
+            LinkRole::Ref => "REF",
+            LinkRole::Arch => "ARCH",
+            LinkRole::Impl => "IMPL",
+            LinkRole::Ver => "VER",
+            LinkRole::Def => "DEF",
+        }
+    }
+
+    pub(super) fn copy_id(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_id_with(&mut clipboard);
+        Self::sync_app_menus(&self.model, cx);
+        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
+    pub(super) fn copy_definition(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_definition_with(&mut clipboard);
+        Self::sync_app_menus(&self.model, cx);
+        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
+    pub(super) fn copy_link(&mut self, role: LinkRole, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_link_with(role, &mut clipboard);
+        Self::sync_app_menus(&self.model, cx);
+        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
+    pub(super) fn retry_copy(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.retry_copy_with(&mut clipboard);
+        Self::sync_app_menus(&self.model, cx);
+        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
     }
 
     fn open_chooser(&mut self, cx: &mut Context<Self>) {
@@ -404,7 +461,7 @@ impl Render for TracewerkWindow {
                     metrics
                         .panes
                         .inspector
-                        .then(|| self.inspector(&metrics))
+                        .then(|| self.inspector(&metrics, cx))
                         .flatten(),
                 ),
         )

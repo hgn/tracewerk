@@ -97,7 +97,6 @@ impl ViewModel {
     pub fn menu_bar(&self) -> Vec<MenuSection> {
         let has_workspace = self.manifest_path().is_some();
         let ready = self.workspace_state() == WorkspaceState::Ready;
-        let has_selection = self.selected_id().is_some();
         let theme = self.theme();
 
         vec![
@@ -201,7 +200,7 @@ impl ViewModel {
                         id: MenuItemId::CopyId,
                         label: "Copy ID",
                         shortcut: None,
-                        enabled: has_selection,
+                        enabled: self.can_copy_id(),
                         command: AppCommand::CopyId,
                         checked: false,
                     },
@@ -209,7 +208,7 @@ impl ViewModel {
                         id: MenuItemId::CopyDefinition,
                         label: "Copy Definition",
                         shortcut: None,
-                        enabled: has_selection,
+                        enabled: self.can_copy_definition(),
                         command: AppCommand::CopyDefinition,
                         checked: false,
                     },
@@ -289,7 +288,8 @@ impl ViewModel {
             }
             AppCommand::Undo => self.undo_draft(),
             AppCommand::Redo => self.redo_draft(),
-            AppCommand::CopyId | AppCommand::CopyDefinition => self.selected_id().is_some(),
+            AppCommand::CopyId => self.can_copy_id(),
+            AppCommand::CopyDefinition => self.can_copy_definition(),
             AppCommand::Find => {
                 if self.workspace_state() == WorkspaceState::Ready {
                     self.focus = FocusTarget::Search;

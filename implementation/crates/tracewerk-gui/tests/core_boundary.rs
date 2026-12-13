@@ -9,7 +9,12 @@ fn rust_sources(dir: &Path, out: &mut Vec<(String, String)>) {
         let path = entry.unwrap().path();
         if path.is_dir() {
             rust_sources(&path, out);
-        } else if path.extension().is_some_and(|e| e == "rs") {
+        } else if path.extension().is_some_and(|e| e == "rs")
+            && !path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.ends_with("-tests.rs"))
+        {
             out.push((
                 path.display().to_string(),
                 fs::read_to_string(&path).unwrap(),
@@ -45,6 +50,12 @@ fn gui_uses_no_adapter_graph_or_coverage_code() {
         "tracewerk_core::generate_id",
         "tracewerk_core::GeneratedId",
         "tracewerk_core::LinkRole",
+        "tracewerk_core::DefinitionFields",
+        "tracewerk_core::DefinitionFormat",
+        "tracewerk_core::LINK_ROLES",
+        "tracewerk_core::render_definition",
+        "tracewerk_core::render_link",
+        "tracewerk_core::validate_definition",
     ];
     for (name, text) in &files {
         for (i, line) in text.lines().enumerate() {

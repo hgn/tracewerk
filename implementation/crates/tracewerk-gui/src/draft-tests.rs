@@ -12,12 +12,12 @@ use tracewerk_core::LinkRole;
 
 use super::*;
 
-fn market_bell_workspace() -> PathBuf {
+pub(super) fn market_bell_workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../tests/scenarios/small-startup-minimal/workspace")
 }
 
-fn copy_dir_all(src: &Path, dst: &Path) {
+pub(super) fn copy_dir_all(src: &Path, dst: &Path) {
     fs::create_dir_all(dst).expect("create temp workspace dir");
     for entry in fs::read_dir(src).expect("read src dir") {
         let entry = entry.expect("dir entry");
@@ -30,7 +30,7 @@ fn copy_dir_all(src: &Path, dst: &Path) {
     }
 }
 
-fn workspace_digests(root: &Path) -> BTreeMap<PathBuf, [u8; 32]> {
+pub(super) fn workspace_digests(root: &Path) -> BTreeMap<PathBuf, [u8; 32]> {
     fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<PathBuf, [u8; 32]>) {
         for entry in fs::read_dir(dir).expect("read dir") {
             let entry = entry.expect("dir entry");

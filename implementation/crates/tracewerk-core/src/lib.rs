@@ -19,6 +19,11 @@ pub mod policy;
 pub mod policy_dir;
 pub(crate) mod policy_merge;
 pub(crate) mod policy_verify;
+pub mod render;
+pub use render::{
+    DefinitionFields, DefinitionFormat, LINK_ROLES, RenderError, render_definition, render_link,
+    validate_definition,
+};
 pub mod report;
 pub mod report_markdown;
 pub mod tokens;
