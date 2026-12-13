@@ -1,8 +1,85 @@
+use std::collections::BTreeMap;
+
+use tracewerk_core::DefinitionFormat;
 use tracewerk_core::ImpactDirection;
 use tracewerk_core::ImpactReport;
+use tracewerk_core::LinkRole;
+use tracewerk_core::RevisionBase;
 use tracewerk_core::RevisionWorkspace;
+use tracewerk_core::render_definition;
+use tracewerk_core::render_link;
+use tracewerk_core::validate_definition;
 
-use super::{Draft, FocusTarget, ViewModel};
+use super::{Clipboard, Draft, FocusTarget, ViewModel};
+
+/// Reload classification of a session-only revision (`REQ-0076`, `REQ-0077`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RevisionState {
+    Pending,
+    Applied,
+    Stale,
+    Missing,
+}
+
+/// Non-editable source condition that blocks copying a revised definition (`REQ-0076`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RevisionSourceIssue {
+    Ambiguous,
+    Unsupported,
+}
+
+/// Snapshot of the current workspace requirement for side-by-side stale comparison (`REQ-0076`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RevisionVersionView {
+    pub title: String,
+    pub description: String,
+    pub note: String,
+    pub refines: Vec<String>,
+    pub status: String,
+    pub rationale: String,
+    pub coverage_rule: String,
+    pub attributes: BTreeMap<String, String>,
+}
+
+impl From<&RevisionBase> for RevisionVersionView {
+    fn from(base: &RevisionBase) -> Self {
+        Self {
+            title: base.title.clone(),
+            description: base.description.clone(),
+            note: base.note.clone(),
+            refines: base.refines.clone(),
+            status: base.status.clone(),
+            rationale: base.rationale.clone(),
+            coverage_rule: base.coverage_rule.clone(),
+            attributes: base.attributes.clone(),
+        }
+    }
+}
+
+pub(super) fn revision_copy_blocked_reason(draft: &Draft) -> Option<String> {
+    if draft.revision_source_issue == Some(RevisionSourceIssue::Ambiguous) {
+        return Some("Requirement ID appears in more than one definition".to_string());
+    }
+    if draft.revision_source_issue == Some(RevisionSourceIssue::Unsupported) {
+        return Some("Requirement source is not Markdown or YAML".to_string());
+    }
+    if draft.revision_state == Some(RevisionState::Missing) {
+        return Some(
+            "Requirement is missing from the workspace; copy plain text or restore and reconcile"
+                .to_string(),
+        );
+    }
+    if draft.reconciliation_required {
+        return Some("Requirement was restored; reconcile before copying definition".to_string());
+    }
+    if draft.revision_state == Some(RevisionState::Stale) {
+        return Some(
+            "Workspace requirement changed since revision started; reconcile before copying definition"
+                .to_string(),
+        );
+    }
+    None
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RevisionImpact {
@@ -56,7 +133,11 @@ impl ViewModel {
                 .as_ref()
                 .ok_or("No workspace loaded")?;
             let base = workspace.prepare_revision(&id)?;
-            self.drafts.push(Draft::from_revision(base));
+            let mut draft = Draft::from_revision(base);
+            if !workspace.is_supported_source(&id) {
+                draft.revision_source_issue = Some(RevisionSourceIssue::Unsupported);
+            }
+            self.drafts.push(draft);
             self.active_draft = Some(self.drafts.len() - 1);
         }
         self.overview_shown = false;
@@ -117,5 +198,200 @@ impl ViewModel {
         {
             self.revision_impact = None;
         }
+    }
+
+    /// Re-evaluates all open revisions in strict order: missing, pending, applied, stale (`REQ-0077`).
+    pub fn refresh_revision_states(&mut self) {
+        let Some(workspace) = self.revision_workspace.as_ref() else {
+            return;
+        };
+        for draft in &mut self.drafts {
+            let Some(base) = draft.revision_base().cloned() else {
+                continue;
+            };
+            let count = workspace.definition_count(&draft.id);
+            if count == 0 {
+                draft.revision_state = Some(RevisionState::Missing);
+                draft.workspace_version = None;
+                draft.revision_source_issue = None;
+                draft.reconciliation_required = true;
+                continue;
+            }
+            if count > 1 {
+                draft.revision_source_issue = Some(RevisionSourceIssue::Ambiguous);
+                draft.workspace_version = None;
+                draft.revision_state = Some(RevisionState::Stale);
+                continue;
+            }
+            let supported = workspace.is_supported_source(&draft.id);
+            draft.revision_source_issue = (!supported).then_some(RevisionSourceIssue::Unsupported);
+            let Ok(current) = workspace.prepare_revision(&draft.id) else {
+                draft.workspace_version = None;
+                draft.revision_state = Some(RevisionState::Stale);
+                continue;
+            };
+            let state = if current.sha256 == base.sha256 {
+                RevisionState::Pending
+            } else if base.matches_draft(
+                &current,
+                &draft.title,
+                &draft.description,
+                draft.format.to_core(),
+            ) {
+                RevisionState::Applied
+            } else {
+                RevisionState::Stale
+            };
+            draft.workspace_version = Some(current);
+            draft.revision_state = Some(state);
+        }
+    }
+
+    /// Keeps the active revision draft without changing its base or stale state (`REQ-0076`).
+    pub fn keep_revision_draft(&mut self) -> bool {
+        self.active_draft().and_then(Draft::revision_base).is_some()
+    }
+
+    /// Refreshes the displayed workspace version without changing base or draft text (`REQ-0076`).
+    pub fn refresh_revision(&mut self) -> Result<&RevisionBase, String> {
+        let idx = self.active_draft.ok_or("No active draft")?;
+        let workspace = self
+            .revision_workspace
+            .as_ref()
+            .ok_or("No workspace loaded")?;
+        let draft = self.drafts.get_mut(idx).ok_or("No active draft")?;
+        if draft.revision_base().is_none() {
+            return Err("Active draft is not a revision".to_string());
+        }
+        let current = workspace.prepare_revision(&draft.id)?;
+        draft.workspace_version = Some(current);
+        Ok(draft
+            .workspace_version
+            .as_ref()
+            .expect("workspace version was just set"))
+    }
+
+    /// Explicitly sets the current workspace version as the new base (`REQ-0076`, `REQ-0078`).
+    pub fn reconcile_revision(&mut self) -> Result<RevisionState, String> {
+        let idx = self.active_draft.ok_or("No active draft")?;
+        let workspace = self
+            .revision_workspace
+            .as_ref()
+            .ok_or("No workspace loaded")?;
+        let id = {
+            let draft = self.drafts.get(idx).ok_or("No active draft")?;
+            if draft.revision_base().is_none() {
+                return Err("Active draft is not a revision".to_string());
+            }
+            draft.id.clone()
+        };
+        let current = workspace.prepare_revision(&id)?;
+        let draft = self.drafts.get_mut(idx).ok_or("No active draft")?;
+        draft.set_revision_base(current.clone());
+        draft.workspace_version = Some(current);
+        draft.reconciliation_required = false;
+        let supported = workspace.is_supported_source(&id);
+        draft.revision_source_issue = (!supported).then_some(RevisionSourceIssue::Unsupported);
+        draft.revision_state = Some(RevisionState::Pending);
+        Ok(RevisionState::Pending)
+    }
+
+    /// True when the active draft is a missing revision that allows plain-text recovery (`REQ-0078`).
+    pub fn can_copy_plain_text(&self) -> bool {
+        self.active_draft()
+            .is_some_and(|draft| draft.revision_state == Some(RevisionState::Missing))
+    }
+
+    /// Copies only the edited title and description as plain text (`REQ-0078`).
+    pub fn copy_plain_text_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        let draft = self.active_draft().ok_or("No active draft")?;
+        if draft.revision_state != Some(RevisionState::Missing) {
+            return Err("Plain text copy is only for missing revisions".to_string());
+        }
+        let payload = if draft.description.is_empty() {
+            draft.title.clone()
+        } else {
+            format!("{}\n\n{}", draft.title, draft.description)
+        };
+        self.write_clipboard_payload(payload, clipboard)
+    }
+
+    fn is_active_revision_missing(&self) -> bool {
+        self.active_draft()
+            .is_some_and(|draft| draft.revision_state == Some(RevisionState::Missing))
+    }
+
+    pub fn can_copy_id(&self) -> bool {
+        self.selected_id().is_some() && !self.is_active_revision_missing()
+    }
+
+    pub fn can_copy_definition(&self) -> bool {
+        (self.active_draft().is_some() || self.selected_requirement().is_some())
+            && self.copy_definition_blocked_reason().is_none()
+    }
+
+    pub fn copy_definition_blocked_reason(&self) -> Option<String> {
+        if let Some(draft) = self.active_draft() {
+            if let Some(reason) = revision_copy_blocked_reason(draft) {
+                return Some(reason);
+            }
+            return draft.render().err();
+        }
+        validate_definition(&self.selected_definition_fields()?)
+            .err()
+            .map(|err| err.to_string())
+    }
+
+    pub fn copy_id_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        if self.is_active_revision_missing() {
+            return Err(
+                "Requirement is missing from the workspace; only plain text copy is allowed"
+                    .to_string(),
+            );
+        }
+        let Some(id) = self.selected_id().map(str::to_string) else {
+            return Err("No requirement or draft selected".to_string());
+        };
+        self.write_clipboard_payload(id, clipboard)
+    }
+
+    pub fn copy_definition_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        if let Some(reason) = self.copy_definition_blocked_reason() {
+            return Err(reason);
+        }
+        let rendered = if let Some(draft) = self.active_draft() {
+            draft.render()?
+        } else {
+            let fields = self
+                .selected_definition_fields()
+                .ok_or("No requirement or draft selected")?;
+            render_definition(&fields, DefinitionFormat::Markdown).map_err(|err| err.to_string())?
+        };
+        self.write_clipboard_payload(rendered, clipboard)
+    }
+
+    pub fn copy_link_with(
+        &mut self,
+        role: LinkRole,
+        clipboard: &mut dyn Clipboard,
+    ) -> Result<(), String> {
+        if self.is_active_revision_missing() {
+            return Err(
+                "Requirement is missing from the workspace; only plain text copy is allowed"
+                    .to_string(),
+            );
+        }
+        let Some(id) = self.selected_id().map(str::to_string) else {
+            return Err("No requirement or draft selected".to_string());
+        };
+        let token = render_link(role, &id).map_err(|err| err.to_string())?;
+        self.write_clipboard_payload(token, clipboard)
+    }
+
+    pub fn retry_copy_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        let Some(payload) = self.pending_copy_payload.clone() else {
+            return Err("Nothing to retry".to_string());
+        };
+        self.write_clipboard_payload(payload, clipboard)
     }
 }

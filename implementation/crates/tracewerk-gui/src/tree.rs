@@ -170,10 +170,14 @@ impl ViewModel {
         }
         for draft in self.drafts() {
             if draft.revision_base().is_some() {
+                let mut found = false;
                 for row in rows.iter_mut().filter(|row| row.id == draft.id) {
                     row.draft_label = Some(DRAFT_LABEL);
+                    found = true;
                 }
-                continue;
+                if found {
+                    continue;
+                }
             }
             rows.push(TreeRow {
                 id: draft.id.clone(),

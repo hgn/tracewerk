@@ -29,6 +29,8 @@ mod graph;
 mod inspector;
 #[path = "overview.rs"]
 mod overview;
+#[path = "revision-view.rs"]
+mod revision_view;
 #[path = "settings-view.rs"]
 mod settings_view;
 #[path = "toolbar.rs"]
@@ -196,6 +198,14 @@ impl TracewerkWindow {
     pub(super) fn copy_definition(&mut self, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_definition_with(&mut clipboard);
+        Self::sync_app_menus(&self.model, cx);
+        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
+    pub(super) fn copy_plain_text(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_plain_text_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
         self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();

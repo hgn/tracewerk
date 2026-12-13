@@ -45,7 +45,10 @@ pub use menu::{
 
 #[path = "revision.rs"]
 mod revision;
-pub use revision::{RevisionImpact, RevisionImpactRequest, RevisionImpactResult};
+pub use revision::{
+    RevisionImpact, RevisionImpactRequest, RevisionImpactResult, RevisionSourceIssue,
+    RevisionState, RevisionVersionView,
+};
 
 #[path = "sankey.rs"]
 mod sankey;
@@ -226,6 +229,7 @@ impl ViewModel {
         self.report = None;
         self.revision_workspace = None;
         self.revision_impact = None;
+        self.dismiss_copy_error();
         self.diagnostics.clear();
         let manifest = match load_manifest(path) {
             Ok(manifest) => manifest,
@@ -243,7 +247,9 @@ impl ViewModel {
         match build_check_report(&outcome) {
             Some(report) => {
                 self.report = Some(report);
-                self.revision_workspace = RevisionWorkspace::from_check(outcome);
+                self.revision_workspace =
+                    RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest);
+                self.refresh_revision_states();
             }
             None => {
                 self.diagnostics = outcome.diagnostics.iter().map(|d| d.to_string()).collect();
@@ -435,3 +441,11 @@ mod draft_copy_tests;
 #[cfg(test)]
 #[path = "revision-tests.rs"]
 mod revision_tests;
+
+#[cfg(test)]
+#[path = "revision-state-tests.rs"]
+mod revision_state_tests;
+
+#[cfg(test)]
+#[path = "revision-protection-tests.rs"]
+mod revision_protection_tests;

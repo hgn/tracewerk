@@ -1,98 +1,14 @@
-use gpui::{Context, FocusHandle, FontWeight, MouseButton, Window, div, prelude::*, px};
+use gpui::{Context, FocusHandle, FontWeight, MouseButton, div, prelude::*, px};
 use gpui_kit::component::Disableable;
 use gpui_kit::component::Sizable;
 use gpui_kit::component::button::Button;
 use tracewerk_gui::fonts::TextRole;
-use tracewerk_gui::model::{DraftFormat, FocusTarget, RevisionImpact};
+use tracewerk_gui::model::{DraftFormat, FocusTarget, RevisionImpact, RevisionState};
 use tracewerk_gui::tokens::{self, Theme};
 
 use super::{TracewerkWindow, color, size};
 
 impl TracewerkWindow {
-    fn request_revision_impact(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(request) = self.model.begin_revision_impact() else {
-            return;
-        };
-        cx.notify();
-        // Give the loading state a frame before a fast query can replace it with a large list.
-        cx.on_next_frame(window, move |_, _, cx| {
-            let work = cx.background_executor().spawn(async move { request.run() });
-            cx.spawn(async move |this, cx| {
-                let result = work.await;
-                let _ = this.update(cx, |this, cx| {
-                    this.model.finish_revision_impact(result);
-                    cx.notify();
-                });
-            })
-            .detach();
-        });
-    }
-
-    fn revision_impact_panel(&self) -> Option<gpui::Stateful<gpui::Div>> {
-        let theme = self.theme;
-        let mut panel = div()
-            .id("revision-impact-report")
-            .max_h(size("row-height") * 7.0)
-            .flex_none()
-            .overflow_y_scroll()
-            .child(Self::section_title("Impact", theme));
-        let report = match self.model.revision_impact()? {
-            RevisionImpact::Loading => {
-                return Some(panel.child(Self::caption("Checking impact…", theme)));
-            }
-            RevisionImpact::Failed(reason) => {
-                return Some(panel.child(Self::caption(reason.clone(), theme)));
-            }
-            RevisionImpact::Ready(report) => report,
-        };
-        for (heading, requirements) in [
-            ("Upstream", &report.upstream),
-            ("Downstream", &report.downstream),
-        ] {
-            panel = panel.child(Self::section_title(heading, theme));
-            if requirements.is_empty() {
-                panel = panel.child(Self::caption("None", theme));
-            }
-            for requirement in requirements {
-                panel = panel.child(Self::caption(
-                    format!("{} {}", requirement.id, requirement.title),
-                    theme,
-                ));
-            }
-        }
-        for (heading, links) in [
-            ("ARCH links", &report.arch_links),
-            ("IMPL links", &report.impl_links),
-        ] {
-            panel = panel.child(Self::section_title(heading, theme));
-            if links.is_empty() {
-                panel = panel.child(Self::caption("None", theme));
-            }
-            for link in links {
-                panel = panel.child(Self::caption(
-                    format!("{} {}:{}", link.target_id, link.file, link.line),
-                    theme,
-                ));
-            }
-        }
-        panel = panel.child(Self::section_title("VER links", theme));
-        if report.ver_links.is_empty() {
-            panel = panel.child(Self::caption("None", theme));
-        }
-        for link in &report.ver_links {
-            let location = format!("{} {}:{}", link.target_id, link.file, link.line);
-            let text = if let (Some(class), Some(name), Some(outcome)) =
-                (&link.classname, &link.name, link.outcome)
-            {
-                format!("{location} {class}/{name} ({outcome})")
-            } else {
-                location
-            };
-            panel = panel.child(Self::caption(text, theme));
-        }
-        Some(panel)
-    }
-
     fn draft_input_box(
         id: &'static str,
         focus: &FocusHandle,
@@ -221,14 +137,24 @@ impl TracewerkWindow {
                 tracewerk_core::LinkRole::Ver => "draft-copy-link-ver",
                 tracewerk_core::LinkRole::Def => "draft-copy-link-def",
             };
-            link_buttons = link_buttons.child(
-                Self::toolbar_button(btn_id, role_label, false, can_copy_id, theme).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.copy_link(role, cx);
-                    }),
-                ),
-            );
+            let mut link_btn = Self::toolbar_button(btn_id, role_label, false, can_copy_id, theme);
+            if can_copy_id {
+                link_btn = link_btn.on_click(cx.listener(move |this, _, _, cx| {
+                    this.copy_link(role, cx);
+                }));
+            }
+            link_buttons = link_buttons.child(link_btn);
         }
+
+        let state_badge = draft.revision_state.map(|state| {
+            let label = match state {
+                RevisionState::Pending => "Pending",
+                RevisionState::Applied => "Applied",
+                RevisionState::Stale => "Stale",
+                RevisionState::Missing => "Missing",
+            };
+            Self::badge(label, "ink-muted", "bg-3", theme)
+        });
 
         let header = div()
             .flex()
@@ -240,8 +166,9 @@ impl TracewerkWindow {
                     .items_center()
                     .gap(size("space-3"))
                     .child(Self::badge(draft.draft_label, "ink-muted", "bg-3", theme))
+                    .children(state_badge)
                     .child(
-                        Self::text(TextRole::Id, draft.id)
+                        Self::text(TextRole::Id, draft.id.clone())
                             .text_size(size("id"))
                             .text_color(color("ink-muted", theme)),
                     ),
@@ -380,6 +307,27 @@ impl TracewerkWindow {
                 .py(size("space-1"))
                 .child(desc_content);
 
+        let plain_text_btn = draft.can_copy_plain_text.then(|| {
+            Self::toolbar_button("draft-copy-text", "Copy text", false, true, theme).on_click(
+                cx.listener(|this, _, _, cx| {
+                    this.copy_plain_text(cx);
+                }),
+            )
+        });
+
+        let reconcile_btn = (draft.can_reconcile
+            && draft.revision_state != Some(RevisionState::Stale))
+        .then(|| {
+            Self::toolbar_button("revision-reconcile", "Reconcile", false, true, theme).on_click(
+                cx.listener(|this, _, _, cx| {
+                    let _ = this.model.reconcile_revision();
+                    Self::sync_app_menus(&this.model, cx);
+                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                    cx.notify();
+                }),
+            )
+        });
+
         let actions_row = div()
             .flex()
             .flex_wrap()
@@ -394,9 +342,13 @@ impl TracewerkWindow {
                     .child(md_btn)
                     .child(yaml_btn)
                     .child(copy_id_btn)
-                    .child(copy_def_btn),
+                    .child(copy_def_btn)
+                    .children(plain_text_btn)
+                    .children(reconcile_btn),
             )
             .child(link_buttons);
+
+        let stale_panel = self.revision_stale_panel(&draft, cx);
 
         let preview_box = if let Some(reason) = &draft.copy_definition_blocked_reason {
             div()
@@ -440,6 +392,7 @@ impl TracewerkWindow {
             .child(header)
             .children(draft.source_file.map(|file| Self::caption(file, theme)))
             .children(self.revision_impact_panel())
+            .children(stale_panel)
             .child(title_input)
             .child(desc_input)
             .child(actions_row)
