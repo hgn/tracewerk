@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use tracewerk_core::report::ReportRequirement;
 
-use crate::model::ViewModel;
+use crate::model::{DRAFT_LABEL, ViewModel};
 
 /// One row of the flat, fully expanded requirement tree.
 #[derive(Debug, Clone, PartialEq)]
@@ -16,6 +16,8 @@ pub struct TreeRow {
     pub verification_state: String,
     pub status: String,
     pub has_children: bool,
+    pub is_draft: bool,
+    pub draft_label: Option<&'static str>,
 }
 
 impl ViewModel {
@@ -166,6 +168,19 @@ impl ViewModel {
             let mut path = vec![root.id.as_str()];
             push_rows(requirements, root, 0, &mut path, &mut rows);
         }
+        for draft in self.drafts() {
+            rows.push(TreeRow {
+                id: draft.id.clone(),
+                title: draft.title.clone(),
+                depth: 0,
+                covered: false,
+                verification_state: DRAFT_LABEL.to_lowercase(),
+                status: DRAFT_LABEL.to_lowercase(),
+                has_children: false,
+                is_draft: true,
+                draft_label: Some(DRAFT_LABEL),
+            });
+        }
         rows
     }
 
@@ -194,6 +209,8 @@ fn push_rows<'a>(
         verification_state: req.verification_state.label().to_string(),
         status: req.status.clone(),
         has_children: !req.child_ids.is_empty(),
+        is_draft: false,
+        draft_label: None,
     });
     for child_id in &req.child_ids {
         if path.contains(&child_id.as_str()) {

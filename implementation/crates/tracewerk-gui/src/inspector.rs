@@ -33,6 +33,10 @@ impl TracewerkWindow {
                     .flex()
                     .flex_wrap()
                     .gap(size("space-2"))
+                    .children(
+                        info.draft_label
+                            .map(|label| Self::badge(label, "ink-muted", "bg-3", theme)),
+                    )
                     .child(Self::coverage_badge(info.covered, theme))
                     .child(Self::state_badge(&info.verification_state, theme))
                     .child(Self::badge(

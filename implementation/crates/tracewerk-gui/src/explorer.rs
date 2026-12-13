@@ -67,6 +67,10 @@ impl TracewerkWindow {
                                 FontWeight::NORMAL
                             }),
                     )
+                    .children(
+                        row.draft_label
+                            .map(|label| Self::badge(label, "ink-muted", "bg-3", theme)),
+                    )
                     .child(Self::coverage_badge(row.covered, theme)),
             );
         }
