@@ -1,0 +1,19 @@
+gate_mode = "advisory"
+
+[[sources]]
+name = "markdown"
+kind = "markdown"
+root = "."
+include = ["requirements.md"]
+
+[[sources]]
+name = "text"
+kind = "text"
+root = "."
+include = ["links.txt"]
+
+[[sources]]
+name = "junit"
+kind = "junit"
+root = "."
+include = ["results.xml"]
