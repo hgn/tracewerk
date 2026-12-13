@@ -1,5 +1,5 @@
 # Atomic derived requirements (REQ-NNNN) linked to specs/hlr.yaml.
-# Baseline 1 (v0.1).
+# Baselines 1 to 3. REQ-0001 to REQ-0063 stay unchanged; REQ-0064 onward belong to Baseline 3.
 
 requirements:
   - id: REQ-0001
@@ -874,3 +874,559 @@ requirements:
       search text, tree highlight, graph center, and inspector. The screen
       shows 3 of 5 covered, unverified for "Show a
       pickup deadline", and skipped for "Print a pickup label".
+
+  - id: REQ-0064
+    parent_id: HLR-0010
+    title: Generate a Tracewerk ID in the desktop app
+    statement: >-
+      A New ID action generates one Tracewerk ID by calling the tracewerk-
+      core ID generator with role DEF. It uses no network and no host command,
+      and it writes no file.
+    verification: component
+    criterion: >-
+      After 1 New ID action, the draft ID matches ^[0-9A-F]{16}$ and decodes
+      as a valid ID under ADR-0002. 20 New ID actions give 20 distinct IDs. A
+      socket trace shows 0 network connections and the workspace digests stay
+      identical.
+
+  - id: REQ-0065
+    parent_id: HLR-0010
+    title: Prepare a draft with a title and description
+    statement: >-
+      The user enters a title and a multi-line description in a draft form. The
+      draft holds the ID, title, description, and output format (Markdown or
+      YAML). Drafts live in memory for the current session only.
+    verification: component
+    criterion: >-
+      After the model sets title "Print a pickup label" and a 3-line description
+      on a draft started with New ID, the model reports those exact values and the ID unchanged.
+      After the app restarts, the draft count is 0.
+
+  - id: REQ-0066
+    parent_id: HLR-0010
+    title: Render a draft as Markdown that the core extractor reads back
+    statement: >-
+      The app renders a draft as a Markdown block: a heading TW:DEF:<HEX16>
+      followed by the title, then the LF-normalized description. A tracewerk-
+      core function renders the text. tracewerk-gui contains no extraction code.
+    verification: component
+    criterion: >-
+      The harness writes the rendered text into a temporary Markdown source root
+      outside the app workspace and runs tracewerk extract. The result has 1
+      requirement with the same ID, title, and LF-normalized description, and 0
+      malformed tokens. A CRLF description gives the same result.
+
+  - id: REQ-0067
+    parent_id: HLR-0010
+    title: Render a draft as YAML that the core extractor reads back
+    statement: >-
+      The app renders a draft as one YAML requirements entry with id, title, and
+      description. A tracewerk-core function renders the text.
+    verification: component
+    criterion: >-
+      The harness writes the rendered text into a temporary YAML source root and
+      runs tracewerk extract. The result has 1 requirement with the same ID,
+      title, and LF-normalized description, and 0 malformed tokens. A title with
+      a colon and a description with a quote and a blank line give the same
+      result.
+
+  - id: REQ-0068
+    parent_id: HLR-0010
+    title: Copy the ID or the definition and retry a failed copy
+    statement: >-
+      The app offers Copy ID, which copies the 16-character ID, and Copy
+      definition, which copies the rendered text in the chosen format byte for
+      byte. If the clipboard write fails, the app shows the error, keeps the
+      draft unchanged, and offers Retry, which writes the same text again.
+    verification: component
+    criterion: >-
+      With a test clipboard, Copy ID stores exactly 16 characters and Copy
+      definition stores the rendered bytes. With a clipboard that fails once,
+      the model shows the error and Retry, the draft stays equal, and 1 Retry
+      stores the same bytes. The count of drafts and the draft text do not
+      change.
+
+  - id: REQ-0069
+    parent_id: HLR-0010
+    title: Block a draft that the core would reject
+    statement: >-
+      The draft form blocks copy of the definition and shows the reason when the
+      title is empty after trimming, when the title has a line break, or when
+      the title or description holds a malformed TW token. Copy ID stays
+      available.
+    verification: component
+    criterion: >-
+      An empty title, a title with a line break, and a description with the text
+      TW:DEF:123 each block Copy definition and show 1 reason. Copy ID succeeds
+      in all 3 cases. A valid draft is not blocked.
+
+  - id: REQ-0070
+    parent_id: HLR-0010
+    title: Keep drafts in the session and write nothing to the project
+    statement: >-
+      Drafts exist only in memory. The app writes no draft, no draft cache, and no file to the workspace or to any other path. A NEW ID is checked against the requirement IDs of the workspace and the IDs of all open drafts. On a collision the app generates another ID before it shows the draft. The ID of a revision is never replaced.
+    verification: component
+    criterion: >-
+      SHA-256 digests and modification times of all workspace files stay identical after 5 New ID actions, 10 edits, 2 copies, and 1 reload. A trace of file writes shows 0 writes outside the temporary directory of the test. A forced collision with a workspace ID and a forced collision with an open draft ID each give a replacement ID that is in neither set. A revision keeps its ID in all cases.
+
+  - id: REQ-0071
+    parent_id: HLR-0010
+    title: Tell a draft apart from a workspace requirement
+    statement: >-
+      Every draft shows the text Draft and a draft mark in the tree, the
+      inspector, and the form. A requirement from the workspace shows no such
+      text. The distinction does not depend on color alone.
+    verification: component
+    criterion: >-
+      For a workspace with 5 requirements and 1 draft, the model marks exactly 1
+      item as draft in the tree, inspector, and form, and 0 workspace
+      requirements. A render in the grayscale theme check still shows the Draft
+      text.
+
+  - id: REQ-0072
+    parent_id: HLR-0010
+    title: Undo and redo draft edits
+    statement: >-
+      Ctrl+Z undoes and Ctrl+Shift+Z redoes the last edit of the title or
+      description of the focused draft. History holds at least 100 edits per
+      draft and ends with the session.
+    verification: component
+    criterion: >-
+      After 3 edits, 3 Ctrl+Z give the initial text, and 3 Ctrl+Shift+Z give the
+      final text. A new edit after an undo clears redo. With no draft focused,
+      both keys change nothing.
+
+  - id: REQ-0073
+    parent_id: HLR-0011
+    title: Prepare a revision of an existing requirement
+    statement: >-
+      A Revise action opens a draft that holds the ID, title, and description of the selected requirement. The draft keeps the ID fixed, shows the base title and description, and carries the refines links, status, rationale, coverage, note, and attributes of the requirement.
+    verification: component
+    criterion: >-
+      For each of the 5 requirements of small-startup-minimal, Revise gives a draft with the same ID and a read-only ID field. Title and description equal the extract intermediate file. Status, coverage, note, attributes, and links equal the CLI check JSON report or the intermediate file. The rationale is read from the intermediate file because the check JSON report has no rationale field. Changing the title does not change the ID.
+
+  - id: REQ-0074
+    parent_id: HLR-0011
+    title: Preserve links and metadata in a revised definition
+    statement: >-
+      The rendered revision keeps the ID, all refines or REF links, status, rationale, coverage, note, and attributes of the source requirement. Only the title and description change. Markdown and YAML output both do this. Links are preserved as semantic links (role, source ID, target ID), even when their source lines move.
+    verification: component
+    criterion: >-
+      On a fixture with 1 requirement that has a parent, a REF link, status, rationale, coverage, note, and 2 attributes, the harness replaces the source block with the rendered revision and runs tracewerk check. The requirement fields, parent_ids, child_ids, and the semantic link lists (role, source ID, target ID) equal the original ones except title and description. File names and line numbers may differ and are not compared. The test runs for Markdown and for YAML.
+
+  - id: REQ-0075
+    parent_id: HLR-0011
+    title: Show the impact of a revision
+    statement: >-
+      The revision view lists the impact of the requirement by calling the tracewerk-core impact entry point with direction both. It shows upstream and downstream requirements and ARCH, IMPL, and VER links. The view gives feedback for the request within 400 ms on Northline (REQ-0088). The complete list may follow later and shows progress after 100 ms (REQ-0087).
+    verification: component
+    criterion: >-
+      For each requirement of small-startup-minimal, the listed impact equals tracewerk impact --format json for that ID, with 0 missing and 0 extra items. On Northline the first visible feedback for the request appears in less than 400 ms. The list itself has no time limit and is not part of this timing.
+
+  - id: REQ-0076
+    parent_id: HLR-0011
+    title: Detect a stale revision and protect the copy
+    statement: >-
+      A revision stores a base: the SHA-256 of the normalized definition and the links and metadata (title, LF-normalized description, refines and REF links, status, rationale, coverage, note, and attributes). After Reload, if the workspace values differ from the base and from the draft, the draft is stale, even when only links or metadata changed. The app shows both versions and offers Keep draft, Refresh, and Discard draft. Copy definition is blocked with a reason while the source changed (stale), is missing, is ambiguous (the ID occurs in more than one definition), or is unsupported (the definition is not in a Markdown or YAML source). The draft is retained. Refresh shows the current workspace version, and an explicit Reconcile action sets it as the new base. Keep draft does not change the base and does not rebase. The app never replaces the draft or the workspace by itself. A note or REF link change on disk is never lost by a copy.
+    verification: component
+    criterion: >-
+      After the fixture title changes on disk and Reload runs, the draft state is stale, the draft text is unchanged, both versions are shown, and Copy definition is blocked with 1 reason. The same holds after only the note or a REF link changes on disk. Keep draft leaves the base and the stale state unchanged. Refresh and Reconcile set the new base and clear stale, and the draft text is still unchanged. Discard draft removes the draft. A missing, an ambiguous, and an unsupported fixture each block Copy definition with 1 reason and keep the draft. 0 files change.
+
+  - id: REQ-0077
+    parent_id: HLR-0011
+    title: Verify a revision after saving and reloading
+    statement: >-
+      After Reload, a revision is missing if the ID is gone, pending when the workspace definition, links, and metadata equal the base, applied when they equal the draft, and stale otherwise. The checks run in this order: missing, pending, applied, stale. A draft that equals its base is therefore pending, never applied. An applied revision shows the requirement with the new text and the same ID.
+    verification: component
+    criterion: >-
+      Pending shows before the fixture changes. After the harness writes the rendered text into the fixture and Reload runs, the state is applied, the CLI check JSON title equals the draft title, and the ID, parent_ids, and links are unchanged. A draft with no edit gives pending on every Reload. The same inputs give the same state in 10 of 10 runs.
+
+  - id: REQ-0078
+    parent_id: HLR-0011
+    title: Keep a revision when its requirement or analysis is gone
+    statement: >-
+      If Reload no longer finds the requirement ID, the revision is marked
+      missing. Keep all edits. Allow recovery of the title and description as
+      plain text only. Block Copy definition with a reason until the source
+      is restored and reconciled. If Reload ends with input errors (exit code
+      2), every draft stays unchanged and available after Retry.
+    verification: component
+    criterion: >-
+      After the fixture removes the requirement and Reload runs, the state is
+      missing. Copy text returns only the edited title and description. Copy
+      definition leaves the clipboard unchanged and explains why. Restoring
+      the source and reconciling enables Copy definition. After a fixture with an input
+      error, the diagnostics view shows, the draft count and texts are
+      unchanged, and Retry on a fixed fixture returns the previous state.
+
+  - id: REQ-0079
+    parent_id: HLR-0012
+    title: Show workspace health on a dashboard
+    statement: >-
+      The dashboard is the start view after a workspace opens. It shows the
+      counts of covered, uncovered, failed, unverified, skipped, static_only,
+      waived, and deprecated requirements and the coverage percent. The counts
+      come from the tracewerk-core result.
+    verification: component
+    criterion: >-
+      For small-startup-minimal, the dashboard shows covered 3 of 5, 1
+      unverified, and 1 skipped. For Northline, every count equals the CLI check
+      JSON summary and verification_state counts, with 0 difference.
+
+  - id: REQ-0080
+    parent_id: HLR-0012
+    title: Drill down from a dashboard category to its requirements
+    statement: >-
+      Selecting a category lists the requirements in that category. The list
+      count equals the category count. Selecting a listed row selects the
+      requirement in the tree, graph, and inspector.
+    verification: component
+    criterion: >-
+      For each of the 8 categories on Northline, the list IDs equal the CLI
+      check JSON set for that category. Selecting the first row gives the same
+      ID in tree highlight, graph center, and inspector. A category with count 0
+      shows an empty list and no error.
+
+  - id: REQ-0081
+    parent_id: HLR-0012
+    title: Show the dashboard when no workspace is open
+    statement: >-
+      With no workspace, the dashboard shows an Open action and the text No
+      workspace open. It shows no category count, no Resume, and no draft action
+      except New ID. Category drilldown is disabled.
+    verification: component
+    criterion: >-
+      On launch without arguments, the model state is no-workspace, the Open
+      action is enabled, the 8 category entries are absent or disabled, and
+      Ctrl+R does nothing. After Open on Market Bell, the dashboard shows 5
+      requirements.
+
+  - id: REQ-0082
+    parent_id: HLR-0012
+    title: Choose a task and reach its requirements
+    statement: >-
+      The dashboard lists the tasks Explore requirements, Prepare a requirement,
+      Revise a requirement, and Review failed requirements. Each task opens its
+      view with the matching context: tree, New ID, draft for the selection,
+      or failed list.
+    verification: component
+    criterion: >-
+      Each of the 4 tasks opens its view in 1 action. Review failed requirements
+      on Northline lists the requirements of the failed category. Revise a
+      requirement with no selection asks the user to select 1 requirement and
+      creates no draft.
+
+  - id: REQ-0083
+    parent_id: HLR-0012
+    title: Resume the previous task with its context
+    statement: >-
+      Resume returns to the last task with its selection, search text, selection
+      history, open draft with its undo history, and the tree scroll position.
+      The context lives for the current session only.
+    verification: component
+    criterion: >-
+      After task Revise with search "pickup", a selection, and 2 edits, a visit
+      to the dashboard and Resume restore the task, search text, selection,
+      history, draft text, and 2 undo steps. After restart, Resume is absent.
+
+  - id: REQ-0084
+    parent_id: HLR-0012
+    title: Reveal the selected row in the tree
+    statement: >-
+      Every selection change by dashboard, graph, Back, search, or Resume scrolls the requirement tree so the selected row is fully visible and expands its collapsed parents. The scroll changes only if the row is not visible.
+    verification: component
+    criterion: >-
+      On Northline, a search for OPS-000031 finds it. Following its parent OPS-000006 in the graph clears the search and gives a visible OPS-000006 row with expanded parents and a tree highlight equal to the selected ID. Back restores OPS-000031, its search text, and a visible row. A selection already in view causes 0 scroll offset change.
+
+  - id: REQ-0085
+    parent_id: HLR-0012
+    title: Offer global shortcuts
+    statement: >-
+      Ctrl+N starts a draft and focuses its title. Ctrl+F focuses the search
+      field and selects its text. Ctrl+R reloads the workspace. Alt+Left runs
+      Back. Each shortcut acts as the matching button.
+    verification: component
+    criterion: >-
+      With a workspace open, each of the 4 keys gives the same model state as
+      its button. With text focus in the draft form, Ctrl+F, Ctrl+R, and
+      Alt+Left still work and Ctrl+N creates a second draft.
+
+  - id: REQ-0086
+    parent_id: HLR-0012
+    title: Navigate with Tab, Enter, and Esc
+    statement: >-
+      Tab and Shift+Tab move focus in this order: dashboard, search, tree, graph, inspector, draft form, and back to the start. Only visible and enabled controls take part. Enter activates the focused control. Esc closes a message or dialog first, then clears non-empty search text, then returns focus to the tree. Esc never discards a draft.
+    verification: component
+    criterion: >-
+      A full Tab cycle visits the visible areas in order. A hidden or disabled control is never focused. Enter on a focused category opens its list and Enter on a tree row selects it. 3 Esc presses in the right states close the message, clear the search, and focus the tree. The draft count is unchanged.
+
+  - id: REQ-0087
+    parent_id: HLR-0012
+    title: Show progress for slow operations
+    statement: >-
+      Open, Reload, Retry, and impact show a progress indicator with the
+      operation name when they run longer than 100 ms. The indicator disappears
+      when the operation ends, fails, or is replaced by a newer one. Input stays
+      responsive.
+    verification: component
+    criterion: >-
+      With a test delay of 500 ms, the model shows progress named Reload within
+      150 ms, stays responsive to Tab and Esc, and shows no progress after the
+      result. A failing operation also ends the progress.
+
+  - id: REQ-0088
+    parent_id: HLR-0012
+    title: Give visible feedback in under 400 ms on Northline
+    statement: >-
+      After any pointer or keyboard command, the first presented feedback frame appears strictly less than 400 ms after the dispatch of the command. This includes slow commands. The commands are select, search, drilldown, Back, New ID, edit, undo, copy, task start, Resume, Open, Reload, Retry, and impact. Work that runs longer than 100 ms also shows progress (REQ-0087). The check is an acceptance check of the release executable on Northline.
+    verification: acceptance
+    criterion: >-
+      On the release executable with Northline, 20 runs of each of the 14 commands give a time from the dispatch to the first presented feedback frame that is strictly less than 400 ms, at the 95th percentile and at the maximum. The telemetry uses a monotonic clock, records dispatch and presented frame, and covers a slow command with a test delay of 500 ms, which shows progress after 100 ms. 0 runs are 400 ms or more.
+
+  - id: REQ-0089
+    parent_id: HLR-0012
+    title: Meet contrast limits in every theme
+    statement: >-
+      The light and dark themes take their colors from
+      specs/design/baseline-3/tokens.json. Normal text has a contrast ratio of
+      at least 4.5:1 against its background. Large text and UI components, such
+      as borders, focus rings, icons, and state marks, have at least 3:1.
+    verification: unit
+    criterion: >-
+      A test reads each token pair of both themes and computes the WCAG contrast
+      ratio. All text pairs are at least 4.5:1 and all large text and UI pairs
+      are at least 3:1, with 0 pairs below the limit. Focus ring and Draft mark
+      pairs are included.
+
+  - id: REQ-0090
+    parent_id: HLR-0012
+    title: Support the listed desktop resolutions
+    statement: >-
+      The minimum physical display is Full HD (1920x1080). The standard
+      design and test display is WQXGA (2560x1600), and the large display
+      is 4K UHD (3840x2160). Test only these three configurations at 100%.
+    verification: component
+    criterion: >-
+      The layout test matrix contains exactly 1920x1080, 2560x1600 and
+      3840x2160 at 100%. The model accepts each pair and reports its mode.
+
+  - id: REQ-0091
+    parent_id: HLR-0012
+    title: Avoid clipping and horizontal shell scroll
+    statement: >-
+      At every supported size, no control, label, or panel is clipped, no text
+      is cut mid-glyph, and the app shell has no horizontal scroll bar. Long
+      text wraps or ends with an ellipsis that has a full text tooltip.
+    verification: acceptance
+    criterion: >-
+      On the release executable, a person checks the dashboard, tree, graph,
+      inspector, and draft form of Market Bell and Northline at all 3 display configurations. 0
+      clipped items and 0 horizontal shell scroll bars are found. The layout
+      model reports content width less than or equal to the client width for all
+      3 display configurations.
+
+  - id: REQ-0092
+    parent_id: HLR-0012
+    title: Keep focus, selection, and draft on resize
+    statement: >-
+      A resize keeps the focused control, the selection, the
+      search text, and every draft with its text, cursor, and undo history, even
+      when the layout mode changes.
+    verification: component
+    criterion: >-
+      On Market Bell, the model resizes through 3840x2160, 2560x1600, 1920x1080,
+      and back with focus on the draft title, 1 selection, search text pickup,
+      and 1 draft with 2 undo steps. The 4 values and the 2 undo steps are equal
+      after each resize.
+
+  - id: REQ-0093
+    parent_id: HLR-0012
+    title: Choose the layout mode by logical width
+    statement: >-
+      Below 1080 logical pixels of client width the layout is compact with 1 pane at a time. From
+      1080 to 1279 it has 2 panes. From 1280 it has 3 panes. From 1920 it is
+      also wide.
+    verification: component
+    criterion: >-
+      At each full logical size in REQ-0090, the model reports wide mode
+      with 3 panes for the explorer, work surface and inspector.
+
+  - id: REQ-0094
+    parent_id: HLR-0012
+    title: Limit content widths and gaps
+    statement: >-
+      The dashboard and header controls each stay within a centered grid of at
+      most 1440 logical pixels. The draft form has
+      a maximum width of 720. Prose has a maximum line length of 72ch. Gaps
+      between groups are at most 24. The explorer is 280 to 400 wide and the
+      inspector is 360 to 480 wide, in modes that show them. In the neighbor
+      graph, the gap between the edges of an immediate neighbor and the selected
+      node is at most 96.
+    verification: component
+    criterion: >-
+      At the 3 display configurations, the layout model gives dashboard width at most
+      1440 and centered, header control span at most 1440, form width at most 720, prose at most 72ch, group gaps
+      at most 24, explorer within 280 to 400, inspector within 360 to 480, and
+      graph neighbor gap at most 96. 0 values are outside the limits.
+
+  - id: REQ-0095
+    parent_id: HLR-0012
+    title: Complete the draft and dashboard flows on both example workspaces
+    statement: >-
+      A user completes the flow dashboard, health check, drilldown, select, Revise, edit, undo, copy, Reload, Resume, and New ID, copy ID on Market Bell and on Northline with pointer and keyboard only.
+    verification: acceptance
+    criterion: >-
+      A manual run on the release executable succeeds for both workspaces with 0 terminal use and 0 workspace writes. The checks of REQ-0064 to REQ-0094 and REQ-0096 to REQ-0112 pass on screen at all 3 display configurations in REQ-0090. Digests of workspace files stay identical.
+
+  - id: REQ-0096
+    parent_id: HLR-0011
+    title: Copy a link token for an existing ID
+    statement: >-
+      A Copy link action copies one trace token TW:<ROLE>:<HEX16> for an existing ID: the ID of the selected workspace requirement or of a draft. The user picks the role REF, ARCH, IMPL, or VER. DEF is not offered. A tracewerk-core function renders the token. tracewerk-gui contains no token grammar.
+    verification: component
+    criterion: >-
+      For each of the 4 roles and 1 existing ID, the clipboard holds exactly TW:<ROLE>:<ID>. Written into a temporary source root, the token is read back by tracewerk extract as 1 link of that role and 0 malformed tokens. The DEF role is absent from the choice. The draft count and the workspace digests do not change.
+
+  - id: REQ-0097
+    parent_id: HLR-0010
+    title: Keep drafts stable
+    statement: >-
+      A draft keeps its ID, text, format, undo history, and place in the draft list from the moment it is shown until the user discards it or the session ends. Reload, a resize, a task change, and a failed copy do not change it.
+    verification: component
+    criterion: >-
+      With 2 drafts, 1 Reload, 1 resize, 1 task change, and 1 failed copy later, both drafts show equal IDs, texts, formats, undo steps, and order.
+
+  - id: REQ-0098
+    parent_id: HLR-0010
+    title: Handle a failed ID generation
+    statement: >-
+      If the tracewerk-core ID generator returns an error, the app shows the error and offers Retry. It creates no draft and no placeholder ID, and every open draft stays unchanged. Retry calls the generator again.
+    verification: component
+    criterion: >-
+      With a generator that fails once, 1 New ID action shows the error and Retry, the draft count is unchanged, and no ID is shown. 1 Retry gives 1 draft with a valid ID. Existing drafts are equal before and after.
+
+  - id: REQ-0099
+    parent_id: HLR-0010
+    title: Keep the active draft on Cancel
+    statement: >-
+      Cancel in any dialog or confirmation of the draft form closes the dialog and keeps the active draft, its text, its undo history, and its focus unchanged.
+    verification: component
+    criterion: >-
+      After a discard confirmation, Cancel leaves the draft count, text, 2 undo steps, and focus equal to the values before the dialog.
+
+  - id: REQ-0100
+    parent_id: HLR-0010
+    title: Confirm only an irreversible discard
+    statement: >-
+      The app asks for confirmation only when the user discards a draft that holds an edit or an undo history, because this cannot be undone. Copy, Reload, task change, close of a view, and Esc ask for no confirmation and never discard a draft. Discarding an unedited draft needs no confirmation.
+    verification: component
+    criterion: >-
+      Discard of a draft with 1 edit shows 1 confirmation and removes the draft only after Confirm. Discard of an unedited draft shows 0 confirmations. The 5 other actions show 0 confirmations and the draft count is unchanged.
+
+  - id: REQ-0101
+    parent_id: HLR-0012
+    title: Name controls and expose their state
+    statement: >-
+      Every interactive control and every graph node has an accessible name and an exposed state: enabled or disabled, selected, expanded or collapsed, focused, and for a requirement the draft, stale, or missing state. State never depends on color alone.
+    verification: component
+    criterion: >-
+      The view model lists 0 interactive controls without a name. For the dashboard, tree, graph, inspector, and draft form of Market Bell, the model reports name and state for each control. A draft shows the state draft and a stale revision shows stale.
+
+  - id: REQ-0102
+    parent_id: HLR-0012
+    title: Reach graph nodes by keyboard
+    statement: >-
+      The neighbor graph has a keyboard equivalent for pointer use. Arrow keys move the focus between the selected node and its neighbors, Enter selects the focused neighbor, and the focus shows a ring. Selecting by key gives the same state as a click.
+    verification: component
+    criterion: >-
+      On Market Bell, arrow keys reach all neighbors of the selected requirement and Enter selects a parent. The model state equals the state after a click on the same node, including the search clear rule of REQ-0059.
+
+  - id: REQ-0103
+    parent_id: HLR-0012
+    title: Show one primary action per view
+    statement: >-
+      Each view shows at most 1 primary action. All other actions are secondary and visually less prominent.
+    verification: component
+    criterion: >-
+      For the dashboard, the tree view, the draft form, the diagnostics view, and the no-workspace view, the model reports exactly 1 primary action or none, and 0 views with 2 or more.
+
+  - id: REQ-0104
+    parent_id: HLR-0012
+    title: Keep frequent controls in the header and rare ones close
+    statement: >-
+      The header shows Dashboard, Search, New ID, and Reload at every layout mode. Rare controls are reachable within 2 activations from any view and are hidden until needed.
+    verification: component
+    criterion: >-
+      At each of the 4 layout modes, the 4 header controls are visible and enabled when valid. Each rare control is reached in at most 2 activations from the dashboard, tree, and draft form.
+
+  - id: REQ-0105
+    parent_id: HLR-0012
+    title: Bind design tokens in light and dark themes
+    statement: >-
+      All colors, spacing, radii, and type sizes of the app come from the baseline 3 design extension and the base design tokens, for the light and the dark theme. The app contains no literal color or size outside them.
+    verification: unit
+    criterion: >-
+      A source inspection of tracewerk-gui finds 0 literal colors and 0 literal sizes outside the token bindings. A test resolves every token binding in both themes with 0 missing values.
+
+  - id: REQ-0106
+    parent_id: HLR-0012
+    title: Use only the two font weights
+    statement: >-
+      The app uses only the Regular 400 and Semibold 600 font weights, in both themes.
+    verification: unit
+    criterion: >-
+      A test collects the font weights of all text styles in both themes. The set equals {400, 600} with 0 other values.
+
+  - id: REQ-0107
+    parent_id: HLR-0012
+    title: Respect reduced motion
+    statement: >-
+      When the system requests reduced motion, the app shows no animation and no moving transition. Progress and state changes appear without motion. The 400 ms feedback limit still holds.
+    verification: component
+    criterion: >-
+      With reduced motion on, the model reports 0 animations and 0 transitions for the 14 commands of REQ-0088, and each still gives feedback in less than 400 ms.
+
+  - id: REQ-0108
+    parent_id: HLR-0012
+    title: Use one icon family
+    statement: >-
+      All icons come from one icon family. No other family and no ad hoc image is used for an icon.
+    verification: unit
+    criterion: >-
+      A source inspection finds 1 icon family and 0 icons from another source. Each icon has an accessible name (REQ-0101).
+
+  - id: REQ-0109
+    parent_id: HLR-0012
+    title: Check the real 4K display at 100%
+    statement: >-
+      On a real or native 3840x2160 display, the release executable passes the checks of REQ-0091 at 100%, including the maximum content widths of REQ-0094.
+    verification: acceptance
+    criterion: >-
+      A person runs the release executable on a 3840x2160 display at 100% with Market Bell and Northline. 0 clipped items, 0 horizontal shell scroll bars, and content within the maximum widths are found for both examples. A virtual or scaled-down window does not count.
+
+  - id: REQ-0110
+    parent_id: HLR-0012
+    title: Center the layout within 1 px
+    statement: >-
+      The dashboard and the draft form are centered in the client area. The left and right margins differ by at most 1 logical pixel at every supported size.
+    verification: component
+    criterion: >-
+      At the 3 display configurations, the layout model gives left and right margins of the dashboard and form with an absolute difference of at most 1. 0 sizes are outside the limit.
+
+  - id: REQ-0111
+    parent_id: HLR-0012
+    title: Hit-test graph nodes exactly
+    statement: >-
+      A pointer click inside the bounds of a graph node selects that node and no other. A click outside all nodes selects nothing. The hit area equals the drawn bounds at every supported size and scale.
+    verification: component
+    criterion: >-
+      For the graph of the Market Bell requirement with 4 neighbors, clicks at the center, at each corner inside, and 1 pixel outside of each node bound give the expected node or none at the 3 resolutions in REQ-0090. 0 clicks select a wrong node.
+
+  - id: REQ-0112
+    parent_id: HLR-0012
+    title: Keep the CLI and the architecture unchanged
+    statement: >-
+      Baseline 3 changes no CLI command, option, exit code, or output format, and no architecture decision of ADR-0001 to ADR-0010. tracewerk-gui performs all analysis through the public tracewerk-core facade: check, extract, impact, ID generation, definition render, and link render.
+    verification: component
+    criterion: >-
+      The CLI help text and the exit codes of the golden fixtures equal the Baseline 1 values. A source inspection of tracewerk-gui finds 0 uses of non-public tracewerk-core items and 0 analysis code. The fitness checks of ADR-0004 and ADR-0006 pass.

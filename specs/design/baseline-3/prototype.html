@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracewerk | Baseline 3 prototype</title>
+<style>
+:root{color-scheme:light;--ink:#242424;--muted:#6b6b6b;--line:#d8d8d8;--wash:#f4f4f2;--paper:#fff;--dark:#303030}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}button{background:#fff;border:1px solid #bdbdbd;border-radius:4px;padding:7px 11px;cursor:pointer}
+button:hover{background:#f1f1f1}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #444;outline-offset:2px}
+.session{display:none}.shell{width:100%;margin:0;background:#fff;min-height:100vh}
+header,.footer{max-width:1440px;margin:auto}header{border-bottom:1px solid var(--line);padding:14px 22px;display:flex;align-items:center;gap:20px}.brand{font-weight:700;font-size:17px;letter-spacing:.01em}.badge{font-size:11px;text-transform:uppercase;letter-spacing:.08em;border:1px solid #999;padding:3px 6px;border-radius:3px;color:#555}
+nav{display:flex;gap:5px}nav button{border-color:transparent;background:transparent}nav button[aria-current=page]{background:#e8e8e8;border-color:#c8c8c8;font-weight:600}.actions{display:flex;gap:7px;align-items:center}.workarea{max-width:1440px;margin:auto}.content{padding:26px;max-width:1440px;margin:auto;min-width:0;overflow-wrap:anywhere}.content>p,.content>.notice{max-width:72ch}
+h1{font-size:24px;line-height:1.2;margin:0 0 5px}h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:0 0 8px}p{margin:5px 0 12px}.muted{color:var(--muted)}.small{font-size:12px}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#666;margin-bottom:7px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread{justify-content:space-between}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}.card{border:1px solid var(--line);border-radius:5px;background:#fff;padding:15px}.stat{display:block;font-size:25px;font-weight:650;margin:4px 0}.linklike{border:0;background:none;padding:0;text-decoration:underline;text-underline-offset:3px;text-align:left}.linklike:hover{background:none}.panel{border:1px solid var(--line);border-radius:5px;margin:16px 0;overflow:hidden}.panelhead{padding:13px 15px;background:#f7f7f6;border-bottom:1px solid var(--line)}.panelbody{padding:15px}.tasklist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.task{padding:14px;border:1px solid var(--line);border-radius:4px;min-height:96px}.task button{margin-top:9px}.table{width:100%;border-collapse:collapse;table-layout:fixed}.table th,.table td{text-align:left;padding:11px 12px;border-bottom:1px solid #e6e6e6;vertical-align:top}.table th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#666;background:#fafafa}.table tr:last-child td{border-bottom:0}.table td{overflow-wrap:anywhere}.table tr.selected{background:#ededeb}.id{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;white-space:nowrap}.state{display:inline-block;border:1px solid #aaa;border-radius:20px;padding:2px 8px;font-size:11px;white-space:nowrap}.covered{background:#e8e8e8}.uncovered{background:#fff}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:18px 0}.toolbar input{min-width:220px;flex:1}.field{display:block;font-weight:600;margin:12px 0 5px}.field input,.field textarea,.field select{display:block;width:100%;border:1px solid #bdbdbd;border-radius:4px;padding:9px;margin-top:5px;background:#fff}.field textarea{min-height:104px;resize:vertical}.columns{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(270px,.7fr);gap:18px}.kv{display:grid;grid-template-columns:minmax(90px,125px) minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid #eee}.kv:last-child{border:0}.notice{border-left:3px solid #666;background:#f4f4f3;padding:11px 13px;margin:14px 0}.error{border-left-color:#333;background:#eee}.preview{white-space:pre-wrap;overflow:auto;background:#f5f5f4;border:1px solid var(--line);padding:14px;border-radius:4px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}.menu{position:relative}.menuitems{position:absolute;right:0;top:38px;z-index:2;background:#fff;border:1px solid var(--line);box-shadow:0 4px 12px #0002;min-width:190px;padding:5px}.menuitems button{width:100%;text-align:left;border:0}.hidden{display:none!important}.footer{border-top:1px solid var(--line);padding:12px 22px;color:#666;font-size:12px}.back{margin-bottom:16px}
+@media(min-width:1920px){.workarea:has(.session:not(.hidden)){max-width:1440px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}.content{width:100%}.session:not(.hidden){display:block!important;margin-top:26px}.session .panel{margin-top:0}}
+@media(max-width:1024px){header{gap:10px;padding:10px 16px}.content{padding:14px}.actions{gap:4px}nav{gap:0}nav button{padding:7px 8px}.grid{gap:8px;margin:12px 0}.card{padding:9px}.stat{font-size:22px;margin:2px 0}.panel{margin:10px 0}.panelhead{padding:9px 12px}.panelbody{padding:10px}.task{padding:9px;min-height:0}.task button{margin-top:5px}}
+@media(max-width:780px){.shell{margin:0;border:0;min-height:100vh}.content{padding:19px 15px}header{padding:12px 14px;gap:10px;flex-wrap:wrap}.brand{margin-right:auto}.actions{flex-wrap:wrap}nav{order:3;flex-basis:100%;overflow-x:auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tasklist{grid-template-columns:1fr}.columns{grid-template-columns:1fr}.table th,.table td{padding:8px}.hide-small{display:none}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <div class="brand">Tracewerk</div><span class="badge">Baseline 3 concept</span>
+  <nav aria-label="Main navigation">
+    <button data-view="dashboard" aria-current="page">Dashboard</button>
+    <button data-view="search">Search</button><button data-view="new">New ID</button>
+  </nav>
+  <div class="actions"><button id="reload">Reload</button><div class="menu"><button id="more" aria-expanded="false">More ▾</button><div class="menuitems hidden" id="menuitems"><button data-view="workspace">Workspace status</button><button data-view="error">Diagnostics</button><button data-view="conflict">Conflict example</button></div></div></div>
+</header>
+<div class="workarea"><main class="content" id="main" tabindex="-1"></main>
+<aside class="session hidden" id="session" aria-label="Session context">
+  <div class="eyebrow">Example session context</div>
+  <section class="panel"><div class="panelhead"><h2>Selected requirement</h2></div>
+    <div class="panelbody"><strong id="session-title">Print a pickup label</strong>
+    <p class="id" id="session-id">0EDC04B9D2F718AC</p><span class="state uncovered">Uncovered · skipped</span>
+    <p><button id="resume">Resume this item</button></p></div></section>
+  <section class="panel"><div class="panelhead"><h2>Workspace status</h2></div>
+    <div class="panelbody"><p>Market Bell · local example</p><p>Coverage: 3 of 5</p>
+    <p>Reload state: simulated</p><button id="session-reload">Reload</button></div></section>
+  <section class="panel"><div class="panelhead"><h2>Keyboard shortcuts</h2></div>
+    <div class="panelbody"><p><kbd>Ctrl</kbd> + <kbd>F</kbd> Search</p>
+    <p><kbd>Ctrl</kbd> + <kbd>N</kbd> New ID</p><p><kbd>Alt</kbd> + <kbd>←</kbd> Back</p></div></section>
+</aside></div>
+<footer class="footer">Offline interaction prototype · All actions are simulated · No workspace files are read or changed</footer>
+</div>
+<script>
+const reqs = [
+ {id:'0EDC04B9D2F718AC',title:'Print a pickup label',state:'Skipped',covered:false,file:'requirements/counter.md',line:18,desc:'Give counter staff a label that shows the order number.',impl:'src/pickup.py:9',test:'test_number_on_label_TW_VER_0EDC04B9D2F718AC',note:'The pilot will use one label printer.'},
+ {id:'0EDC07A3F0C516DE',title:'Show a pickup deadline',state:'Unverified',covered:false,file:'requirements/counter.md',line:13,desc:'Give customers two hours from payment to collect an order.',impl:'src/pickup.py:14',test:'No linked test',note:'The bakery sets aside paid orders for two hours.'},
+ {id:'0EDC0C18B6E2407D',title:'Mark paid orders ready',state:'Verified',covered:true,file:'requirements/counter.md',line:8,desc:'An order is ready for staff to prepare for pickup once payment clears.',impl:'src/pickup.py:4',test:'test_paid_order_ready_TW_VER_0EDC0C18B6E2407D',note:'Staff use the readiness check on the counter screen.'},
+ {id:'0EDC0D4A91B7062F',title:'Support prepaid pickup',state:'Covered · transitive',covered:true,file:'requirements/pickup.yaml',line:2,desc:'Let customers collect orders they have paid for before arrival.',impl:'Inherited through child requirements',test:'Transitive',note:'The pilot starts at one bakery.',attributes:{area:'pickup'}},
+ {id:'0EDC0E932C45A18B',title:'Manage prepaid orders at the counter',state:'Covered · transitive',covered:true,file:'requirements/counter.md',line:3,desc:'',impl:'Inherited through child requirements',test:'Transitive',note:'Start with the readiness check while the team adds counter features.',coverage:'any'}
+];
+let view='dashboard', selected=reqs[0], filter='', search='', history=[],
+  draftId='0EDC0F55A0C2B319', draftTitle='', draftDesc='',
+  revisions={}, resumeTarget=null, format='Markdown';
+const main = document.querySelector('#main');
+const menu = document.querySelector('#menuitems');
+
+function state() {
+  return { view, filter, search, selectedId: selected.id };
+}
+function restore(saved) {
+  view = saved.view;
+  filter = saved.filter;
+  search = saved.search;
+  selected = reqs.find(r => r.id === saved.selectedId) || reqs[0];
+  render();
+}
+function go(next, options = {}) {
+  if (!options.noHistory) history.push(state());
+  view = next;
+  render();
+  main.focus();
+}
+function back() {
+  const previous = history.pop();
+  if (previous) restore(previous);
+  else if (view !== 'dashboard') {
+    view = 'dashboard';
+    render();
+  }
+}
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+function sourceMissingForSelected() {
+  return view === 'revise' && Boolean(revisions[selected.id]?.sourceMissing);
+}
+function listRows(items) {
+  return `<table class="table"><thead><tr><th>Requirement</th><th>ID</th>
+  <th>Coverage</th><th>Evidence</th></tr></thead><tbody>${items.map(r => `
+  <tr class="${selected === r ? 'selected' : ''}"><td>
+  <button class="linklike" data-id="${esc(r.id)}">${esc(r.title)}</button>
+  <div class="small muted">${esc(r.file)}:${r.line}</div></td>
+  <td class="id">${esc(r.id)}</td><td><span class="state ${r.covered ? 'covered' : 'uncovered'}">
+  ${r.covered ? 'Covered' : 'Uncovered'}</span></td><td>${esc(r.state)}</td></tr>`).join('')}</tbody></table>`;
+}
+function dashboard() {
+  return `<div class="eyebrow">Workspace · Market Bell · small startup</div>
+  <div class="row spread"><div><h1>Market Bell</h1><p class="muted">
+  Requirements and evidence for the small startup example workspace.</p></div>
+  <button data-view="search">Find a requirement</button></div>
+  <div class="grid"><div class="card"><span class="muted">Requirement coverage</span>
+  <strong class="stat">3 / 5 <span class="small">· 60%</span></strong>
+  <span class="small">5 active requirements</span></div>
+  <button class="card" data-filter="Failed tests"><span class="muted">Failed tests</span>
+  <strong class="stat">0</strong><span class="small">JUnit outcomes</span></button>
+  <button class="card" data-filter="Skipped"><span class="muted">Skipped tests</span>
+  <strong class="stat">1</strong><span class="small">Open affected requirement</span></button>
+  <button class="card" data-filter="Unverified"><span class="muted">Missing evidence</span>
+  <strong class="stat">1</strong><span class="small">Open affected requirement</span></button></div>
+  <section class="panel"><div class="panelhead row spread"><div><h2>Pick up a task</h2>
+  <span class="small muted">Choose a next step from this workspace</span></div>
+  <button data-view="new">Prepare a requirement</button></div><div class="panelbody tasklist">
+  <div class="task"><strong>Review skipped verification</strong><p class="small muted">Print a pickup label</p>
+  <button data-id="0EDC04B9D2F718AC">Open evidence</button></div>
+  <div class="task"><strong>Find an existing requirement</strong><p class="small muted">
+  Search by title or Tracewerk ID</p><button data-view="search">Search workspace</button></div>
+  <div class="task"><strong>Review coverage gaps</strong><p class="small muted">
+  See unverified and skipped items</p><button data-filter="Uncovered">Open 2 uncovered</button></div>
+  </div></section><section class="panel"><div class="panelhead row spread"><h2>Recent requirements</h2>
+  <button data-view="search">Browse all 5</button></div>${listRows(reqs.slice(0, 3))}</section>`;
+}
+function searchPage() {
+  const matches = reqs.filter(r => (r.title + ' ' + r.id).toLowerCase().includes(search.toLowerCase()));
+  return `<div class="eyebrow">Market Bell</div><h1>Search requirements</h1>
+  <p class="muted">Search titles and IDs. Inspect a match before preparing a new definition.</p>
+  <div class="toolbar"><input id="searchbox" type="search" placeholder="Title or Tracewerk ID"
+  value="${esc(search)}" aria-label="Search titles and IDs"><button id="clearsearch">Clear</button></div>
+  <div class="panel"><div class="panelhead"><strong>${matches.length} matching
+  ${matches.length === 1 ? 'requirement' : 'requirements'}</strong></div>${listRows(matches)}</div>`;
+}
+function filtered() {
+  const items = filter === 'Skipped' ? reqs.filter(r => r.state === 'Skipped') :
+    filter === 'Unverified' ? reqs.filter(r => r.state === 'Unverified') :
+    filter === 'Uncovered' ? reqs.filter(r => !r.covered) :
+    filter === 'Failed tests' ? [] : reqs;
+  return `<button class="back" id="back">← Dashboard</button><div class="eyebrow">Dashboard task</div>
+  <h1>${esc(filter)}</h1><p class="muted">${items.length} item${items.length === 1 ? '' : 's'} · Market Bell</p>
+  <div class="panel">${items.length ? listRows(items) : '<div class="panelbody">No failed tests in this workspace.</div>'}</div>`;
+}
+function detail() {
+  return `<button class="back" id="back">← Back</button>
+  <div class="eyebrow">Requirement · ${esc(selected.file)}:${selected.line}</div>
+  <div class="row spread"><div><h1>${esc(selected.title)}</h1>
+  <p class="id">${esc(selected.id)}</p></div><span class="state ${selected.covered ? 'covered' : 'uncovered'}">
+  ${esc(selected.state)}</span></div><div class="columns"><div>
+  <section class="panel"><div class="panelhead"><h2>Description</h2></div>
+  <div class="panelbody">${selected.desc ? esc(selected.desc) : 'No description in source.'}</div></section>
+  <section class="panel"><div class="panelhead"><h2>Coverage and evidence</h2></div>
+  <div class="panelbody"><div class="kv"><span class="muted">Direct parent</span><span>${esc(({ '0EDC04B9D2F718AC':'Manage prepaid orders at the counter','0EDC07A3F0C516DE':'Manage prepaid orders at the counter','0EDC0C18B6E2407D':'Manage prepaid orders at the counter','0EDC0E932C45A18B':'Support prepaid pickup' })[selected.id] || 'None')}</span></div><div class="kv"><span class="muted">Implementation</span>
+  <span>${esc(selected.impl)}</span></div><div class="kv"><span class="muted">Verification</span>
+  <span>${esc(selected.test)}</span></div><div class="kv"><span class="muted">Requirement state</span>
+  <span>${esc(selected.state)}</span></div><div class="kv"><span class="muted">Note</span>
+  <span>${esc(selected.note || 'No note shown in this prototype')}</span></div></div></section></div>
+  <aside><section class="panel"><div class="panelhead"><h2>Next actions</h2></div><div class="panelbody">
+  <p><button id="copylink">Copy typed link</button></p><label class="small" for="role">Link role</label>
+  <select id="role"><option>REF</option><option>ARCH</option><option>IMPL</option><option>VER</option></select>
+  <p><button data-view="impact">View impact</button></p>
+  <p><button data-view="revise">Revise description</button></p><p><button id="copyid">Copy ID</button></p>
+  <div id="status" class="small muted" role="status" aria-live="polite"></div></div></section></aside></div>`;
+}
+function impact() {
+  const parents = {
+    '0EDC04B9D2F718AC': ['0EDC0E932C45A18B'],
+    '0EDC07A3F0C516DE': ['0EDC0E932C45A18B'],
+    '0EDC0C18B6E2407D': ['0EDC0E932C45A18B'],
+    '0EDC0E932C45A18B': ['0EDC0D4A91B7062F']
+  }[selected.id] || [];
+  const children = {
+    '0EDC0D4A91B7062F': ['0EDC0E932C45A18B'],
+    '0EDC0E932C45A18B': ['0EDC04B9D2F718AC', '0EDC07A3F0C516DE', '0EDC0C18B6E2407D']
+  }[selected.id] || [];
+  const parentLinks = parents.length ? parents.map(id => {
+    const item = reqs.find(r => r.id === id);
+    return `<p><button class="linklike" data-id="${esc(item.id)}">${esc(item.title)}</button></p>`;
+  }).join('') : '<p class="muted">No upstream requirements</p>';
+  const childLinks = children.length ? children.map(id => {
+    const item = reqs.find(r => r.id === id);
+    return `<p><button class="linklike" data-id="${esc(item.id)}">${esc(item.title)}</button></p>`;
+  }).join('') : '<p class="muted">No downstream requirements</p>';
+  return `<button class="back" id="back">← Back</button><div class="eyebrow">Impact · current workspace links</div>
+  <h1>${esc(selected.title)}</h1><p class="id">${esc(selected.id)}</p>
+  <div class="notice">This is a current link view. It does not compare changes over time.</div>
+  <div class="columns"><section class="panel"><div class="panelhead"><h2>Upstream</h2></div>
+  <div class="panelbody">${parentLinks}</div></section><section class="panel">
+  <div class="panelhead"><h2>Downstream and evidence</h2></div><div class="panelbody">
+  <h3>Child requirements</h3>${childLinks}<p>Implementation: ${esc(selected.impl)}</p>
+  <p>Verification: ${esc(selected.test)}</p></div></section></div>`;
+}
+function draftPage(revise = false) {
+  const id = revise ? selected.id : draftId;
+  const revision = revisions[id] || (revisions[id] = {
+    title: selected.title, description: selected.desc, sourceMissing: false
+  });
+  const title = revise ? revision.title : draftTitle;
+  const description = revise ? revision.description : draftDesc;
+  const blocked = revise && revision.sourceMissing;
+  return `<button class="back" id="back">← Back</button>
+  <div class="eyebrow">${revise ? 'Draft revision' : 'New definition draft'} · simulated offline</div>
+  <h1>${revise ? 'Revise description' : 'Prepare a requirement'}</h1>
+  <div class="notice">${blocked ? 'The source definition is missing. Your draft is retained. Copy definition is blocked until the source is reconciled. Use the plain text recovery preview below.' : revise ? 'This draft keeps the selected ID. It shows the description and note available in this example. Other source fields are not reproduced here. Save in your editor, then Reload.' : 'This generated ID is a prototype placeholder, not a real Tracewerk operation. Copying does not write to the workspace.'}</div>
+  <div class="columns"><div><div class="kv"><span class="muted">Tracewerk ID</span>
+  <strong class="id">${esc(id)}</strong></div><label class="field">Title<input id="title" value="${esc(title)}"
+  placeholder="Short requirement title"></label><label class="field">Description<textarea id="description"
+  placeholder="Describe the required behavior">${esc(description)}</textarea></label>
+  ${revise ? `<div class="kv"><span class="muted">Retained note</span>
+  <span>${esc(selected.note || 'No note shown in this prototype')}</span></div>` : ''}
+  <div class="row"><button id="copyid" ${blocked ? 'disabled' : ''}>Copy ID</button>
+  <button id="copydraft" ${blocked ? 'disabled' : ''}>Copy definition</button>
+  ${blocked ? '<button id="copytext">Copy text (simulation)</button>' : ''}
+  ${revise ? '<button id="impactfromrevise" data-view="impact">Review impact</button>' :
+  '<button id="another">Generate another ID</button>'}</div>
+  <div id="status" role="status" aria-live="polite" class="small muted"></div></div><div>
+  <div class="row spread"><h2>${blocked ? 'Plain text recovery' : 'Preview'}</h2>
+  ${blocked ? '' : `<select id="format" aria-label="Preview format">
+  <option ${format === 'Markdown' ? 'selected' : ''}>Markdown</option>
+  <option ${format === 'YAML' ? 'selected' : ''}>YAML</option></select>`}</div>
+  <pre class="preview" id="preview" tabindex="0"></pre><p class="small muted">
+  Preview and copy are simulations. No clipboard access is used.</p></div></div>`;
+}
+function render() {
+  main.style.maxWidth = ['new', 'revise'].includes(view) ? '720px' : '1440px';
+  document.querySelector('#session').classList.toggle('hidden', view !== 'dashboard');
+  document.querySelector('#session-title').textContent = selected.title;
+  document.querySelector('#session-id').textContent = selected.id;
+  document.querySelectorAll('nav [data-view]').forEach(b =>
+    b.setAttribute('aria-current', b.dataset.view === view ? 'page' : 'false'));
+  if (view === 'dashboard') main.innerHTML = dashboard();
+  else if (view === 'search') main.innerHTML = searchPage();
+  else if (view === 'list') main.innerHTML = filtered();
+  else if (view === 'detail') main.innerHTML = detail();
+  else if (view === 'impact') main.innerHTML = impact();
+  else if (view === 'new' || view === 'revise') main.innerHTML = draftPage(view === 'revise');
+  else if (view === 'workspace') main.innerHTML = `<div class="eyebrow">Workspace</div>
+  <h1>No workspace is open</h1><p class="muted">This prototype has no file chooser and cannot read local folders.</p>
+  <button data-view="dashboard">Open example workspace (simulated)</button>
+  <button data-view="new">New ID</button>`;
+  else if (view === 'error' || view === 'retry') main.innerHTML = `
+  <div class="eyebrow">Input diagnostics · simulated</div>
+  <h1>${view === 'retry' ? 'Analysis could not be completed' : 'Workspace diagnostics'}</h1>
+  <div class="notice error"><strong>Unable to read configured source</strong><br>
+  <span class="id">requirements/counter.md: invalid input example</span><br>
+  This diagnostic is illustrative. No files were checked.</div>
+  <button id="retry">Retry analysis</button> <button data-view="dashboard">Return to dashboard</button>
+  <p id="status" role="status" class="small muted"></p>`;
+  else if (view === 'conflict') main.innerHTML = `<button class="back" id="back">← Back</button>
+  <div class="eyebrow">Reload · simulated conflict</div>
+  <h1>Source definition is missing</h1>
+  <p class="muted">The external source no longer contains this definition. The revision text stays available.</p>
+  <div class="notice">Copy definition is blocked while the source is missing. Use the plain text recovery preview, then reconcile the source before copying a definition.</div>
+  <button id="reloadconflict">Confirm source missing</button>
+  <button id="reconcile">Reconcile source</button>
+  <button data-view="revise">Return to revision draft</button>`;
+  wire();
+}
+function wire() {
+  main.querySelectorAll('[data-view]').forEach(b => b.onclick = () => go(b.dataset.view));
+  document.querySelectorAll('#menuitems [data-view]').forEach(b => b.onclick = () => {
+    menu.classList.add('hidden');
+    document.querySelector('#more').setAttribute('aria-expanded', 'false');
+    go(b.dataset.view);
+  });
+  main.querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+    const parent = reqs.find(r => r.id === b.dataset.id);
+    if (!parent) return;
+    history.push(state());
+    if (view === 'impact') search = '';
+    selected = parent;
+    view = 'detail';
+    render();
+  });
+  main.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => {
+    filter = b.dataset.filter;
+    go('list');
+  });
+  const searchBox = main.querySelector('#searchbox');
+  if (searchBox) searchBox.oninput = () => {
+    search = searchBox.value;
+    const position = searchBox.selectionStart;
+    render();
+    const replacement = main.querySelector('#searchbox');
+    replacement.focus();
+    replacement.setSelectionRange(position, position);
+  };
+  const clear = main.querySelector('#clearsearch');
+  if (clear) clear.onclick = () => { search = ''; render(); main.querySelector('#searchbox').focus(); };
+  const backButton = main.querySelector('#back');
+  if (backButton) backButton.onclick = back;
+  const copyLink = main.querySelector('#copylink');
+  if (copyLink) copyLink.onclick = () => {
+    main.querySelector('#status').textContent =
+      `Simulated copy: TW:${main.querySelector('#role').value}:${selected.id}`;
+  };
+  const copyId = main.querySelector('#copyid');
+  if (copyId) copyId.onclick = () => main.querySelector('#status').textContent =
+    `Simulated copy: ${view === 'new' ? draftId : selected.id}`;
+  const titleInput = main.querySelector('#title');
+  if (titleInput) {
+    const descriptionInput = main.querySelector('#description');
+    const formatSelect = main.querySelector('#format');
+    function updatePreview() {
+      if (view === 'new') { draftTitle = titleInput.value; draftDesc = descriptionInput.value; }
+      else revisions[selected.id] = { ...revisions[selected.id],
+        title: titleInput.value, description: descriptionInput.value };
+      const id = view === 'revise' ? selected.id : draftId;
+      const titleText = titleInput.value || (view === 'new' ? 'Requirement title' : '');
+      const descText = descriptionInput.value || (view === 'new' ? 'Requirement description' : '');
+      const parentIds = view === 'revise' ? ({
+        '0EDC04B9D2F718AC': ['0EDC0E932C45A18B'],
+        '0EDC07A3F0C516DE': ['0EDC0E932C45A18B'],
+        '0EDC0C18B6E2407D': ['0EDC0E932C45A18B'],
+        '0EDC0E932C45A18B': ['0EDC0D4A91B7062F']
+      }[selected.id] || []) : [];
+      const retainedLinks = view === 'revise' ? parentIds.map(parentId =>
+        `TW:REF:${parentId}`).join('\n') : '';
+      const coverage = view === 'revise' ? selected.coverage : '';
+      const attributes = view === 'revise' ? selected.attributes : null;
+      const retainedNote = view === 'revise' && selected.note ? selected.note : '';
+      const plainText = `${titleText}\n\n${descText}`;
+      const preview = main.querySelector('#preview');
+      preview.textContent = sourceMissingForSelected() ? plainText : formatSelect.value === 'Markdown' ?
+        `## TW:DEF:${id} ${titleText}\n${descText}` +
+        `${coverage ? `\ncoverage: ${coverage}` : ''}` +
+        `${retainedNote ? `\nnote: ${retainedNote}` : ''}` +
+        `${retainedLinks ? `\n${retainedLinks}` : ''}` :
+        `requirements:\n  - id: "TW:DEF:${id}"\n    title: ${JSON.stringify(titleText)}\n` +
+        `    description: ${JSON.stringify(descText)}` +
+        `${retainedNote ? `\n    note: ${JSON.stringify(retainedNote)}` : ''}` +
+        `${coverage ? `\n    coverage: ${JSON.stringify(coverage)}` : ''}` +
+        `${attributes ? `\n    attributes: ${JSON.stringify(attributes)}` : ''}` +
+        `${parentIds.length ? `\n    refines: [${parentIds.map(JSON.stringify).join(', ')}]` : ''}`;
+    }
+    [titleInput, descriptionInput].forEach(input => input.oninput = updatePreview);
+    if (formatSelect) formatSelect.onchange = () => { format = formatSelect.value; updatePreview(); };
+    updatePreview();
+    main.querySelector('#copydraft').onclick = () =>
+      main.querySelector('#status').textContent =
+        'Simulated copy complete. Workspace bytes and coverage are unchanged.';
+    const copyText = main.querySelector('#copytext');
+    if (copyText) copyText.onclick = () => {
+      main.querySelector('#status').textContent =
+        'Plain text recovery is selected for copying. Clipboard access is simulated.';
+    };
+    const another = main.querySelector('#another');
+    if (another) another.onclick = () => {
+      draftId = '0EDC0F55A0C2B321';
+      updatePreview();
+      main.querySelector('#status').textContent =
+        'New simulated ID generated. Previous draft text retained.';
+    };
+  }
+  const retry = main.querySelector('#retry');
+  if (retry) retry.onclick = () => go('retry');
+  const reloadConflict = main.querySelector('#reloadconflict');
+  if (reloadConflict) reloadConflict.onclick = () => {
+    const revision = revisions[selected.id] || (revisions[selected.id] = {
+      title: selected.title, description: selected.desc
+    });
+    revision.sourceMissing = true;
+    go('revise');
+  };
+  const reconcile = main.querySelector('#reconcile');
+  if (reconcile) reconcile.onclick = () => {
+    const revision = revisions[selected.id] || (revisions[selected.id] = {
+      title: selected.title, description: selected.desc
+    });
+    revision.sourceMissing = false;
+    go('revise');
+  };
+}
+document.querySelectorAll('nav [data-view]').forEach(b => b.onclick = () => go(b.dataset.view));
+document.querySelector('#reload').onclick = () => {
+  resumeTarget = state();
+  view = 'dashboard';
+  render();
+  main.insertAdjacentHTML('afterbegin', '<div class="notice" role="status">Reload simulated · Market Bell example refreshed</div>');
+};
+document.querySelector('#resume').onclick = () => {
+  if (resumeTarget) {
+    const target = resumeTarget;
+    resumeTarget = null;
+    restore(target);
+  } else go('detail');
+};
+document.querySelector('#session-reload').onclick = () => document.querySelector('#reload').click();
+document.querySelector('#more').onclick = event => {
+  menu.classList.toggle('hidden');
+  event.currentTarget.setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));
+};
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey && event.key.toLowerCase() === 'n') { event.preventDefault(); go('new'); }
+  else if (event.ctrlKey && event.key.toLowerCase() === 'f') {
+    event.preventDefault(); go('search'); setTimeout(() => main.querySelector('#searchbox')?.focus(), 0);
+  } else if (event.ctrlKey && event.key.toLowerCase() === 'r') {
+    event.preventDefault(); document.querySelector('#reload').click();
+  } else if (event.altKey && event.key === 'ArrowLeft') { event.preventDefault(); back(); }
+  else if (event.key === 'Escape') {
+    menu.classList.add('hidden');
+    document.querySelector('#more').setAttribute('aria-expanded', 'false');
+  }
+});
+render();
+</script>
+</body>
+</html>
