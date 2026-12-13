@@ -1,6 +1,6 @@
 {
-  "baseline": "baseline-3.0",
-  "frozen_at": "2026-12-13T13:02:28Z",
+  "baseline": "baseline-3.1",
+  "frozen_at": "2026-12-13T16:27:16Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
@@ -13,7 +13,7 @@
     "specs/adr/0009-font-fallback.md": "6019959edff9150f3b73d1532cf6642ca27bf678211b40c669fc56419092807a",
     "specs/adr/0010-toolchain-and-toolkit-beta-policy.md": "7cb265064c946dee5a48ad7056e147d7936303aec78d02af187b9bdeb968a45f",
     "specs/adr/0011-clipboard-drafts.md": "b6cd3d7edade2ca70442c157a340071691a0e9751be9b9021968e0a43247d071",
-    "specs/adr/0012-task-navigation.md": "67ae15db69e820d6ab02cbb8833a237003d3ce51fd536164bfb9e3a478d90abc",
+    "specs/adr/0012-task-navigation.md": "6ad2e5784e510690c67c9e4e156142f819f93fe4c882396e4a4e878d2b416fdc",
     "specs/adr/0013-adaptive-layout.md": "6a99b95b3a25e4a3aba37408ad30eac8df4be620b7485ebec21252474eadd1e8",
     "specs/adr/README.md": "f9fad2013e36a1d3459dc51a97f2255741a2eea6fae8ebc43f231552b716d5bc",
     "specs/design/00-START-HERE.md": "21f0c17cc23cf63e715686e7535ef1ee29fd378778cfb4083f8286e9e46ba8f2",
@@ -42,7 +42,7 @@
     "specs/design/tracewerk-theme.json": "bd74f2b2dafabee83814c590736dcc5aad0923da53bb906668546a48c0e31eec",
     "specs/glossary.yaml": "6a48eefab9c6191a700c8ef7e8dc7260e4eaa0a9e9f32ed24cc4a11206844a34",
     "specs/hlr.yaml": "5e7bccd1382decc2c8919eab9407550b14bafdd3c8f32f643a7c50588fc9f74b",
-    "specs/requirements.yaml": "55d4a47846c206adcb0a8b6c5ec7c4f991d9ed073344038d2142b280c3974c45",
-    "specs/spec.md": "1234b3c5f5e25bc9890748c385331fad5aaf2dbeae8f4640098fd93e2e03d732"
+    "specs/requirements.yaml": "a079979bd75060a8bb9866da6800e50c4df2170d71558fe1714ed81911605060",
+    "specs/spec.md": "33af686e91aa2794e7447424285da3820f47b4e52f96e35292572b66efafbd4d"
   }
 }

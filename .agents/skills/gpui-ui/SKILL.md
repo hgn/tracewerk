@@ -21,6 +21,10 @@ description: >-
 
 - Read analysis results from the core. Keep file scans off the UI thread.
   Selection changes should reuse the loaded graph.
+- Prefer native `gpui-kit` widgets (`AppMenuBar`, `Toolbar`, `StatusBar`,
+  `Tree`, `Tabs`, `GridLayout`, `DataTable`, `List`/`VirtualList`, `Setting`,
+  `SankeyChart`) over custom `div()` reimplementations so large workspaces
+  stay fast and accessible.
 - Use one selected Tracewerk ID for the tree, graph and inspector. Derive their
   content from it. Route keyboard and pointer input through the same GPUI action.
 - Use theme tokens, 28 px rows and the specified fonts. Pair each coverage glyph
