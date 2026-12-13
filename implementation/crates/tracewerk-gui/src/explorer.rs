@@ -1,7 +1,7 @@
 use gpui::{Context, FontWeight, IntoElement, SharedString, div, prelude::*};
 
 use tracewerk_gui::fonts::TextRole;
-use tracewerk_gui::layout;
+use tracewerk_gui::layout::{self, LayoutMetrics};
 
 use super::{TracewerkWindow, color, size};
 
@@ -72,7 +72,7 @@ impl TracewerkWindow {
         list
     }
 
-    pub(super) fn explorer(&self, cx: &mut Context<Self>) -> gpui::Div {
+    pub(super) fn explorer(&self, cx: &mut Context<Self>, metrics: &LayoutMetrics) -> gpui::Div {
         let note = (!self.model.needs_chooser() && self.model.error().is_none())
             .then(|| format!("{} shown", self.model.visible_rows().len()));
         div()
@@ -80,7 +80,7 @@ impl TracewerkWindow {
             .flex_col()
             .flex_none()
             .min_h_0()
-            .w(size("inspector-width"))
+            .w(gpui::px(metrics.explorer_width))
             .border_r_1()
             .border_color(color("line"))
             .bg(color("bg-1"))

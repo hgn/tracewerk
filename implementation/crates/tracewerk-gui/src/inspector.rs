@@ -1,11 +1,12 @@
 use gpui::{FontWeight, div, prelude::*};
 
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::layout::LayoutMetrics;
 
 use super::{TracewerkWindow, color, size};
 
 impl TracewerkWindow {
-    pub(super) fn inspector(&self) -> Option<gpui::Div> {
+    pub(super) fn inspector(&self, metrics: &LayoutMetrics) -> Option<gpui::Div> {
         let info = self.model.inspector()?;
         let mut body = div()
             .id("inspector")
@@ -89,7 +90,7 @@ impl TracewerkWindow {
                 .flex_col()
                 .flex_none()
                 .min_h_0()
-                .w(size("inspector-width"))
+                .w(gpui::px(metrics.inspector_width))
                 .border_l_1()
                 .border_color(color("line"))
                 .bg(color("bg-1"))
