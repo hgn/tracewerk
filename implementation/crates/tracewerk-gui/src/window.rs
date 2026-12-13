@@ -28,9 +28,9 @@ mod toolbar;
 #[path = "widgets.rs"]
 mod widgets;
 
-fn color(name: &str) -> Hsla {
-    let token = tokens::color(name).expect("token exists");
-    rgb(token.dark).into()
+fn color(name: &str, theme: tokens::Theme) -> Hsla {
+    let hex = tokens::color_value(name, theme).expect("token exists");
+    rgb(hex).into()
 }
 
 fn size(name: &str) -> gpui::Pixels {
@@ -39,6 +39,7 @@ fn size(name: &str) -> gpui::Pixels {
 
 pub struct TracewerkWindow {
     model: ViewModel,
+    theme: tokens::Theme,
     search_focus: FocusHandle,
     tree_scroll: ScrollHandle,
     last_tree_scroll_offset: usize,
@@ -48,6 +49,7 @@ impl TracewerkWindow {
     pub fn new(model: ViewModel, cx: &mut Context<Self>) -> Self {
         Self {
             model,
+            theme: tokens::Theme::Light,
             search_focus: cx.focus_handle(),
             tree_scroll: ScrollHandle::new(),
             last_tree_scroll_offset: 0,
@@ -80,6 +82,11 @@ impl TracewerkWindow {
 
 impl Render for TracewerkWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let is_dark = matches!(
+            window.appearance(),
+            gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
+        );
+        self.theme = tokens::Theme::from_system_dark(is_dark);
         let viewport = window.viewport_size();
         let metrics = tracewerk_gui::layout::compute_layout(
             f32::from(viewport.width),
@@ -101,8 +108,8 @@ impl Render for TracewerkWindow {
                 .flex()
                 .flex_col()
                 .size_full()
-                .bg(color("bg-0"))
-                .text_color(color("ink"))
+                .bg(color("bg-0", self.theme))
+                .text_color(color("ink", self.theme))
                 .text_size(size("body"))
                 .child(self.toolbar(cx, &metrics))
                 .child(self.diagnostics_panel(cx))
@@ -122,8 +129,8 @@ impl Render for TracewerkWindow {
             .flex()
             .flex_col()
             .size_full()
-            .bg(color("bg-0"))
-            .text_color(color("ink"))
+            .bg(color("bg-0", self.theme))
+            .text_color(color("ink", self.theme))
             .text_size(size("body"))
             .child(self.toolbar(cx, &metrics))
             .child(

@@ -2,6 +2,7 @@ use gpui::{Context, FontWeight, SharedString, div, prelude::*, px};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::model::GraphNodeKind;
+use tracewerk_gui::tokens::{self, Theme};
 
 use super::{TracewerkWindow, color, size};
 
@@ -13,32 +14,39 @@ impl TracewerkWindow {
         center: bool,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
+        let theme = self.theme;
         let clickable = node.kind == GraphNodeKind::Requirement && !center;
         let mut item = div()
             .id(SharedString::from(format!("graph-{tag}-{}", node.id)))
             .flex()
             .flex_col()
             .flex_none()
-            .w(px(208.0))
-            .min_h(px(56.0))
+            .w(size("explorer-width"))
+            .min_h(size("rail-width"))
             .px(size("space-3"))
             .py(size("space-2"))
             .gap(size("space-1"))
             .border_1()
             .rounded(size("radius-md"))
-            .bg(color(if center { "accent-soft" } else { "bg-2" }))
-            .border_color(color(if center {
-                "focus"
-            } else if clickable {
-                "line-strong"
-            } else {
-                "line"
-            }));
+            .bg(color(if center { "accent-soft" } else { "bg-2" }, theme))
+            .border_color(color(
+                if center {
+                    "focus"
+                } else if clickable {
+                    "line-strong"
+                } else {
+                    "line"
+                },
+                theme,
+            ));
         if clickable {
             let id = node.id.clone();
             item = item
                 .cursor_pointer()
-                .hover(|s| s.bg(color("bg-3")).border_color(color("accent")))
+                .hover(move |s| {
+                    s.bg(color("bg-3", theme))
+                        .border_color(color("accent", theme))
+                })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.model.follow(&id);
                     cx.notify();
@@ -56,11 +64,14 @@ impl TracewerkWindow {
         item.child(
             Self::text(TextRole::Ui, format!("{tag}{hint}"))
                 .text_size(size("caption"))
-                .text_color(color(if clickable || center {
-                    "accent"
-                } else {
-                    "ink-muted"
-                })),
+                .text_color(color(
+                    if clickable || center {
+                        "accent"
+                    } else {
+                        "ink-muted"
+                    },
+                    theme,
+                )),
         )
         .child(label.font_weight(if center {
             FontWeight::SEMIBOLD
@@ -69,12 +80,12 @@ impl TracewerkWindow {
         }))
     }
 
-    pub(super) fn connector() -> gpui::Div {
+    pub(super) fn connector(theme: Theme) -> gpui::Div {
         div()
             .flex_none()
-            .w(px(2.0))
+            .w(px(tokens::FOCUS_RING_PX))
             .h(size("space-6"))
-            .bg(color("line-strong"))
+            .bg(color("line-strong", theme))
     }
 
     pub(super) fn band(nodes: Vec<gpui::Stateful<gpui::Div>>) -> gpui::Div {
@@ -94,6 +105,7 @@ impl TracewerkWindow {
         if self.model.overview_shown() {
             return None;
         }
+        let theme = self.theme;
         let graph = self.model.graph()?;
         let (mut parents, mut center, mut children, mut links) = (vec![], vec![], vec![], vec![]);
         let parent_ids = self
@@ -130,27 +142,29 @@ impl TracewerkWindow {
             .items_center()
             .justify_center()
             .p(size("space-4"))
-            .bg(color("bg-0"));
+            .bg(color("bg-0", theme));
         if !parents.is_empty() {
-            canvas = canvas.child(Self::band(parents)).child(Self::connector());
+            canvas = canvas
+                .child(Self::band(parents))
+                .child(Self::connector(theme));
         }
         canvas = canvas.child(Self::band(center));
         let linked: Vec<_> = children.into_iter().chain(links).collect();
         if !linked.is_empty() {
             let mut rail = Self::band(vec![])
                 .border_t_2()
-                .border_color(color("line-strong"));
+                .border_color(color("line-strong", theme));
             for n in linked {
                 rail = rail.child(
                     div()
                         .flex()
                         .flex_col()
                         .items_center()
-                        .child(Self::connector())
+                        .child(Self::connector(theme))
                         .child(n),
                 );
             }
-            canvas = canvas.child(Self::connector()).child(rail);
+            canvas = canvas.child(Self::connector(theme)).child(rail);
         }
         Some(
             div()
@@ -162,6 +176,7 @@ impl TracewerkWindow {
                 .child(Self::panel_header(
                     "Trace graph",
                     Some("Click a parent or child to follow it".to_string()),
+                    theme,
                 ))
                 .child(canvas),
         )

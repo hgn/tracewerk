@@ -7,6 +7,7 @@ use super::{TracewerkWindow, color, size};
 
 impl TracewerkWindow {
     pub(super) fn rows(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = self.theme;
         let mut list = layout::requirement_list()
             .track_scroll(&self.tree_scroll)
             .px(size("space-1"))
@@ -27,7 +28,7 @@ impl TracewerkWindow {
                     .flex_none()
                     .px(size("space-1"))
                     .cursor_pointer()
-                    .text_color(color("ink-muted"))
+                    .text_color(color("ink-muted", theme))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.model.toggle_collapsed(&toggle_id);
                         cx.stop_propagation();
@@ -47,11 +48,11 @@ impl TracewerkWindow {
                     .cursor_pointer()
                     .rounded(size("radius-sm"))
                     .bg(if is_selected {
-                        color("accent-soft")
+                        color("accent-soft", theme)
                     } else {
-                        color("bg-1")
+                        color("bg-1", theme)
                     })
-                    .hover(|s| s.bg(color("bg-2")))
+                    .hover(move |s| s.bg(color("bg-2", theme)))
                     .pl(size("space-2") + size("space-4") * row.depth as f32)
                     .pr(size("space-2"))
                     .text_size(size("body"))
@@ -66,13 +67,14 @@ impl TracewerkWindow {
                                 FontWeight::NORMAL
                             }),
                     )
-                    .child(Self::coverage_badge(row.covered)),
+                    .child(Self::coverage_badge(row.covered, theme)),
             );
         }
         list
     }
 
     pub(super) fn explorer(&self, cx: &mut Context<Self>, metrics: &LayoutMetrics) -> gpui::Div {
+        let theme = self.theme;
         let note = (!self.model.needs_chooser() && self.model.error().is_none())
             .then(|| format!("{} shown", self.model.visible_rows().len()));
         div()
@@ -82,9 +84,9 @@ impl TracewerkWindow {
             .min_h_0()
             .w(gpui::px(metrics.explorer_width))
             .border_r_1()
-            .border_color(color("line"))
-            .bg(color("bg-1"))
-            .child(Self::panel_header("Requirements", note))
+            .border_color(color("line", theme))
+            .bg(color("bg-1", theme))
+            .child(Self::panel_header("Requirements", note, theme))
             .child(self.rows(cx))
     }
 }

@@ -8,6 +8,7 @@ use super::{TracewerkWindow, color, size};
 
 impl TracewerkWindow {
     pub(super) fn search_box(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = self.theme;
         let text = self.model.search().to_string();
         let empty = text.is_empty();
         let shown = if empty {
@@ -35,20 +36,20 @@ impl TracewerkWindow {
             .flex()
             .flex_1()
             .min_w_0()
-            .max_w(px(420.0))
+            .max_w(size("inspector-width"))
             .items_center()
             .h(size("row-height"))
-            .bg(color("bg-0"))
+            .bg(color("bg-0", theme))
             .border_1()
-            .border_color(color("line-strong"))
+            .border_color(color("line-strong", theme))
             .rounded(size("radius-sm"))
-            .focus(|s| s.border_color(color("focus")))
+            .focus(move |s| s.border_color(color("focus", theme)))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .px(size("space-2"))
-                    .text_color(color(ink))
+                    .text_color(color(ink, theme))
                     .truncate()
                     .child(shown),
             )
@@ -63,7 +64,7 @@ impl TracewerkWindow {
             }))
     }
 
-    pub(super) fn brand() -> gpui::Div {
+    pub(super) fn brand(theme: tracewerk_gui::tokens::Theme) -> gpui::Div {
         div()
             .flex()
             .flex_none()
@@ -74,9 +75,9 @@ impl TracewerkWindow {
                 div()
                     .size(size("icon-size"))
                     .rounded(size("radius-sm"))
-                    .bg(color("accent"))
+                    .bg(color("accent", theme))
                     .border_1()
-                    .border_color(color("focus")),
+                    .border_color(color("focus", theme)),
             )
             .child(
                 Self::text(TextRole::Ui, "Tracewerk")
@@ -92,11 +93,20 @@ impl TracewerkWindow {
         label: &'static str,
         primary: bool,
         enabled: bool,
+        theme: tracewerk_gui::tokens::Theme,
     ) -> gpui::Stateful<gpui::Div> {
         let (bg, ink, hover_bg) = if primary {
-            (color("accent"), color("accent-ink"), color("accent-soft"))
+            (
+                color("accent", theme),
+                color("accent-ink", theme),
+                color("accent-soft", theme),
+            )
         } else {
-            (color("bg-2"), color("ink"), color("bg-3"))
+            (
+                color("bg-2", theme),
+                color("ink", theme),
+                color("bg-3", theme),
+            )
         };
         let button = div()
             .id(id)
@@ -109,9 +119,9 @@ impl TracewerkWindow {
             .rounded(size("radius-sm"))
             .border_1()
             .border_color(if primary {
-                color("accent")
+                color("accent", theme)
             } else {
-                color("line")
+                color("line", theme)
             })
             .bg(bg)
             .text_color(ink)
@@ -121,15 +131,16 @@ impl TracewerkWindow {
         if enabled {
             button
                 .cursor_pointer()
-                .hover(move |s| s.bg(hover_bg).border_color(color("accent")))
+                .hover(move |s| s.bg(hover_bg).border_color(color("accent", theme)))
         } else {
             button.opacity(0.4)
         }
     }
 
     pub(super) fn toolbar(&self, cx: &mut Context<Self>, metrics: &LayoutMetrics) -> gpui::Div {
+        let theme = self.theme;
         let can_back = self.model.can_back();
-        let mut back = Self::toolbar_button("back", "Back", false, can_back);
+        let mut back = Self::toolbar_button("back", "Back", false, can_back, theme);
         if can_back {
             back = back.on_click(cx.listener(|this, _, _, cx| {
                 this.model.back();
@@ -137,7 +148,7 @@ impl TracewerkWindow {
             }));
         }
         let can_reload = self.model.can_reload();
-        let mut reload = Self::toolbar_button("reload", "Reload", false, can_reload);
+        let mut reload = Self::toolbar_button("reload", "Reload", false, can_reload, theme);
         if can_reload {
             reload = reload.on_click(cx.listener(|this, _, _, cx| {
                 this.model.reload();
@@ -151,19 +162,19 @@ impl TracewerkWindow {
             .w_full()
             .max_w(px(metrics.header_control_width))
             .mx_auto()
-            .child(Self::brand())
+            .child(Self::brand(theme))
             .child(
-                Self::toolbar_button("open", "Open", true, self.model.can_open())
+                Self::toolbar_button("open", "Open", true, self.model.can_open(), theme)
                     .on_click(cx.listener(|this, _, _, cx| this.open_chooser(cx))),
             )
             .child(back)
             .child(
-                Self::toolbar_button("dashboard", "Dashboard", false, true).on_click(cx.listener(
-                    |this, _, _, cx| {
+                Self::toolbar_button("dashboard", "Dashboard", false, true, theme).on_click(
+                    cx.listener(|this, _, _, cx| {
                         this.model.show_dashboard();
                         cx.notify();
-                    },
-                )),
+                    }),
+                ),
             )
             .child(reload)
             .child(div().flex_1())
@@ -174,13 +185,14 @@ impl TracewerkWindow {
             .flex_none()
             .h(size("titlebar-height") + size("space-2"))
             .px(size("space-3"))
-            .bg(color("bg-1"))
+            .bg(color("bg-1", theme))
             .border_b_1()
-            .border_color(color("line"))
+            .border_color(color("line", theme))
             .child(controls)
     }
 
     pub(super) fn status_bar(&self) -> gpui::Div {
+        let theme = self.theme;
         let summary = if self.model.needs_chooser() {
             "Choose a manifest file to start".to_string()
         } else if self.model.error().is_some() {
@@ -200,9 +212,9 @@ impl TracewerkWindow {
             .gap(size("space-4"))
             .h(size("statusbar-height"))
             .px(size("space-3"))
-            .bg(color("bg-1"))
+            .bg(color("bg-1", theme))
             .border_t_1()
-            .border_color(color("line"))
+            .border_color(color("line", theme))
             .child(
                 Self::text(TextRole::Ui, summary)
                     .flex_none()
@@ -215,7 +227,7 @@ impl TracewerkWindow {
                         .min_w_0()
                         .truncate()
                         .text_size(size("id-sm"))
-                        .text_color(color("ink-muted")),
+                        .text_color(color("ink-muted", theme)),
                 ),
             )
     }

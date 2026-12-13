@@ -5,7 +5,6 @@ use gpui::{
     Div, ElementId, InteractiveElement, Stateful, StatefulInteractiveElement, Styled, div, px,
 };
 
-#[cfg(feature = "gui")]
 use crate::tokens;
 
 /// Supported physical display configurations at 100% scale.
@@ -40,21 +39,21 @@ pub const SUPPORTED_DISPLAYS: [DisplayConfig; 3] = [
     DisplayConfig::new(3840, 2160, 100),
 ];
 
-const COMPACT_MAX_EXCLUSIVE: f32 = 1080.0;
-const TWO_PANE_MAX_EXCLUSIVE: f32 = 1280.0;
-const WIDE_MIN_INCLUSIVE: f32 = 1920.0;
+const COMPACT_MAX_EXCLUSIVE: f32 = tokens::LAYOUT.two_pane_at;
+const TWO_PANE_MAX_EXCLUSIVE: f32 = tokens::LAYOUT.three_pane_at;
+const WIDE_MIN_INCLUSIVE: f32 = tokens::LAYOUT.wide_at;
 
-const MAX_DASHBOARD_WIDTH: f32 = 1440.0;
-const MAX_HEADER_CONTROL_WIDTH: f32 = 1440.0;
-const MAX_FORM_WIDTH: f32 = 720.0;
-const MAX_PROSE_CH: u32 = 72;
+const MAX_DASHBOARD_WIDTH: f32 = tokens::LAYOUT.dashboard_max;
+const MAX_HEADER_CONTROL_WIDTH: f32 = tokens::LAYOUT.dashboard_max;
+const MAX_FORM_WIDTH: f32 = tokens::LAYOUT.form_max;
+const MAX_PROSE_CH: u32 = tokens::LAYOUT.prose_max_ch;
 const DEFAULT_GROUP_GAP: f32 = 16.0;
 const DEFAULT_GRAPH_NEIGHBOR_GAP: f32 = 64.0;
 
-const EXPLORER_MIN_WIDTH: f32 = 280.0;
-const EXPLORER_MAX_WIDTH: f32 = 400.0;
-const INSPECTOR_MIN_WIDTH: f32 = 360.0;
-const INSPECTOR_MAX_WIDTH: f32 = 480.0;
+const EXPLORER_MIN_WIDTH: f32 = tokens::LAYOUT.explorer_min;
+const EXPLORER_MAX_WIDTH: f32 = tokens::LAYOUT.explorer_max;
+const INSPECTOR_MIN_WIDTH: f32 = tokens::LAYOUT.inspector_min;
+const INSPECTOR_MAX_WIDTH: f32 = tokens::LAYOUT.inspector_max;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LayoutMode {
