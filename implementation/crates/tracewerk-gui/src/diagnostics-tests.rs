@@ -45,11 +45,31 @@ const BROKEN: &str = "requirements: [unclosed\n  - : :\n";
 fn broken_input_lists_every_error_line_in_cli_order() {
     let (dir, manifest) = fixture();
     fs::write(dir.path().join("requirements/pickup.yaml"), BROKEN).unwrap();
+    fs::write(dir.path().join("reports/junit.xml"), "<testsuite><oops>").unwrap();
     let model = ViewModel::open(&manifest);
-    let loaded = load_manifest(&manifest).unwrap();
-    let outcome = check_workspace_with_workers(dir.path(), &loaded, Some(0));
-    let expected: Vec<String> = outcome.diagnostics.iter().map(|d| d.to_string()).collect();
-    assert!(!expected.is_empty());
+    // The real command line tool, run as a process: exit code 2 and its stderr lines.
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = std::process::Command::new(env!("CARGO"))
+        .current_dir(workspace)
+        .args([
+            "run",
+            "-q",
+            "-p",
+            "tracewerk-cli",
+            "--",
+            "check",
+            "--manifest",
+        ])
+        .arg(&manifest)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    let expected: Vec<String> = String::from_utf8(output.stderr)
+        .unwrap()
+        .lines()
+        .map(str::to_string)
+        .collect();
+    assert!(expected.len() >= 2, "{expected:?}");
     assert_eq!(model.diagnostics(), expected.as_slice());
     assert!(model.requirements().is_empty());
     assert!(model.tree_rows().is_empty());

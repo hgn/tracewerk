@@ -107,7 +107,36 @@ impl TracewerkWindow {
                             Self::badge(format!("{label} {n}"), fg, bg)
                         })),
                 )
-                .child(Self::section_title("NEEDS ATTENTION"));
+                .child(Self::section_title("VIOLATIONS"));
+            if self.model.violations().is_empty() {
+                body = body.child(Self::caption("The check found no violations."));
+            }
+            for v in self.model.violations() {
+                let place = if v.file.is_empty() {
+                    v.code.clone()
+                } else {
+                    format!("{} {}:{}", v.code, v.file, v.line)
+                };
+                body = body.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_none()
+                        .px(size("space-3"))
+                        .py(size("space-2"))
+                        .rounded(size("radius-md"))
+                        .border_1()
+                        .border_color(color("line-strong"))
+                        .bg(color("uncovered-soft"))
+                        .child(Self::text(TextRole::Ui, v.message.clone()))
+                        .child(
+                            Self::text(TextRole::Path, place)
+                                .text_size(size("id-sm"))
+                                .text_color(color("ink-muted")),
+                        ),
+                );
+            }
+            body = body.child(Self::section_title("NEEDS ATTENTION"));
             if o.attention.is_empty() {
                 body = body.child(Self::caption("Every requirement is covered and verified."));
             }

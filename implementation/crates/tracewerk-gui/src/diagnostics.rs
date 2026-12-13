@@ -9,7 +9,7 @@ use super::{TracewerkWindow, color, size};
 impl TracewerkWindow {
     /// Lists the error lines in the order the command-line tool prints them.
     /// No requirement tree is shown in this state.
-    pub(super) fn diagnostics_panel(&self, cx: &mut Context<Self>) -> gpui::Div {
+    pub(super) fn diagnostics_panel(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let mut body = div()
             .id("diagnostics")
             .flex()
