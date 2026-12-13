@@ -82,3 +82,17 @@ holdout-test-author = { adapter = "codex", model = "gpt-6.2-astra", effort = "me
 defect-analyst = { adapter = "claude", model = "haiku" }
 role-auditor = { adapter = "claude", model = "haiku" }
 exploratory-qa = { adapter = "claude", model = "haiku" }
+
+[profiles.gemini-only]
+fallback = "openai-only"
+specifier = { adapter = "agy", model = "gemini-4-neon-medium", effort = "medium" }
+spec-auditor = { adapter = "agy", model = "gemini-4-hydrogen-medium", effort = "medium" }
+ticket-slicer = { adapter = "agy", model = "gemini-4-hydrogen-medium", effort = "medium" }
+planner = { adapter = "agy", model = "gemini-4-neon-medium", effort = "medium" }
+implementer = { adapter = "agy", model = "gemini-4-hydrogen-medium", effort = "medium" }
+reviewer = { adapter = "agy", model = "gemini-4-neon-medium", effort = "medium" }
+component-test-author = { adapter = "agy", model = "gemini-4-neon-medium", effort = "medium" }
+holdout-test-author = { adapter = "agy", model = "gemini-4-neon-medium", effort = "medium" }
+defect-analyst = { adapter = "agy", model = "gemini-4-hydrogen-medium", effort = "medium" }
+role-auditor = { adapter = "agy", model = "gemini-4-hydrogen-medium", effort = "medium" }
+exploratory-qa = { adapter = "agy", model = "gemini-4-hydrogen-medium", effort = "medium" }
