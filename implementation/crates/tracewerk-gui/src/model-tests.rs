@@ -140,3 +140,15 @@ fn overview_lists_attention_items_without_selecting() {
 fn overview_is_none_without_a_report() {
     assert!(ViewModel::empty().overview().is_none());
 }
+
+#[test]
+fn overview_action_keeps_selection_and_survives_reload() {
+    let mut m = ViewModel::empty();
+    assert!(!m.overview_shown());
+    m.show_overview();
+    assert!(m.overview_shown());
+    m.reload();
+    assert!(m.overview_shown());
+    m.select("unknown");
+    assert!(!m.overview_shown());
+}

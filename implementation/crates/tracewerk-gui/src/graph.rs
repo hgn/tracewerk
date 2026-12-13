@@ -3,9 +3,9 @@ use gpui::{Context, FontWeight, SharedString, div, prelude::*, px};
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::model::GraphNodeKind;
 
-use super::{MarketBell, color, size};
+use super::{TracewerkWindow, color, size};
 
-impl MarketBell {
+impl TracewerkWindow {
     pub(super) fn graph_node(
         &self,
         node: &tracewerk_gui::model::GraphNode,
@@ -91,6 +91,9 @@ impl MarketBell {
     }
 
     pub(super) fn graph_panel(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        if self.model.overview_shown() {
+            return None;
+        }
         let graph = self.model.graph()?;
         let (mut parents, mut center, mut children, mut links) = (vec![], vec![], vec![], vec![]);
         let parent_ids = self

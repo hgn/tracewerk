@@ -2,9 +2,9 @@ use gpui::{Context, FontWeight, SharedString, div, prelude::*, px, relative};
 
 use tracewerk_gui::fonts::TextRole;
 
-use super::{MarketBell, color, size};
+use super::{TracewerkWindow, color, size};
 
-impl MarketBell {
+impl TracewerkWindow {
     pub(super) fn stat_card(label: &str, value: String, fg: &str, bg: &str) -> gpui::Div {
         div()
             .flex()
@@ -39,16 +39,7 @@ impl MarketBell {
             .gap(size("space-3"))
             .p(size("space-4"))
             .bg(color("bg-0"));
-        if let Some(error) = self.model.error() {
-            body = body
-                .child(
-                    Self::text(TextRole::Ui, "The workspace could not be analyzed")
-                        .text_size(size("title"))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(color("uncovered")),
-                )
-                .child(Self::text(TextRole::Path, error.to_string()).text_size(size("id")));
-        } else if let Some(o) = self.model.overview() {
+        if let Some(o) = self.model.overview() {
             let fraction = if o.total == 0 {
                 0.0
             } else {
@@ -116,7 +107,36 @@ impl MarketBell {
                             Self::badge(format!("{label} {n}"), fg, bg)
                         })),
                 )
-                .child(Self::section_title("NEEDS ATTENTION"));
+                .child(Self::section_title("VIOLATIONS"));
+            if self.model.violations().is_empty() {
+                body = body.child(Self::caption("The check found no violations."));
+            }
+            for v in self.model.violations() {
+                let place = if v.file.is_empty() {
+                    v.code.clone()
+                } else {
+                    format!("{} {}:{}", v.code, v.file, v.line)
+                };
+                body = body.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_none()
+                        .px(size("space-3"))
+                        .py(size("space-2"))
+                        .rounded(size("radius-md"))
+                        .border_1()
+                        .border_color(color("line-strong"))
+                        .bg(color("uncovered-soft"))
+                        .child(Self::text(TextRole::Ui, v.message.clone()))
+                        .child(
+                            Self::text(TextRole::Path, place)
+                                .text_size(size("id-sm"))
+                                .text_color(color("ink-muted")),
+                        ),
+                );
+            }
+            body = body.child(Self::section_title("NEEDS ATTENTION"));
             if o.attention.is_empty() {
                 body = body.child(Self::caption("Every requirement is covered and verified."));
             }

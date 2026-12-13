@@ -28,3 +28,4 @@ gui = ["dep:gpui-kit", "dep:gpui"]
 [dev-dependencies]
 serde_json.workspace = true
 tempfile = "3"
+sha2 = "0.10"

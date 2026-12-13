@@ -2,9 +2,9 @@ use gpui::{FontWeight, div, prelude::*};
 
 use tracewerk_gui::fonts::TextRole;
 
-use super::{MarketBell, color, size};
+use super::{TracewerkWindow, color, size};
 
-impl MarketBell {
+impl TracewerkWindow {
     pub(super) fn inspector(&self) -> Option<gpui::Div> {
         let info = self.model.inspector()?;
         let mut body = div()
