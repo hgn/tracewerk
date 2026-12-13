@@ -89,7 +89,58 @@ pub struct Inspector {
     pub tests: Vec<InspectorTest>,
 }
 
+/// One requirement that needs a look: not covered, failed or skipped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttentionItem {
+    pub id: String,
+    pub title: String,
+    pub covered: bool,
+    pub verification_state: String,
+}
+
+/// Live counts for the opening view, taken from the report.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Overview {
+    pub total: usize,
+    pub covered: usize,
+    pub uncovered: usize,
+    pub coverage_percent: f64,
+    /// Verification state label and requirement count. Zero counts are left out.
+    pub states: Vec<(&'static str, usize)>,
+    pub attention: Vec<AttentionItem>,
+}
+
 impl ViewModel {
+    /// The coverage overview. `None` when no report exists.
+    pub fn overview(&self) -> Option<Overview> {
+        let summary = self.summary()?;
+        let mut states: Vec<(&'static str, usize)> = Vec::new();
+        let mut attention = Vec::new();
+        for req in self.requirements() {
+            let label = req.verification_state.label();
+            match states.iter_mut().find(|(name, _)| *name == label) {
+                Some((_, n)) => *n += 1,
+                None => states.push((label, 1)),
+            }
+            if !req.covered || label == "failed" || label == "skipped" {
+                attention.push(AttentionItem {
+                    id: req.id.clone(),
+                    title: req.title.clone(),
+                    covered: req.covered,
+                    verification_state: label.to_string(),
+                });
+            }
+        }
+        Some(Overview {
+            total: summary.total,
+            covered: summary.covered,
+            uncovered: summary.uncovered,
+            coverage_percent: summary.coverage_percent,
+            states,
+            attention,
+        })
+    }
+
     /// The empty state: nothing is open and the file chooser is needed.
     pub fn empty() -> Self {
         Self::default()
@@ -546,5 +597,39 @@ mod tests {
         model.select("UNKNOWN");
         assert_eq!(model.selected_id(), None);
         assert!(model.inspector().is_none());
+    }
+
+    #[test]
+    fn overview_counts_equal_the_report_summary() {
+        let model = market_bell();
+        let overview = model.overview().expect("overview after open");
+        assert_eq!(overview.total, model.total());
+        assert_eq!(overview.covered, model.covered());
+        let uncovered = model.summary().map(|s| s.uncovered);
+        assert_eq!(Some(overview.uncovered), uncovered);
+        let by_state: usize = overview.states.iter().map(|(_, n)| n).sum();
+        assert_eq!(by_state, model.requirements().len());
+        assert!(overview.states.iter().all(|(_, n)| *n > 0));
+    }
+
+    #[test]
+    fn overview_lists_attention_items_without_selecting() {
+        let mut model = market_bell();
+        let overview = model.overview().expect("overview");
+        assert!(!overview.attention.is_empty());
+        assert!(overview.attention.iter().all(|a| !a.covered
+            || a.verification_state == "failed"
+            || a.verification_state == "skipped"));
+        assert_eq!(model.selected_id(), None);
+        // Opening a requirement from the overview adds no history entry.
+        let first = overview.attention[0].id.clone();
+        model.select(&first);
+        assert_eq!(model.selected_id(), Some(first.as_str()));
+        assert!(!model.can_back());
+    }
+
+    #[test]
+    fn overview_is_none_without_a_report() {
+        assert!(ViewModel::empty().overview().is_none());
     }
 }
