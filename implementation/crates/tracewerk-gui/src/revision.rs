@@ -133,7 +133,11 @@ impl ViewModel {
                 .as_ref()
                 .ok_or("No workspace loaded")?;
             let base = workspace.prepare_revision(&id)?;
-            self.drafts.push(Draft::from_revision(base));
+            let mut draft = Draft::from_revision(base);
+            if !workspace.is_supported_source(&id) {
+                draft.revision_source_issue = Some(RevisionSourceIssue::Unsupported);
+            }
+            self.drafts.push(draft);
             self.active_draft = Some(self.drafts.len() - 1);
         }
         self.overview_shown = false;
@@ -312,8 +316,13 @@ impl ViewModel {
         self.write_clipboard_payload(payload, clipboard)
     }
 
+    fn is_active_revision_missing(&self) -> bool {
+        self.active_draft()
+            .is_some_and(|draft| draft.revision_state == Some(RevisionState::Missing))
+    }
+
     pub fn can_copy_id(&self) -> bool {
-        self.selected_id().is_some()
+        self.selected_id().is_some() && !self.is_active_revision_missing()
     }
 
     pub fn can_copy_definition(&self) -> bool {
@@ -334,6 +343,12 @@ impl ViewModel {
     }
 
     pub fn copy_id_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        if self.is_active_revision_missing() {
+            return Err(
+                "Requirement is missing from the workspace; only plain text copy is allowed"
+                    .to_string(),
+            );
+        }
         let Some(id) = self.selected_id().map(str::to_string) else {
             return Err("No requirement or draft selected".to_string());
         };
@@ -360,6 +375,12 @@ impl ViewModel {
         role: LinkRole,
         clipboard: &mut dyn Clipboard,
     ) -> Result<(), String> {
+        if self.is_active_revision_missing() {
+            return Err(
+                "Requirement is missing from the workspace; only plain text copy is allowed"
+                    .to_string(),
+            );
+        }
         let Some(id) = self.selected_id().map(str::to_string) else {
             return Err("No requirement or draft selected".to_string());
         };

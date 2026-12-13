@@ -179,6 +179,7 @@ pub struct DraftFormView {
     pub preview: Option<String>,
     pub copy_definition_blocked_reason: Option<String>,
     pub revision_state: Option<RevisionState>,
+    pub draft_version: Option<RevisionVersionView>,
     pub workspace_version: Option<RevisionVersionView>,
     pub can_reconcile: bool,
     pub can_copy_plain_text: bool,
@@ -426,6 +427,12 @@ impl ViewModel {
             copy_definition_blocked_reason: blocked,
             preview,
             revision_state: draft.revision_state,
+            draft_version: draft.base.as_ref().map(|base| {
+                let mut view = RevisionVersionView::from(base);
+                view.title = draft.title.clone();
+                view.description = draft.description.clone();
+                view
+            }),
             workspace_version: draft
                 .workspace_version
                 .as_ref()
