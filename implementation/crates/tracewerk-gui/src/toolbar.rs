@@ -1,0 +1,205 @@
+use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
+use gpui_kit::component::button::{Button, ButtonVariants};
+
+use tracewerk_gui::fonts::TextRole;
+
+use super::{MarketBell, color, size};
+
+impl MarketBell {
+    pub(super) fn search_box(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let text = self.model.search().to_string();
+        let empty = text.is_empty();
+        let shown = if empty {
+            "Search title or ID".to_string()
+        } else {
+            text
+        };
+        let ink = if empty { "ink-faint" } else { "ink" };
+        div()
+            .id("search")
+            .track_focus(&self.search_focus)
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                let mut text = this.model.search().to_string();
+                if event.keystroke.key == "backspace" {
+                    text.pop();
+                } else if let Some(input) = &event.keystroke.key_char
+                    && !event.keystroke.modifiers.control
+                    && !event.keystroke.modifiers.platform
+                {
+                    text.push_str(input);
+                }
+                this.model.set_search(&text);
+                cx.notify();
+            }))
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .max_w(px(420.0))
+            .items_center()
+            .h(size("row-height"))
+            .bg(color("bg-0"))
+            .border_1()
+            .border_color(color("line-strong"))
+            .rounded(size("radius-sm"))
+            .focus(|s| s.border_color(color("focus")))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .px(size("space-2"))
+                    .text_color(color(ink))
+                    .truncate()
+                    .child(shown),
+            )
+            .children((!empty).then(|| {
+                Button::new("clear-search")
+                    .ghost()
+                    .label("Clear")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.set_search("");
+                        cx.notify();
+                    }))
+            }))
+    }
+
+    pub(super) fn brand() -> gpui::Div {
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(size("space-2"))
+            .pr(size("space-3"))
+            .child(
+                div()
+                    .size(size("icon-size"))
+                    .rounded(size("radius-sm"))
+                    .bg(color("accent"))
+                    .border_1()
+                    .border_color(color("focus")),
+            )
+            .child(
+                Self::text(TextRole::Ui, "Tracewerk")
+                    .text_size(size("title"))
+                    .font_weight(FontWeight::SEMIBOLD),
+            )
+    }
+
+    /// A compact toolbar button built from theme tokens. A disabled button gets no
+    /// hover or pointer cursor, and the caller adds no click handler.
+    pub(super) fn toolbar_button(
+        id: &'static str,
+        label: &'static str,
+        primary: bool,
+        enabled: bool,
+    ) -> gpui::Stateful<gpui::Div> {
+        let (bg, ink, hover_bg) = if primary {
+            (color("accent"), color("accent-ink"), color("accent-soft"))
+        } else {
+            (color("bg-2"), color("ink"), color("bg-3"))
+        };
+        let button = div()
+            .id(id)
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .h(size("row-height"))
+            .px(size("space-3"))
+            .rounded(size("radius-sm"))
+            .border_1()
+            .border_color(if primary {
+                color("accent")
+            } else {
+                color("line")
+            })
+            .bg(bg)
+            .text_color(ink)
+            .text_size(size("body"))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(label);
+        if enabled {
+            button
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover_bg).border_color(color("accent")))
+        } else {
+            button.opacity(0.4)
+        }
+    }
+
+    pub(super) fn toolbar(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let can_back = self.model.can_back();
+        let mut back = Self::toolbar_button("back", "Back", false, can_back);
+        if can_back {
+            back = back.on_click(cx.listener(|this, _, _, cx| {
+                this.model.back();
+                cx.notify();
+            }));
+        }
+        div()
+            .flex()
+            .items_center()
+            .gap(size("space-2"))
+            .flex_none()
+            .h(size("titlebar-height") + size("space-2"))
+            .px(size("space-3"))
+            .bg(color("bg-1"))
+            .border_b_1()
+            .border_color(color("line"))
+            .child(Self::brand())
+            .child(
+                Self::toolbar_button("open", "Open", true, true)
+                    .on_click(cx.listener(|this, _, _, cx| this.open_chooser(cx))),
+            )
+            .child(back)
+            .child(
+                Self::toolbar_button("reload", "Reload", false, true).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.model.reload();
+                        cx.notify();
+                    },
+                )),
+            )
+            .child(div().flex_1())
+            .child(self.search_box(cx))
+    }
+
+    pub(super) fn status_bar(&self) -> gpui::Div {
+        let summary = if self.model.needs_chooser() {
+            "Choose a manifest file to start".to_string()
+        } else if self.model.error().is_some() {
+            "Workspace could not be analyzed".to_string()
+        } else {
+            format!("Covered {} of {}", self.model.covered(), self.model.total())
+        };
+        let path = self
+            .model
+            .manifest_path()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(size("space-4"))
+            .h(size("statusbar-height"))
+            .px(size("space-3"))
+            .bg(color("bg-1"))
+            .border_t_1()
+            .border_color(color("line"))
+            .child(
+                Self::text(TextRole::Ui, summary)
+                    .flex_none()
+                    .text_size(size("caption"))
+                    .font_weight(FontWeight::SEMIBOLD),
+            )
+            .child(
+                div().flex().flex_1().min_w_0().justify_end().child(
+                    Self::text(TextRole::Path, path)
+                        .min_w_0()
+                        .truncate()
+                        .text_size(size("id-sm"))
+                        .text_color(color("ink-muted")),
+                ),
+            )
+    }
+}
