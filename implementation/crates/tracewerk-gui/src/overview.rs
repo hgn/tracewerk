@@ -1,6 +1,7 @@
 use gpui::{Context, FontWeight, SharedString, div, prelude::*, px, relative};
 
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::layout::LayoutMetrics;
 
 use super::{TracewerkWindow, color, size};
 
@@ -28,17 +29,18 @@ impl TracewerkWindow {
 
     /// The opening view: live workspace health counts, 8 health categories, and drilldown.
     /// When no workspace is open, shows "No workspace open" and an enabled Open action.
-    pub(super) fn overview_panel(&self, cx: &mut Context<Self>) -> gpui::Div {
+    pub(super) fn overview_panel(
+        &self,
+        cx: &mut Context<Self>,
+        metrics: &LayoutMetrics,
+    ) -> gpui::Div {
         let mut body = div()
-            .id("overview")
             .flex()
             .flex_col()
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .gap(size("space-3"))
-            .p(size("space-4"))
-            .bg(color("bg-0"));
+            .w_full()
+            .max_w(px(metrics.dashboard_width))
+            .mx_auto()
+            .gap(px(metrics.group_gap));
         if let Some(d) = self.model.dashboard() {
             let fraction = if d.total == 0 {
                 0.0
@@ -245,6 +247,16 @@ impl TracewerkWindow {
                     ),
                 );
         }
+        let scroll_body = div()
+            .id("overview")
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .p(size("space-4"))
+            .bg(color("bg-0"))
+            .child(body);
         div()
             .flex()
             .flex_col()
@@ -252,6 +264,6 @@ impl TracewerkWindow {
             .min_w_0()
             .min_h_0()
             .child(Self::panel_header("Dashboard", None))
-            .child(body)
+            .child(scroll_body)
     }
 }

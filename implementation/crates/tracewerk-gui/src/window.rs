@@ -79,7 +79,12 @@ impl TracewerkWindow {
 }
 
 impl Render for TracewerkWindow {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let viewport = window.viewport_size();
+        let metrics = tracewerk_gui::layout::compute_layout(
+            f32::from(viewport.width),
+            f32::from(viewport.height),
+        );
         let offset = self.model.tree_scroll_offset();
         if offset != self.last_tree_scroll_offset {
             self.tree_scroll.scroll_to_item(offset);
@@ -99,13 +104,13 @@ impl Render for TracewerkWindow {
                 .bg(color("bg-0"))
                 .text_color(color("ink"))
                 .text_size(size("body"))
-                .child(self.toolbar(cx))
+                .child(self.toolbar(cx, &metrics))
                 .child(self.diagnostics_panel(cx))
                 .child(self.status_bar());
         }
         let center = match self.graph_panel(cx) {
             Some(graph) => graph,
-            None => self.overview_panel(cx),
+            None => self.overview_panel(cx, &metrics),
         };
         fonts::with_role(div(), TextRole::Ui)
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
@@ -120,15 +125,21 @@ impl Render for TracewerkWindow {
             .bg(color("bg-0"))
             .text_color(color("ink"))
             .text_size(size("body"))
-            .child(self.toolbar(cx))
+            .child(self.toolbar(cx, &metrics))
             .child(
                 div()
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .child(self.explorer(cx))
+                    .children(metrics.panes.explorer.then(|| self.explorer(cx, &metrics)))
                     .child(center)
-                    .children(self.inspector()),
+                    .children(
+                        metrics
+                            .panes
+                            .inspector
+                            .then(|| self.inspector(&metrics))
+                            .flatten(),
+                    ),
             )
             .child(self.status_bar())
     }

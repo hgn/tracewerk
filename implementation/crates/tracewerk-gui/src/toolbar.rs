@@ -2,6 +2,7 @@ use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::layout::LayoutMetrics;
 
 use super::{TracewerkWindow, color, size};
 
@@ -126,7 +127,7 @@ impl TracewerkWindow {
         }
     }
 
-    pub(super) fn toolbar(&self, cx: &mut Context<Self>) -> gpui::Div {
+    pub(super) fn toolbar(&self, cx: &mut Context<Self>, metrics: &LayoutMetrics) -> gpui::Div {
         let can_back = self.model.can_back();
         let mut back = Self::toolbar_button("back", "Back", false, can_back);
         if can_back {
@@ -143,16 +144,13 @@ impl TracewerkWindow {
                 cx.notify();
             }));
         }
-        div()
+        let controls = div()
             .flex()
             .items_center()
             .gap(size("space-2"))
-            .flex_none()
-            .h(size("titlebar-height") + size("space-2"))
-            .px(size("space-3"))
-            .bg(color("bg-1"))
-            .border_b_1()
-            .border_color(color("line"))
+            .w_full()
+            .max_w(px(metrics.header_control_width))
+            .mx_auto()
             .child(Self::brand())
             .child(
                 Self::toolbar_button("open", "Open", true, self.model.can_open())
@@ -169,7 +167,17 @@ impl TracewerkWindow {
             )
             .child(reload)
             .child(div().flex_1())
-            .child(self.search_box(cx))
+            .child(self.search_box(cx));
+        div()
+            .flex()
+            .items_center()
+            .flex_none()
+            .h(size("titlebar-height") + size("space-2"))
+            .px(size("space-3"))
+            .bg(color("bg-1"))
+            .border_b_1()
+            .border_color(color("line"))
+            .child(controls)
     }
 
     pub(super) fn status_bar(&self) -> gpui::Div {
