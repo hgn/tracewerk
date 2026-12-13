@@ -250,7 +250,17 @@ impl Render for TracewerkWindow {
             .bg(color("bg-0", self.theme))
             .text_color(color("ink", self.theme))
             .text_size(size("body"))
-            .child(self.menu_bar.clone())
+            .child(
+                div()
+                    .flex_none()
+                    .w_full()
+                    .h(size("titlebar-height"))
+                    .px(size("space-2"))
+                    .bg(color("bg-1", self.theme))
+                    .border_b_1()
+                    .border_color(color("line", self.theme))
+                    .child(self.menu_bar.clone()),
+            )
             .child(self.toolbar(cx, &metrics));
 
         if self.model.settings_open() {
