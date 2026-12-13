@@ -98,10 +98,10 @@ role-auditor = { adapter = "agy", model = "gemini-4-hydrogen-medium", effort = "
 exploratory-qa = { adapter = "agy", model = "gemini-4-hydrogen-medium", effort = "medium" }
 
 [profiles.balanced-openai-gemini]
-specifier = { adapter = "agy", model = "gemini-4-neon-medium", effort = "medium" }
+specifier = { adapter = "codex", model = "gpt-6.2-astra", effort = "high" }
 spec-auditor = { adapter = "codex", model = "gpt-6-luna", effort = "medium" }
 ticket-slicer = { adapter = "codex", model = "gpt-6-luna", effort = "low" }
-planner = { adapter = "codex", model = "gpt-6.2-astra", effort = "high" }
+planner = { adapter = "agy", model = "gemini-4-neon-medium", effort = "medium" }
 implementer = { adapter = "agy", model = "gemini-4-hydrogen-medium", effort = "medium" }
 reviewer = { adapter = "codex", model = "gpt-6.2-sol", effort = "low" }
 component-test-author = { adapter = "codex", model = "gpt-6-luna", effort = "medium" }
