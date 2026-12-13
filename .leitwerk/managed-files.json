@@ -61,16 +61,16 @@
     ".github/ISSUE_TEMPLATE/defect.yml": "4795eafe7079a1b24206db9571f8e5c4a7174827719f70cc7ddf745aff0808d7",
     ".github/ISSUE_TEMPLATE/slice.yml": "cca4a5e88b3016abec7d94f4352457c32ae30e20b1b9d210374a2492649494a7",
     ".github/PULL_REQUEST_TEMPLATE.md": "e276f48ca8b5996e18d78a041188c182c4a2e1702c4ada3744a81fb181727e46",
-    ".github/workflows/ci.yml": "35cf2e1e73feb6071d42ef5102040171894ac123a96060c08bb39fcf7e8ce921",
-    ".github/workflows/dispatch.yml": "4ddfe4140ee1159a0fd9d193fffd30682723a4e9bfdf97cacd583d7f583f6290",
-    ".github/workflows/nightly.yml": "4250ae5725977b2a6eb3a80d3eb528e9979d6fd18138e0a0a28028bad605f8a7",
-    ".github/workflows/pr-gate.yml": "b637f9ed924a383cb244378d03090b49c89cd4ecf71865eb7c1a9f0c058180c4",
-    ".github/workflows/release.yml": "160c6199623f2b149994ff4ff8ccf22213b7abc0c669ce96a3f0b9def0d89bfd",
+    ".github/workflows/ci.yml": "9cdacc7f7a4cacb2ce5d8110d15352da965adb38b54d71ed0076b5f3ff10ca46",
+    ".github/workflows/dispatch.yml": "4c2c4d71418d91f2dc47388e680b8c807b0b012994f5dcd7fe43c19b7da6214e",
+    ".github/workflows/nightly.yml": "3ba4a8ba71c04189d2d4ae891a0a37eda3d8bc18592dc2d73f813f6e48197b58",
+    ".github/workflows/pr-gate.yml": "31a84b341c424da74d3a32b47440ce44ec55c7bac086df50b67588e83aade8a4",
+    ".github/workflows/release.yml": "be3e97cc0fd3bef54bef634c0abcb6570f8e6af8b36ad0e10c36394ccfd496ba",
     ".leitwerk/config/diagram-palette.yaml": "684156a2a53c72ef5336cb96c4d410ad70e6ba80c3809927d862880412b32dde",
     ".leitwerk/containers/Containerfile.agent": "fe8b245855e3f7ea0cb47b020ad41b2c2eb244b2856d63180f68260fc7491ded",
     ".leitwerk/containers/Containerfile.verify": "1ea94361cb3fd0fc5fc4478c86d4eaef9b98b51e0a2f6589dd88028079abb79d",
     ".leitwerk/containers/entrypoint.sh": "97ac79f0c8430bed8dd57493aef09782bd375cfd3bdbae14788cbccb0b95aab1",
-    "AGENTS.md": "058924bfb4ea0cf74d5b578672ec4dff68499f914c3533f5d4fb868d1f617544",
+    "AGENTS.md": "e7f05755895024120dedff8ea70274c4d4589f7439af4a3fae8dcd64df91dec4",
     "CLAUDE.md": "a54ff182c7e8acf56acfd6e4b9c3ff41e2c41a31c9b211b2deb9df75d9a478f9"
   }
 }
