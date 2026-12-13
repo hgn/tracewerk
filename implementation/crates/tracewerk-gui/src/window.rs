@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use gpui::{
-    App, Context, Entity, FocusHandle, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
+    App, Context, Entity, FocusHandle, FontWeight, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
     ParentElement, PathPromptOptions, Render, ScrollHandle, Styled, Window, div, prelude::*, px,
     rgb,
 };
@@ -267,7 +267,66 @@ impl Render for TracewerkWindow {
             Some(graph) => graph,
             None => self.overview_panel(cx, &metrics),
         };
-        root.children(self.model.close_confirmation_pending().then(|| {
+        root.children(self.model.id_generation_error().map(|err| {
+            let theme = self.theme;
+            let message = format!("ID generation failed: {err}");
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(size("space-3"))
+                .py(size("space-2"))
+                .bg(color("uncovered-soft", theme))
+                .border_b_1()
+                .border_color(color("line-strong", theme))
+                .child(
+                    Self::text(TextRole::Ui, message)
+                        .text_color(color("uncovered", theme))
+                        .font_weight(FontWeight::SEMIBOLD),
+                )
+                .child(
+                    Self::toolbar_button("retry-new-id", "Retry", true, true, theme).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            let _ = this.model.retry_new_id();
+                            Self::sync_app_menus(&this.model, cx);
+                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                            cx.notify();
+                        }),
+                    ),
+                )
+        }))
+        .children(self.model.active_draft().map(|draft| {
+            let theme = self.theme;
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(size("space-3"))
+                .py(size("space-2"))
+                .bg(color("bg-1", theme))
+                .border_b_1()
+                .border_color(color("line", theme))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(size("space-3"))
+                        .child(
+                            Self::text(TextRole::Ui, "Draft ID").font_weight(FontWeight::SEMIBOLD),
+                        )
+                        .child(
+                            Self::text(TextRole::Id, draft.id.clone())
+                                .text_size(size("id"))
+                                .font_weight(FontWeight::SEMIBOLD),
+                        ),
+                )
+                .child(
+                    Self::text(TextRole::Ui, "Session-only draft (not saved to workspace)")
+                        .text_size(size("caption"))
+                        .text_color(color("ink-muted", theme)),
+                )
+        }))
+        .children(self.model.close_confirmation_pending().then(|| {
             let theme = self.theme;
             div()
                 .flex()

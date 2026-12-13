@@ -1,6 +1,6 @@
 //! Session-only UI, dialog, and draft state accessors on `ViewModel`.
 
-use crate::model::ViewModel;
+use crate::model::{DraftState, ViewModel};
 use crate::tokens::Theme;
 
 impl ViewModel {
@@ -81,11 +81,12 @@ impl ViewModel {
     }
 
     pub fn has_active_draft(&self) -> bool {
-        self.draft_active
+        self.draft_active || !self.drafts.is_empty()
     }
 
     pub fn has_dirty_draft(&self) -> bool {
-        self.draft_active && self.draft_dirty
+        (self.draft_active && self.draft_dirty)
+            || self.drafts.iter().any(|d| d.state == DraftState::Dirty)
     }
 
     pub(crate) fn can_undo(&self) -> bool {
@@ -112,5 +113,8 @@ impl ViewModel {
         self.draft_dirty = false;
         self.draft_can_undo = false;
         self.draft_can_redo = false;
+        self.drafts.clear();
+        self.active_draft = None;
+        self.id_generation_error = None;
     }
 }

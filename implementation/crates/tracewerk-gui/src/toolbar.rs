@@ -3,7 +3,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
-use tracewerk_gui::model::AppCommand;
+use tracewerk_gui::model::{AppCommand, WorkspaceState};
 
 use super::{TracewerkWindow, color, size};
 
@@ -156,6 +156,17 @@ impl TracewerkWindow {
                 cx.notify();
             }));
         }
+        let can_new_id = self.model.workspace_state() == WorkspaceState::Ready;
+        let mut new_id = Self::toolbar_button("new-id", "New ID", false, can_new_id, theme);
+        if can_new_id {
+            new_id = new_id.on_click(cx.listener(|this, _, _, cx| {
+                if this.model.dispatch(AppCommand::NewId) {
+                    Self::sync_app_menus(&this.model, cx);
+                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                    cx.notify();
+                }
+            }));
+        }
         let controls = div()
             .flex()
             .items_center()
@@ -183,6 +194,7 @@ impl TracewerkWindow {
                 ),
             )
             .child(reload)
+            .child(new_id)
             .child(div().flex_1())
             .child(self.search_box(cx));
         div()
