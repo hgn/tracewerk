@@ -3,7 +3,7 @@ use gpui_kit::component::Disableable;
 use gpui_kit::component::Sizable;
 use gpui_kit::component::button::Button;
 use tracewerk_gui::fonts::TextRole;
-use tracewerk_gui::model::{DraftFormat, FocusTarget, RevisionImpact};
+use tracewerk_gui::model::{DraftFormat, FocusTarget, RevisionImpact, RevisionState};
 use tracewerk_gui::tokens::{self, Theme};
 
 use super::{TracewerkWindow, color, size};
@@ -230,6 +230,16 @@ impl TracewerkWindow {
             );
         }
 
+        let state_badge = draft.revision_state.map(|state| {
+            let label = match state {
+                RevisionState::Pending => "Pending",
+                RevisionState::Applied => "Applied",
+                RevisionState::Stale => "Stale",
+                RevisionState::Missing => "Missing",
+            };
+            Self::badge(label, "ink-muted", "bg-3", theme)
+        });
+
         let header = div()
             .flex()
             .items_center()
@@ -240,6 +250,7 @@ impl TracewerkWindow {
                     .items_center()
                     .gap(size("space-3"))
                     .child(Self::badge(draft.draft_label, "ink-muted", "bg-3", theme))
+                    .children(state_badge)
                     .child(
                         Self::text(TextRole::Id, draft.id)
                             .text_size(size("id"))
@@ -380,6 +391,27 @@ impl TracewerkWindow {
                 .py(size("space-1"))
                 .child(desc_content);
 
+        let plain_text_btn = draft.can_copy_plain_text.then(|| {
+            Self::toolbar_button("draft-copy-text", "Copy text", false, true, theme).on_click(
+                cx.listener(|this, _, _, cx| {
+                    this.copy_plain_text(cx);
+                }),
+            )
+        });
+
+        let reconcile_btn = (draft.can_reconcile
+            && draft.revision_state != Some(RevisionState::Stale))
+        .then(|| {
+            Self::toolbar_button("revision-reconcile", "Reconcile", false, true, theme).on_click(
+                cx.listener(|this, _, _, cx| {
+                    let _ = this.model.reconcile_revision();
+                    Self::sync_app_menus(&this.model, cx);
+                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                    cx.notify();
+                }),
+            )
+        });
+
         let actions_row = div()
             .flex()
             .flex_wrap()
@@ -394,9 +426,99 @@ impl TracewerkWindow {
                     .child(md_btn)
                     .child(yaml_btn)
                     .child(copy_id_btn)
-                    .child(copy_def_btn),
+                    .child(copy_def_btn)
+                    .children(plain_text_btn)
+                    .children(reconcile_btn),
             )
             .child(link_buttons);
+
+        let stale_panel = if draft.revision_state == Some(RevisionState::Stale)
+            && let Some(workspace) = &draft.workspace_version
+        {
+            let controls = div()
+                .flex()
+                .items_center()
+                .gap(size("space-1"))
+                .child(
+                    Self::toolbar_button("revision-keep", "Keep draft", false, true, theme)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.model.keep_revision_draft();
+                            Self::sync_app_menus(&this.model, cx);
+                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Self::toolbar_button("revision-refresh", "Refresh", false, true, theme)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            let _ = this.model.refresh_revision();
+                            Self::sync_app_menus(&this.model, cx);
+                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Self::toolbar_button("revision-reconcile", "Reconcile", false, true, theme)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            let _ = this.model.reconcile_revision();
+                            Self::sync_app_menus(&this.model, cx);
+                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Self::toolbar_button("revision-discard", "Discard draft", false, true, theme)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.model.request_discard_draft();
+                            Self::sync_app_menus(&this.model, cx);
+                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                            cx.notify();
+                        })),
+                );
+            let columns = div()
+                .flex()
+                .gap(size("space-2"))
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap(size("space-1"))
+                        .child(Self::section_title("Draft", theme))
+                        .child(Self::caption(draft.title.clone(), theme))
+                        .child(Self::caption(draft.description.clone(), theme)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap(size("space-1"))
+                        .child(Self::section_title("Workspace version", theme))
+                        .child(Self::caption(workspace.title.clone(), theme))
+                        .child(Self::caption(workspace.description.clone(), theme))
+                        .children(
+                            (!workspace.note.is_empty())
+                                .then(|| Self::caption(format!("note: {}", workspace.note), theme)),
+                        ),
+                );
+            Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(size("space-1"))
+                    .px(size("space-2"))
+                    .py(size("space-1"))
+                    .bg(color("bg-2", theme))
+                    .border_1()
+                    .border_color(color("line-strong", theme))
+                    .rounded(size("radius-sm"))
+                    .child(columns)
+                    .child(controls),
+            )
+        } else {
+            None
+        };
 
         let preview_box = if let Some(reason) = &draft.copy_definition_blocked_reason {
             div()
@@ -440,6 +562,7 @@ impl TracewerkWindow {
             .child(header)
             .children(draft.source_file.map(|file| Self::caption(file, theme)))
             .children(self.revision_impact_panel())
+            .children(stale_panel)
             .child(title_input)
             .child(desc_input)
             .child(actions_row)

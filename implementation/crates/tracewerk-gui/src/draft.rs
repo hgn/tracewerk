@@ -7,10 +7,8 @@ use tracewerk_core::GeneratedId;
 use tracewerk_core::LINK_ROLES;
 use tracewerk_core::LinkRole;
 use tracewerk_core::RevisionBase;
-use tracewerk_core::render_definition;
-use tracewerk_core::render_link;
-use tracewerk_core::validate_definition;
 
+use crate::model::revision::{RevisionSourceIssue, RevisionState, RevisionVersionView};
 use crate::model::{FocusTarget, ViewModel};
 
 const MAX_COLLISION_RETRIES: usize = 64;
@@ -60,6 +58,10 @@ pub struct Draft {
     pub format: DraftFormat,
     pub state: DraftState,
     base: Option<RevisionBase>,
+    pub(super) revision_state: Option<RevisionState>,
+    pub(super) workspace_version: Option<RevisionBase>,
+    pub(super) revision_source_issue: Option<RevisionSourceIssue>,
+    pub(super) reconciliation_required: bool,
     undo_stack: Vec<DraftSnapshot>,
     redo_stack: Vec<DraftSnapshot>,
 }
@@ -77,6 +79,10 @@ impl Draft {
             },
             state: DraftState::Clean,
             base: Some(base),
+            revision_state: Some(RevisionState::Pending),
+            workspace_version: None,
+            revision_source_issue: None,
+            reconciliation_required: false,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
         }
@@ -86,12 +92,16 @@ impl Draft {
         self.base.as_ref()
     }
 
-    fn render(&self) -> Result<String, String> {
+    pub(super) fn set_revision_base(&mut self, base: RevisionBase) {
+        self.base = Some(base);
+    }
+
+    pub(super) fn render(&self) -> Result<String, String> {
         let format = self.format.to_core();
         let rendered = if let Some(base) = &self.base {
             base.render(&self.title, &self.description, format)
         } else {
-            render_definition(&self.definition_fields(), format)
+            tracewerk_core::render_definition(&self.definition_fields(), format)
         };
         rendered.map_err(|err| err.to_string())
     }
@@ -168,6 +178,10 @@ pub struct DraftFormView {
     pub can_redo: bool,
     pub preview: Option<String>,
     pub copy_definition_blocked_reason: Option<String>,
+    pub revision_state: Option<RevisionState>,
+    pub workspace_version: Option<RevisionVersionView>,
+    pub can_reconcile: bool,
+    pub can_copy_plain_text: bool,
 }
 
 /// Outcome of requesting to discard the active draft (`REQ-0099`, `REQ-0100`).
@@ -222,6 +236,10 @@ impl ViewModel {
                 format: DraftFormat::default(),
                 state: DraftState::Clean,
                 base: None,
+                revision_state: None,
+                workspace_version: None,
+                revision_source_issue: None,
+                reconciliation_required: false,
                 undo_stack: Vec::new(),
                 redo_stack: Vec::new(),
             });
@@ -383,10 +401,17 @@ impl ViewModel {
     /// Headless snapshot of the active draft form (`REQ-0065`, `REQ-0071`).
     pub fn draft_form(&self) -> Option<DraftFormView> {
         let draft = self.active_draft()?;
-        let (preview, copy_definition_blocked_reason) = match draft.render() {
-            Ok(text) => (Some(text), None),
-            Err(reason) => (None, Some(reason)),
+        let blocked = self.copy_definition_blocked_reason();
+        let preview = if blocked.is_none() {
+            draft.render().ok()
+        } else {
+            None
         };
+        let can_reconcile = draft.base.is_some()
+            && draft.workspace_version.is_some()
+            && (draft.revision_state == Some(RevisionState::Stale)
+                || draft.reconciliation_required);
+        let can_copy_plain_text = draft.revision_state == Some(RevisionState::Missing);
         Some(DraftFormView {
             id: draft.id.clone(),
             id_read_only: true,
@@ -398,36 +423,25 @@ impl ViewModel {
             draft_label: DRAFT_LABEL,
             can_undo: draft.can_undo(),
             can_redo: draft.can_redo(),
-            copy_definition_blocked_reason,
+            copy_definition_blocked_reason: blocked,
             preview,
+            revision_state: draft.revision_state,
+            workspace_version: draft
+                .workspace_version
+                .as_ref()
+                .map(RevisionVersionView::from),
+            can_reconcile,
+            can_copy_plain_text,
         })
     }
 
-    fn selected_definition_fields(&self) -> Option<DefinitionFields<'_>> {
+    pub(super) fn selected_definition_fields(&self) -> Option<DefinitionFields<'_>> {
         let req = self.selected_requirement()?;
         Some(DefinitionFields {
             id: &req.id,
             title: &req.title,
             description: "",
         })
-    }
-
-    pub fn can_copy_id(&self) -> bool {
-        self.selected_id().is_some()
-    }
-
-    pub fn can_copy_definition(&self) -> bool {
-        (self.active_draft().is_some() || self.selected_requirement().is_some())
-            && self.copy_definition_blocked_reason().is_none()
-    }
-
-    pub fn copy_definition_blocked_reason(&self) -> Option<String> {
-        if let Some(draft) = self.active_draft() {
-            return draft.render().err();
-        }
-        validate_definition(&self.selected_definition_fields()?)
-            .err()
-            .map(|err| err.to_string())
     }
 
     pub fn draft_preview(&self) -> Option<String> {
@@ -439,7 +453,7 @@ impl ViewModel {
         &COPY_LINK_ROLES
     }
 
-    fn write_clipboard_payload(
+    pub(super) fn write_clipboard_payload(
         &mut self,
         payload: String,
         clipboard: &mut dyn Clipboard,
@@ -456,44 +470,6 @@ impl ViewModel {
                 Err(err)
             }
         }
-    }
-
-    pub fn copy_id_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
-        let Some(id) = self.selected_id().map(str::to_string) else {
-            return Err("No requirement or draft selected".to_string());
-        };
-        self.write_clipboard_payload(id, clipboard)
-    }
-
-    pub fn copy_definition_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
-        let rendered = if let Some(draft) = self.active_draft() {
-            draft.render()?
-        } else {
-            let fields = self
-                .selected_definition_fields()
-                .ok_or("No requirement or draft selected")?;
-            render_definition(&fields, DefinitionFormat::Markdown).map_err(|err| err.to_string())?
-        };
-        self.write_clipboard_payload(rendered, clipboard)
-    }
-
-    pub fn copy_link_with(
-        &mut self,
-        role: LinkRole,
-        clipboard: &mut dyn Clipboard,
-    ) -> Result<(), String> {
-        let Some(id) = self.selected_id().map(str::to_string) else {
-            return Err("No requirement or draft selected".to_string());
-        };
-        let token = render_link(role, &id).map_err(|err| err.to_string())?;
-        self.write_clipboard_payload(token, clipboard)
-    }
-
-    pub fn retry_copy_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
-        let Some(payload) = self.pending_copy_payload.clone() else {
-            return Err("Nothing to retry".to_string());
-        };
-        self.write_clipboard_payload(payload, clipboard)
     }
 
     pub fn copy_error(&self) -> Option<&str> {

@@ -201,6 +201,14 @@ impl TracewerkWindow {
         cx.notify();
     }
 
+    pub(super) fn copy_plain_text(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_plain_text_with(&mut clipboard);
+        Self::sync_app_menus(&self.model, cx);
+        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
     pub(super) fn copy_link(&mut self, role: LinkRole, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_link_with(role, &mut clipboard);
