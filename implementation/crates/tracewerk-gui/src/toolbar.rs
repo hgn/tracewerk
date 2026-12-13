@@ -3,9 +3,9 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::TextRole;
 
-use super::{MarketBell, color, size};
+use super::{TracewerkWindow, color, size};
 
-impl MarketBell {
+impl TracewerkWindow {
     pub(super) fn search_box(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let text = self.model.search().to_string();
         let empty = text.is_empty();
@@ -151,6 +151,14 @@ impl MarketBell {
                     .on_click(cx.listener(|this, _, _, cx| this.open_chooser(cx))),
             )
             .child(back)
+            .child(
+                Self::toolbar_button("overview", "Overview", false, true).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.model.show_overview();
+                        cx.notify();
+                    },
+                )),
+            )
             .child(
                 Self::toolbar_button("reload", "Reload", false, true).on_click(cx.listener(
                     |this, _, _, cx| {

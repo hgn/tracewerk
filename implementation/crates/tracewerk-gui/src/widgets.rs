@@ -1,9 +1,9 @@
 use gpui::{FontWeight, SharedString, div, prelude::*, px};
 use tracewerk_gui::fonts::{self, TextRole};
 
-use super::{MarketBell, color, size};
+use super::{TracewerkWindow, color, size};
 
-impl MarketBell {
+impl TracewerkWindow {
     pub(super) fn text(role: TextRole, text: impl Into<SharedString>) -> gpui::Div {
         fonts::with_role(div(), role).child(text.into())
     }

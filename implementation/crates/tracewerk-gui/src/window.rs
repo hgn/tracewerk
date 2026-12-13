@@ -1,4 +1,4 @@
-//! The Market Bell window: toolbar, requirement tree, trace graph or coverage overview,
+//! The Tracewerk window: toolbar, requirement tree, trace graph or coverage overview,
 //! inspector and status bar.
 //! No analysis logic lives here. All data comes from `ViewModel`.
 
@@ -13,6 +13,8 @@ use tracewerk_gui::fonts::{self, TextRole};
 use tracewerk_gui::model::ViewModel;
 use tracewerk_gui::tokens;
 
+#[path = "diagnostics.rs"]
+mod diagnostics;
 #[path = "explorer.rs"]
 mod explorer;
 #[path = "graph.rs"]
@@ -35,12 +37,12 @@ fn size(name: &str) -> gpui::Pixels {
     px(tokens::length(name).expect("token exists"))
 }
 
-pub struct MarketBell {
+pub struct TracewerkWindow {
     model: ViewModel,
     search_focus: FocusHandle,
 }
 
-impl MarketBell {
+impl TracewerkWindow {
     pub fn new(model: ViewModel, cx: &mut Context<Self>) -> Self {
         Self {
             model,
@@ -72,8 +74,20 @@ impl MarketBell {
     }
 }
 
-impl Render for MarketBell {
+impl Render for TracewerkWindow {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !self.model.diagnostics().is_empty() {
+            return fonts::with_role(div(), TextRole::Ui)
+                .flex()
+                .flex_col()
+                .size_full()
+                .bg(color("bg-0"))
+                .text_color(color("ink"))
+                .text_size(size("body"))
+                .child(self.toolbar(cx))
+                .child(self.diagnostics_panel(cx))
+                .child(self.status_bar());
+        }
         let center = match self.graph_panel(cx) {
             Some(graph) => graph,
             None => self.overview_panel(cx),
@@ -115,7 +129,7 @@ pub fn run(model: ViewModel) {
             cx.activate(true);
             let auto_open = model.needs_chooser();
             let opened = gpui_kit::open_window(gpui::WindowOptions::default(), cx, move |_, cx| {
-                cx.new(|cx| MarketBell::new(model, cx))
+                cx.new(|cx| TracewerkWindow::new(model, cx))
             });
             cx.spawn(async move |cx| {
                 let Ok((_, view)) = opened.await else {
