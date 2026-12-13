@@ -42,6 +42,9 @@ fn gui_uses_no_adapter_graph_or_coverage_code() {
         "tracewerk_core::check::check_workspace",
         "tracewerk_core::manifest::load_manifest",
         "tracewerk_core::report::",
+        "tracewerk_core::generate_id",
+        "tracewerk_core::GeneratedId",
+        "tracewerk_core::LinkRole",
     ];
     for (name, text) in &files {
         for (i, line) in text.lines().enumerate() {

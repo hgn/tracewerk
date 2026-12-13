@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use gpui::{
-    App, Context, Entity, FocusHandle, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
+    App, Context, Entity, FocusHandle, FontWeight, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
     ParentElement, PathPromptOptions, Render, ScrollHandle, Styled, Window, div, prelude::*, px,
     rgb,
 };

@@ -14,6 +14,7 @@ pub mod impact_report;
 pub mod intermediate;
 pub mod manifest;
 pub mod model;
+pub use model::LinkRole;
 pub mod policy;
 pub mod policy_dir;
 pub(crate) mod policy_merge;

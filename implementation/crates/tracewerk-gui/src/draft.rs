@@ -1,7 +1,7 @@
 //! Session-only requirement drafts and offline Tracewerk ID generation (`REQ-0064`, `REQ-0098`).
 
 use tracewerk_core::GeneratedId;
-use tracewerk_core::model::LinkRole;
+use tracewerk_core::LinkRole;
 
 use crate::model::ViewModel;
 

@@ -3,13 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 use tracewerk_core::GeneratedId;
-use tracewerk_core::id::{MAX_HOUR, hour_offset};
-use tracewerk_core::model::LinkRole;
+use tracewerk_core::LinkRole;
 
 use super::*;
 
@@ -62,8 +61,13 @@ fn assert_valid_adr_0002_id(id: &str) {
         "ID must match ^[0-9A-F]{{16}}$, got {id}"
     );
     let hour = u64::from_str_radix(&id[..5], 16).expect("5-hex UTC hour prefix");
-    assert!(hour <= MAX_HOUR, "hour {hour} exceeds 20-bit limit");
-    let current = hour_offset(SystemTime::now()).expect("current UTC hour");
+    assert!(hour <= 0xF_FFFF, "hour {hour} exceeds 20-bit limit");
+    let current = (SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system clock after Unix epoch")
+        .as_secs()
+        - 1_577_836_800)
+        / 3600;
     assert!(
         hour == current || hour == current + 1,
         "decoded hour {hour} should match current hour {current}"
