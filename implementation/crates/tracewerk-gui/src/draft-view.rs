@@ -1,11 +1,98 @@
-use gpui::{Context, FocusHandle, FontWeight, MouseButton, div, prelude::*, px};
+use gpui::{Context, FocusHandle, FontWeight, MouseButton, Window, div, prelude::*, px};
+use gpui_kit::component::Disableable;
+use gpui_kit::component::Sizable;
+use gpui_kit::component::button::Button;
 use tracewerk_gui::fonts::TextRole;
-use tracewerk_gui::model::{DraftFormat, FocusTarget};
+use tracewerk_gui::model::{DraftFormat, FocusTarget, RevisionImpact};
 use tracewerk_gui::tokens::{self, Theme};
 
 use super::{TracewerkWindow, color, size};
 
 impl TracewerkWindow {
+    fn request_revision_impact(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(request) = self.model.begin_revision_impact() else {
+            return;
+        };
+        cx.notify();
+        // Give the loading state a frame before a fast query can replace it with a large list.
+        cx.on_next_frame(window, move |_, _, cx| {
+            let work = cx.background_executor().spawn(async move { request.run() });
+            cx.spawn(async move |this, cx| {
+                let result = work.await;
+                let _ = this.update(cx, |this, cx| {
+                    this.model.finish_revision_impact(result);
+                    cx.notify();
+                });
+            })
+            .detach();
+        });
+    }
+
+    fn revision_impact_panel(&self) -> Option<gpui::Stateful<gpui::Div>> {
+        let theme = self.theme;
+        let mut panel = div()
+            .id("revision-impact-report")
+            .max_h(size("row-height") * 7.0)
+            .flex_none()
+            .overflow_y_scroll()
+            .child(Self::section_title("Impact", theme));
+        let report = match self.model.revision_impact()? {
+            RevisionImpact::Loading => {
+                return Some(panel.child(Self::caption("Checking impact…", theme)));
+            }
+            RevisionImpact::Failed(reason) => {
+                return Some(panel.child(Self::caption(reason.clone(), theme)));
+            }
+            RevisionImpact::Ready(report) => report,
+        };
+        for (heading, requirements) in [
+            ("Upstream", &report.upstream),
+            ("Downstream", &report.downstream),
+        ] {
+            panel = panel.child(Self::section_title(heading, theme));
+            if requirements.is_empty() {
+                panel = panel.child(Self::caption("None", theme));
+            }
+            for requirement in requirements {
+                panel = panel.child(Self::caption(
+                    format!("{} {}", requirement.id, requirement.title),
+                    theme,
+                ));
+            }
+        }
+        for (heading, links) in [
+            ("ARCH links", &report.arch_links),
+            ("IMPL links", &report.impl_links),
+        ] {
+            panel = panel.child(Self::section_title(heading, theme));
+            if links.is_empty() {
+                panel = panel.child(Self::caption("None", theme));
+            }
+            for link in links {
+                panel = panel.child(Self::caption(
+                    format!("{} {}:{}", link.target_id, link.file, link.line),
+                    theme,
+                ));
+            }
+        }
+        panel = panel.child(Self::section_title("VER links", theme));
+        if report.ver_links.is_empty() {
+            panel = panel.child(Self::caption("None", theme));
+        }
+        for link in &report.ver_links {
+            let location = format!("{} {}:{}", link.target_id, link.file, link.line);
+            let text = if let (Some(class), Some(name), Some(outcome)) =
+                (&link.classname, &link.name, link.outcome)
+            {
+                format!("{location} {class}/{name} ({outcome})")
+            } else {
+                location
+            };
+            panel = panel.child(Self::caption(text, theme));
+        }
+        Some(panel)
+    }
+
     fn draft_input_box(
         id: &'static str,
         focus: &FocusHandle,
@@ -55,6 +142,7 @@ impl TracewerkWindow {
     pub(super) fn draft_form_panel(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
         let draft = self.model.draft_form()?;
         let theme = self.theme;
+        let is_revision = draft.source_file.is_some();
         let title_empty = draft.title.is_empty();
         let title_shown = if title_empty {
             "Requirement title".to_string()
@@ -163,6 +251,19 @@ impl TracewerkWindow {
                     .flex()
                     .items_center()
                     .gap(size("space-2"))
+                    .children(is_revision.then(|| {
+                        Button::new("revision-impact")
+                            .outline()
+                            .small()
+                            .label("Impact")
+                            .disabled(matches!(
+                                self.model.revision_impact(),
+                                Some(RevisionImpact::Loading)
+                            ))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.request_revision_impact(window, cx);
+                            }))
+                    }))
                     .child(undo_btn)
                     .child(redo_btn)
                     .child(
@@ -337,6 +438,8 @@ impl TracewerkWindow {
             .border_b_1()
             .border_color(color("line", theme))
             .child(header)
+            .children(draft.source_file.map(|file| Self::caption(file, theme)))
+            .children(self.revision_impact_panel())
             .child(title_input)
             .child(desc_input)
             .child(actions_row)

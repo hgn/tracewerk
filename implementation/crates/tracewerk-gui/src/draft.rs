@@ -6,6 +6,7 @@ use tracewerk_core::DefinitionFormat;
 use tracewerk_core::GeneratedId;
 use tracewerk_core::LINK_ROLES;
 use tracewerk_core::LinkRole;
+use tracewerk_core::RevisionBase;
 use tracewerk_core::render_definition;
 use tracewerk_core::render_link;
 use tracewerk_core::validate_definition;
@@ -58,11 +59,51 @@ pub struct Draft {
     pub description: String,
     pub format: DraftFormat,
     pub state: DraftState,
+    base: Option<RevisionBase>,
     undo_stack: Vec<DraftSnapshot>,
     redo_stack: Vec<DraftSnapshot>,
 }
 
 impl Draft {
+    pub(super) fn from_revision(base: RevisionBase) -> Self {
+        Self {
+            id: base.id.clone(),
+            role: LinkRole::Def,
+            title: base.title.clone(),
+            description: base.description.clone(),
+            format: match base.format {
+                DefinitionFormat::Markdown => DraftFormat::Markdown,
+                DefinitionFormat::Yaml => DraftFormat::Yaml,
+            },
+            state: DraftState::Clean,
+            base: Some(base),
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+        }
+    }
+
+    pub fn revision_base(&self) -> Option<&RevisionBase> {
+        self.base.as_ref()
+    }
+
+    fn render(&self) -> Result<String, String> {
+        let format = self.format.to_core();
+        let rendered = if let Some(base) = &self.base {
+            base.render(&self.title, &self.description, format)
+        } else {
+            render_definition(&self.definition_fields(), format)
+        };
+        rendered.map_err(|err| err.to_string())
+    }
+
+    fn definition_fields(&self) -> DefinitionFields<'_> {
+        DefinitionFields {
+            id: &self.id,
+            title: &self.title,
+            description: &self.description,
+        }
+    }
+
     fn snapshot(&self) -> DraftSnapshot {
         DraftSnapshot {
             title: self.title.clone(),
@@ -88,8 +129,7 @@ impl Draft {
         self.state == DraftState::Dirty
             || !self.undo_stack.is_empty()
             || !self.redo_stack.is_empty()
-            || !self.title.is_empty()
-            || !self.description.is_empty()
+            || (self.base.is_none() && (!self.title.is_empty() || !self.description.is_empty()))
     }
 
     pub(crate) fn can_undo(&self) -> bool {
@@ -117,6 +157,8 @@ pub const COPY_LINK_ROLES: [LinkRole; 4] = LINK_ROLES;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DraftFormView {
     pub id: String,
+    pub id_read_only: bool,
+    pub source_file: Option<String>,
     pub title: String,
     pub description: String,
     pub format: DraftFormat,
@@ -179,6 +221,7 @@ impl ViewModel {
                 description: String::new(),
                 format: DraftFormat::default(),
                 state: DraftState::Clean,
+                base: None,
                 undo_stack: Vec::new(),
                 redo_stack: Vec::new(),
             });
@@ -237,7 +280,7 @@ impl ViewModel {
             return false;
         };
         self.active_draft = Some(idx);
-        self.draft_active = true;
+        self.sync_legacy_draft_flags();
         self.selected = Some(id.to_string());
         self.overview_shown = false;
         true
@@ -340,8 +383,14 @@ impl ViewModel {
     /// Headless snapshot of the active draft form (`REQ-0065`, `REQ-0071`).
     pub fn draft_form(&self) -> Option<DraftFormView> {
         let draft = self.active_draft()?;
+        let (preview, copy_definition_blocked_reason) = match draft.render() {
+            Ok(text) => (Some(text), None),
+            Err(reason) => (None, Some(reason)),
+        };
         Some(DraftFormView {
             id: draft.id.clone(),
+            id_read_only: true,
+            source_file: draft.base.as_ref().map(|base| base.file.clone()),
             title: draft.title.clone(),
             description: draft.description.clone(),
             format: draft.format,
@@ -349,27 +398,18 @@ impl ViewModel {
             draft_label: DRAFT_LABEL,
             can_undo: draft.can_undo(),
             can_redo: draft.can_redo(),
-            preview: self.draft_preview(),
-            copy_definition_blocked_reason: self.copy_definition_blocked_reason(),
+            copy_definition_blocked_reason,
+            preview,
         })
     }
 
-    fn active_definition_fields(&self) -> Option<(String, String, String, DefinitionFormat)> {
-        if let Some(draft) = self.active_draft() {
-            return Some((
-                draft.id.clone(),
-                draft.title.clone(),
-                draft.description.clone(),
-                draft.format.to_core(),
-            ));
-        }
+    fn selected_definition_fields(&self) -> Option<DefinitionFields<'_>> {
         let req = self.selected_requirement()?;
-        Some((
-            req.id.clone(),
-            req.title.clone(),
-            String::new(),
-            DefinitionFormat::Markdown,
-        ))
+        Some(DefinitionFields {
+            id: &req.id,
+            title: &req.title,
+            description: "",
+        })
     }
 
     pub fn can_copy_id(&self) -> bool {
@@ -377,39 +417,22 @@ impl ViewModel {
     }
 
     pub fn can_copy_definition(&self) -> bool {
-        let Some((id, title, description, _)) = self.active_definition_fields() else {
-            return false;
-        };
-        validate_definition(&DefinitionFields {
-            id: &id,
-            title: &title,
-            description: &description,
-        })
-        .is_ok()
+        (self.active_draft().is_some() || self.selected_requirement().is_some())
+            && self.copy_definition_blocked_reason().is_none()
     }
 
     pub fn copy_definition_blocked_reason(&self) -> Option<String> {
-        let (id, title, description, _) = self.active_definition_fields()?;
-        validate_definition(&DefinitionFields {
-            id: &id,
-            title: &title,
-            description: &description,
-        })
-        .err()
-        .map(|err| err.to_string())
+        if let Some(draft) = self.active_draft() {
+            return draft.render().err();
+        }
+        validate_definition(&self.selected_definition_fields()?)
+            .err()
+            .map(|err| err.to_string())
     }
 
     pub fn draft_preview(&self) -> Option<String> {
         let draft = self.active_draft()?;
-        render_definition(
-            &DefinitionFields {
-                id: &draft.id,
-                title: &draft.title,
-                description: &draft.description,
-            },
-            draft.format.to_core(),
-        )
-        .ok()
+        draft.render().ok()
     }
 
     pub fn copy_link_roles(&self) -> &'static [LinkRole] {
@@ -443,18 +466,14 @@ impl ViewModel {
     }
 
     pub fn copy_definition_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
-        let Some((id, title, description, format)) = self.active_definition_fields() else {
-            return Err("No requirement or draft selected".to_string());
+        let rendered = if let Some(draft) = self.active_draft() {
+            draft.render()?
+        } else {
+            let fields = self
+                .selected_definition_fields()
+                .ok_or("No requirement or draft selected")?;
+            render_definition(&fields, DefinitionFormat::Markdown).map_err(|err| err.to_string())?
         };
-        let rendered = render_definition(
-            &DefinitionFields {
-                id: &id,
-                title: &title,
-                description: &description,
-            },
-            format,
-        )
-        .map_err(|err| err.to_string())?;
         self.write_clipboard_payload(rendered, clipboard)
     }
 
@@ -526,7 +545,15 @@ impl ViewModel {
         if idx >= self.drafts.len() {
             return;
         }
-        let removed_id = self.drafts.remove(idx).id;
+        let removed = self.drafts.remove(idx);
+        if removed.base.is_some() {
+            self.active_draft = None;
+            self.clear_revision_impact(&removed.id);
+            self.sync_legacy_draft_flags();
+            self.set_focus(FocusTarget::Tree);
+            return;
+        }
+        let removed_id = removed.id;
         if self.drafts.is_empty() {
             self.active_draft = None;
             self.draft_active = false;
@@ -547,7 +574,7 @@ impl ViewModel {
         }
     }
 
-    fn sync_legacy_draft_flags(&mut self) {
+    pub(super) fn sync_legacy_draft_flags(&mut self) {
         if let Some((dirty, can_undo, can_redo)) = self
             .active_draft()
             .map(|d| (d.has_edits_or_history(), d.can_undo(), d.can_redo()))
