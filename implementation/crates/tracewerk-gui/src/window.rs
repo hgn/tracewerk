@@ -143,100 +143,146 @@ impl MarketBell {
         Some(panel)
     }
 
-    fn graph_row() -> gpui::Div {
-        div()
+    fn graph_node(
+        &self,
+        node: &tracewerk_gui::model::GraphNode,
+        tag: &str,
+        center: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let clickable = node.kind == GraphNodeKind::Requirement && !center;
+        let mut item = div()
+            .id(SharedString::from(format!("graph-{tag}-{}", node.id)))
             .flex()
-            .flex_wrap()
-            .justify_center()
+            .flex_col()
+            .flex_none()
+            .max_w(size("explorer-width"))
+            .px(size("space-3"))
+            .py(size("space-2"))
             .gap(size("space-1"))
+            .border_1()
+            .rounded(size("radius-md"))
+            .bg(color(if center { "accent-soft" } else { "bg-2" }))
+            .border_color(color(if center {
+                "accent"
+            } else if clickable {
+                "line-strong"
+            } else {
+                "line"
+            }));
+        if clickable {
+            let id = node.id.clone();
+            item = item
+                .cursor_pointer()
+                .hover(|s| s.bg(color("bg-3")))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.model.follow(&id);
+                    cx.notify();
+                }));
+        }
+        let hint = if clickable { " \u{2192}" } else { "" };
+        item.child(
+            Self::text(TextRole::Ui, format!("{tag}{hint}"))
+                .text_size(size("caption"))
+                .text_color(color(if clickable { "accent" } else { "ink-muted" })),
+        )
+        .child(
+            Self::text(
+                if node.kind == GraphNodeKind::Requirement {
+                    TextRole::Ui
+                } else {
+                    TextRole::Path
+                },
+                node.label.clone(),
+            )
+            .text_size(size("body"))
+            .font_weight(if center {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::NORMAL
+            }),
+        )
     }
 
-    /// A short vertical line that joins two rows of the graph.
-    fn graph_edge() -> gpui::Div {
+    fn connector() -> gpui::Div {
         div()
-            .w(size("space-1") / 4.0)
-            .h(size("space-3"))
-            .mx_auto()
-            .bg(color("line"))
+            .flex_none()
+            .w(px(2.0))
+            .h(size("space-6"))
+            .bg(color("line-strong"))
+    }
+
+    fn band(nodes: Vec<gpui::Stateful<gpui::Div>>) -> gpui::Div {
+        let mut row = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .justify_center()
+            .gap(size("space-3"));
+        for n in nodes {
+            row = row.child(n);
+        }
+        row
     }
 
     fn graph_panel(&self, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
         let graph = self.model.graph()?;
-        let mut panel = div()
-            .id("graph")
-            .flex()
-            .flex_col()
-            .flex_none()
-            .min_h_0()
-            .overflow_y_scroll()
-            .w(size("inspector-width"))
-            .gap(size("space-1"))
-            .p(size("space-3"))
-            .border_l_1()
-            .border_color(color("line"))
-            .bg(color("bg-1"));
-        let parents = self
+        let (mut parents, mut center, mut children, mut links) = (vec![], vec![], vec![], vec![]);
+        let parent_ids = self
             .model
             .selected_requirement()
             .map(|r| r.parent_ids.clone())
             .unwrap_or_default();
-        // Parents above, the selection in the center, children below, links last.
-        let mut parent_row = Self::graph_row();
-        let mut center_row = Self::graph_row();
-        let mut child_row = Self::graph_row();
-        let mut link_row = Self::graph_row();
-        let (mut has_parents, mut has_children, mut has_links) = (false, false, false);
-        for node in graph.nodes {
-            let tag = match node.kind {
-                GraphNodeKind::Requirement if node.id == graph.center => "selected",
-                GraphNodeKind::Requirement if parents.contains(&node.id) => "parent",
-                GraphNodeKind::Requirement => "child",
-                GraphNodeKind::Arch => "architecture",
-                GraphNodeKind::Impl => "implementation",
-                GraphNodeKind::Ver => "verification",
-            };
-            let text = format!("{tag} {}", node.label);
-            let mut item = div()
-                .id(SharedString::from(format!("graph-{tag}-{}", node.id)))
-                .p(size("space-1"))
-                .border_1()
-                .border_color(color("line"))
-                .rounded(size("radius-sm"));
-            if node.kind == GraphNodeKind::Requirement && node.id != graph.center {
-                let id = node.id.clone();
-                item = item.on_click(cx.listener(move |this, _, _, cx| {
-                    this.model.follow(&id);
-                    cx.notify();
-                }));
-            } else if node.id == graph.center {
-                item = item.bg(color("accent-soft")).border_color(color("ink"));
-            }
-            let item = item.child(Self::text(TextRole::Ui, text));
-            match tag {
-                "selected" => center_row = center_row.child(item),
-                "parent" => {
-                    has_parents = true;
-                    parent_row = parent_row.child(item);
+        for node in &graph.nodes {
+            match node.kind {
+                GraphNodeKind::Requirement if node.id == graph.center => {
+                    center.push(self.graph_node(node, "selected", true, cx))
                 }
-                "child" => {
-                    has_children = true;
-                    child_row = child_row.child(item);
+                GraphNodeKind::Requirement if parent_ids.contains(&node.id) => {
+                    parents.push(self.graph_node(node, "parent", false, cx))
                 }
-                _ => {
-                    has_links = true;
-                    link_row = link_row.child(item);
+                GraphNodeKind::Requirement => {
+                    children.push(self.graph_node(node, "child", false, cx))
                 }
+                GraphNodeKind::Arch => links.push(self.graph_node(node, "architecture", false, cx)),
+                GraphNodeKind::Impl => {
+                    links.push(self.graph_node(node, "implementation", false, cx))
+                }
+                GraphNodeKind::Ver => links.push(self.graph_node(node, "verification", false, cx)),
             }
         }
-        if has_parents {
-            panel = panel.child(parent_row).child(Self::graph_edge());
+        let mut panel = div()
+            .id("graph")
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .overflow_y_scroll()
+            .items_center()
+            .justify_center()
+            .p(size("space-4"))
+            .bg(color("bg-0"));
+        if !parents.is_empty() {
+            panel = panel.child(Self::band(parents)).child(Self::connector());
         }
-        panel = panel.child(center_row);
-        if has_children {
-            panel = panel.child(Self::graph_edge()).child(child_row);
-        }
-        if has_links {
-            panel = panel.child(Self::graph_edge()).child(link_row);
+        panel = panel.child(Self::band(center));
+        let linked: Vec<_> = children.into_iter().chain(links).collect();
+        if !linked.is_empty() {
+            let mut rail = Self::band(vec![])
+                .border_t_2()
+                .border_color(color("line-strong"));
+            for n in linked {
+                rail = rail.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .child(Self::connector())
+                        .child(n),
+                );
+            }
+            panel = panel.child(Self::connector()).child(rail);
         }
         Some(panel)
     }
@@ -244,6 +290,7 @@ impl MarketBell {
     fn rows(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mut list = layout::requirement_list();
         let selected = self.model.selected_id().map(str::to_string);
+        let has_sel = selected.is_some();
         for row in self.model.visible_rows() {
             let row_id = row.id.clone();
             let is_selected = selected.as_deref() == Some(row.id.as_str());
@@ -271,21 +318,25 @@ impl MarketBell {
                     .border_b_1()
                     .border_color(color("line"))
                     .text_size(size("body"))
-                    .child(
+                    .children((!has_sel).then(|| {
                         Self::text(TextRole::Id, row.id.clone())
                             .text_size(size("id"))
-                            .text_color(color("ink-muted")),
-                    )
-                    .child(Self::text(TextRole::Ui, row.title.clone()).flex_1())
+                            .text_color(color("ink-muted"))
+                    }))
+                    .child(if has_sel {
+                        Self::text(TextRole::Ui, row.title.clone())
+                            .flex_1()
+                            .min_w_0()
+                    } else {
+                        Self::text(TextRole::Ui, row.title.clone())
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                    })
                     .child(
                         Self::text(TextRole::Ui, badge)
                             .text_size(size("caption"))
                             .text_color(badge_color),
-                    )
-                    .child(
-                        Self::text(TextRole::Ui, row.verification_state.clone())
-                            .text_size(size("caption"))
-                            .text_color(color("ink-muted")),
                     ),
             );
         }
@@ -333,16 +384,15 @@ impl Render for MarketBell {
                             .on_click(cx.listener(|this, _, _, cx| this.open_chooser(cx))),
                     )
                     .child({
-                        let mut back = Button::new("back")
-                            .label("Back")
-                            .disabled(!self.model.can_back());
-                        if self.model.can_back() {
+                        let mut back = Button::new("back").label("Back");
+                        let can_back = self.model.can_back();
+                        if can_back {
                             back = back.on_click(cx.listener(|this, _, _, cx| {
                                 this.model.back();
                                 cx.notify();
                             }));
                         }
-                        back
+                        div().opacity(if can_back { 1.0 } else { 0.35 }).child(back)
                     })
                     .child(Button::new("reload").label("Reload").on_click(cx.listener(
                         |this, _, _, cx| {
@@ -372,7 +422,21 @@ impl Render for MarketBell {
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .child(self.rows(cx))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_none()
+                            .min_h_0()
+                            .w(if self.model.selected_id().is_some() {
+                                size("inspector-width")
+                            } else {
+                                size("explorer-width")
+                            })
+                            .border_r_1()
+                            .border_color(color("line"))
+                            .child(self.rows(cx)),
+                    )
                     .children(self.graph_panel(cx))
                     .children(self.inspector()),
             )
