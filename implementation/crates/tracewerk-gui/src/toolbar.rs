@@ -135,6 +135,14 @@ impl TracewerkWindow {
                 cx.notify();
             }));
         }
+        let can_reload = self.model.can_reload();
+        let mut reload = Self::toolbar_button("reload", "Reload", false, can_reload);
+        if can_reload {
+            reload = reload.on_click(cx.listener(|this, _, _, cx| {
+                this.model.reload();
+                cx.notify();
+            }));
+        }
         div()
             .flex()
             .items_center()
@@ -147,26 +155,19 @@ impl TracewerkWindow {
             .border_color(color("line"))
             .child(Self::brand())
             .child(
-                Self::toolbar_button("open", "Open", true, true)
+                Self::toolbar_button("open", "Open", true, self.model.can_open())
                     .on_click(cx.listener(|this, _, _, cx| this.open_chooser(cx))),
             )
             .child(back)
             .child(
-                Self::toolbar_button("overview", "Overview", false, true).on_click(cx.listener(
+                Self::toolbar_button("dashboard", "Dashboard", false, true).on_click(cx.listener(
                     |this, _, _, cx| {
-                        this.model.show_overview();
+                        this.model.show_dashboard();
                         cx.notify();
                     },
                 )),
             )
-            .child(
-                Self::toolbar_button("reload", "Reload", false, true).on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.model.reload();
-                        cx.notify();
-                    },
-                )),
-            )
+            .child(reload)
             .child(div().flex_1())
             .child(self.search_box(cx))
     }
