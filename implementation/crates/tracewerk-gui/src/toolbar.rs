@@ -144,7 +144,7 @@ impl TracewerkWindow {
         let mut back = Self::toolbar_button("back", "Back", false, can_back, theme);
         if can_back {
             back = back.on_click(cx.listener(|this, _, _, cx| {
-                this.model.back();
+                this.model.dispatch(AppCommand::Back);
                 cx.notify();
             }));
         }

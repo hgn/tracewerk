@@ -1,11 +1,16 @@
-//! Session-only requirement drafts and offline Tracewerk ID generation (`REQ-0064`, `REQ-0098`).
+//! Session-only requirement drafts, undo/redo, discard confirmation, and offline ID generation
+//! (`REQ-0064`, `REQ-0065`, `REQ-0071`, `REQ-0072`, `REQ-0098`, `REQ-0099`, `REQ-0100`).
 
 use tracewerk_core::GeneratedId;
 use tracewerk_core::LinkRole;
 
-use crate::model::ViewModel;
+use crate::model::{FocusTarget, ViewModel};
 
 const MAX_COLLISION_RETRIES: usize = 64;
+const MAX_DRAFT_HISTORY: usize = 256;
+
+/// Non-color text label shown for every draft in the tree, inspector, and form (`REQ-0071`).
+pub const DRAFT_LABEL: &str = "Draft";
 
 /// Output syntax for a drafted requirement definition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -23,6 +28,12 @@ pub enum DraftState {
     Dirty,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct DraftSnapshot {
+    title: String,
+    description: String,
+}
+
 /// Session-only requirement draft held in memory (`ADR-0011`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Draft {
@@ -32,6 +43,68 @@ pub struct Draft {
     pub description: String,
     pub format: DraftFormat,
     pub state: DraftState,
+    undo_stack: Vec<DraftSnapshot>,
+    redo_stack: Vec<DraftSnapshot>,
+}
+
+impl Draft {
+    fn snapshot(&self) -> DraftSnapshot {
+        DraftSnapshot {
+            title: self.title.clone(),
+            description: self.description.clone(),
+        }
+    }
+
+    fn apply_snapshot(&mut self, snapshot: DraftSnapshot) {
+        self.title = snapshot.title;
+        self.description = snapshot.description;
+    }
+
+    fn push_undo(&mut self) {
+        self.undo_stack.push(self.snapshot());
+        if self.undo_stack.len() > MAX_DRAFT_HISTORY {
+            self.undo_stack.remove(0);
+        }
+        self.redo_stack.clear();
+        self.state = DraftState::Dirty;
+    }
+
+    pub(crate) fn has_edits_or_history(&self) -> bool {
+        self.state == DraftState::Dirty
+            || !self.undo_stack.is_empty()
+            || !self.redo_stack.is_empty()
+            || !self.title.is_empty()
+            || !self.description.is_empty()
+    }
+
+    pub(crate) fn can_undo(&self) -> bool {
+        !self.undo_stack.is_empty()
+    }
+
+    pub(crate) fn can_redo(&self) -> bool {
+        !self.redo_stack.is_empty()
+    }
+}
+
+/// Headless view of the active draft form (`REQ-0065`, `REQ-0071`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DraftFormView {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub format: DraftFormat,
+    pub state: DraftState,
+    pub draft_label: &'static str,
+    pub can_undo: bool,
+    pub can_redo: bool,
+}
+
+/// Outcome of requesting to discard the active draft (`REQ-0099`, `REQ-0100`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiscardDraftOutcome {
+    Discarded,
+    ConfirmationRequired,
+    NoActiveDraft,
 }
 
 /// Port for offline Tracewerk ID generation so tests can inject deterministic or failing sources.
@@ -69,6 +142,7 @@ impl ViewModel {
                 continue;
             }
             self.id_generation_error = None;
+            let draft_id = generated.id.clone();
             self.drafts.push(Draft {
                 id: generated.id,
                 role: generated.role,
@@ -76,9 +150,15 @@ impl ViewModel {
                 description: String::new(),
                 format: DraftFormat::default(),
                 state: DraftState::Clean,
+                undo_stack: Vec::new(),
+                redo_stack: Vec::new(),
             });
             self.active_draft = Some(self.drafts.len() - 1);
             self.draft_active = true;
+            self.selected = Some(draft_id);
+            self.overview_shown = false;
+            self.focus = FocusTarget::DraftTitle;
+            self.search_selected = false;
             return Ok(self.drafts.last().expect("draft was just pushed"));
         }
 
@@ -120,6 +200,201 @@ impl ViewModel {
     /// Clears the ID generation error banner without creating a draft.
     pub fn dismiss_id_generation_error(&mut self) {
         self.id_generation_error = None;
+    }
+
+    /// Selects an open draft by ID and activates it in the form.
+    pub fn select_draft(&mut self, id: &str) -> bool {
+        let Some(idx) = self.drafts.iter().position(|d| d.id == id) else {
+            return false;
+        };
+        self.active_draft = Some(idx);
+        self.draft_active = true;
+        self.selected = Some(id.to_string());
+        self.overview_shown = false;
+        true
+    }
+
+    /// Updates the active draft's title at once and records an undo step (`REQ-0065`, `REQ-0072`).
+    pub fn set_draft_title(&mut self, title: &str) {
+        let Some(idx) = self.active_draft else {
+            return;
+        };
+        let Some(draft) = self.drafts.get_mut(idx) else {
+            return;
+        };
+        if draft.title == title {
+            return;
+        }
+        draft.push_undo();
+        draft.title = title.to_string();
+        self.sync_legacy_draft_flags();
+    }
+
+    /// Updates the active draft's multi-line description at once and records an undo step (`REQ-0065`, `REQ-0072`).
+    pub fn set_draft_description(&mut self, description: &str) {
+        let normalized = description.replace("\r\n", "\n");
+        let Some(idx) = self.active_draft else {
+            return;
+        };
+        let Some(draft) = self.drafts.get_mut(idx) else {
+            return;
+        };
+        if draft.description == normalized {
+            return;
+        }
+        draft.push_undo();
+        draft.description = normalized;
+        self.sync_legacy_draft_flags();
+    }
+
+    /// Updates the active draft's output format (`REQ-0065`).
+    pub fn set_draft_format(&mut self, format: DraftFormat) {
+        if let Some(idx) = self.active_draft
+            && let Some(draft) = self.drafts.get_mut(idx)
+        {
+            draft.format = format;
+        }
+    }
+
+    /// Undoes the last title/description edit when the draft form holds focus (`REQ-0072`).
+    pub fn undo_draft(&mut self) -> bool {
+        if !self.is_draft_focused() {
+            return false;
+        }
+        let Some(idx) = self.active_draft else {
+            return false;
+        };
+        let Some(draft) = self.drafts.get_mut(idx) else {
+            return false;
+        };
+        let Some(prev) = draft.undo_stack.pop() else {
+            return false;
+        };
+        let current = draft.snapshot();
+        draft.redo_stack.push(current);
+        draft.apply_snapshot(prev);
+        self.sync_legacy_draft_flags();
+        true
+    }
+
+    /// Redoes the last undone title/description edit when the draft form holds focus (`REQ-0072`).
+    pub fn redo_draft(&mut self) -> bool {
+        if !self.is_draft_focused() {
+            return false;
+        }
+        let Some(idx) = self.active_draft else {
+            return false;
+        };
+        let Some(draft) = self.drafts.get_mut(idx) else {
+            return false;
+        };
+        let Some(next) = draft.redo_stack.pop() else {
+            return false;
+        };
+        let current = draft.snapshot();
+        draft.undo_stack.push(current);
+        draft.apply_snapshot(next);
+        self.sync_legacy_draft_flags();
+        true
+    }
+
+    /// Number of undo steps currently stored for the active draft.
+    pub fn draft_undo_len(&self) -> usize {
+        self.active_draft().map_or(0, |d| d.undo_stack.len())
+    }
+
+    /// Number of redo steps currently stored for the active draft.
+    pub fn draft_redo_len(&self) -> usize {
+        self.active_draft().map_or(0, |d| d.redo_stack.len())
+    }
+
+    /// Headless snapshot of the active draft form (`REQ-0065`, `REQ-0071`).
+    pub fn draft_form(&self) -> Option<DraftFormView> {
+        let draft = self.active_draft()?;
+        Some(DraftFormView {
+            id: draft.id.clone(),
+            title: draft.title.clone(),
+            description: draft.description.clone(),
+            format: draft.format,
+            state: draft.state,
+            draft_label: DRAFT_LABEL,
+            can_undo: draft.can_undo(),
+            can_redo: draft.can_redo(),
+        })
+    }
+
+    /// Requests discarding the active draft (`REQ-0099`, `REQ-0100`).
+    /// Unedited drafts are removed immediately; drafts with edits or undo history require confirmation.
+    pub fn request_discard_draft(&mut self) -> DiscardDraftOutcome {
+        let Some(idx) = self.active_draft else {
+            return DiscardDraftOutcome::NoActiveDraft;
+        };
+        let Some(draft) = self.drafts.get(idx) else {
+            return DiscardDraftOutcome::NoActiveDraft;
+        };
+        if draft.has_edits_or_history() {
+            self.discard_confirmation_pending = true;
+            return DiscardDraftOutcome::ConfirmationRequired;
+        }
+        self.remove_draft_at(idx);
+        DiscardDraftOutcome::Discarded
+    }
+
+    /// Confirms discarding the active draft (`REQ-0100`).
+    pub fn confirm_discard_draft(&mut self) -> bool {
+        self.discard_confirmation_pending = false;
+        let Some(idx) = self.active_draft else {
+            return false;
+        };
+        self.remove_draft_at(idx);
+        true
+    }
+
+    /// Cancels discard confirmation and keeps the active draft, its text, undo history, and focus (`REQ-0099`).
+    pub fn cancel_discard_draft(&mut self) {
+        self.discard_confirmation_pending = false;
+    }
+
+    fn remove_draft_at(&mut self, idx: usize) {
+        if idx >= self.drafts.len() {
+            return;
+        }
+        let removed_id = self.drafts.remove(idx).id;
+        if self.drafts.is_empty() {
+            self.active_draft = None;
+            self.draft_active = false;
+            self.draft_dirty = false;
+            self.draft_can_undo = false;
+            self.draft_can_redo = false;
+            if self.selected.as_deref() == Some(removed_id.as_str()) {
+                self.selected = None;
+            }
+        } else {
+            let new_idx = idx.min(self.drafts.len() - 1);
+            self.active_draft = Some(new_idx);
+            self.draft_active = true;
+            if self.selected.as_deref() == Some(removed_id.as_str()) {
+                self.selected = Some(self.drafts[new_idx].id.clone());
+            }
+            self.sync_legacy_draft_flags();
+        }
+    }
+
+    fn sync_legacy_draft_flags(&mut self) {
+        if let Some((dirty, can_undo, can_redo)) = self
+            .active_draft()
+            .map(|d| (d.has_edits_or_history(), d.can_undo(), d.can_redo()))
+        {
+            self.draft_active = true;
+            self.draft_dirty = dirty;
+            self.draft_can_undo = can_undo;
+            self.draft_can_redo = can_redo;
+        } else {
+            self.draft_active = false;
+            self.draft_dirty = false;
+            self.draft_can_undo = false;
+            self.draft_can_redo = false;
+        }
     }
 
     fn id_collides(&self, candidate: &str) -> bool {

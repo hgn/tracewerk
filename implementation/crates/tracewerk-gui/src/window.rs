@@ -13,7 +13,7 @@ use gpui_kit::base::GlobalState;
 use gpui_kit::component::menu::AppMenuBar;
 
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::model::{AppCommand, MenuItemId, ViewModel};
+use tracewerk_gui::model::{AppCommand, MenuItemId, Shortcut, ViewModel};
 use tracewerk_gui::tokens;
 
 #[path = "diagnostics.rs"]
@@ -49,6 +49,7 @@ gpui_kit::actions!(
         CopyId,
         CopyDefinition,
         FindAction,
+        BackAction,
         ShowKeyboardShortcuts,
         ShowAbout
     ]
@@ -224,6 +225,9 @@ impl Render for TracewerkWindow {
             .on_action(cx.listener(|this, _: &FindAction, window, cx| {
                 this.dispatch_command(AppCommand::Find, window, cx);
             }))
+            .on_action(cx.listener(|this, _: &BackAction, window, cx| {
+                this.dispatch_command(AppCommand::Back, window, cx);
+            }))
             .on_action(cx.listener(|this, _: &ShowKeyboardShortcuts, window, cx| {
                 this.dispatch_command(AppCommand::ShowKeyboardShortcuts, window, cx);
             }))
@@ -232,8 +236,17 @@ impl Render for TracewerkWindow {
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
-                    this.model.handle_escape();
+                    this.model.handle_shortcut(Shortcut::Esc);
                     cx.notify();
+                } else if event.keystroke.modifiers.control
+                    && event.keystroke.modifiers.shift
+                    && event.keystroke.key.eq_ignore_ascii_case("z")
+                {
+                    this.dispatch_command(AppCommand::Redo, window, cx);
+                } else if event.keystroke.modifiers.control && event.keystroke.key == "z" {
+                    this.dispatch_command(AppCommand::Undo, window, cx);
+                } else if event.keystroke.modifiers.control && event.keystroke.key == "n" {
+                    this.dispatch_command(AppCommand::NewId, window, cx);
                 } else if event.keystroke.modifiers.control && event.keystroke.key == "r" {
                     this.dispatch_command(AppCommand::Reload, window, cx);
                 } else if event.keystroke.modifiers.control && event.keystroke.key == "o" {
@@ -242,6 +255,8 @@ impl Render for TracewerkWindow {
                     this.dispatch_command(AppCommand::Quit, window, cx);
                 } else if event.keystroke.modifiers.control && event.keystroke.key == "f" {
                     this.dispatch_command(AppCommand::Find, window, cx);
+                } else if event.keystroke.modifiers.alt && event.keystroke.key == "left" {
+                    this.dispatch_command(AppCommand::Back, window, cx);
                 }
             }))
             .flex()
@@ -295,8 +310,13 @@ impl Render for TracewerkWindow {
                     ),
                 )
         }))
-        .children(self.model.active_draft().map(|draft| {
+        .children(self.model.draft_form().map(|draft| {
             let theme = self.theme;
+            let title_text = if draft.title.is_empty() {
+                "Untitled draft".to_string()
+            } else {
+                draft.title.clone()
+            };
             div()
                 .flex()
                 .items_center()
@@ -311,19 +331,99 @@ impl Render for TracewerkWindow {
                         .flex()
                         .items_center()
                         .gap(size("space-3"))
+                        .child(Self::badge(draft.draft_label, "ink-muted", "bg-3", theme))
                         .child(
-                            Self::text(TextRole::Ui, "Draft ID").font_weight(FontWeight::SEMIBOLD),
+                            Self::text(TextRole::Ui, title_text).font_weight(FontWeight::SEMIBOLD),
                         )
                         .child(
-                            Self::text(TextRole::Id, draft.id.clone())
+                            Self::text(TextRole::Id, draft.id)
                                 .text_size(size("id"))
-                                .font_weight(FontWeight::SEMIBOLD),
+                                .text_color(color("ink-muted", theme)),
                         ),
                 )
                 .child(
-                    Self::text(TextRole::Ui, "Session-only draft (not saved to workspace)")
-                        .text_size(size("caption"))
-                        .text_color(color("ink-muted", theme)),
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(size("space-2"))
+                        .child(
+                            Self::toolbar_button(
+                                "draft-undo",
+                                "Undo",
+                                false,
+                                draft.can_undo,
+                                theme,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.model.undo_draft() {
+                                    Self::sync_app_menus(&this.model, cx);
+                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                    cx.notify();
+                                }
+                            })),
+                        )
+                        .child(
+                            Self::toolbar_button(
+                                "draft-redo",
+                                "Redo",
+                                false,
+                                draft.can_redo,
+                                theme,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.model.redo_draft() {
+                                    Self::sync_app_menus(&this.model, cx);
+                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                    cx.notify();
+                                }
+                            })),
+                        )
+                        .child(
+                            Self::toolbar_button("draft-discard", "Discard", false, true, theme)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.model.request_discard_draft();
+                                    Self::sync_app_menus(&this.model, cx);
+                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                    cx.notify();
+                                })),
+                        ),
+                )
+        }))
+        .children(self.model.discard_confirmation_pending().then(|| {
+            let theme = self.theme;
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(size("space-3"))
+                .py(size("space-2"))
+                .bg(color("uncovered-soft", theme))
+                .border_b_1()
+                .border_color(color("line-strong", theme))
+                .child(Self::text(
+                    TextRole::Ui,
+                    "Discard draft changes and undo history?",
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .gap(size("space-2"))
+                        .child(
+                            Self::toolbar_button("cancel-discard", "Cancel", false, true, theme)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.model.cancel_discard_draft();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Self::toolbar_button("confirm-discard", "Discard", true, true, theme)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.model.confirm_discard_draft();
+                                    Self::sync_app_menus(&this.model, cx);
+                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                    cx.notify();
+                                })),
+                        ),
                 )
         }))
         .children(self.model.close_confirmation_pending().then(|| {
@@ -399,6 +499,7 @@ pub fn run(model: ViewModel) {
                 KeyBinding::new("ctrl-z", UndoAction, None),
                 KeyBinding::new("ctrl-shift-z", RedoAction, None),
                 KeyBinding::new("ctrl-f", FindAction, None),
+                KeyBinding::new("alt-left", BackAction, None),
             ]);
             cx.text_system()
                 .add_fonts(

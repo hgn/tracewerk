@@ -216,3 +216,281 @@ fn req_0064_dispatch_new_id_opens_draft_only_when_workspace_ready() {
     let id = &ready.active_draft().expect("active draft").id;
     assert_valid_adr_0002_id(id);
 }
+
+#[test]
+fn req_0065_edit_draft_title_and_multiline_description_session_only() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let id = model.new_id().expect("New ID succeeds").id.clone();
+
+    model.set_draft_title("Print a pickup label");
+    model.set_draft_description("Line 1: carrier label\nLine 2: barcode\nLine 3: pickup bay");
+
+    let draft = model.active_draft().expect("active draft");
+    assert_eq!(draft.id, id);
+    assert_eq!(draft.title, "Print a pickup label");
+    assert_eq!(
+        draft.description,
+        "Line 1: carrier label\nLine 2: barcode\nLine 3: pickup bay"
+    );
+
+    let form = model.draft_form().expect("draft form");
+    assert_eq!(form.id, id);
+    assert_eq!(form.title, "Print a pickup label");
+    assert_eq!(
+        form.description,
+        "Line 1: carrier label\nLine 2: barcode\nLine 3: pickup bay"
+    );
+
+    // Restarting the app starts a fresh session with 0 drafts.
+    let restarted = ViewModel::open(&manifest);
+    assert_eq!(restarted.drafts().len(), 0);
+    assert!(restarted.active_draft().is_none());
+}
+
+#[test]
+fn req_0071_draft_marked_in_tree_inspector_and_form_with_grayscale_label() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    assert_eq!(model.requirements().len(), 5);
+
+    let draft_id = model.new_id().expect("New ID").id.clone();
+    model.set_draft_title("Draft requirement");
+
+    let rows = model.tree_rows();
+    let draft_rows: Vec<&TreeRow> = rows.iter().filter(|r| r.is_draft).collect();
+    let workspace_rows: Vec<&TreeRow> = rows.iter().filter(|r| !r.is_draft).collect();
+    assert_eq!(draft_rows.len(), 1);
+    assert_eq!(draft_rows[0].id, draft_id);
+    assert_eq!(draft_rows[0].draft_label, Some("Draft"));
+    assert_eq!(workspace_rows.len(), 5);
+    assert!(workspace_rows.iter().all(|r| r.draft_label.is_none()));
+
+    let draft_inspector = model.inspector().expect("draft inspector");
+    assert!(draft_inspector.is_draft);
+    assert_eq!(draft_inspector.draft_label, Some("Draft"));
+
+    let form = model.draft_form().expect("draft form");
+    assert_eq!(form.draft_label, "Draft");
+
+    // Workspace requirements never show Draft mark or label in inspector.
+    let ws_ids: Vec<String> = model.requirements().iter().map(|r| r.id.clone()).collect();
+    for id in ws_ids {
+        model.select(&id);
+        let insp = model.inspector().expect("workspace inspector");
+        assert!(!insp.is_draft);
+        assert_eq!(insp.draft_label, None);
+    }
+
+    // Non-color distinction: "Draft" text is present regardless of theme.
+    model.set_theme(crate::tokens::Theme::Dark);
+    model.select_draft(&draft_id);
+    assert_eq!(
+        model.inspector().expect("inspector").draft_label,
+        Some("Draft")
+    );
+    assert_eq!(model.draft_form().expect("form").draft_label, "Draft");
+}
+
+#[test]
+fn req_0072_undo_redo_three_edits_branch_clear_capacity_and_unfocused_noop() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    model.new_id().expect("New ID");
+    assert_eq!(model.focus(), FocusTarget::DraftTitle);
+
+    model.set_draft_title("Edit 1");
+    model.set_draft_title("Edit 2");
+    model.set_draft_title("Edit 3");
+    assert_eq!(model.active_draft().expect("draft").title, "Edit 3");
+
+    for _ in 0..3 {
+        assert!(model.handle_shortcut(Shortcut::CtrlZ));
+    }
+    assert_eq!(model.active_draft().expect("draft").title, "");
+
+    for _ in 0..3 {
+        assert!(model.handle_shortcut(Shortcut::CtrlShiftZ));
+    }
+    assert_eq!(model.active_draft().expect("draft").title, "Edit 3");
+
+    // New edit after undo clears redo steps.
+    assert!(model.handle_shortcut(Shortcut::CtrlZ));
+    assert_eq!(model.active_draft().expect("draft").title, "Edit 2");
+    model.set_draft_title("Branched");
+    assert!(!model.can_redo());
+    assert!(!model.handle_shortcut(Shortcut::CtrlShiftZ));
+    assert_eq!(model.active_draft().expect("draft").title, "Branched");
+
+    // Unfocused draft: Ctrl+Z and Ctrl+Shift+Z change nothing.
+    model.set_focus(FocusTarget::Tree);
+    assert!(!model.handle_shortcut(Shortcut::CtrlZ));
+    assert!(!model.handle_shortcut(Shortcut::CtrlShiftZ));
+    assert_eq!(model.active_draft().expect("draft").title, "Branched");
+
+    // Capacity >= 100 edits per draft.
+    model.new_id().expect("second draft");
+    for i in 1..=105 {
+        model.set_draft_description(&format!("rev {i}"));
+    }
+    for _ in 0..100 {
+        assert!(model.handle_shortcut(Shortcut::CtrlZ));
+    }
+    assert_eq!(model.active_draft().expect("draft").description, "rev 5");
+}
+
+#[test]
+fn req_0099_cancel_discard_confirmation_preserves_draft_text_undo_and_focus() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    model.new_id().expect("New ID");
+
+    model.set_draft_title("Alpha");
+    model.set_draft_title("Beta");
+    model.set_focus(FocusTarget::DraftDescription);
+
+    assert_eq!(model.drafts().len(), 1);
+    assert_eq!(
+        model.request_discard_draft(),
+        DiscardDraftOutcome::ConfirmationRequired
+    );
+    assert!(model.discard_confirmation_pending());
+
+    model.cancel_discard_draft();
+    assert!(!model.discard_confirmation_pending());
+    assert_eq!(model.drafts().len(), 1);
+    assert_eq!(model.active_draft().expect("draft").title, "Beta");
+    assert_eq!(model.focus(), FocusTarget::DraftDescription);
+    assert_eq!(model.draft_undo_len(), 2);
+
+    // Verify 2 undo steps still work as before.
+    assert!(model.handle_shortcut(Shortcut::CtrlZ));
+    assert_eq!(model.active_draft().expect("draft").title, "Alpha");
+    assert!(model.handle_shortcut(Shortcut::CtrlZ));
+    assert_eq!(model.active_draft().expect("draft").title, "");
+}
+
+#[test]
+fn req_0100_confirm_only_edited_discard_and_never_on_five_non_discard_actions() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+
+    // Unedited draft discards immediately with 0 confirmations.
+    model.new_id().expect("unedited draft");
+    assert_eq!(
+        model.request_discard_draft(),
+        DiscardDraftOutcome::Discarded
+    );
+    assert!(!model.discard_confirmation_pending());
+    assert_eq!(model.drafts().len(), 0);
+
+    // Edited draft: 5 other actions never ask confirmation and never discard.
+    model.new_id().expect("edited draft");
+    model.set_draft_title("Keep me");
+
+    // 1. Copy
+    assert!(model.dispatch(AppCommand::CopyId));
+    assert!(model.dispatch(AppCommand::CopyDefinition));
+    assert!(!model.discard_confirmation_pending());
+    assert_eq!(model.drafts().len(), 1);
+
+    // 2. Reload
+    assert!(model.dispatch(AppCommand::Reload));
+    assert!(!model.discard_confirmation_pending());
+    assert_eq!(model.drafts().len(), 1);
+
+    // 3. Task change (switch selection / overview)
+    let first_req_id = model.requirements()[0].id.clone();
+    model.select(&first_req_id);
+    model.show_overview();
+    assert!(!model.discard_confirmation_pending());
+    assert_eq!(model.drafts().len(), 1);
+
+    // 4. Close of a view (settings/help)
+    model.open_settings();
+    model.close_settings();
+    model.open_about_dialog();
+    model.close_help_dialogs();
+    assert!(!model.discard_confirmation_pending());
+    assert_eq!(model.drafts().len(), 1);
+
+    // 5. Esc
+    model.handle_escape();
+    assert!(!model.discard_confirmation_pending());
+    assert_eq!(model.drafts().len(), 1);
+
+    // Discard on edited draft asks 1 confirmation and removes only after Confirm.
+    let draft_id = model.drafts()[0].id.clone();
+    model.select_draft(&draft_id);
+    assert_eq!(
+        model.request_discard_draft(),
+        DiscardDraftOutcome::ConfirmationRequired
+    );
+    assert!(model.discard_confirmation_pending());
+    assert_eq!(model.drafts().len(), 1);
+
+    model.confirm_discard_draft();
+    assert!(!model.discard_confirmation_pending());
+    assert_eq!(model.drafts().len(), 0);
+}
+
+#[test]
+fn req_0085_global_shortcuts_match_buttons_and_work_from_draft_focus() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut btn_model = ViewModel::open(&manifest);
+    let mut key_model = ViewModel::open(&manifest);
+
+    let first = btn_model.requirements()[0].id.clone();
+    let second = btn_model.requirements()[1].id.clone();
+    btn_model.select(&first);
+    btn_model.select(&second);
+    key_model.select(&first);
+    key_model.select(&second);
+
+    // Ctrl+F vs Find button
+    assert!(btn_model.dispatch(AppCommand::Find));
+    assert!(key_model.handle_shortcut(Shortcut::CtrlF));
+    assert_eq!(btn_model.focus(), FocusTarget::Search);
+    assert_eq!(key_model.focus(), FocusTarget::Search);
+    assert!(btn_model.search_selected());
+    assert!(key_model.search_selected());
+
+    // Ctrl+R vs Reload button
+    assert!(btn_model.dispatch(AppCommand::Reload));
+    assert!(key_model.handle_shortcut(Shortcut::CtrlR));
+    assert_eq!(btn_model.selected_id(), key_model.selected_id());
+
+    // Alt+Left vs Back button
+    assert!(btn_model.dispatch(AppCommand::Back));
+    assert!(key_model.handle_shortcut(Shortcut::AltLeft));
+    assert_eq!(btn_model.selected_id(), Some(first.as_str()));
+    assert_eq!(key_model.selected_id(), Some(first.as_str()));
+
+    // Ctrl+N vs New ID button
+    assert!(btn_model.dispatch(AppCommand::NewId));
+    assert!(key_model.handle_shortcut(Shortcut::CtrlN));
+    assert_eq!(btn_model.drafts().len(), 1);
+    assert_eq!(key_model.drafts().len(), 1);
+    assert_eq!(btn_model.focus(), FocusTarget::DraftTitle);
+    assert_eq!(key_model.focus(), FocusTarget::DraftTitle);
+
+    // With text focus in the draft form, Ctrl+F, Ctrl+R, Alt+Left still work and Ctrl+N creates a second draft.
+    key_model.set_focus(FocusTarget::DraftDescription);
+    assert!(key_model.handle_shortcut(Shortcut::CtrlF));
+    assert_eq!(key_model.focus(), FocusTarget::Search);
+
+    key_model.set_focus(FocusTarget::DraftTitle);
+    assert!(key_model.handle_shortcut(Shortcut::CtrlR));
+    assert_eq!(key_model.drafts().len(), 1);
+
+    key_model.select(&first);
+    key_model.select(&second);
+    key_model.set_focus(FocusTarget::DraftTitle);
+    assert!(key_model.handle_shortcut(Shortcut::AltLeft));
+    assert_eq!(key_model.selected_id(), Some(first.as_str()));
+
+    key_model.set_focus(FocusTarget::DraftDescription);
+    assert!(key_model.handle_shortcut(Shortcut::CtrlN));
+    assert_eq!(key_model.drafts().len(), 2);
+    assert_eq!(key_model.focus(), FocusTarget::DraftTitle);
+}
