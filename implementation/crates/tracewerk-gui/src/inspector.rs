@@ -1,4 +1,4 @@
-use gpui::{FontWeight, div, prelude::*};
+use gpui::{Context, FontWeight, div, prelude::*};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
@@ -6,7 +6,11 @@ use tracewerk_gui::layout::LayoutMetrics;
 use super::{TracewerkWindow, color, size};
 
 impl TracewerkWindow {
-    pub(super) fn inspector(&self, metrics: &LayoutMetrics) -> Option<gpui::Div> {
+    pub(super) fn inspector(
+        &self,
+        metrics: &LayoutMetrics,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Div> {
         let theme = self.theme;
         let info = self.model.inspector()?;
         let mut body = div()
@@ -28,6 +32,37 @@ impl TracewerkWindow {
                     .text_size(size("id"))
                     .text_color(color("ink-muted", theme)),
             )
+            .child({
+                let mut actions = div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(size("space-1"))
+                    .child(
+                        Self::toolbar_button("inspector-copy-id", "Copy ID", false, true, theme)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.copy_id(cx);
+                            })),
+                    );
+                for &role in self.model.copy_link_roles() {
+                    let role_label = Self::link_role_label(role);
+                    let btn_id: &'static str = match role {
+                        tracewerk_core::LinkRole::Ref => "inspector-copy-link-ref",
+                        tracewerk_core::LinkRole::Arch => "inspector-copy-link-arch",
+                        tracewerk_core::LinkRole::Impl => "inspector-copy-link-impl",
+                        tracewerk_core::LinkRole::Ver => "inspector-copy-link-ver",
+                        tracewerk_core::LinkRole::Def => "inspector-copy-link-def",
+                    };
+                    actions = actions.child(
+                        Self::toolbar_button(btn_id, role_label, false, true, theme).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                this.copy_link(role, cx);
+                            }),
+                        ),
+                    );
+                }
+                actions
+            })
             .child(
                 div()
                     .flex()

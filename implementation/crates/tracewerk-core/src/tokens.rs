@@ -474,6 +474,19 @@ pub fn scan_line(line: &str) -> Vec<TokenMatch> {
         .collect()
 }
 
+/// Returns the raw text of the first malformed trace token in `text`, if any.
+pub fn find_malformed_token(text: &str) -> Option<String> {
+    for raw_line in text.split('\n') {
+        let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+        for token in scan_line(line) {
+            if let TokenMatch::Malformed { raw } = token {
+                return Some(raw);
+            }
+        }
+    }
+    None
+}
+
 /// Like `scan_line`, with the byte offset of each token in `line`.
 pub fn scan_line_at(line: &str) -> Vec<(usize, TokenMatch)> {
     let mut found = Vec::new();
