@@ -1,4 +1,4 @@
-use gpui::{Context, FocusHandle, FontWeight, MouseButton, Window, div, prelude::*, px};
+use gpui::{Context, FocusHandle, FontWeight, MouseButton, div, prelude::*, px};
 use gpui_kit::component::Disableable;
 use gpui_kit::component::Sizable;
 use gpui_kit::component::button::Button;
@@ -9,90 +9,6 @@ use tracewerk_gui::tokens::{self, Theme};
 use super::{TracewerkWindow, color, size};
 
 impl TracewerkWindow {
-    fn request_revision_impact(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(request) = self.model.begin_revision_impact() else {
-            return;
-        };
-        cx.notify();
-        // Give the loading state a frame before a fast query can replace it with a large list.
-        cx.on_next_frame(window, move |_, _, cx| {
-            let work = cx.background_executor().spawn(async move { request.run() });
-            cx.spawn(async move |this, cx| {
-                let result = work.await;
-                let _ = this.update(cx, |this, cx| {
-                    this.model.finish_revision_impact(result);
-                    cx.notify();
-                });
-            })
-            .detach();
-        });
-    }
-
-    fn revision_impact_panel(&self) -> Option<gpui::Stateful<gpui::Div>> {
-        let theme = self.theme;
-        let mut panel = div()
-            .id("revision-impact-report")
-            .max_h(size("row-height") * 7.0)
-            .flex_none()
-            .overflow_y_scroll()
-            .child(Self::section_title("Impact", theme));
-        let report = match self.model.revision_impact()? {
-            RevisionImpact::Loading => {
-                return Some(panel.child(Self::caption("Checking impact…", theme)));
-            }
-            RevisionImpact::Failed(reason) => {
-                return Some(panel.child(Self::caption(reason.clone(), theme)));
-            }
-            RevisionImpact::Ready(report) => report,
-        };
-        for (heading, requirements) in [
-            ("Upstream", &report.upstream),
-            ("Downstream", &report.downstream),
-        ] {
-            panel = panel.child(Self::section_title(heading, theme));
-            if requirements.is_empty() {
-                panel = panel.child(Self::caption("None", theme));
-            }
-            for requirement in requirements {
-                panel = panel.child(Self::caption(
-                    format!("{} {}", requirement.id, requirement.title),
-                    theme,
-                ));
-            }
-        }
-        for (heading, links) in [
-            ("ARCH links", &report.arch_links),
-            ("IMPL links", &report.impl_links),
-        ] {
-            panel = panel.child(Self::section_title(heading, theme));
-            if links.is_empty() {
-                panel = panel.child(Self::caption("None", theme));
-            }
-            for link in links {
-                panel = panel.child(Self::caption(
-                    format!("{} {}:{}", link.target_id, link.file, link.line),
-                    theme,
-                ));
-            }
-        }
-        panel = panel.child(Self::section_title("VER links", theme));
-        if report.ver_links.is_empty() {
-            panel = panel.child(Self::caption("None", theme));
-        }
-        for link in &report.ver_links {
-            let location = format!("{} {}:{}", link.target_id, link.file, link.line);
-            let text = if let (Some(class), Some(name), Some(outcome)) =
-                (&link.classname, &link.name, link.outcome)
-            {
-                format!("{location} {class}/{name} ({outcome})")
-            } else {
-                location
-            };
-            panel = panel.child(Self::caption(text, theme));
-        }
-        Some(panel)
-    }
-
     fn draft_input_box(
         id: &'static str,
         focus: &FocusHandle,
@@ -221,13 +137,13 @@ impl TracewerkWindow {
                 tracewerk_core::LinkRole::Ver => "draft-copy-link-ver",
                 tracewerk_core::LinkRole::Def => "draft-copy-link-def",
             };
-            link_buttons = link_buttons.child(
-                Self::toolbar_button(btn_id, role_label, false, can_copy_id, theme).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.copy_link(role, cx);
-                    }),
-                ),
-            );
+            let mut link_btn = Self::toolbar_button(btn_id, role_label, false, can_copy_id, theme);
+            if can_copy_id {
+                link_btn = link_btn.on_click(cx.listener(move |this, _, _, cx| {
+                    this.copy_link(role, cx);
+                }));
+            }
+            link_buttons = link_buttons.child(link_btn);
         }
 
         let state_badge = draft.revision_state.map(|state| {
@@ -432,93 +348,7 @@ impl TracewerkWindow {
             )
             .child(link_buttons);
 
-        let stale_panel = if draft.revision_state == Some(RevisionState::Stale)
-            && let Some(workspace) = &draft.workspace_version
-        {
-            let controls = div()
-                .flex()
-                .items_center()
-                .gap(size("space-1"))
-                .child(
-                    Self::toolbar_button("revision-keep", "Keep draft", false, true, theme)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.model.keep_revision_draft();
-                            Self::sync_app_menus(&this.model, cx);
-                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Self::toolbar_button("revision-refresh", "Refresh", false, true, theme)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            let _ = this.model.refresh_revision();
-                            Self::sync_app_menus(&this.model, cx);
-                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Self::toolbar_button("revision-reconcile", "Reconcile", false, true, theme)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            let _ = this.model.reconcile_revision();
-                            Self::sync_app_menus(&this.model, cx);
-                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Self::toolbar_button("revision-discard", "Discard draft", false, true, theme)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.model.request_discard_draft();
-                            Self::sync_app_menus(&this.model, cx);
-                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                            cx.notify();
-                        })),
-                );
-            let columns = div()
-                .flex()
-                .gap(size("space-2"))
-                .child(
-                    div()
-                        .flex_1()
-                        .flex()
-                        .flex_col()
-                        .gap(size("space-1"))
-                        .child(Self::section_title("Draft", theme))
-                        .child(Self::caption(draft.title.clone(), theme))
-                        .child(Self::caption(draft.description.clone(), theme)),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .flex()
-                        .flex_col()
-                        .gap(size("space-1"))
-                        .child(Self::section_title("Workspace version", theme))
-                        .child(Self::caption(workspace.title.clone(), theme))
-                        .child(Self::caption(workspace.description.clone(), theme))
-                        .children(
-                            (!workspace.note.is_empty())
-                                .then(|| Self::caption(format!("note: {}", workspace.note), theme)),
-                        ),
-                );
-            Some(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(size("space-1"))
-                    .px(size("space-2"))
-                    .py(size("space-1"))
-                    .bg(color("bg-2", theme))
-                    .border_1()
-                    .border_color(color("line-strong", theme))
-                    .rounded(size("radius-sm"))
-                    .child(columns)
-                    .child(controls),
-            )
-        } else {
-            None
-        };
+        let stale_panel = self.revision_stale_panel(&draft, cx);
 
         let preview_box = if let Some(reason) = &draft.copy_definition_blocked_reason {
             div()

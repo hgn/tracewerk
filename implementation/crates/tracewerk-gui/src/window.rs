@@ -29,6 +29,8 @@ mod graph;
 mod inspector;
 #[path = "overview.rs"]
 mod overview;
+#[path = "revision-view.rs"]
+mod revision_view;
 #[path = "settings-view.rs"]
 mod settings_view;
 #[path = "toolbar.rs"]

@@ -1,25 +1,23 @@
 //! REQ-0076, REQ-0077, REQ-0078, REQ-0070: revision reload states, stale handling,
 //! copy protection, plain-text missing recovery, input error preservation, and session immutability.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
-use std::time::SystemTime;
 
 use tempfile::TempDir;
-use tracewerk_core::{GeneratedId, LinkRole};
+use tracewerk_core::LinkRole;
 
 use super::draft_tests::{copy_dir_all, market_bell_workspace, workspace_digests};
 use super::*;
 
-struct FakeClipboard {
-    writes: Vec<String>,
+pub(super) struct FakeClipboard {
+    pub(super) writes: Vec<String>,
 }
 
 impl FakeClipboard {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self { writes: Vec::new() }
     }
 
@@ -33,47 +31,6 @@ impl Clipboard for FakeClipboard {
         self.writes.push(text.to_string());
         Ok(())
     }
-}
-
-struct SequenceIdGenerator {
-    ids: Vec<String>,
-}
-
-impl IdGenerator for SequenceIdGenerator {
-    fn generate(&mut self, role: LinkRole) -> Result<GeneratedId, String> {
-        let id = self.ids.remove(0);
-        Ok(GeneratedId {
-            role,
-            id: id.clone(),
-            token: format!("TW:DEF:{id}"),
-        })
-    }
-}
-
-fn workspace_mtimes(root: &Path) -> BTreeMap<PathBuf, SystemTime> {
-    fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<PathBuf, SystemTime>) {
-        for entry in fs::read_dir(dir).expect("read dir") {
-            let entry = entry.expect("dir entry");
-            let path = entry.path();
-            if entry.file_type().expect("file type").is_dir() {
-                walk(base, &path, out);
-            } else {
-                let mtime = entry
-                    .metadata()
-                    .expect("metadata")
-                    .modified()
-                    .expect("mtime");
-                let rel = path
-                    .strip_prefix(base)
-                    .expect("relative path")
-                    .to_path_buf();
-                out.insert(rel, mtime);
-            }
-        }
-    }
-    let mut out = BTreeMap::new();
-    walk(root, root, &mut out);
-    out
 }
 
 fn cli_check_json(manifest: &Path) -> serde_json::Value {
@@ -100,7 +57,7 @@ fn cli_check_json(manifest: &Path) -> serde_json::Value {
     serde_json::from_slice(&output.stdout).expect("CLI JSON")
 }
 
-fn temp_market_bell() -> (TempDir, PathBuf) {
+pub(super) fn temp_market_bell() -> (TempDir, PathBuf) {
     let dir = TempDir::new().expect("tempdir");
     let ws = dir.path().join("workspace");
     copy_dir_all(&market_bell_workspace(), &ws);
@@ -173,6 +130,7 @@ fn req_0076_stale_on_title_note_or_ref_change_and_keep_refresh_reconcile_discard
             .sha256,
         orig_base_sha
     );
+    assert_eq!(workspace_digests(&ws), before_digests);
 
     // 2. Also test note change on disk -> Stale
     fs::write(&source_path, &orig_file_text).expect("restore");
@@ -186,11 +144,18 @@ fn req_0076_stale_on_title_note_or_ref_change_and_keep_refresh_reconcile_discard
     let mut note_changed_text = orig_file_text.clone();
     note_changed_text.insert_str(req_start + note_offset + "note: ".len(), "disk-edited ");
     fs::write(&source_path, &note_changed_text).expect("write note change");
+    let before_note_digests = workspace_digests(&ws);
     model.reload();
-    assert_eq!(
-        model.draft_form().unwrap().revision_state,
-        Some(RevisionState::Stale)
+    let form_note = model.draft_form().expect("form after note");
+    assert_eq!(form_note.revision_state, Some(RevisionState::Stale));
+    assert_ne!(
+        form_note.draft_version.as_ref().map(|v| v.note.as_str()),
+        form_note
+            .workspace_version
+            .as_ref()
+            .map(|v| v.note.as_str())
     );
+    assert_eq!(workspace_digests(&ws), before_note_digests);
 
     // 3. Also test REF link change on disk -> Stale
     fs::write(&source_path, &orig_file_text).expect("restore");
@@ -198,9 +163,20 @@ fn req_0076_stale_on_title_note_or_ref_change_and_keep_refresh_reconcile_discard
     let _ = model.reconcile_revision();
     let with_ref = format!("{orig_file_text}\n<!-- TW:REF:A000000000000099 -->\n");
     fs::write(&source_path, &with_ref).expect("write ref change");
+    let before_ref_digests = workspace_digests(&ws);
     model.reload();
     let form_ref = model.draft_form().expect("form after ref");
     assert_eq!(form_ref.revision_state, Some(RevisionState::Stale));
+    assert_ne!(
+        form_ref.draft_version.as_ref().map(|v| &v.refines),
+        form_ref.workspace_version.as_ref().map(|v| &v.refines)
+    );
+    assert!(
+        form_ref
+            .workspace_version
+            .as_ref()
+            .is_some_and(|v| v.refines.iter().any(|id| id == "A000000000000099"))
+    );
     assert!(form_ref.copy_definition_blocked_reason.is_some());
 
     // Refresh updates displayed workspace version without changing base or draft text
@@ -232,83 +208,7 @@ fn req_0076_stale_on_title_note_or_ref_change_and_keep_refresh_reconcile_discard
     assert!(model.drafts().is_empty());
 
     // 0 files changed by app
-    assert_eq!(workspace_digests(&ws), workspace_digests(&ws));
-    let _ = before_digests;
-}
-
-#[test]
-fn req_0076_missing_ambiguous_and_unsupported_block_copy_and_keep_draft() {
-    let dir = TempDir::new().expect("tempdir");
-    let root = dir.path();
-    fs::create_dir_all(root.join("specs")).expect("specs");
-    fs::create_dir_all(root.join("notes")).expect("notes");
-    fs::write(
-        root.join("tracewerk.toml"),
-        r#"
-[[sources]]
-name = "md"
-kind = "markdown"
-root = "specs"
-include = ["**/*.md"]
-
-[[sources]]
-name = "txt"
-kind = "text"
-root = "notes"
-include = ["**/*.txt"]
-"#,
-    )
-    .expect("manifest");
-    fs::write(
-        root.join("specs/reqs.md"),
-        "# TW:DEF:A000000000000001 Req One\n\nBody one.\n",
-    )
-    .expect("reqs.md");
-
-    let manifest = root.join("tracewerk.toml");
-    let mut model = ViewModel::open(&manifest);
-    model.select("A000000000000001");
-    model.revise_selected().expect("revise");
-    model.set_draft_title("Kept draft title");
-
-    let mut clipboard = FakeClipboard::new();
-
-    // 1. Missing
-    fs::write(root.join("specs/reqs.md"), "# Empty\n").expect("remove req");
-    model.reload();
-    assert_eq!(
-        model.draft_form().unwrap().revision_state,
-        Some(RevisionState::Missing)
-    );
-    assert!(model.copy_definition_blocked_reason().is_some());
-    assert!(model.copy_definition_with(&mut clipboard).is_err());
-    assert!(clipboard.writes.is_empty());
-    assert_eq!(model.draft_form().unwrap().title, "Kept draft title");
-
-    // 2. Ambiguous (duplicate ID)
-    fs::write(
-        root.join("specs/reqs.md"),
-        "# TW:DEF:A000000000000001 First\n\n# TW:DEF:A000000000000001 Second\n",
-    )
-    .expect("dup req");
-    model.reload();
-    assert!(model.copy_definition_blocked_reason().is_some());
-    assert!(model.copy_definition_with(&mut clipboard).is_err());
-    assert!(clipboard.writes.is_empty());
-    assert_eq!(model.draft_form().unwrap().title, "Kept draft title");
-
-    // 3. Unsupported (text source)
-    fs::write(root.join("specs/reqs.md"), "").expect("clear md");
-    fs::write(
-        root.join("notes/reqs.txt"),
-        "TW:DEF:A000000000000001 Text req\n",
-    )
-    .expect("text req");
-    model.reload();
-    assert!(model.copy_definition_blocked_reason().is_some());
-    assert!(model.copy_definition_with(&mut clipboard).is_err());
-    assert!(clipboard.writes.is_empty());
-    assert_eq!(model.draft_form().unwrap().title, "Kept draft title");
+    assert_eq!(workspace_digests(&ws), before_ref_digests);
 }
 
 #[test]
@@ -347,6 +247,15 @@ fn req_0077_pending_then_applied_after_paste_and_reload_matches_cli_json() {
         model.draft_form().unwrap().revision_state,
         Some(RevisionState::Pending)
     );
+
+    let before_json = cli_check_json(&manifest);
+    let before_req = before_json["requirements"]
+        .as_array()
+        .expect("before reqs array")
+        .iter()
+        .find(|r| r["id"] == req_id)
+        .expect("before req in cli json")
+        .clone();
 
     // Copy rendered definition and replace only that requirement's block in the fixture
     let mut clipboard = FakeClipboard::new();
@@ -395,6 +304,10 @@ fn req_0077_pending_then_applied_after_paste_and_reload_matches_cli_json() {
         .map(|v| v.as_str().unwrap().to_string())
         .collect();
     assert_eq!(json_parents, orig_parent_ids);
+    assert_eq!(req_json["parent_ids"], before_req["parent_ids"]);
+    assert_eq!(req_json["arch_links"], before_req["arch_links"]);
+    assert_eq!(req_json["impl_links"], before_req["impl_links"]);
+    assert_eq!(req_json["ver_static_links"], before_req["ver_static_links"]);
 }
 
 #[test]
@@ -436,8 +349,11 @@ fn req_0078_missing_recovery_plain_text_restore_reconcile_and_input_error_retry(
     assert!(plain.contains("Recovered line 1\nRecovered line 2"));
     assert!(!plain.contains("TW:DEF:"));
 
-    // Copy definition leaves clipboard unchanged and explains why
+    // Copy definition leaves clipboard unchanged and explains why; Copy ID and Copy link are also blocked
     let writes_before = clipboard.writes.len();
+    assert!(!model.can_copy_id());
+    assert!(model.copy_id_with(&mut clipboard).is_err());
+    assert!(model.copy_link_with(LinkRole::Ref, &mut clipboard).is_err());
     let err = model
         .copy_definition_with(&mut clipboard)
         .expect_err("copy def blocked");
@@ -476,57 +392,4 @@ fn req_0078_missing_recovery_plain_text_restore_reconcile_and_input_error_retry(
         model.draft_form().unwrap().revision_state,
         Some(RevisionState::Pending)
     );
-}
-
-#[test]
-fn req_0070_session_only_zero_writes_collisions_and_revision_id_preserved() {
-    let (_dir, ws) = temp_market_bell();
-    let manifest = ws.join("tracewerk.toml");
-    let digests_before = workspace_digests(&ws);
-    let mtimes_before = workspace_mtimes(&ws);
-
-    let mut model = ViewModel::open(&manifest);
-    let mut clipboard = FakeClipboard::new();
-
-    // 5 New ID actions
-    for i in 0..5 {
-        model.new_id().expect("new id");
-        model.set_draft_title(&format!("Draft {i}"));
-        model.set_draft_description(&format!("Desc {i}"));
-    }
-    // 2 copies and 1 reload
-    model.copy_id_with(&mut clipboard).expect("copy id");
-    model
-        .copy_definition_with(&mut clipboard)
-        .expect("copy def");
-    model.reload();
-
-    assert_eq!(workspace_digests(&ws), digests_before);
-    assert_eq!(workspace_mtimes(&ws), mtimes_before);
-
-    // Forced collision with workspace ID and open draft ID
-    let ws_id = model.requirements()[0].id.clone();
-    let open_draft_id = model.drafts()[0].id.clone();
-    let fresh_id = "F000000000000099".to_string();
-    let mut id_gen = SequenceIdGenerator {
-        ids: vec![ws_id.clone(), open_draft_id.clone(), fresh_id.clone()],
-    };
-    let created_id = model
-        .new_id_with(&mut id_gen)
-        .expect("collision redraw")
-        .id
-        .clone();
-    assert_eq!(created_id, fresh_id);
-    assert!(!model.requirements().iter().any(|r| r.id == created_id));
-
-    // Revision keeps its ID in all cases
-    model.select(&ws_id);
-    model.revise_selected().expect("revise");
-    model.set_draft_title("Changed");
-    model.reload();
-    assert_eq!(model.active_draft().unwrap().id, ws_id);
-
-    let existing_ids: BTreeSet<String> =
-        model.requirements().iter().map(|r| r.id.clone()).collect();
-    assert!(existing_ids.contains(&ws_id));
 }

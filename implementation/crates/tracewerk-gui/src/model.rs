@@ -229,6 +229,7 @@ impl ViewModel {
         self.report = None;
         self.revision_workspace = None;
         self.revision_impact = None;
+        self.dismiss_copy_error();
         self.diagnostics.clear();
         let manifest = match load_manifest(path) {
             Ok(manifest) => manifest,
@@ -444,3 +445,7 @@ mod revision_tests;
 #[cfg(test)]
 #[path = "revision-state-tests.rs"]
 mod revision_state_tests;
+
+#[cfg(test)]
+#[path = "revision-protection-tests.rs"]
+mod revision_protection_tests;
