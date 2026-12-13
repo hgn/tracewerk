@@ -28,7 +28,7 @@ This overrides general merge guidance above and in `leitwerk guide`. Check `leit
 - `fleet`: Run `leitwerk fly` for ready tickets in parallel worktrees.
 
 In `queue` and `fleet`, monitor CI, resolve routine failures, update branches and continue
-without reminders. Use `openai-only` for every role and worktree unless the human explicitly changes it.
+without reminders. Use `balanced-openai-gemini` for workers and worktrees unless the human changes it.
 With `auto_merge=true`, enable GitHub auto-merge for reviewed ticket PRs and approved
 prerequisites such as CI and spec PRs if Leitwerk has not done so. Verify each merge.
 With `auto_merge=false`, the human merges. Fast-track and unrelated PRs stay human-only.
