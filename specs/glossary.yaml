@@ -170,7 +170,7 @@ terms:
       - tool metadata db
 
   - term: desktop app
-    definition: Standalone Linux x86_64 executable tracewerk-gui, a read-only thin client of tracewerk-core that shows analysis results of one workspace.
+    definition: Standalone Linux x86_64 executable tracewerk-gui, a thin client of tracewerk-core that shows analysis results of one workspace and holds session-only drafts. It writes no file in the workspace.
     forbidden_aliases:
       - GUI shell
       - desktop server
@@ -214,3 +214,68 @@ terms:
     definition: Desktop app view that lists input error diagnostics in canonical order and offers the Retry action.
     forbidden_aliases:
       - error popup
+
+  - term: draft
+    definition: "Session-only text that holds a Tracewerk ID, title, and description for a new or revised requirement. It lives in memory and reaches a source only through the clipboard."
+    forbidden_aliases:
+      - scratch file
+
+  - term: clipboard transfer
+    definition: "Copy of a Tracewerk ID or of a rendered definition from a draft to the system clipboard, with a Retry action after a failed write."
+    forbidden_aliases:
+      - export file
+
+  - term: dashboard
+    definition: "Desktop app start view that shows workspace health counts, task choices, and Resume."
+    forbidden_aliases:
+      - home screen
+
+  - term: category drilldown
+    definition: "Dashboard action that lists the requirements of one health category and selects one of them."
+    forbidden_aliases:
+      - count popup
+
+  - term: task
+    definition: "One of the dashboard choices Explore requirements, Prepare a requirement, Revise a requirement, or Review failed requirements."
+    forbidden_aliases:
+      - wizard
+
+  - term: task context
+    definition: "Task, selection, search text, selection history, open draft with undo history, and tree scroll position that Resume restores for the current session."
+    forbidden_aliases:
+      - saved session
+
+  - term: stale conflict
+    definition: "State of a revision draft after Reload when the workspace title or description differs from both the base and the draft."
+    forbidden_aliases:
+      - merge conflict
+
+  - term: layout mode
+    definition: "Desktop app arrangement chosen by logical width: compact, 2 panes, 3 panes, or wide."
+    forbidden_aliases:
+      - responsive hack
+
+  - term: logical size
+    definition: "Window size in logical pixels, equal to the physical size divided by the scale factor."
+    forbidden_aliases:
+      - pixel size
+
+  - term: Northline
+    definition: "Larger example workspace under tests/scenarios that is used with Market Bell for size and timing checks."
+    forbidden_aliases:
+      - big example
+
+  - term: baseline 3 design extension
+    definition: "Files specs/design/baseline-3/README.md and tokens.json that extend specs/design/tokens.json with semantic theme, contrast, and layout values."
+    forbidden_aliases:
+      - style addon
+
+  - term: New ID
+    definition: "Desktop app action and label that generates one Tracewerk ID with tracewerk-core and opens a new draft for it."
+    forbidden_aliases:
+      - New draft
+
+  - term: Copy link
+    definition: "Desktop app action that copies one trace token TW:<ROLE>:<HEX16> with role REF, ARCH, IMPL, or VER for an existing Tracewerk ID."
+    forbidden_aliases:
+      - share link

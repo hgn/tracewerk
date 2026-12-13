@@ -20,6 +20,12 @@ Never edit an accepted ADR (`status: accepted`). Create a new ADR with `supersed
   (supersedes only ADR-0008 decision 4)
 - [ADR-0010: Toolchain and Toolkit Policy Until Beta][adr-0010]
   (supersedes only the Rust minimum of ADR-0007 and ADR-0008 decision 3)
+- [ADR-0011: Session-Only Drafts and Clipboard Transfer][adr-0011]
+  (proposed; supersedes no ADR)
+- [ADR-0012: Dashboard, Task Navigation, and Keyboard Map][adr-0012]
+  (proposed; supersedes no ADR)
+- [ADR-0013: Adaptive Layout, Resolutions, and Contrast][adr-0013]
+  (proposed; supersedes no ADR)
 
 [adr-0001]: 0001-rust-workspace-and-engine-first-architecture.md
 [adr-0002]: 0002-trace-token-grammar-and-hex-ids.md
@@ -31,3 +37,6 @@ Never edit an accepted ADR (`status: accepted`). Create a new ADR with `supersed
 [adr-0008]: 0008-desktop-pilot.md
 [adr-0009]: 0009-font-fallback.md
 [adr-0010]: 0010-toolchain-and-toolkit-beta-policy.md
+[adr-0011]: 0011-clipboard-drafts.md
+[adr-0012]: 0012-task-navigation.md
+[adr-0013]: 0013-adaptive-layout.md

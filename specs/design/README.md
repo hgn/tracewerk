@@ -1,3 +1,5 @@
+Native desktop design for Baseline 3 starts in [baseline-3/README.md](baseline-3/README.md). Its presentation rules and semantic bindings take precedence over the earlier sketches below.
+
 # Tracewerk
 
 Native Requirements-Traceability für Linux, Windows und macOS - gebaut mit Rust auf GPUI (dem GPU-beschleunigten UI-Framework von Zed) und GPUI Kit, vormals gpui-component. Anforderungen aus Dokumenten, ReqIF, Code und Tests einlesen, verlinken, Abdeckung und Impact analysieren. Gestaltet ruhig, dicht und tastaturgetrieben: ein Fenster mit drei Zonen statt vieler Dialoge.

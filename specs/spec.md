@@ -1,4 +1,4 @@
-# Specification: Tracewerk Baseline 1 (v0.1)
+# Specification: Tracewerk (Baselines 1 to 3)
 
 ## Problem and Goal
 Engineering teams keep requirements, architecture notes, source files, and JUnit
@@ -8,7 +8,9 @@ local workspace. It extracts requirements, typed trace tokens, and JUnit report
 outcomes into an open intermediate file, validates graph integrity, computes
 transitive coverage and bidirectional impact, and renders deterministic JSON,
 Markdown, and terminal outputs. Parallel file scanning uses all available CPU
-cores by default and preserves output order.
+cores by default and preserves output order. Baseline 3 adds to the desktop
+app session-only drafts, clipboard transfer, a dashboard, task navigation,
+and an adaptive layout. It still writes nothing to the workspace. The CLI syntax and the architecture stay unchanged, and the desktop app reaches all analysis through the public `tracewerk-core` facade.
 
 ## User Flows
 1. **Generate Decentralized Tracewerk IDs and Optional Policy File (`REQ-0007`, `REQ-0008`, `REQ-0009`):**
@@ -50,6 +52,27 @@ cores by default and preserves output order.
    After input errors (exit code 2) the diagnostics view lists the
    diagnostics and Retry analyzes again.
 
+7. **Generate an ID and Prepare a Requirement on the Desktop (`REQ-0064`..`REQ-0072`, `REQ-0096`..`REQ-0100`, `ADR-0011`):**
+   A user presses Ctrl+N or New ID and gets a core-generated ID; if generation fails, the app shows the error and Retry and creates no draft (`REQ-0098`). The user
+   enters a title and description, picks Markdown or YAML, and sees the draft
+   marked Draft. Copy ID, Copy definition, or Copy link (role REF, ARCH, IMPL, or VER for an existing ID, `REQ-0096`) writes to the clipboard; a failed
+   write shows Retry. Ctrl+Z and Ctrl+Shift+Z undo and redo edits. Drafts stay stable (`REQ-0097`). Cancel keeps the active draft (`REQ-0099`). Only the discard of an edited draft asks for confirmation (`REQ-0100`). Drafts live
+   only in the session and the app writes no workspace file.
+8. **Revise a Description and Verify It (`REQ-0073`..`REQ-0078`, `ADR-0011`):**
+   A user selects a requirement and starts Revise. The draft keeps the ID,
+   links, and metadata. The impact list shows upstream, downstream, and
+   ARCH, IMPL, and VER items. The user copies the definition, saves it in
+   their own editor, and presses Reload (Ctrl+R). The revision shows
+   `applied`, `pending`, `stale`, or `missing`. A stale, missing, ambiguous, or unsupported source blocks Copy definition; the draft stays and the user refreshes and reconciles by hand. Input errors keep all drafts.
+9. **Start and Resume Daily Work from the Dashboard (`REQ-0079`..`REQ-0095`, `REQ-0101`..`REQ-0112`, `ADR-0012`, `ADR-0013`):**
+   After Open, the dashboard shows health counts. A category drilldown lists
+   requirements and selecting one reveals its tree row. With no workspace, it
+   shows Open. The user chooses a task, uses Ctrl+N, Ctrl+F, Ctrl+R,
+   Alt+Left, Tab, Enter, and Esc, sees progress for slow operations, and gets
+   feedback in under 400 ms on Northline. The header keeps Dashboard, Search, New ID, and Reload at hand, each view has 1 primary action, and the graph works by keyboard. Resume restores the task context.
+   The layout fits all listed sizes, from 960x500 client to logical
+   3840x2160 (also checked on a real 4K display at 4 scale factors), centered within 1 px, with no clipping, and a resize keeps focus, selection, and drafts.
+
 ## Interfaces and Data Contracts
 
 ### CLI Surface (`REQ-0008`, `REQ-0009`, `REQ-0027`, `REQ-0029`)
@@ -75,7 +98,7 @@ state. The worker count does not change the output bytes.
 
 ### Desktop App (`tracewerk-gui`, `ADR-0008`, `ADR-0009`, `ADR-0010`, `REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0041`, `REQ-0042`, `REQ-0043`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`, `REQ-0063`)
 - **Scope (pilot):** Linux x86_64 only. One standalone executable,
-  a read-only thin client of `tracewerk-core`. latest compatible `gpui-kit` with
+  a thin client of `tracewerk-core` that never writes to the workspace. It holds session-only drafts (Baseline 3). latest compatible `gpui-kit` with
   its matching `gpui-pre`, pinned exactly (`ADR-0010`). Embedded Inter and JetBrains Mono fonts (`ADR-0009`):
   Inter for general UI text, JetBrains Mono for IDs, paths, and hashes. An OS
   fallback font is used only for glyphs missing from both embedded fonts. English UI.
@@ -92,9 +115,9 @@ state. The worker count does not change the output bytes.
   requirement plus direct parents, children, `ARCH`, `IMPL`, and `VER` link
   nodes), diagnostics view.
 - **Actions:** Open (file chooser for `tracewerk.toml`), Reload, Retry, Back,
-  select in tree, select in graph. Selecting a graph neighbor hidden by the
+  select in tree, select in graph. Baseline 3 adds draft editing (see the draft contracts below). Selecting a graph neighbor hidden by the
   search clears the search first. Each history entry stores the selection and
-  its search text, and Back restores both. No other action writes or edits.
+  its search text, and Back restores both. Draft editing changes only the in-memory draft. No action writes or edits a workspace file.
 - **States:** `loaded` (exit code 0 or 1; tree and violations shown),
   `input_error` (exit code 2; diagnostics in canonical order, no tree).
   Open, Reload, and Retry move to `loaded` or `input_error`.
@@ -214,6 +237,46 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
   all-core median wall-clock time. The ratio must be at least 1.5. The harness
   reports absolute wall-clock times for both counts as measurements only.
 
+### Desktop Drafts, Dashboard, and Layout Contracts (`REQ-0064`..`REQ-0112`)
+All items run offline on Linux x86_64 and write nothing to the workspace. The CLI syntax and the architecture of `ADR-0001` to `ADR-0010` stay unchanged. `tracewerk-gui` calls only the public `tracewerk-core` facade for all analysis (`REQ-0043`, `REQ-0112`).
+- **Draft model (`ADR-0011`):** `{id, role = DEF, title, description, format: markdown|yaml, base: null | {sha256, title, description, links, metadata}, state: new|pending|applied|stale|missing, undo[], redo[]}`. `base` is set for a revision. The hash covers the normalized definition (title, a line feed, and the LF-normalized description) and the links and metadata (refines and REF links, status, rationale, coverage, note, attributes). A NEW ID is checked against workspace IDs and open draft IDs and regenerated on collision. The ID of a revision is never replaced (`REQ-0070`). A draft stays stable until discard (`REQ-0097`).
+- **Core entry points (`tracewerk-core`):** `generate_id(role)`, `render_definition(fields, format)`, `render_link(role, id)`, and `impact(ids, direction)`. They return the same data as `tracewerk id`, the extractor input, the token `TW:<ROLE>:<HEX16>` for REF, ARCH, IMPL, or VER, and `tracewerk impact --format json`. A generation failure returns an error and creates no draft (`REQ-0098`). Revise reads title, description, and rationale from the extract intermediate file and the other fields from the check JSON report or the intermediate file (`REQ-0073`). Preserved links are compared as semantic links (role, source ID, target ID), not by line (`REQ-0074`). Rendered Markdown starts with `# TW:DEF:<HEX16> <title>`, then metadata lines, then the description. Rendered YAML is one `requirements:` entry. A revision keeps `refines`, `status`, `rationale`, `coverage`, `note`, and attributes.
+- **Clipboard port:** `write(text) -> Result`. Copy ID writes 16 characters. Copy definition writes the rendered bytes. Copy link writes one token for an existing ID with role REF, ARCH, IMPL, or VER (`REQ-0096`). On error the model keeps the draft, shows the error, and offers Retry with the same text.
+- **Blocked copy (`REQ-0069`):** empty trimmed title, line break in title, or malformed TW token in title or description. Copy ID stays available.
+- **Revision states after Reload (`REQ-0076`..`REQ-0078`):** the order of checks is `missing` (ID gone), `pending` (workspace definition, links, and metadata equal the base; a draft equal to its base is always `pending`), `applied` (they equal the draft), then `stale`. A changed note or REF link also gives `stale`. Copy definition is blocked when the revision is stale, missing, ambiguous, or unsupported; the draft stays. Refresh shows the workspace version and the explicit Reconcile action sets it as the new base. Keep draft changes no base. Exit code 2 keeps all drafts. The app never replaces text alone.
+- **Draft dialogs (`REQ-0099`, `REQ-0100`):** Cancel keeps the active draft. Only the discard of a draft with an edit or undo history asks for confirmation.
+- **Dashboard categories (`REQ-0079`, `REQ-0080`):** covered, uncovered, failed, unverified, skipped, static_only, waived, deprecated. Counts and member IDs equal the CLI check JSON (`summary` and `verification_state`).
+- **Tasks and context (`ADR-0012`):** Explore requirements, Prepare a requirement, Revise a requirement, Review failed requirements. The context holds task, selection, search text, selection history, open draft with undo history, and tree scroll position. It ends with the session.
+- **Keys (`REQ-0072`, `REQ-0085`, `REQ-0086`):** Ctrl+N New ID, Ctrl+F search, Ctrl+R Reload, Alt+Left Back, Ctrl+Z undo, Ctrl+Shift+Z redo. Tab and Shift+Tab cycle dashboard, search, tree, graph, inspector, draft form; only visible and enabled controls take part. Enter activates. Esc closes a message, then clears search, then focuses the tree, and never discards a draft.
+- **Timing (`REQ-0087`, `REQ-0088`):** progress after 100 ms. The first presented feedback frame comes strictly less than 400 ms after dispatch, for select, search, drilldown, Back, New ID, edit, undo, copy, task start, Resume, Open, Reload, Retry, and impact, slow commands included. The release executable on Northline is the acceptance check. Telemetry records dispatch and presented frame with a monotonic clock. The impact request gives feedback, not completion, within 400 ms (`REQ-0075`).
+- **Interaction (`REQ-0101`..`REQ-0104`, `REQ-0107`):** every control and graph node has an accessible name and state. Arrow keys and Enter reach graph nodes. Each view has at most 1 primary action. The header shows Dashboard, Search, New ID, and Reload; rare controls are within 2 activations. Reduced motion removes animation.
+- **Visual (`REQ-0105`, `REQ-0106`, `REQ-0108`):** tokens only, in light and dark; only Regular 400 and Semibold 600; one icon family.
+- **Layout checks (`REQ-0109`..`REQ-0111`):** real 4K check at 100, 125, 150, and 200 percent including maximum widths; dashboard and form centered within 1 px; a click hits exactly the node it draws.
+- **Layout function (`ADR-0013`):** `layout(logical_width, logical_height) -> {mode, panes, widths, gaps}`; logical = physical / scale.
+
+| Physical | Scale | Logical | Mode |
+|---|---|---|---|
+| 1024x600 (client 960x500) | 100% | 960x500 | compact |
+| 1280x720 | 100% | 1280x720 | 3 panes |
+| 1366x768 | 100% | 1366x768 | 3 panes |
+| 1920x1080 | 100% | 1920x1080 | wide |
+| 2560x1440 | 100% | 2560x1440 | wide |
+| 3840x2160 | 100% | 3840x2160 | wide |
+| 3840x2160 | 125% | 3072x1728 | wide |
+| 3840x2160 | 150% | 2560x1440 | wide |
+| 3840x2160 | 200% | 1920x1080 | wide |
+
+- **Modes (`REQ-0093`):** compact below 1080 logical width (1 pane), 2 panes from 1080 to 1279, 3 panes from 1280, wide from 1920.
+- **Limits (`REQ-0094`):** dashboard centered, at most 1440; form at most 720; prose at most 72ch; group gaps at most 24; explorer 280 to 400; inspector 360 to 480; graph neighbor edge gap at most 96. No clipping and no horizontal shell scroll (`REQ-0091`). A resize keeps focus, selection, search, and drafts (`REQ-0092`).
+- **Contrast (`REQ-0089`):** text at least 4.5:1; large text and UI parts at least 3:1, in light and dark themes. Values come from the baseline 3 design extension (`specs/design/baseline-3/README.md`, `tokens.json`), which extends `specs/design/tokens.json`.
+- **Failure cases:** ID generation failure (`REQ-0098`), clipboard write failure (`REQ-0068`), blocked draft (`REQ-0069`), ID collision (`REQ-0070`), stale or missing revision and input errors (`REQ-0076`, `REQ-0078`), no workspace (`REQ-0081`), Revise with no selection (`REQ-0082`).
+
+### Technical Plan for Baseline 3
+1. Add `generate_id`, `render_definition`, and `impact` as public entry points of `tracewerk-core`, with unit tests.
+2. Add the draft, dashboard, task, key, progress, and layout model to the `tracewerk-gui` library with a clipboard port and an injected clock.
+3. Add views over the model with tokens from the baseline 3 design extension.
+4. Add component tests through the external seam and the manual acceptance run.
+
 ## Architecture References
 - `ADR-0002`: 16-character uppercase hex UTC-hour+entropy Tracewerk IDs, five link roles (`DEF`, `REF`, `ARCH`, `IMPL`, `VER`), and colon plus known-role underscore trace token grammar.
 - `ADR-0003`: Original plain-text manifest, policy file, and intermediate file decision (superseded by `ADR-0004`).
@@ -222,6 +285,9 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
 - `ADR-0006` defines the Rust workspace and parallel engine and supersedes `ADR-0001`.
 - `ADR-0008` replaces only the GUI choices of `ADR-0001` and `ADR-0006` decision 2: Linux x86_64 only, `gpui-kit` 0.13.0, `gpui-pre` `=0.3.16`, embedded Inter and JetBrains Mono fonts. The CLI and all other decisions stay.
 - `ADR-0010` supersedes only the Rust minimum of `ADR-0007` and `ADR-0008` decision 3: latest Rust stable and latest compatible `gpui-kit` with matching `gpui-pre` throughout development, including the entire beta (decision 2), exact pair in manifest and `Cargo.lock`, no network in the app. Stabilization branches (decision 7) start only after beta, when the human explicitly elects stabilization. No date or beta milestone starts them automatically.
+- `ADR-0011` (proposed): session-only drafts, clipboard transfer, core render and impact entry points, revision states.
+- `ADR-0012` (proposed): dashboard, tasks, task context, keyboard map, progress and feedback timing.
+- `ADR-0013` (proposed): logical-size layout function, supported resolutions, layout modes, width limits, and contrast.
 - `ADR-0009` supersedes only `ADR-0008` decision 4: Inter for general UI, JetBrains Mono for IDs, paths, and hashes, and OS fallback only for glyphs missing from both embedded fonts.
 
 ## Test Seams and Verification Plan
@@ -231,7 +297,7 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
   2 worker threads and with the default count, and check the effective pool size.
 - **Component (`tests/component/`, black-box `tracewerk` CLI over fixture workspaces):** `REQ-0001`, `REQ-0002`, `REQ-0003`, `REQ-0004`, `REQ-0005`, `REQ-0006`, `REQ-0008`, `REQ-0009`, `REQ-0011`, `REQ-0012`, `REQ-0014`, `REQ-0015`, `REQ-0016`, `REQ-0017`, `REQ-0018`, `REQ-0019`, `REQ-0026`, `REQ-0027`, `REQ-0029`, `REQ-0030`, `REQ-0031`, `REQ-0034`, `REQ-0035`.
 - **Acceptance (`holdout/main`, black-box release binary):** `REQ-0013`, `REQ-0032`, `REQ-0033`, `REQ-0036`, plus end-to-end smoke of `REQ-0001`..`REQ-0035`.
-- **Desktop unit (`implementation/crates/tracewerk-gui`):** `REQ-0043`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`.
+- **Desktop unit (`implementation/crates/tracewerk-gui`):** `REQ-0043`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0089` (contrast of every token pair in both themes), `REQ-0105` (token bindings), `REQ-0106` (font weights 400 and 600 only), `REQ-0108` (one icon family).
   `REQ-0043` uses source inspection of the `tracewerk-gui` sources and the
   `tracewerk-core` manifest. `REQ-0049` checks the 2 bundled font families, the role of each family
   (Inter for general UI, JetBrains Mono for IDs, paths, and hashes), and the
@@ -246,13 +312,13 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
   violations, warnings, requirement fields, diagnostics lines) with the
   model. The harness has no analysis engine of its own.
 - **Desktop component (headless, through the external seam):**
-  `REQ-0041`, `REQ-0042`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`.
-  Fixtures include the `small-startup-minimal` scenario (Market Bell: 3 of 5
+  `REQ-0041`, `REQ-0042`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`, `REQ-0064`, `REQ-0065`, `REQ-0066`, `REQ-0067`, `REQ-0068`, `REQ-0069`, `REQ-0070`, `REQ-0071`, `REQ-0072`, `REQ-0073`, `REQ-0074`, `REQ-0075`, `REQ-0076`, `REQ-0077`, `REQ-0078`, `REQ-0079`, `REQ-0080`, `REQ-0081`, `REQ-0082`, `REQ-0083`, `REQ-0084`, `REQ-0085`, `REQ-0086`, `REQ-0087`, `REQ-0090`, `REQ-0092`, `REQ-0093`, `REQ-0094`, `REQ-0096`, `REQ-0097`, `REQ-0098`, `REQ-0099`, `REQ-0100`, `REQ-0101`, `REQ-0102`, `REQ-0103`, `REQ-0104`, `REQ-0107`, `REQ-0110`, `REQ-0111`, `REQ-0112`.
+  Baseline 3 tests add a fake clipboard port that can fail, an injected clock, and the layout function. Round trip tests render into a temporary source root outside the workspace and run the core extractor. Fixtures include the `small-startup-minimal` scenario (Market Bell: 3 of 5
   covered, "Show a pickup deadline" unverified, "Print a pickup label"
   skipped). Seam tests search the full ID of "Print a pickup label", follow
   its parent, check the cleared search, then Back and check the restored
   search text. Both steps check tree highlight, graph center, and inspector.
-- **Desktop acceptance (manual, release executable):** `REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0063`.
+- **Desktop acceptance (manual, release executable):** `REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0063`, `REQ-0088`, `REQ-0091`, `REQ-0095`, `REQ-0109`. `REQ-0091` and `REQ-0095` run on Market Bell and Northline at the 9 configurations of the resolution table. `REQ-0088` runs on the release executable with Northline and reads the dispatch and presented-frame telemetry. `REQ-0109` runs on a real 3840x2160 display at 4 scale factors.
   A person runs the click flow on Market Bell: Open, search "pickup", select,
   inspect, follow a neighbor, Back, Reload. The run also searches the full ID of
   "Print a pickup label", follows its parent (search cleared), and checks that
@@ -264,11 +330,11 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
 
 ## Non-Goals
 - No web server. The only desktop deliverable is the Linux x86_64 desktop app (`ADR-0008`).
-- No Windows or macOS desktop release, coverage matrix, snapshot comparison, suspect-link tracking, new adapters, or editing in the desktop app. No corner-case expansion beyond the listed flows.
+- No Windows or macOS desktop release, coverage matrix, snapshot comparison, suspect-link tracking, or new adapters. Baseline 3 allows session-only drafts and clipboard transfer in the desktop app, but no editing of workspace files and no saved drafts. No corner-case expansion beyond the listed flows.
 - No cross-repository resolution, remote fetching, or Artifactory, Git, or ALM network access in Baseline 1 (external CI pipelines may gather and convert remote data into local intermediate files).
 - No Git CLI invocation, Git history inspection, or branch analysis at runtime in Baseline 1.
 - No built-in user authentication, authorization, or change-history audit log (authorship and change history are delegated to Git).
-- No requirement authoring or in-place modification of project source, specification, or test files (printing generated Tracewerk IDs to stdout or initializing a new policy file is not source-file authoring).
+- No in-place modification of project source, specification, or test files by the CLI or the desktop app. Printing generated Tracewerk IDs to stdout, initializing a new policy file, and Baseline 3 session-only drafts that leave the app only through the clipboard are not source-file changes.
 - No external or proprietary tool connectors in Baseline 1 (no ReqIF, Word, Excel, PDF, DOORS, Polarion, Jira, Simulink, or CAD adapters).
 - No test result formats other than JUnit XML in Baseline 1.
 - No text encodings other than UTF-8 and no localized diagnostics (English only) in Baseline 1.
