@@ -113,3 +113,60 @@ fn req_0156_window_app_icon_renders_approved_light_svg_rgba_pixels() {
         );
     }
 }
+
+#[test]
+fn req_0126_theme_font_size_matches_token_body_size_after_init() {
+    let mut theme = gpui_kit::component::Theme::default();
+    for scale in [tokens::DisplayScale::Standard, tokens::DisplayScale::Uhd4k] {
+        apply_theme_font_size_to_theme(&mut theme, scale);
+        assert_eq!(
+            theme.font_size,
+            px(tokens::length_for("body", scale).expect("body token exists"))
+        );
+    }
+}
+
+#[test]
+fn req_0125_req_0128_shell_views_build_and_render_smoke() {
+    use tracewerk_gui::model::WorkMode;
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    assert_eq!(model.workspace_view(), ActiveView::Dashboard);
+    for mode in WorkMode::ALL {
+        assert!(model.open_work_mode(mode));
+        assert_eq!(model.active_work_mode(), Some(mode));
+    }
+    model.click_app_logo();
+    assert_eq!(model.workspace_view(), ActiveView::Dashboard);
+}
+
+#[test]
+fn req_0125_status_bar_summary_formats_metrics_and_repair_position() {
+    use tracewerk_gui::model::WorkMode;
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let metrics = toolbar::status_bar_metrics_text(&model);
+    assert!(metrics.contains("reqs"), "expected reqs in {metrics}");
+    assert!(
+        metrics.contains("verified"),
+        "expected verified in {metrics}"
+    );
+    assert!(metrics.contains("failed"), "expected failed in {metrics}");
+    assert!(metrics.contains("skipped"), "expected skipped in {metrics}");
+    assert!(
+        metrics.contains("violations"),
+        "expected violations in {metrics}"
+    );
+    assert!(metrics.contains("Synced "), "expected Synced in {metrics}");
+
+    assert!(model.open_work_mode(WorkMode::Repair));
+    let center = toolbar::status_bar_center_text(&model);
+    assert!(
+        center
+            .as_deref()
+            .is_some_and(|s| s.starts_with("Repair queue: item ") && s.contains(" of ")),
+        "expected repair queue position, got {center:?}"
+    );
+}

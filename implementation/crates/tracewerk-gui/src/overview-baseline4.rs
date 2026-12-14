@@ -64,10 +64,11 @@ impl TracewerkWindow {
             return body;
         };
         let theme = self.theme;
+        let scale = self.display_scale;
         let cards = div()
             .flex()
             .flex_wrap()
-            .gap(size("space-2"))
+            .gap(size_for("space-2", scale))
             .child(self.overview_health_card_button(
                 HealthCardSpec {
                     id: "ov-card-coverage",
@@ -116,15 +117,15 @@ impl TracewerkWindow {
                 cx,
             ));
 
-        let mut bands_row = div().flex().flex_wrap().gap(size("space-2"));
+        let mut bands_row = div().flex().flex_wrap().gap(size_for("space-2", scale));
         for band in &ov.flow.bands {
             let key = band.key.clone();
             let label = format!("{} ({})", band.label, band.count);
             bands_row = bands_row.child(
                 div()
                     .id(SharedString::from(format!("ov-band-{}", band.key)))
-                    .px(size("space-2"))
-                    .py(size("space-1"))
+                    .px(size_for("space-2", scale))
+                    .py(size_for("space-1", scale))
                     .rounded(size("radius-sm"))
                     .border_1()
                     .border_color(color("line", theme))
@@ -134,19 +135,19 @@ impl TracewerkWindow {
                         this.model.open_overview_flow_band(&key);
                         cx.notify();
                     }))
-                    .child(Self::text(TextRole::Ui, label).text_size(size("caption"))),
+                    .child(Self::caption_at(label, theme, scale)),
             );
         }
 
-        let mut queue_col = div().flex().flex_col().gap(size("space-1"));
+        let mut queue_col = div().flex().flex_col().gap(size_for("space-1", scale));
         for item in ov.priority_queue.iter().take(5) {
             let id = item.id.clone();
             let label = format!("{} — {} ({})", item.id, item.title, item.reason);
             queue_col = queue_col.child(
                 div()
                     .id(SharedString::from(format!("ov-queue-{}", item.id)))
-                    .px(size("space-2"))
-                    .py(size("space-1"))
+                    .px(size_for("space-2", scale))
+                    .py(size_for("space-1", scale))
                     .rounded(size("radius-sm"))
                     .border_1()
                     .border_color(color("line", theme))
@@ -156,17 +157,17 @@ impl TracewerkWindow {
                         this.model.open_overview_priority_item(&id);
                         cx.notify();
                     }))
-                    .child(Self::text(TextRole::Ui, label).text_size(size("caption"))),
+                    .child(Self::caption_at(label, theme, scale)),
             );
         }
 
-        let mut modes_row = div().flex().flex_wrap().gap(size("space-2"));
+        let mut modes_row = div().flex().flex_wrap().gap(size_for("space-2", scale));
         for mode in WorkMode::ALL {
             modes_row = modes_row.child(
                 div()
                     .id(SharedString::from(format!("ov-mode-{}", mode.key())))
-                    .px(size("space-2"))
-                    .py(size("space-1"))
+                    .px(size_for("space-2", scale))
+                    .py(size_for("space-1", scale))
                     .rounded(size("radius-sm"))
                     .border_1()
                     .border_color(color("line", theme))
@@ -176,13 +177,11 @@ impl TracewerkWindow {
                         this.model.open_work_mode(mode);
                         cx.notify();
                     }))
-                    .child(
-                        Self::text(
-                            TextRole::Ui,
-                            format!("{} ({})", mode.label(), mode.shortcut_label()),
-                        )
-                        .text_size(size("caption")),
-                    ),
+                    .child(Self::caption_at(
+                        format!("{} ({})", mode.label(), mode.shortcut_label()),
+                        theme,
+                        scale,
+                    )),
             );
         }
 
@@ -196,8 +195,8 @@ impl TracewerkWindow {
             body = body.child(
                 div()
                     .id("ov-active-context")
-                    .px(size("space-2"))
-                    .py(size("space-1"))
+                    .px(size_for("space-2", scale))
+                    .py(size_for("space-1", scale))
                     .rounded(size("radius-sm"))
                     .border_1()
                     .border_color(color("line", theme))
@@ -207,13 +206,11 @@ impl TracewerkWindow {
                         this.model.open_overview_active_context();
                         cx.notify();
                     }))
-                    .child(
-                        Self::text(
-                            TextRole::Ui,
-                            format!("Active context: {} — {}", ctx.id, ctx.title),
-                        )
-                        .text_size(size("caption")),
-                    ),
+                    .child(Self::caption_at(
+                        format!("Active context: {} — {}", ctx.id, ctx.title),
+                        theme,
+                        scale,
+                    )),
             );
         }
         body

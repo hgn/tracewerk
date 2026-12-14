@@ -93,7 +93,6 @@ impl TracewerkWindow {
             let _ = this.update(cx, |this, cx| {
                 this.model.finish_analysis(result);
                 Self::sync_app_menus(&this.model, cx);
-                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                 cx.notify();
             });
         })
@@ -128,7 +127,6 @@ impl TracewerkWindow {
                     this.sync_focus(window, cx);
                 }
                 Self::sync_app_menus(&this.model, cx);
-                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                 cx.notify();
             });
         })
@@ -165,7 +163,6 @@ impl TracewerkWindow {
                 _ => {}
             }
             Self::sync_app_menus(&self.model, cx);
-            self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
             cx.notify();
         }
     }
@@ -174,7 +171,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_id_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -244,7 +240,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_definition_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -252,7 +247,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_snippet_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -260,7 +254,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_and_close_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -276,7 +269,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_plain_text_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -284,7 +276,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_link_with(role, &mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -292,7 +283,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.retry_copy_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 

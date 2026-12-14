@@ -50,7 +50,6 @@ impl TracewerkWindow {
                 };
                 if changed {
                     Self::sync_app_menus(&this.model, cx);
-                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                     cx.notify();
                 }
             }));
@@ -92,7 +91,6 @@ impl TracewerkWindow {
         .on_click(cx.listener(|this, _, _, cx| {
             this.model.set_draft_new_id_format(NewIdFormat::Markdown);
             Self::sync_app_menus(&this.model, cx);
-            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
             cx.notify();
         }));
         let yaml_btn = Self::toolbar_button(
@@ -105,7 +103,6 @@ impl TracewerkWindow {
         .on_click(cx.listener(|this, _, _, cx| {
             this.model.set_draft_new_id_format(NewIdFormat::Yaml);
             Self::sync_app_menus(&this.model, cx);
-            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
             cx.notify();
         }));
         let id_only_btn = (!is_revision).then(|| {
@@ -119,7 +116,6 @@ impl TracewerkWindow {
             .on_click(cx.listener(|this, _, _, cx| {
                 this.model.set_draft_new_id_format(NewIdFormat::Id);
                 Self::sync_app_menus(&this.model, cx);
-                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                 cx.notify();
             }))
         });
@@ -128,7 +124,6 @@ impl TracewerkWindow {
                 .on_click(cx.listener(|this, _, _, cx| {
                     let _ = this.model.regenerate_draft_ids();
                     Self::sync_app_menus(&this.model, cx);
-                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                     cx.notify();
                 }))
         });
@@ -280,7 +275,6 @@ impl TracewerkWindow {
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.model.request_discard_draft();
                                 Self::sync_app_menus(&this.model, cx);
-                                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                                 cx.notify();
                             })),
                     ),
@@ -322,7 +316,6 @@ impl TracewerkWindow {
                 this.model.set_focus(FocusTarget::DraftTitle);
                 this.model.set_draft_title(&text);
                 Self::sync_app_menus(&this.model, cx);
-                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                 cx.stop_propagation();
                 cx.notify();
             }))
@@ -381,7 +374,6 @@ impl TracewerkWindow {
                     this.model.set_focus(FocusTarget::DraftDescription);
                     this.model.set_draft_description(&text);
                     Self::sync_app_menus(&this.model, cx);
-                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                     cx.stop_propagation();
                     cx.notify();
                 }))
@@ -404,7 +396,6 @@ impl TracewerkWindow {
                 cx.listener(|this, _, _, cx| {
                     let _ = this.model.reconcile_revision();
                     Self::sync_app_menus(&this.model, cx);
-                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                     cx.notify();
                 }),
             )
@@ -762,7 +753,6 @@ impl TracewerkWindow {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if this.model.inspect_title_match(&match_id) {
                         Self::sync_app_menus(&this.model, cx);
-                        this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                         cx.notify();
                     }
                 }));

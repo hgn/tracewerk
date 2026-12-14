@@ -1,103 +1,86 @@
-use gpui::{Context, FontWeight, IntoElement, MouseButton, div, prelude::*, px};
-use gpui_kit::component::Sizable;
+use gpui::{Context, FontWeight, IntoElement, div, prelude::*};
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::kbd::Kbd;
+use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
+use gpui_kit::component::status_bar::StatusBar;
+use gpui_kit::component::tag::Tag;
+use gpui_kit::component::toolbar::{Toolbar, ToolbarGroup};
+use gpui_kit::component::{Disableable, Sizable, TitleBar};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::icons::IconName;
 use tracewerk_gui::layout::LayoutMetrics;
 use tracewerk_gui::model::{
-    AppCommand, DashboardTask, FocusTarget, TaskStartOutcome, WorkspaceState,
+    ActiveView, AppCommand, FocusTarget, MenuItemId, ViewModel, WorkMode, WorkspaceState,
+    rendered_menu_sections,
 };
 use tracewerk_gui::tokens::{self, DisplayScale};
 
 use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
-impl TracewerkWindow {
-    pub(super) fn search_box(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = self.theme;
-        let scale = self.display_scale;
-        let text = self.model.search().to_string();
-        let empty = text.is_empty();
-        let shown = if empty {
-            "Search title or ID".to_string()
-        } else {
-            text
-        };
-        let ink = if empty { "ink-faint" } else { "ink" };
-        div()
-            .id("search")
-            .track_focus(&self.search_focus)
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, window, cx| {
-                    this.search_focus.focus(window, cx);
-                    this.model.set_focus(FocusTarget::Search);
-                    cx.notify();
-                }),
-            )
-            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.modifiers.control
-                    || event.keystroke.modifiers.alt
-                    || event.keystroke.modifiers.platform
-                    || event.keystroke.key == "escape"
-                    || event.keystroke.key == "tab"
-                {
-                    return;
-                }
-                let mut text = this.model.search().to_string();
-                if event.keystroke.key == "backspace" {
-                    text.pop();
-                } else if let Some(input) = &event.keystroke.key_char {
-                    text.push_str(input);
-                } else {
-                    return;
-                }
-                this.model.set_focus(FocusTarget::Search);
-                this.model.set_search(&text);
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .flex()
-            .flex_1()
-            .min_w_0()
-            .max_w(size("inspector-width"))
-            .items_center()
-            .gap(size_for("space-1", scale))
-            .pl(size_for("space-2", scale))
-            .h(size_for("row-height", scale))
-            .bg(color("bg-0", theme))
-            .border_1()
-            .border_color(color("line-strong", theme))
-            .rounded(size("radius-sm"))
-            .focus(move |s| s.border_2().border_color(color("focus", theme)))
-            .child(Self::lucide_icon(
-                IconName::Search,
-                "ink-muted",
-                theme,
-                scale,
-            ))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .px(size_for("space-1", scale))
-                    .text_size(size_for("body", scale))
-                    .line_height(line_height_for("body", scale))
-                    .text_color(color(ink, theme))
-                    .truncate()
-                    .child(shown),
-            )
-            .children((!empty).then(|| {
-                Button::new("clear-search")
-                    .ghost()
-                    .label("Clear")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.model.set_search("");
-                        cx.notify();
-                    }))
-            }))
+pub(super) fn format_thousands(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (idx, ch) in digits.chars().rev().enumerate() {
+        if idx > 0 && idx % 3 == 0 {
+            out.push(',');
+        }
+        out.push(ch);
     }
+    out.chars().rev().collect()
+}
 
+pub(super) fn status_bar_metrics_text(model: &ViewModel) -> String {
+    let Some(ov) = model.workspace_overview() else {
+        return "No workspace loaded".to_string();
+    };
+    let reqs = format_thousands(ov.coverage.total);
+    let verified_pct = if ov.testcases.total > 0 {
+        ov.testcases.passed as f64 * 100.0 / ov.testcases.total as f64
+    } else {
+        ov.coverage.coverage_percent
+    };
+    let failed = format_thousands(ov.testcases.failed);
+    let skipped = format_thousands(ov.testcases.skipped);
+    let violations = format_thousands(ov.findings.violations);
+    let synced = model.last_synced_hms().unwrap_or("--:--:--");
+    format!(
+        "{reqs} reqs · {verified_pct:.1}% verified · {failed} failed · {skipped} skipped · {violations} violations · Synced {synced}"
+    )
+}
+
+pub(super) fn status_bar_center_text(model: &ViewModel) -> Option<String> {
+    if model.workspace_view() == ActiveView::Repair
+        && let Some(view) = model.repair_queue_view()
+        && view.total_items > 0
+    {
+        let pos = view.position.unwrap_or(1);
+        return Some(format!("Repair queue: item {pos} of {}", view.total_items));
+    }
+    None
+}
+
+fn menu_item_action(id: MenuItemId) -> Box<dyn gpui::Action> {
+    match id {
+        MenuItemId::Settings => Box::new(super::OpenSettings),
+        MenuItemId::ThemeLight => Box::new(super::SetThemeLight),
+        MenuItemId::ThemeDark => Box::new(super::SetThemeDark),
+        MenuItemId::Quit => Box::new(super::QuitApp),
+        MenuItemId::OpenWorkspace => Box::new(super::OpenWorkspace),
+        MenuItemId::Reload => Box::new(super::ReloadWorkspace),
+        MenuItemId::CloseWorkspace => Box::new(super::CloseWorkspace),
+        MenuItemId::NewId => Box::new(super::NewId),
+        MenuItemId::Undo => Box::new(super::UndoAction),
+        MenuItemId::Redo => Box::new(super::RedoAction),
+        MenuItemId::CopyId => Box::new(super::CopyId),
+        MenuItemId::CopyDefinition => Box::new(super::CopyDefinition),
+        MenuItemId::Find => Box::new(super::FindAction),
+        MenuItemId::KeyboardShortcuts => Box::new(super::ShowKeyboardShortcuts),
+        MenuItemId::AboutTracewerk => Box::new(super::ShowAbout),
+    }
+}
+
+impl TracewerkWindow {
     pub(super) fn brand(
         _theme: tracewerk_gui::tokens::Theme,
         scale: DisplayScale,
@@ -110,7 +93,7 @@ impl TracewerkWindow {
             .flex_none()
             .items_center()
             .gap(size_for("space-2", scale))
-            .pr(size_for("space-3", scale))
+            .pr(size_for("space-2", scale))
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.sync_tree_scroll_from_handle();
@@ -195,196 +178,369 @@ impl TracewerkWindow {
         }
     }
 
-    pub(super) fn toolbar(&self, cx: &mut Context<Self>, metrics: &LayoutMetrics) -> gpui::Div {
+    fn workspace_selector(&self, _cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = self.theme;
+        let scale = self.display_scale;
+        let ready = self.model.workspace_state() == WorkspaceState::Ready;
+        let can_reload = self.model.can_reload();
+        let has_manifest = self.model.manifest_path().is_some();
+        let workspace_name = self
+            .model
+            .manifest_path()
+            .and_then(|p| p.parent())
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .map(str::to_string)
+            .unwrap_or_else(|| "No workspace".to_string());
+        let manifest_file = self
+            .model
+            .manifest_path()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        let dot_color = if ready {
+            color("covered", theme)
+        } else {
+            color("ink-faint", theme)
+        };
+        Button::new("workspace-selector")
+            .ghost()
+            .small()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(size_for("space-2", scale))
+                    .child(
+                        div()
+                            .size(size_for("space-2", scale))
+                            .rounded_full()
+                            .bg(dot_color),
+                    )
+                    .child(
+                        Self::text(TextRole::Ui, workspace_name)
+                            .text_size(size_for("body", scale))
+                            .line_height(line_height_for("body", scale))
+                            .font_weight(FontWeight::SEMIBOLD),
+                    )
+                    .children((!manifest_file.is_empty()).then(|| {
+                        Self::text(TextRole::Path, manifest_file)
+                            .text_size(size_for("caption", scale))
+                            .line_height(line_height_for("caption", scale))
+                            .text_color(color("ink-muted", theme))
+                    }))
+                    .child(Self::lucide_icon(
+                        IconName::ChevronDown,
+                        "ink-muted",
+                        theme,
+                        scale,
+                    )),
+            )
+            .dropdown_menu(move |menu, _, _| {
+                menu.menu("Open workspace...", Box::new(super::OpenWorkspace))
+                    .menu_with_disabled("Reload", Box::new(super::ReloadWorkspace), !can_reload)
+                    .menu_with_disabled(
+                        "Close workspace",
+                        Box::new(super::CloseWorkspace),
+                        !has_manifest,
+                    )
+            })
+    }
+
+    fn focus_chip(&self) -> Tag {
+        let theme = self.theme;
+        let active_mode = self.model.active_work_mode();
+        let label = format!(
+            "Focus: {}",
+            active_mode.map_or("Overview", |mode| mode.short_label())
+        );
+        let (bg, fg, border) = if active_mode.is_some() {
+            (
+                color("accent-soft", theme),
+                color("accent", theme),
+                color("accent", theme),
+            )
+        } else {
+            (
+                color("bg-2", theme),
+                color("ink-muted", theme),
+                color("line", theme),
+            )
+        };
+        Tag::custom(bg, fg, border).small().child(label)
+    }
+
+    fn global_jump_trigger(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = self.theme;
+        let scale = self.display_scale;
+        let can_jump = self.model.workspace_state() == WorkspaceState::Ready;
+        let trigger = div()
+            .id("global-jump")
+            .flex()
+            .flex_1()
+            .min_w(size("inspector-width") + size("titlebar-height") * 3.0)
+            .items_center()
+            .gap(size_for("space-2", scale))
+            .h(size_for("row-height", scale))
+            .px(size_for("space-2", scale))
+            .bg(color("bg-0", theme))
+            .border_1()
+            .border_color(color("line-strong", theme))
+            .rounded(size("radius-sm"))
+            .child(Self::lucide_icon(
+                IconName::Search,
+                "ink-muted",
+                theme,
+                scale,
+            ))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(size_for("body", scale))
+                    .line_height(line_height_for("body", scale))
+                    .text_color(color("ink-faint", theme))
+                    .child("Jump by Tracewerk ID, OPS code, category, or title..."),
+            )
+            .child(Kbd::label("Ctrl+K"));
+        if can_jump {
+            trigger
+                .cursor_pointer()
+                .hover(move |s| s.border_color(color("accent", theme)))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.dispatch_command(AppCommand::OpenGlobalJump, window, cx);
+                }))
+        } else {
+            trigger.opacity(0.5)
+        }
+    }
+
+    pub(super) fn command_bar(&self, cx: &mut Context<Self>, _metrics: &LayoutMetrics) -> TitleBar {
         let theme = self.theme;
         let scale = self.display_scale;
         let can_back = self.model.can_back();
-        let mut back = Self::toolbar_button_at(
-            "back",
-            Some(IconName::Back),
-            "Back",
-            false,
-            can_back,
-            theme,
-            scale,
-        );
-        if can_back {
-            back = back.on_click(cx.listener(|this, _, window, cx| {
+        let can_reload = self.model.can_reload();
+        let active_mode = self.model.active_work_mode();
+        let sections = rendered_menu_sections(&self.model);
+        let entity_for_modes = cx.entity().clone();
+
+        let back_btn = Button::new("back")
+            .ghost()
+            .disabled(!can_back)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(size_for("space-1", scale))
+                    .child(Self::lucide_icon(IconName::Back, "ink", theme, scale))
+                    .child("Back"),
+            )
+            .on_click(cx.listener(|this, _, window, cx| {
                 this.dispatch_command(AppCommand::Back, window, cx);
             }));
-        }
-        let can_reload = self.model.can_reload();
-        let mut reload = Self::toolbar_button_at(
-            "reload",
-            Some(IconName::Reload),
-            "Reload",
-            false,
-            can_reload,
-            theme,
-            scale,
-        )
-        .track_focus(self.focus_handle_for(FocusTarget::Reload));
-        if can_reload {
-            reload = reload.on_click(cx.listener(|this, _, window, cx| {
+
+        let reload_btn = Button::new("reload")
+            .outline()
+            .disabled(!can_reload)
+            .track_focus(self.focus_handle_for(FocusTarget::Reload))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(size_for("space-1", scale))
+                    .child(Self::lucide_icon(IconName::Reload, "ink", theme, scale))
+                    .child("Reload")
+                    .child(Kbd::label("Ctrl+R")),
+            )
+            .on_click(cx.listener(|this, _, window, cx| {
                 this.dispatch_command(AppCommand::Reload, window, cx);
             }));
-        }
-        let can_new_id = true;
-        let mut new_id = Self::toolbar_button_at(
-            "new-id",
-            Some(IconName::NewId),
-            "New ID",
-            false,
-            can_new_id,
-            theme,
-            scale,
-        );
-        new_id = new_id.on_click(cx.listener(|this, _, window, cx| {
-            this.dispatch_command(AppCommand::NewId, window, cx);
-        }));
-        let can_jump = self.model.workspace_state() == WorkspaceState::Ready;
-        let mut jump = Self::toolbar_button_at(
-            "global-jump",
-            Some(IconName::Search),
-            "Jump (Ctrl+K)",
-            false,
-            can_jump,
-            theme,
-            scale,
-        );
-        if can_jump {
-            jump = jump.on_click(cx.listener(|this, _, window, cx| {
-                this.dispatch_command(AppCommand::OpenGlobalJump, window, cx);
+
+        let new_id_btn = Button::new("new-id")
+            .primary()
+            .outline()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(size_for("space-1", scale))
+                    .child(Self::lucide_icon(IconName::NewId, "accent", theme, scale))
+                    .child("New ID")
+                    .child(Kbd::label("Ctrl+N")),
+            )
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.dispatch_command(AppCommand::NewId, window, cx);
             }));
-        }
-        let controls = div()
-            .flex()
-            .items_center()
-            .gap(size_for("space-2", scale))
-            .w_full()
-            .max_w(px(metrics.header_control_width))
-            .mx_auto()
-            .child(Self::brand(theme, scale, cx))
+
+        let modes_btn = Button::new("modes-menu")
+            .ghost()
             .child(
-                Self::toolbar_button_at(
-                    "open",
-                    Some(IconName::Open),
-                    "Open",
-                    self.model.needs_chooser(),
-                    self.model.can_open(),
-                    theme,
-                    scale,
-                )
-                .track_focus(self.focus_handle_for(FocusTarget::Open))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if this.model.dispatch(AppCommand::OpenWorkspace) {
-                        this.open_chooser(cx);
-                    }
-                })),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(size_for("space-1", scale))
+                    .child("Modes")
+                    .child(Self::lucide_icon(
+                        IconName::ChevronDown,
+                        "ink-muted",
+                        theme,
+                        scale,
+                    )),
             )
-            .child(back)
-            .child(
-                Self::toolbar_button_at(
-                    "dashboard",
-                    Some(IconName::Dashboard),
-                    "Dashboard",
-                    false,
-                    true,
-                    theme,
-                    scale,
-                )
-                .track_focus(self.focus_handle_for(FocusTarget::Dashboard))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.sync_tree_scroll_from_handle();
-                    this.model.dispatch(AppCommand::ShowDashboard);
-                    cx.notify();
-                })),
-            )
-            .child(reload)
-            .child(new_id)
-            .child(jump)
-            .children(
-                (!self.model.dashboard_shown() && self.model.selected_requirement().is_some())
-                    .then(|| {
-                        Button::new("revise")
-                            .outline()
-                            .small()
-                            .label("Revise")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.revision_error =
-                                    match this.model.start_task(DashboardTask::ReviseRequirement) {
-                                        TaskStartOutcome::Opened(_) => {
-                                            this.draft_title_focus.focus(window, cx);
-                                            Self::sync_app_menus(&this.model, cx);
-                                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                                            None
-                                        }
-                                        TaskStartOutcome::Failed(reason)
-                                        | TaskStartOutcome::SelectionRequired(reason) => this
-                                            .model
-                                            .selected_id()
-                                            .map(|id| (id.to_string(), reason)),
-                                        TaskStartOutcome::Superseded => None,
-                                    };
+            .dropdown_menu(move |mut menu, _, _| {
+                let entity_dash = entity_for_modes.clone();
+                menu = menu.item(
+                    PopupMenuItem::new("Overview (Dashboard)")
+                        .checked(active_mode.is_none())
+                        .on_click(move |_, _, cx| {
+                            entity_dash.update(cx, |this, cx| {
+                                this.sync_tree_scroll_from_handle();
+                                this.model.click_app_logo();
                                 cx.notify();
-                            }))
-                    }),
-            )
-            .child(div().flex_1())
-            .child(self.search_box(cx));
-        div()
-            .flex()
-            .items_center()
-            .flex_none()
+                            });
+                        }),
+                );
+                menu = menu.separator();
+                for mode in WorkMode::ALL {
+                    let entity = entity_for_modes.clone();
+                    let label = format!("{} ({})", mode.label(), mode.shortcut_label());
+                    menu = menu.item(
+                        PopupMenuItem::new(label)
+                            .checked(active_mode == Some(mode))
+                            .on_click(move |_, _, cx| {
+                                entity.update(cx, |this, cx| {
+                                    this.model.open_work_mode(mode);
+                                    cx.notify();
+                                });
+                            }),
+                    );
+                }
+                menu
+            });
+
+        let overflow_btn = Button::new("overflow-menu")
+            .ghost()
+            .child(Self::lucide_icon(IconName::Ellipsis, "ink", theme, scale))
+            .dropdown_menu(move |mut menu, _, _| {
+                for (idx, section) in sections.iter().enumerate() {
+                    if idx > 0 {
+                        menu = menu.separator();
+                    }
+                    menu = menu.label(section.label);
+                    for entry in &section.items {
+                        menu = menu.menu_with_check_and_disabled(
+                            entry.label,
+                            entry.checked,
+                            menu_item_action(entry.id),
+                            !entry.enabled,
+                        );
+                    }
+                }
+                menu
+            });
+
+        let actions = Toolbar::new("command-bar-actions").child(
+            ToolbarGroup::new("command-bar-group")
+                .label("Workspace actions")
+                .child(back_btn)
+                .child(reload_btn)
+                .child(new_id_btn)
+                .content(modes_btn)
+                .content(overflow_btn),
+        );
+
+        TitleBar::new()
             .h(size_for("titlebar-height", scale) + size_for("space-2", scale))
             .px(size_for("space-3", scale))
             .bg(color("bg-1", theme))
             .border_b_1()
             .border_color(color("line", theme))
-            .child(controls)
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .items_center()
+                    .gap(size_for("space-2", scale))
+                    .child(Self::brand(theme, scale, cx))
+                    .child(self.workspace_selector(cx))
+                    .child(self.focus_chip())
+                    .child(self.global_jump_trigger(cx))
+                    .child(actions),
+            )
     }
 
-    pub(super) fn status_bar(&self) -> gpui::Div {
+    pub(super) fn status_bar(&self) -> StatusBar {
         let theme = self.theme;
         let scale = self.display_scale;
-        let summary = if self.model.needs_chooser() {
-            "Choose a manifest file to start".to_string()
+        let ready = self.model.workspace_state() == WorkspaceState::Ready;
+        let dot_color = if ready {
+            color("covered", theme)
         } else if self.model.error().is_some() {
-            "Workspace could not be analyzed".to_string()
+            color("uncovered", theme)
         } else {
-            format!("Covered {} of {}", self.model.covered(), self.model.total())
+            color("ink-faint", theme)
         };
-        let scope = self.model.status_scope_label();
         let path = self
             .model
             .manifest_path()
             .map(|p| p.display().to_string())
-            .unwrap_or_default();
+            .unwrap_or_else(|| "No workspace open".to_string());
+        let sources = self.model.source_file_names().join(", ");
+        let center_text = status_bar_center_text(&self.model);
         let progress = self.model.progress();
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(size_for("space-4", scale))
+        let right_metrics = status_bar_metrics_text(&self.model);
+
+        StatusBar::new()
             .h(size_for("statusbar-height", scale))
             .px(size_for("space-3", scale))
             .bg(color("bg-1", theme))
-            .border_t_1()
             .border_color(color("line", theme))
-            .child(
-                Self::text(TextRole::Ui, summary)
-                    .flex_none()
+            .text_size(size_for("caption", scale))
+            .line_height(line_height_for("caption", scale))
+            .left(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(size_for("space-2", scale))
+                    .child(
+                        div()
+                            .size(size_for("space-2", scale))
+                            .rounded_full()
+                            .bg(dot_color),
+                    )
+                    .child(
+                        Self::text(TextRole::Path, path)
+                            .truncate()
+                            .text_size(size_for("caption", scale))
+                            .line_height(line_height_for("caption", scale))
+                            .text_color(color("ink", theme)),
+                    )
+                    .child(
+                        Self::text(
+                            TextRole::Ui,
+                            "Read-only GUI (changes saved in external editor)",
+                        )
+                        .text_size(size_for("caption", scale))
+                        .line_height(line_height_for("caption", scale))
+                        .text_color(color("ink-muted", theme)),
+                    )
+                    .children((!sources.is_empty()).then(|| {
+                        Self::text(TextRole::Path, sources)
+                            .text_size(size_for("caption", scale))
+                            .line_height(line_height_for("caption", scale))
+                            .text_color(color("ink-faint", theme))
+                    })),
+            )
+            .children(center_text.map(|text| {
+                Self::text(TextRole::Ui, text)
                     .text_size(size_for("caption", scale))
                     .line_height(line_height_for("caption", scale))
-                    .font_weight(FontWeight::SEMIBOLD),
-            )
-            .child(
-                Self::text(TextRole::Ui, scope)
-                    .flex_none()
-                    .text_size(size_for("caption", scale))
-                    .line_height(line_height_for("caption", scale))
-                    .text_color(color("ink-muted", theme)),
-            )
+                    .text_color(color("ink", theme))
+                    .font_weight(FontWeight::SEMIBOLD)
+            }))
             .children(progress.map(|indicator| {
                 let text = if indicator.animated {
                     format!("{}...", indicator.label)
@@ -408,15 +564,11 @@ impl TracewerkWindow {
                             .font_weight(FontWeight::SEMIBOLD),
                     )
             }))
-            .child(
-                div().flex().flex_1().min_w_0().justify_end().child(
-                    Self::text(TextRole::Path, path)
-                        .min_w_0()
-                        .truncate()
-                        .text_size(size_for("caption", scale))
-                        .line_height(line_height_for("caption", scale))
-                        .text_color(color("ink-muted", theme)),
-                ),
+            .right(
+                Self::text(TextRole::Ui, right_metrics)
+                    .text_size(size_for("caption", scale))
+                    .line_height(line_height_for("caption", scale))
+                    .text_color(color("ink-muted", theme)),
             )
     }
 }

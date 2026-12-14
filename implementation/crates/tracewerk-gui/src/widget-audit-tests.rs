@@ -23,8 +23,13 @@ fn native_gpui_kit_widgets_imported_and_zero_extra_toolkits() {
     }
 
     assert!(
-        combined.contains("gpui_kit::component::menu::AppMenuBar"),
-        "window/menu must import AppMenuBar from gpui_kit::component::menu"
+        combined.contains("gpui_kit::component::TitleBar")
+            && combined.contains("gpui_kit::component::status_bar::StatusBar")
+            && combined.contains("gpui_kit::component::toolbar::")
+            && combined.contains("Toolbar")
+            && combined.contains("gpui_kit::component::menu::")
+            && combined.contains("DropdownMenu"),
+        "window/toolbar must import TitleBar, StatusBar, Toolbar, and DropdownMenu from gpui_kit::component"
     );
     assert!(
         combined.contains("gpui_kit::component::setting::") && combined.contains("Settings"),

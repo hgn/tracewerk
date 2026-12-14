@@ -84,9 +84,10 @@ impl TracewerkWindow {
         let mut body = div()
             .flex()
             .flex_col()
+            .flex_1()
+            .min_w_0()
             .w_full()
-            .max_w(px(metrics.dashboard_width))
-            .mx_auto()
+            .p(size_for("space-6", scale))
             .gap(px(metrics.group_gap))
             .text_size(size_for("body", scale))
             .line_height(line_height_for("body", scale));
@@ -221,7 +222,6 @@ impl TracewerkWindow {
                                 this.restore_tree_scroll_to_handle();
                                 this.sync_focus(window, cx);
                                 Self::sync_app_menus(&this.model, cx);
-                                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                                 cx.notify();
                             }
                         }))

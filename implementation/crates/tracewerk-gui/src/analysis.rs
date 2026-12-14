@@ -84,6 +84,17 @@ impl WorkspaceAnalysisRequest {
     }
 }
 
+fn format_utc_hms(now: std::time::SystemTime) -> String {
+    let secs = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let day_secs = secs % 86_400;
+    let h = day_secs / 3_600;
+    let m = (day_secs % 3_600) / 60;
+    let s = day_secs % 60;
+    format!("{h:02}:{m:02}:{s:02}")
+}
+
 fn analyze_path(path: &Path) -> (AnalysisOutcome, Vec<SetupSource>) {
     let manifest = match load_manifest(path) {
         Ok(manifest) => manifest,
@@ -301,12 +312,14 @@ impl ViewModel {
         self.diagnostics.clear();
         match outcome {
             Ok((report, groups, revision_workspace)) => {
+                self.last_synced_hms = Some(format_utc_hms(std::time::SystemTime::now()));
                 self.report = Some(report);
                 self.manifest_groups = groups;
                 self.revision_workspace = revision_workspace;
                 self.refresh_revision_states();
             }
             Err(diagnostics) => {
+                self.last_synced_hms = None;
                 self.diagnostics = diagnostics;
             }
         }
