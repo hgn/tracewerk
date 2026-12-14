@@ -2,19 +2,16 @@
 //! inspector and status bar.
 //! No analysis logic lives here. All data comes from `ViewModel`.
 
-use std::path::PathBuf;
-
 use gpui::{
-    App, Context, Entity, FocusHandle, FontWeight, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
-    ParentElement, PathPromptOptions, Render, ScrollHandle, Styled, Window, div, prelude::*, px,
-    rgb,
+    App, Context, Entity, FocusHandle, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
+    ParentElement, Render, ScrollHandle, Styled, Window, div, prelude::*, px, rgb,
 };
 use gpui_kit::base::GlobalState;
 use gpui_kit::component::menu::AppMenuBar;
 
 use tracewerk_core::LinkRole;
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::model::{AppCommand, Clipboard, MenuItemId, Shortcut, ViewModel};
+use tracewerk_gui::model::{ActiveView, AppCommand, FocusTarget, MenuItemId, Shortcut, ViewModel};
 use tracewerk_gui::tokens;
 
 #[path = "diagnostics.rs"]
@@ -37,6 +34,10 @@ mod settings_view;
 mod toolbar;
 #[path = "widgets.rs"]
 mod widgets;
+#[path = "window-banners.rs"]
+mod window_banners;
+#[path = "window-ops.rs"]
+mod window_ops;
 
 gpui_kit::actions!(
     tracewerk_menu,
@@ -69,22 +70,11 @@ fn size(name: &str) -> gpui::Pixels {
     px(tokens::length(name).expect("token exists"))
 }
 
-struct GpuiClipboard<'a, 'b> {
-    cx: &'a mut Context<'b, TracewerkWindow>,
-}
-
-impl Clipboard for GpuiClipboard<'_, '_> {
-    fn write(&mut self, text: &str) -> Result<(), String> {
-        self.cx
-            .write_to_clipboard(gpui::ClipboardItem::new_string(text.to_string()));
-        Ok(())
-    }
-}
-
 pub struct TracewerkWindow {
     model: ViewModel,
     theme: tokens::Theme,
     menu_bar: Entity<AppMenuBar>,
+    root_focus: FocusHandle,
     search_focus: FocusHandle,
     draft_title_focus: FocusHandle,
     draft_description_focus: FocusHandle,
@@ -102,6 +92,7 @@ impl TracewerkWindow {
             model,
             theme,
             menu_bar,
+            root_focus: cx.focus_handle(),
             search_focus: cx.focus_handle(),
             draft_title_focus: cx.focus_handle(),
             draft_description_focus: cx.focus_handle(),
@@ -153,27 +144,15 @@ impl TracewerkWindow {
         GlobalState::global_mut(cx).set_app_menus(owned);
     }
 
-    pub(super) fn dispatch_command(
-        &mut self,
-        cmd: AppCommand,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let handled = self.model.dispatch(cmd);
-        if handled {
-            match cmd {
-                AppCommand::OpenWorkspace => self.open_chooser(cx),
-                AppCommand::Find => self.search_focus.focus(window, cx),
-                AppCommand::NewId => self.draft_title_focus.focus(window, cx),
-                AppCommand::CopyId => self.copy_id(cx),
-                AppCommand::CopyDefinition => self.copy_definition(cx),
-                AppCommand::Quit => cx.quit(),
-                AppCommand::SetTheme(_) => self.theme = self.model.theme(),
-                _ => {}
-            }
-            Self::sync_app_menus(&self.model, cx);
-            self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-            cx.notify();
+    pub(super) fn sync_focus(&self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.model.focus() {
+            FocusTarget::Search => self.search_focus.focus(window, cx),
+            FocusTarget::DraftTitle => self.draft_title_focus.focus(window, cx),
+            FocusTarget::DraftDescription => self.draft_description_focus.focus(window, cx),
+            FocusTarget::Tree
+            | FocusTarget::Graph
+            | FocusTarget::Inspector
+            | FocusTarget::Dashboard => self.root_focus.focus(window, cx),
         }
     }
 
@@ -185,71 +164,6 @@ impl TracewerkWindow {
             LinkRole::Ver => "VER",
             LinkRole::Def => "DEF",
         }
-    }
-
-    pub(super) fn copy_id(&mut self, cx: &mut Context<Self>) {
-        let mut clipboard = GpuiClipboard { cx };
-        let _ = self.model.copy_id_with(&mut clipboard);
-        Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-        cx.notify();
-    }
-
-    pub(super) fn copy_definition(&mut self, cx: &mut Context<Self>) {
-        let mut clipboard = GpuiClipboard { cx };
-        let _ = self.model.copy_definition_with(&mut clipboard);
-        Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-        cx.notify();
-    }
-
-    pub(super) fn copy_plain_text(&mut self, cx: &mut Context<Self>) {
-        let mut clipboard = GpuiClipboard { cx };
-        let _ = self.model.copy_plain_text_with(&mut clipboard);
-        Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-        cx.notify();
-    }
-
-    pub(super) fn copy_link(&mut self, role: LinkRole, cx: &mut Context<Self>) {
-        let mut clipboard = GpuiClipboard { cx };
-        let _ = self.model.copy_link_with(role, &mut clipboard);
-        Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-        cx.notify();
-    }
-
-    pub(super) fn retry_copy(&mut self, cx: &mut Context<Self>) {
-        let mut clipboard = GpuiClipboard { cx };
-        let _ = self.model.retry_copy_with(&mut clipboard);
-        Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-        cx.notify();
-    }
-
-    fn open_chooser(&mut self, cx: &mut Context<Self>) {
-        let receiver = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("Choose the manifest file (tracewerk.toml)".into()),
-        });
-        cx.spawn(async move |this, cx| {
-            let chosen: Option<PathBuf> = match receiver.await {
-                Ok(Ok(Some(paths))) => paths.into_iter().next(),
-                _ => None,
-            };
-            if let Some(path) = chosen {
-                this.update(cx, |this, cx| {
-                    this.model.open_path(&path);
-                    Self::sync_app_menus(&this.model, cx);
-                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                    cx.notify();
-                })
-                .ok();
-            }
-        })
-        .detach();
     }
 }
 
@@ -267,6 +181,7 @@ impl Render for TracewerkWindow {
             self.last_tree_scroll_offset = offset;
         }
         let root = fonts::with_role(div(), TextRole::Ui)
+            .track_focus(&self.root_focus)
             .on_action(cx.listener(|this, _: &OpenSettings, window, cx| {
                 this.dispatch_command(AppCommand::OpenSettings, window, cx);
             }))
@@ -315,9 +230,15 @@ impl Render for TracewerkWindow {
             .on_action(cx.listener(|this, _: &ShowAbout, window, cx| {
                 this.dispatch_command(AppCommand::ShowAbout, window, cx);
             }))
-            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
                     this.model.handle_shortcut(Shortcut::Esc);
+                    this.sync_focus(window, cx);
+                    cx.stop_propagation();
+                    cx.notify();
+                } else if event.keystroke.key == "tab" {
+                    this.model.handle_shortcut(Shortcut::Tab);
+                    this.sync_focus(window, cx);
                     cx.stop_propagation();
                     cx.notify();
                 }
@@ -351,137 +272,74 @@ impl Render for TracewerkWindow {
                 .child(self.status_bar());
         }
 
-        let center = match self.graph_panel(cx) {
-            Some(graph) => graph,
-            None => self.overview_panel(cx, &metrics),
+        let graph = match self.model.active_view() {
+            ActiveView::Tree | ActiveView::NewId | ActiveView::Revision => self.graph_panel(cx),
+            ActiveView::NoWorkspace | ActiveView::Dashboard | ActiveView::FailedList => None,
         };
-        root.children(self.model.id_generation_error().map(|err| {
-            let theme = self.theme;
-            let message = format!("ID generation failed: {err}");
-            div()
+        let center = match (
+            center_content(
+                self.model.active_view(),
+                metrics.panes.explorer,
+                graph.is_some(),
+            ),
+            graph,
+        ) {
+            (CenterContent::Overview, _) => self.overview_panel(cx, &metrics),
+            (CenterContent::ExplorerAboveGraph, Some(graph)) => div()
                 .flex()
-                .items_center()
-                .justify_between()
-                .px(size("space-3"))
-                .py(size("space-2"))
-                .bg(color("uncovered-soft", theme))
-                .border_b_1()
-                .border_color(color("line-strong", theme))
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
                 .child(
-                    Self::text(TextRole::Ui, message)
-                        .text_color(color("uncovered", theme))
-                        .font_weight(FontWeight::SEMIBOLD),
+                    self.explorer(cx, &metrics)
+                        .flex_1()
+                        .w_full()
+                        .border_r_0()
+                        .border_b_1(),
                 )
-                .child(
-                    Self::toolbar_button("retry-new-id", "Retry", true, true, theme).on_click(
-                        cx.listener(|this, _, _, cx| {
-                            let _ = this.model.retry_new_id();
-                            Self::sync_app_menus(&this.model, cx);
-                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                            cx.notify();
-                        }),
-                    ),
-                )
-        }))
-        .children(self.revision_error.as_ref().and_then(|(id, reason)| {
-            (self.model.selected_id() == Some(id.as_str()))
-                .then(|| Self::caption(reason.clone(), self.theme).px(size("space-3")))
-        }))
-        .children(self.draft_form_panel(cx))
-        .children(self.model.discard_confirmation_pending().then(|| {
-            let theme = self.theme;
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .px(size("space-3"))
-                .py(size("space-2"))
-                .bg(color("uncovered-soft", theme))
-                .border_b_1()
-                .border_color(color("line-strong", theme))
-                .child(Self::text(
-                    TextRole::Ui,
-                    "Discard draft changes and undo history?",
-                ))
-                .child(
-                    div()
-                        .flex()
-                        .gap(size("space-2"))
-                        .child(
-                            Self::toolbar_button("cancel-discard", "Cancel", false, true, theme)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.model.cancel_discard_draft();
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            Self::toolbar_button("confirm-discard", "Discard", true, true, theme)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.model.confirm_discard_draft();
-                                    Self::sync_app_menus(&this.model, cx);
-                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                                    cx.notify();
-                                })),
-                        ),
-                )
-        }))
-        .children(self.model.close_confirmation_pending().then(|| {
-            let theme = self.theme;
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .px(size("space-3"))
-                .py(size("space-2"))
-                .bg(color("uncovered-soft", theme))
-                .border_b_1()
-                .border_color(color("line-strong", theme))
-                .child(Self::text(
-                    TextRole::Ui,
-                    "Discard active draft changes and close workspace?",
-                ))
-                .child(
-                    div()
-                        .flex()
-                        .gap(size("space-2"))
-                        .child(
-                            Self::toolbar_button("cancel-close", "Cancel", false, true, theme)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.model.cancel_close_workspace();
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            Self::toolbar_button(
-                                "confirm-close",
-                                "Close Workspace",
-                                true,
-                                true,
-                                theme,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.model.confirm_close_workspace();
-                                cx.notify();
-                            })),
-                        ),
-                )
-        }))
-        .child(
-            div()
+                .child(graph),
+            (CenterContent::ExplorerOnly, _) | (CenterContent::ExplorerAboveGraph, None) => {
+                self.explorer(cx, &metrics).flex_1().w_full().border_r_0()
+            }
+            (CenterContent::GraphOnly, Some(graph)) => graph,
+            (CenterContent::EmptyTreePrompt, _) | (CenterContent::GraphOnly, None) => div()
                 .flex()
                 .flex_1()
+                .min_w_0()
                 .min_h_0()
-                .children(metrics.panes.explorer.then(|| self.explorer(cx, &metrics)))
-                .child(center)
-                .children(
-                    metrics
-                        .panes
-                        .inspector
-                        .then(|| self.inspector(&metrics, cx))
-                        .flatten(),
-                ),
-        )
-        .child(self.status_bar())
+                .items_center()
+                .justify_center()
+                .bg(color("bg-0", self.theme))
+                .child(Self::caption(
+                    "Select a requirement from the tree",
+                    self.theme,
+                )),
+        };
+        root.children(self.id_generation_error_banner(cx))
+            .children(self.revision_error.as_ref().and_then(|(id, reason)| {
+                (self.model.selected_id() == Some(id.as_str()))
+                    .then(|| Self::caption(reason.clone(), self.theme).px(size("space-3")))
+            }))
+            .children(self.draft_form_panel(cx))
+            .children(self.discard_confirmation_banner(cx))
+            .children(self.close_confirmation_banner(cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .children(metrics.panes.explorer.then(|| self.explorer(cx, &metrics)))
+                    .child(center)
+                    .children(
+                        metrics
+                            .panes
+                            .inspector
+                            .then(|| self.inspector(&metrics, cx))
+                            .flatten(),
+                    ),
+            )
+            .child(self.status_bar())
     }
 }
 
@@ -515,4 +373,60 @@ pub fn run(model: ViewModel) {
             cx.spawn(async move |_| opened.await.map(|_| ()))
                 .detach_and_log_err(cx);
         });
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CenterContent {
+    Overview,
+    ExplorerOnly,
+    ExplorerAboveGraph,
+    GraphOnly,
+    EmptyTreePrompt,
+}
+
+fn center_content(
+    active_view: ActiveView,
+    has_separate_explorer: bool,
+    has_graph: bool,
+) -> CenterContent {
+    match active_view {
+        ActiveView::NoWorkspace | ActiveView::Dashboard | ActiveView::FailedList => {
+            CenterContent::Overview
+        }
+        ActiveView::Tree | ActiveView::NewId | ActiveView::Revision => {
+            match (has_separate_explorer, has_graph) {
+                (false, true) => CenterContent::ExplorerAboveGraph,
+                (false, false) => CenterContent::ExplorerOnly,
+                (true, true) => CenterContent::GraphOnly,
+                (true, false) => CenterContent::EmptyTreePrompt,
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tracewerk_gui::layout::compute_layout;
+
+    #[test]
+    fn compact_layout_keeps_tree_reachable_when_requirement_selected() {
+        let compact = compute_layout(1079.0, 800.0);
+        assert!(!compact.panes.explorer);
+        assert_eq!(
+            center_content(ActiveView::Tree, compact.panes.explorer, true),
+            CenterContent::ExplorerAboveGraph
+        );
+        assert_eq!(
+            center_content(ActiveView::Tree, compact.panes.explorer, false),
+            CenterContent::ExplorerOnly
+        );
+
+        let two_pane = compute_layout(1080.0, 800.0);
+        assert!(two_pane.panes.explorer);
+        assert_eq!(
+            center_content(ActiveView::Tree, two_pane.panes.explorer, true),
+            CenterContent::GraphOnly
+        );
+    }
 }

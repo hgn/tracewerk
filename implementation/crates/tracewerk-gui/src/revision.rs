@@ -10,7 +10,7 @@ use tracewerk_core::render_definition;
 use tracewerk_core::render_link;
 use tracewerk_core::validate_definition;
 
-use super::{Clipboard, Draft, FocusTarget, ViewModel};
+use super::{Clipboard, Draft, FocusTarget, ProgressOperation, ViewModel};
 
 /// Reload classification of a session-only revision (`REQ-0076`, `REQ-0077`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,16 +90,22 @@ pub enum RevisionImpact {
 
 pub struct RevisionImpactRequest {
     number: u64,
+    progress_id: u64,
     id: String,
     workspace: RevisionWorkspace,
 }
 
 pub struct RevisionImpactResult {
     number: u64,
+    progress_id: u64,
     state: RevisionImpact,
 }
 
 impl RevisionImpactRequest {
+    pub fn progress_id(&self) -> u64 {
+        self.progress_id
+    }
+
     pub fn run(self) -> RevisionImpactResult {
         let state = match tracewerk_core::impact(&self.workspace, &[self.id], ImpactDirection::Both)
         {
@@ -114,12 +120,45 @@ impl RevisionImpactRequest {
         };
         RevisionImpactResult {
             number: self.number,
+            progress_id: self.progress_id,
+            state,
+        }
+    }
+
+    /// Runs a caller-supplied impact computation (such as a simulated failure in tests).
+    pub fn run_with<F>(self, f: F) -> RevisionImpactResult
+    where
+        F: FnOnce(&RevisionWorkspace, &str) -> RevisionImpact,
+    {
+        let state = f(&self.workspace, &self.id);
+        RevisionImpactResult {
+            number: self.number,
+            progress_id: self.progress_id,
             state,
         }
     }
 }
 
 impl ViewModel {
+    pub(super) fn push_revision_draft(&mut self, base: RevisionBase, supported: bool) {
+        let mut draft = Draft::from_revision(base);
+        if !supported {
+            draft.revision_source_issue = Some(RevisionSourceIssue::Unsupported);
+        }
+        let id = draft.id.clone();
+        self.drafts.push(draft);
+        self.active_draft = Some(self.drafts.len() - 1);
+        self.selected = Some(id);
+    }
+
+    pub(super) fn activate_revision_view(&mut self) -> Result<&Draft, String> {
+        self.overview_shown = false;
+        self.set_focus(FocusTarget::DraftTitle);
+        self.sync_legacy_draft_flags();
+        self.active_draft()
+            .ok_or_else(|| "No active revision".to_string())
+    }
+
     /// Opens the selected workspace requirement in a session-only revision (REQ-0073).
     pub fn revise_selected(&mut self) -> Result<&Draft, String> {
         let id = self
@@ -133,18 +172,10 @@ impl ViewModel {
                 .as_ref()
                 .ok_or("No workspace loaded")?;
             let base = workspace.prepare_revision(&id)?;
-            let mut draft = Draft::from_revision(base);
-            if !workspace.is_supported_source(&id) {
-                draft.revision_source_issue = Some(RevisionSourceIssue::Unsupported);
-            }
-            self.drafts.push(draft);
-            self.active_draft = Some(self.drafts.len() - 1);
+            let supported = workspace.is_supported_source(&id);
+            self.push_revision_draft(base, supported);
         }
-        self.overview_shown = false;
-        self.set_focus(FocusTarget::DraftTitle);
-        self.sync_legacy_draft_flags();
-        self.active_draft()
-            .ok_or_else(|| "No active revision".to_string())
+        self.activate_revision_view()
     }
 
     pub(super) fn deactivate_revision(&mut self) {
@@ -169,15 +200,22 @@ impl ViewModel {
         }
         self.impact_request_id += 1;
         let number = self.impact_request_id;
+        let progress_id = self.begin_operation(ProgressOperation::Impact);
         self.revision_impact = Some((number, id.clone(), RevisionImpact::Loading));
         Some(RevisionImpactRequest {
             number,
+            progress_id,
             id,
             workspace,
         })
     }
 
     pub fn finish_revision_impact(&mut self, result: RevisionImpactResult) {
+        if matches!(result.state, RevisionImpact::Failed(_)) {
+            self.fail_operation(result.progress_id);
+        } else {
+            self.finish_operation(result.progress_id);
+        }
         if let Some((number, _, state)) = &mut self.revision_impact
             && *number == result.number
         {

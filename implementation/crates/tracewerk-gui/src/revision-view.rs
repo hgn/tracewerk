@@ -8,6 +8,7 @@ impl TracewerkWindow {
         let Some(request) = self.model.begin_revision_impact() else {
             return;
         };
+        self.schedule_progress_refresh(request.progress_id(), cx);
         cx.notify();
         // Give the loading state a frame before a fast query can replace it with a large list.
         cx.on_next_frame(window, move |_, _, cx| {

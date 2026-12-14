@@ -2,7 +2,7 @@
 //!
 //! Settings apply only to the running session and never write to the workspace.
 
-use crate::model::ViewModel;
+use crate::model::{FocusTarget, ViewModel};
 use crate::tokens::Theme;
 
 /// Snapshot of the session-only Settings view state.
@@ -39,7 +39,7 @@ impl ViewModel {
         self.os_reduced_motion() || self.session_reduced_motion()
     }
 
-    /// Handles `Esc`: closes pending discard/close confirmations, Settings, or Help dialogs without discarding any draft.
+    /// Handles `Esc`: closes pending discard/close confirmations, Settings, or Help dialogs without discarding any draft or cancelling active progress.
     pub fn handle_escape(&mut self) {
         if self.discard_confirmation_pending() {
             self.cancel_discard_draft();
@@ -55,6 +55,18 @@ impl ViewModel {
         }
         if self.shortcuts_dialog_open() || self.about_dialog_open() {
             self.close_help_dialogs();
+            return;
+        }
+        if self.task_message().is_some() {
+            self.dismiss_task_message();
+            return;
+        }
+        if !self.search().is_empty() {
+            self.set_search("");
+            return;
+        }
+        if self.focus() != FocusTarget::Tree && !self.is_draft_focused() {
+            self.set_focus(FocusTarget::Tree);
         }
     }
 }

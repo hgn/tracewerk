@@ -2,7 +2,7 @@
 
 use tracewerk_core::report::ReportRequirement;
 
-use crate::model::ViewModel;
+use crate::model::{DashboardTask, TaskEntry, ViewModel};
 
 /// The 8 health categories shown on the workspace dashboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -94,6 +94,7 @@ pub struct Dashboard {
     pub uncovered: usize,
     pub coverage_percent: f64,
     pub categories: Vec<CategoryEntry>,
+    pub tasks: Vec<TaskEntry>,
 }
 
 impl Dashboard {
@@ -171,17 +172,26 @@ impl ViewModel {
                 }
             })
             .collect();
+        let tasks = DashboardTask::ALL
+            .into_iter()
+            .map(|task| TaskEntry {
+                task,
+                label: task.label(),
+            })
+            .collect();
         Some(Dashboard {
             total: summary.total,
             covered: summary.covered,
             uncovered: summary.uncovered,
             coverage_percent: summary.coverage_percent,
             categories,
+            tasks,
         })
     }
 
     pub fn dashboard_shown(&self) -> bool {
-        self.report().is_some() && (self.overview_shown() || self.selected_id().is_none())
+        self.report().is_some()
+            && (self.overview_shown() || (!self.exploring_tree && self.selected_id().is_none()))
     }
 
     pub fn show_dashboard(&mut self) {

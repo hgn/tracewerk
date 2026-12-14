@@ -131,6 +131,33 @@ impl ViewModel {
         }
     }
 
+    /// Cycles keyboard focus across visible, enabled regions (`REQ-0087`).
+    pub fn handle_tab(&mut self) -> bool {
+        let next = if self.active_draft().is_some() {
+            match self.focus {
+                FocusTarget::DraftTitle => FocusTarget::DraftDescription,
+                FocusTarget::DraftDescription => FocusTarget::Search,
+                FocusTarget::Search => FocusTarget::Tree,
+                _ => FocusTarget::DraftTitle,
+            }
+        } else if self.dashboard_shown() {
+            match self.focus {
+                FocusTarget::Dashboard => FocusTarget::Search,
+                FocusTarget::Search => FocusTarget::Tree,
+                _ => FocusTarget::Dashboard,
+            }
+        } else {
+            match self.focus {
+                FocusTarget::Tree => FocusTarget::Graph,
+                FocusTarget::Graph => FocusTarget::Inspector,
+                FocusTarget::Inspector => FocusTarget::Search,
+                _ => FocusTarget::Tree,
+            }
+        };
+        self.set_focus(next);
+        true
+    }
+
     pub(crate) fn clear_workspace(&mut self) {
         self.manifest_path = None;
         self.report = None;
@@ -142,6 +169,8 @@ impl ViewModel {
         self.history.clear();
         self.anchor_search.clear();
         self.overview_shown = false;
+        self.exploring_tree = false;
+        self.task_message = None;
         self.active_category = None;
         self.collapsed.clear();
         self.tree_scroll_offset = 0;

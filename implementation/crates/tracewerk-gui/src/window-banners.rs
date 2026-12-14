@@ -1,0 +1,132 @@
+//! Error and confirmation banners rendered above the main workspace panes.
+
+use gpui::{Context, FontWeight, div, prelude::*};
+use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::model::ProgressOperation;
+
+use super::{TracewerkWindow, color, size};
+
+impl TracewerkWindow {
+    pub(super) fn id_generation_error_banner(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        self.model.id_generation_error().map(|err| {
+            let theme = self.theme;
+            let message = format!("ID generation failed: {err}");
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(size("space-3"))
+                .py(size("space-2"))
+                .bg(color("uncovered-soft", theme))
+                .border_b_1()
+                .border_color(color("line-strong", theme))
+                .child(
+                    Self::text(TextRole::Ui, message)
+                        .text_color(color("uncovered", theme))
+                        .font_weight(FontWeight::SEMIBOLD),
+                )
+                .child(
+                    Self::toolbar_button("retry-new-id", "Retry", true, true, theme).on_click(
+                        cx.listener(|this, _, window, cx| {
+                            let op_id = this.model.begin_operation(ProgressOperation::Retry);
+                            this.schedule_progress_refresh(op_id, cx);
+                            cx.notify();
+                            cx.on_next_frame(window, move |this, _, cx| {
+                                match this.model.retry_new_id() {
+                                    Ok(_) => this.model.finish_operation(op_id),
+                                    Err(_) => this.model.fail_operation(op_id),
+                                }
+                                Self::sync_app_menus(&this.model, cx);
+                                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                cx.notify();
+                            });
+                        }),
+                    ),
+                )
+        })
+    }
+
+    pub(super) fn discard_confirmation_banner(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        self.model.discard_confirmation_pending().then(|| {
+            let theme = self.theme;
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(size("space-3"))
+                .py(size("space-2"))
+                .bg(color("uncovered-soft", theme))
+                .border_b_1()
+                .border_color(color("line-strong", theme))
+                .child(Self::text(
+                    TextRole::Ui,
+                    "Discard draft changes and undo history?",
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .gap(size("space-2"))
+                        .child(
+                            Self::toolbar_button("cancel-discard", "Cancel", false, true, theme)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.model.cancel_discard_draft();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Self::toolbar_button("confirm-discard", "Discard", true, true, theme)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.model.confirm_discard_draft();
+                                    Self::sync_app_menus(&this.model, cx);
+                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                    cx.notify();
+                                })),
+                        ),
+                )
+        })
+    }
+
+    pub(super) fn close_confirmation_banner(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        self.model.close_confirmation_pending().then(|| {
+            let theme = self.theme;
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(size("space-3"))
+                .py(size("space-2"))
+                .bg(color("uncovered-soft", theme))
+                .border_b_1()
+                .border_color(color("line-strong", theme))
+                .child(Self::text(
+                    TextRole::Ui,
+                    "Discard active draft changes and close workspace?",
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .gap(size("space-2"))
+                        .child(
+                            Self::toolbar_button("cancel-close", "Cancel", false, true, theme)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.model.cancel_close_workspace();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Self::toolbar_button(
+                                "confirm-close",
+                                "Close Workspace",
+                                true,
+                                true,
+                                theme,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.model.confirm_close_workspace();
+                                cx.notify();
+                            })),
+                        ),
+                )
+        })
+    }
+}

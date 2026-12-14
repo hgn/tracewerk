@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use tracewerk_core::RevisionWorkspace;
 use tracewerk_core::check::check_workspace_with_workers;
@@ -21,6 +22,12 @@ use crate::tokens::Theme;
 mod dashboard;
 pub use dashboard::{
     CategoryDrilldown, CategoryEntry, CategoryItem, Dashboard, HealthCategory, WorkspaceState,
+};
+
+#[path = "dashboard-tasks.rs"]
+mod dashboard_tasks;
+pub use dashboard_tasks::{
+    ActiveView, DashboardTask, TaskEntry, TaskStartOutcome, TaskStartRequest, TaskStartResult,
 };
 
 #[path = "details.rs"]
@@ -41,6 +48,12 @@ pub use draft::{
 mod menu;
 pub use menu::{
     AppCommand, CloseWorkspaceOutcome, MenuEntry, MenuId, MenuItemId, MenuSection, Shortcut,
+};
+
+#[path = "progress.rs"]
+mod progress;
+pub use progress::{
+    Clock, MonotonicClock, PROGRESS_THRESHOLD, ProgressIndicator, ProgressOperation,
 };
 
 #[path = "revision.rs"]
@@ -119,6 +132,10 @@ pub struct ViewModel {
     id_generation_error: Option<String>,
     copy_error: Option<String>,
     pending_copy_payload: Option<String>,
+    clock: Arc<dyn Clock + Send + Sync>,
+    progress: progress::ProgressTracker,
+    task_message: Option<String>,
+    exploring_tree: bool,
 }
 
 impl Default for ViewModel {
@@ -159,6 +176,83 @@ impl Default for ViewModel {
             id_generation_error: None,
             copy_error: None,
             pending_copy_payload: None,
+            clock: Arc::new(MonotonicClock::new()),
+            progress: progress::ProgressTracker::default(),
+            task_message: None,
+            exploring_tree: false,
+        }
+    }
+}
+
+type AnalysisOutcome = Result<(CheckReport, Option<RevisionWorkspace>), Vec<String>>;
+
+/// Background workspace analysis request for Open, Reload, and Retry (`REQ-0087`).
+pub struct WorkspaceAnalysisRequest {
+    progress_id: u64,
+    path: PathBuf,
+    reset_selection: bool,
+}
+
+/// Completed workspace analysis result ready to apply on the UI thread.
+pub struct WorkspaceAnalysisResult {
+    progress_id: u64,
+    path: PathBuf,
+    reset_selection: bool,
+    outcome: AnalysisOutcome,
+}
+
+impl WorkspaceAnalysisRequest {
+    /// Returns the progress operation ID associated with this request.
+    pub fn progress_id(&self) -> u64 {
+        self.progress_id
+    }
+
+    /// Runs manifest loading and workspace checking off the UI thread.
+    pub fn run(self) -> WorkspaceAnalysisResult {
+        let outcome = analyze_path(&self.path);
+        WorkspaceAnalysisResult {
+            progress_id: self.progress_id,
+            path: self.path,
+            reset_selection: self.reset_selection,
+            outcome,
+        }
+    }
+
+    /// Runs a caller-supplied operation (such as a test delay) and wraps its outcome.
+    pub fn run_with<F>(self, f: F) -> WorkspaceAnalysisResult
+    where
+        F: FnOnce(&Path) -> AnalysisOutcome,
+    {
+        let outcome = f(&self.path);
+        WorkspaceAnalysisResult {
+            progress_id: self.progress_id,
+            path: self.path,
+            reset_selection: self.reset_selection,
+            outcome,
+        }
+    }
+}
+
+fn analyze_path(path: &Path) -> AnalysisOutcome {
+    let manifest = load_manifest(path).map_err(|diagnostic| vec![diagnostic.to_string()])?;
+    // The same root rule as the command-line tool: the folder of the manifest.
+    let root = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let outcome = check_workspace_with_workers(root, &manifest, Some(0));
+    match build_check_report(&outcome) {
+        Some(report) => Ok((
+            report,
+            RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest),
+        )),
+        None => {
+            let mut diagnostics: Vec<String> =
+                outcome.diagnostics.iter().map(|d| d.to_string()).collect();
+            if diagnostics.is_empty() {
+                diagnostics.push("the workspace has input errors".to_string());
+            }
+            Err(diagnostics)
         }
     }
 }
@@ -191,15 +285,56 @@ impl ViewModel {
 
     /// Opens another manifest in this model. All earlier results are dropped.
     pub fn open_path(&mut self, path: &Path) {
-        self.search.clear();
-        self.selected = None;
-        self.history.clear();
-        self.anchor_search.clear();
-        self.overview_shown = false;
-        self.active_category = None;
-        self.collapsed.clear();
-        self.tree_scroll_offset = 0;
+        self.reset_workspace_view_state();
         self.analyze(path);
+    }
+
+    /// Starts an off-thread Open operation with delayed progress tracking (`REQ-0087`).
+    pub fn begin_open(&mut self, path: &Path) -> WorkspaceAnalysisRequest {
+        let progress_id = self.begin_operation(ProgressOperation::Open);
+        WorkspaceAnalysisRequest {
+            progress_id,
+            path: path.to_path_buf(),
+            reset_selection: true,
+        }
+    }
+
+    /// Starts an off-thread Reload operation with delayed progress tracking (`REQ-0087`).
+    pub fn begin_reload(&mut self) -> Option<WorkspaceAnalysisRequest> {
+        let path = self.manifest_path.clone()?;
+        let progress_id = self.begin_operation(ProgressOperation::Reload);
+        Some(WorkspaceAnalysisRequest {
+            progress_id,
+            path,
+            reset_selection: false,
+        })
+    }
+
+    /// Starts an off-thread Retry operation with delayed progress tracking (`REQ-0087`).
+    pub fn begin_retry(&mut self) -> Option<WorkspaceAnalysisRequest> {
+        let path = self.manifest_path.clone()?;
+        let progress_id = self.begin_operation(ProgressOperation::Retry);
+        Some(WorkspaceAnalysisRequest {
+            progress_id,
+            path,
+            reset_selection: false,
+        })
+    }
+
+    /// Applies the result of a background workspace analysis and clears its progress indicator.
+    pub fn finish_analysis(&mut self, result: WorkspaceAnalysisResult) {
+        let succeeded = result.outcome.is_ok();
+        if self.is_operation_active(result.progress_id) {
+            if result.reset_selection {
+                self.reset_workspace_view_state();
+            }
+            self.apply_analysis_outcome(&result.path, result.outcome);
+        }
+        if succeeded {
+            self.finish_operation(result.progress_id);
+        } else {
+            self.fail_operation(result.progress_id);
+        }
     }
 
     /// Analyzes the open workspace again from disk. Nothing of the old result stays.
@@ -209,8 +344,45 @@ impl ViewModel {
         }
     }
 
+    fn reset_workspace_view_state(&mut self) {
+        self.search.clear();
+        self.selected = None;
+        self.history.clear();
+        self.anchor_search.clear();
+        self.overview_shown = false;
+        self.exploring_tree = false;
+        self.task_message = None;
+        self.active_category = None;
+        self.collapsed.clear();
+        self.tree_scroll_offset = 0;
+    }
+
     fn analyze(&mut self, path: &Path) {
-        self.analyze_inner(path);
+        let outcome = analyze_path(path);
+        self.apply_analysis_outcome(path, outcome);
+    }
+
+    fn apply_analysis_outcome(
+        &mut self,
+        path: &Path,
+        outcome: Result<(CheckReport, Option<RevisionWorkspace>), Vec<String>>,
+    ) {
+        self.manifest_path = Some(path.to_path_buf());
+        self.report = None;
+        self.revision_workspace = None;
+        self.revision_impact = None;
+        self.dismiss_copy_error();
+        self.diagnostics.clear();
+        match outcome {
+            Ok((report, revision_workspace)) => {
+                self.report = Some(report);
+                self.revision_workspace = revision_workspace;
+                self.refresh_revision_states();
+            }
+            Err(diagnostics) => {
+                self.diagnostics = diagnostics;
+            }
+        }
         if self.report.is_none() {
             self.active_category = None;
         }
@@ -222,43 +394,6 @@ impl ViewModel {
         }
         let known: Vec<String> = self.requirements().iter().map(|r| r.id.clone()).collect();
         self.history.retain(|(id, _)| known.contains(id));
-    }
-
-    fn analyze_inner(&mut self, path: &Path) {
-        self.manifest_path = Some(path.to_path_buf());
-        self.report = None;
-        self.revision_workspace = None;
-        self.revision_impact = None;
-        self.dismiss_copy_error();
-        self.diagnostics.clear();
-        let manifest = match load_manifest(path) {
-            Ok(manifest) => manifest,
-            Err(diagnostic) => {
-                self.diagnostics = vec![diagnostic.to_string()];
-                return;
-            }
-        };
-        // The same root rule as the command-line tool: the folder of the manifest.
-        let root = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        let outcome = check_workspace_with_workers(root, &manifest, Some(0));
-        match build_check_report(&outcome) {
-            Some(report) => {
-                self.report = Some(report);
-                self.revision_workspace =
-                    RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest);
-                self.refresh_revision_states();
-            }
-            None => {
-                self.diagnostics = outcome.diagnostics.iter().map(|d| d.to_string()).collect();
-                if self.diagnostics.is_empty() {
-                    self.diagnostics
-                        .push("the workspace has input errors".to_string());
-                }
-            }
-        }
     }
 
     /// Selects one requirement. An unknown id clears the selection.
@@ -343,6 +478,10 @@ impl ViewModel {
 
     pub(crate) fn set_active_category(&mut self, category: Option<HealthCategory>) {
         self.active_category = category;
+    }
+
+    pub(super) fn revision_workspace_clone(&self) -> Option<RevisionWorkspace> {
+        self.revision_workspace.clone()
     }
 
     pub fn selected_id(&self) -> Option<&str> {
@@ -449,3 +588,7 @@ mod revision_state_tests;
 #[cfg(test)]
 #[path = "revision-protection-tests.rs"]
 mod revision_protection_tests;
+
+#[cfg(test)]
+#[path = "task-progress-tests.rs"]
+mod task_progress_tests;

@@ -30,8 +30,7 @@ impl TracewerkWindow {
             .child(
                 Self::toolbar_button("retry", "Retry", true, true, theme).on_click(cx.listener(
                     |this, _, _, cx| {
-                        this.model.retry();
-                        cx.notify();
+                        this.start_retry(cx);
                     },
                 )),
             );
