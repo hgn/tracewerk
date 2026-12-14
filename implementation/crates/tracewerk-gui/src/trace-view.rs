@@ -250,6 +250,7 @@ impl TracewerkWindow {
                 ),
             );
         }
+        let link_id = view.focus_id.clone();
         let controls = div()
             .flex()
             .flex_none()
@@ -293,8 +294,9 @@ impl TracewerkWindow {
                     theme,
                     scale,
                 )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.copy_trace_card_id(cx);
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.model.select(&link_id);
+                    this.copy_link(tracewerk_core::LinkRole::Ref, cx);
                 })),
             );
         div()
@@ -617,11 +619,7 @@ impl TracewerkWindow {
             Self::toolbar_button_at(
                 "trace-pin-card",
                 None,
-                if preview.is_pinned {
-                    "Unpin inspector"
-                } else {
-                    "Pin inspector"
-                },
+                "Pin inspector",
                 false,
                 true,
                 theme,
