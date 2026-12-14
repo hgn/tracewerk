@@ -105,7 +105,8 @@ fn req_0140_matrix_drawer_opens_repair_and_trace_on_same_id() {
     assert_eq!(model.active_work_mode(), Some(WorkMode::Repair));
     assert_eq!(model.selected_id(), Some("6E6981A35D3D9E56"));
 
-    assert!(model.back());
+    assert!(model.can_back());
+    model.back();
     assert_eq!(model.active_work_mode(), Some(WorkMode::Release));
     let view = model.coverage_matrix_view().expect("restored matrix view");
     assert_eq!(view.group_filter.as_deref(), Some("records:delivery"));

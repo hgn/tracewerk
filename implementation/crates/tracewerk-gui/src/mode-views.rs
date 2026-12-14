@@ -1210,7 +1210,7 @@ impl TracewerkWindow {
         if let Some(drawer) = &view.drawer {
             let mut drawer_panel = div()
                 .id("matrix-evidence-drawer")
-                .w(gpui::px(340.0))
+                .w(size("inspector-width"))
                 .flex()
                 .flex_col()
                 .gap(size("space-2"))

@@ -2,11 +2,18 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use tracewerk_core::{
-    DEFAULT_MATRIX_COLUMNS, MatrixCategoryRollup, MatrixCell, MatrixLocation, MatrixOrder,
-    MatrixQuery, MatrixResult, MatrixRow, UNCATEGORIZED_PATH, format_matrix_citation,
-    query_matrix_with_workspace, render_matrix_csv,
-};
+use tracewerk_core::DEFAULT_MATRIX_COLUMNS;
+use tracewerk_core::MatrixCategoryRollup;
+use tracewerk_core::MatrixCell;
+use tracewerk_core::MatrixLocation;
+use tracewerk_core::MatrixOrder;
+use tracewerk_core::MatrixQuery;
+use tracewerk_core::MatrixResult;
+use tracewerk_core::MatrixRow;
+use tracewerk_core::UNCATEGORIZED_PATH;
+use tracewerk_core::format_matrix_citation;
+use tracewerk_core::query_matrix_with_workspace;
+use tracewerk_core::render_matrix_csv;
 
 use crate::model::{Clipboard, SourceOpener, ViewModel, WorkMode};
 
