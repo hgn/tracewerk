@@ -64,3 +64,112 @@ fn req_0129_req_0141_cli_query_overview_json_headless_deterministic_and_matches_
     let bad_out = run_overview_cli(&bad_manifest);
     assert_eq!(bad_out.status.code(), Some(2));
 }
+
+fn run_query_cli(args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+        .args(args)
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        .output()
+        .expect("run tracewerk query")
+}
+
+#[test]
+fn req_0141_cli_exposes_trace_repairs_and_matrix_queries_deterministically() {
+    let manifest = workspace_manifest("northline");
+    let manifest_str = manifest.to_str().expect("utf8 manifest path");
+
+    // 1. matrix JSON + CSV
+    let m1 = run_query_cli(&[
+        "query",
+        "matrix",
+        "--manifest",
+        manifest_str,
+        "--format",
+        "json",
+        "--page",
+        "1",
+        "--page-size",
+        "5",
+    ]);
+    let m2 = run_query_cli(&[
+        "query",
+        "matrix",
+        "--manifest",
+        manifest_str,
+        "--format",
+        "json",
+        "--page",
+        "1",
+        "--page-size",
+        "5",
+    ]);
+    assert_eq!(m1.status.code(), Some(0));
+    assert_eq!(m1.stdout, m2.stdout);
+    let m_json: serde_json::Value = serde_json::from_slice(&m1.stdout).expect("valid matrix json");
+    assert_eq!(m_json["scoped_count"], 5000);
+    assert_eq!(m_json["rows"].as_array().map(|a| a.len()), Some(5));
+
+    let csv_out = run_query_cli(&[
+        "query",
+        "matrix",
+        "--manifest",
+        manifest_str,
+        "--format",
+        "csv",
+        "--page",
+        "1",
+        "--page-size",
+        "2",
+    ]);
+    assert_eq!(csv_out.status.code(), Some(0));
+    let csv_text = String::from_utf8(csv_out.stdout).expect("utf8 csv");
+    assert!(csv_text.starts_with("id,title,group,covered,readiness,"));
+
+    // 2. repairs JSON
+    let r1 = run_query_cli(&[
+        "query",
+        "repairs",
+        "--manifest",
+        manifest_str,
+        "--format",
+        "json",
+    ]);
+    assert_eq!(r1.status.code(), Some(0));
+    let r_json: serde_json::Value = serde_json::from_slice(&r1.stdout).expect("valid repairs json");
+    assert!(r_json["total_items"].as_u64().unwrap_or(0) > 0);
+    assert!(
+        r_json["counts_by_category"]["structural_finding"]
+            .as_u64()
+            .unwrap_or(0)
+            > 0
+    );
+
+    // 3. trace JSON
+    let t1 = run_query_cli(&[
+        "query",
+        "trace",
+        "002072C6FE034A0E",
+        "--manifest",
+        manifest_str,
+        "--format",
+        "json",
+        "--depth",
+        "2",
+    ]);
+    assert_eq!(t1.status.code(), Some(0));
+    let t_json: serde_json::Value = serde_json::from_slice(&t1.stdout).expect("valid trace json");
+    assert_eq!(t_json["focus_id"], "002072C6FE034A0E");
+    assert!(!t_json["nodes"].as_array().unwrap().is_empty());
+
+    let bad_trace = run_query_cli(&[
+        "query",
+        "trace",
+        "NONEXISTENT_ID",
+        "--manifest",
+        manifest_str,
+        "--format",
+        "json",
+    ]);
+    assert_eq!(bad_trace.status.code(), Some(2));
+}

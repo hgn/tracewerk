@@ -433,6 +433,19 @@ fn req_0112_gui_public_facade_only_and_cli_help_and_exit_codes_unchanged() {
         "tracewerk_core::OverviewTestcaseTotals",
         "tracewerk_core::ops_code",
         "tracewerk_core::query_overview",
+        "tracewerk_core::TraceDepth",
+        "tracewerk_core::TraceDirection",
+        "tracewerk_core::TraceQuery",
+        "tracewerk_core::TraceResult",
+        "tracewerk_core::query_trace",
+        "tracewerk_core::RepairGroupBy",
+        "tracewerk_core::RepairsQuery",
+        "tracewerk_core::RepairsResult",
+        "tracewerk_core::query_repairs",
+        "tracewerk_core::MatrixQuery",
+        "tracewerk_core::MatrixResult",
+        "tracewerk_core::MatrixOrder",
+        "tracewerk_core::query_matrix",
     ];
     for entry in fs::read_dir(&src_dir).expect("read src dir") {
         let path = entry.expect("entry").path();

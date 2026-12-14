@@ -2,10 +2,22 @@
 
 use std::collections::BTreeSet;
 
+use tracewerk_core::MatrixQuery;
+use tracewerk_core::MatrixResult;
 use tracewerk_core::OverviewQuery;
 use tracewerk_core::OverviewResult;
+use tracewerk_core::RepairGroupBy;
+use tracewerk_core::RepairsQuery;
+use tracewerk_core::RepairsResult;
+use tracewerk_core::TraceDepth;
+use tracewerk_core::TraceDirection;
+use tracewerk_core::TraceQuery;
+use tracewerk_core::TraceResult;
 use tracewerk_core::ops_code;
+use tracewerk_core::query_matrix;
 use tracewerk_core::query_overview;
+use tracewerk_core::query_repairs;
+use tracewerk_core::query_trace;
 use tracewerk_core::report::ReportRequirement;
 
 use crate::model::categories::CategoryBrowseState;
@@ -147,6 +159,7 @@ pub(crate) struct NavigationSnapshot {
     pub anchor_search: String,
     pub category_browse: CategoryBrowseState,
     pub active_work_mode: Option<WorkMode>,
+    pub repair_category_filter: Option<String>,
     pub dashboard_shown: bool,
     pub overview_shown: bool,
     pub active_category: Option<HealthCategory>,
@@ -165,6 +178,7 @@ impl ViewModel {
             anchor_search: self.anchor_search.clone(),
             category_browse: self.category_browse.clone(),
             active_work_mode: self.active_work_mode,
+            repair_category_filter: self.repair_category_filter.clone(),
             dashboard_shown: self.overview_shown,
             overview_shown: self.overview_shown,
             active_category: self.active_category,
@@ -193,6 +207,7 @@ impl ViewModel {
         self.anchor_search = snap.anchor_search;
         self.category_browse = snap.category_browse;
         self.active_work_mode = snap.active_work_mode;
+        self.repair_category_filter = snap.repair_category_filter;
         self.overview_shown = snap.dashboard_shown;
         self.active_category = snap.active_category;
         self.category_page = snap.category_page;
@@ -217,6 +232,7 @@ impl ViewModel {
         }
         self.push_navigation_snapshot();
         self.active_work_mode = Some(mode);
+        self.repair_category_filter = None;
         self.overview_shown = false;
         self.active_category = None;
         self.violations_open = false;
@@ -309,6 +325,7 @@ impl ViewModel {
         self.push_navigation_snapshot();
         self.overview_shown = false;
         self.active_category = None;
+        self.repair_category_filter = None;
         self.arch_links_open = false;
         self.active_draft = None;
         self.draft_active = false;
@@ -334,6 +351,7 @@ impl ViewModel {
             }
             OverviewHealthCard::FailedTests => {
                 self.active_work_mode = Some(WorkMode::Repair);
+                self.repair_category_filter = Some("failed".to_string());
                 self.set_category_health_filter(Some("failed"));
                 if let Some(first) = self
                     .requirements()
@@ -347,6 +365,7 @@ impl ViewModel {
             }
             OverviewHealthCard::SkippedTests => {
                 self.active_work_mode = Some(WorkMode::Repair);
+                self.repair_category_filter = Some("skipped".to_string());
                 self.set_category_health_filter(Some("skipped"));
                 if let Some(first) = self
                     .requirements()
@@ -360,6 +379,7 @@ impl ViewModel {
             }
             OverviewHealthCard::StructuralFindings => {
                 self.active_work_mode = Some(WorkMode::Repair);
+                self.repair_category_filter = Some("structural_finding".to_string());
                 self.violations_open = true;
                 self.violations_page = 0;
                 if let Some(first) = self
@@ -387,6 +407,7 @@ impl ViewModel {
         let mode = WorkMode::from_key(&band.target_mode).unwrap_or(WorkMode::Trace);
         self.push_navigation_snapshot();
         self.active_work_mode = Some(mode);
+        self.repair_category_filter = None;
         self.overview_shown = false;
         self.active_category = None;
         self.violations_open = false;
@@ -409,6 +430,7 @@ impl ViewModel {
         }
         self.push_navigation_snapshot();
         self.active_work_mode = Some(WorkMode::Repair);
+        self.repair_category_filter = None;
         self.overview_shown = false;
         self.active_category = None;
         self.violations_open = false;
@@ -431,6 +453,7 @@ impl ViewModel {
         };
         self.push_navigation_snapshot();
         self.active_work_mode = Some(WorkMode::Trace);
+        self.repair_category_filter = None;
         self.overview_shown = false;
         self.active_category = None;
         self.violations_open = false;
@@ -547,5 +570,73 @@ impl ViewModel {
         self.focused_graph_node = self.selected.clone();
         self.reveal_selected();
         true
+    }
+
+    pub fn repair_category_filter(&self) -> Option<&str> {
+        self.repair_category_filter.as_deref()
+    }
+
+    pub fn set_repair_category_filter(&mut self, filter: Option<&str>) {
+        self.repair_category_filter = filter.map(str::to_string);
+    }
+
+    /// Returns the layered trace result for the currently selected requirement (or first requirement).
+    pub fn layered_trace(
+        &self,
+        depth: TraceDepth,
+        direction: TraceDirection,
+    ) -> Option<TraceResult> {
+        let report = self.report.as_ref()?;
+        let focus_id = self
+            .selected
+            .clone()
+            .or_else(|| report.requirements.first().map(|r| r.id.clone()))?;
+        query_trace(
+            report,
+            &TraceQuery {
+                focus_id,
+                depth,
+                direction,
+            },
+        )
+        .ok()
+    }
+
+    /// Returns the actionable repair queue from core, optionally filtered by category.
+    pub fn repair_queue(
+        &self,
+        search: Option<&str>,
+        group_by: RepairGroupBy,
+    ) -> Option<RepairsResult> {
+        let report = self.report.as_ref()?;
+        let mut res = query_repairs(
+            report,
+            &RepairsQuery {
+                search: search.map(str::to_string),
+                group_by,
+                page: None,
+                page_size: Some(200),
+            },
+        );
+        if let Some(cat) = self.repair_category_filter.as_deref() {
+            res.items.retain(|item| item.category == cat);
+            res.total_items = res.items.len();
+        }
+        Some(res)
+    }
+
+    /// Returns the coverage matrix from core for the Release view.
+    pub fn coverage_matrix(&self, query: &MatrixQuery) -> Option<MatrixResult> {
+        let report = self.report.as_ref()?;
+        Some(query_matrix(report, query))
+    }
+
+    /// Returns `(manifest_path, configured_group_count, diagnostics)` for the Setup view.
+    pub fn setup_summary(&self) -> (Option<String>, usize, Vec<String>) {
+        (
+            self.manifest_path.as_ref().map(|p| p.display().to_string()),
+            self.manifest_groups.len(),
+            self.diagnostics.clone(),
+        )
     }
 }

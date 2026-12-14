@@ -187,3 +187,51 @@ fn req_0128_ctrl_n_opens_new_id_from_each_mode() {
         );
     }
 }
+
+#[test]
+fn req_0128_req_0129_findings_card_routes_to_structural_findings_and_new_id_keeps_context() {
+    let mut model = ViewModel::open(&northline_manifest());
+    let ov = model.workspace_overview().expect("overview");
+    assert!(model.open_overview_health_card(OverviewHealthCard::StructuralFindings));
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Repair));
+    assert_eq!(model.repair_category_filter(), Some("structural_finding"));
+    let repairs = model
+        .repair_queue(None, tracewerk_core::RepairGroupBy::CauseCategory)
+        .expect("repairs");
+    assert_eq!(repairs.total_items, ov.findings.total);
+    assert!(
+        repairs
+            .items
+            .iter()
+            .all(|item| item.category == "structural_finding")
+    );
+    model.back();
+    assert_eq!(model.repair_category_filter(), None);
+
+    // Select OPS-003013, open Trace, press Ctrl+N, verify context is retained on draft_form().
+    model.select("002072C6FE034A0E");
+    assert!(model.open_work_mode(WorkMode::Trace));
+    assert!(
+        model
+            .layered_trace(
+                tracewerk_core::TraceDepth::Two,
+                tracewerk_core::TraceDirection::Both
+            )
+            .is_some()
+    );
+    assert!(model.handle_shortcut(Shortcut::CtrlN));
+    let draft = model.draft_form().expect("draft form");
+    assert_eq!(draft.context_id.as_deref(), Some("002072C6FE034A0E"));
+    assert_eq!(
+        draft.context_group.as_deref(),
+        Some("scheduling:dispatch:river-terminal")
+    );
+    assert!(!draft.context_parent_ids.is_empty());
+
+    // Esc closes Ctrl+K global jump palette.
+    model.confirm_discard_draft();
+    assert!(model.handle_shortcut(Shortcut::CtrlK));
+    assert!(model.global_jump_open());
+    assert!(model.handle_shortcut(Shortcut::Esc));
+    assert!(!model.global_jump_open());
+}

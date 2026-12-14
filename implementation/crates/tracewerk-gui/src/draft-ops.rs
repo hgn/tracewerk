@@ -34,6 +34,20 @@ impl ViewModel {
             }
             self.id_generation_error = None;
             let draft_id = generated.id.clone();
+            let (context_id, context_title, context_group, context_parent_ids) =
+                if let Some(req) = self.selected_requirement() {
+                    (
+                        Some(req.id.clone()),
+                        Some(req.title.clone()),
+                        req.attributes
+                            .get("group")
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty()),
+                        req.parent_ids.clone(),
+                    )
+                } else {
+                    (None, None, None, Vec::new())
+                };
             self.drafts.push(Draft {
                 id: generated.id,
                 role: generated.role,
@@ -48,6 +62,10 @@ impl ViewModel {
                 workspace_version: None,
                 revision_source_issue: None,
                 reconciliation_required: false,
+                context_id,
+                context_title,
+                context_group,
+                context_parent_ids,
                 undo_stack: Vec::new(),
                 redo_stack: Vec::new(),
             });
@@ -290,6 +308,10 @@ impl ViewModel {
                 .map(RevisionVersionView::from),
             can_reconcile,
             can_copy_plain_text,
+            context_id: draft.context_id.clone(),
+            context_title: draft.context_title.clone(),
+            context_group: draft.context_group.clone(),
+            context_parent_ids: draft.context_parent_ids.clone(),
         })
     }
 

@@ -27,6 +27,8 @@ mod explorer;
 mod graph;
 #[path = "inspector.rs"]
 mod inspector;
+#[path = "mode-views.rs"]
+mod mode_views;
 #[path = "overview.rs"]
 mod overview;
 #[path = "overview-baseline4.rs"]
@@ -94,6 +96,7 @@ pub struct TracewerkWindow {
     menu_bar: Entity<AppMenuBar>,
     root_focus: FocusHandle,
     search_focus: FocusHandle,
+    global_jump_focus: FocusHandle,
     category_search_focus: FocusHandle,
     draft_title_focus: FocusHandle,
     draft_description_focus: FocusHandle,
@@ -125,6 +128,7 @@ impl TracewerkWindow {
             menu_bar,
             root_focus: cx.focus_handle(),
             search_focus: cx.focus_handle(),
+            global_jump_focus: cx.focus_handle(),
             category_search_focus: cx.focus_handle(),
             draft_title_focus: cx.focus_handle(),
             draft_description_focus: cx.focus_handle(),
@@ -309,11 +313,16 @@ impl Render for TracewerkWindow {
                 if let Some(shortcut) = shortcut
                     && this.model.handle_shortcut(shortcut)
                 {
-                    this.sync_focus(window, cx);
+                    if shortcut == Shortcut::CtrlK && this.model.global_jump_open() {
+                        this.global_jump_focus.focus(window, cx);
+                    } else {
+                        this.sync_focus(window, cx);
+                    }
                     cx.stop_propagation();
                     cx.notify();
                 }
             }))
+            .relative()
             .flex()
             .flex_col()
             .size_full()
@@ -344,15 +353,14 @@ impl Render for TracewerkWindow {
         }
 
         let graph = match self.model.active_view() {
-            ActiveView::Tree
-            | ActiveView::NewId
-            | ActiveView::Revision
-            | ActiveView::Trace
-            | ActiveView::Repair
-            | ActiveView::Release => self.graph_panel(cx),
+            ActiveView::Tree | ActiveView::NewId => self.graph_panel(cx),
             ActiveView::NoWorkspace
             | ActiveView::Dashboard
             | ActiveView::FailedList
+            | ActiveView::Revision
+            | ActiveView::Trace
+            | ActiveView::Repair
+            | ActiveView::Release
             | ActiveView::Setup => None,
         };
         let center = match (
@@ -364,6 +372,11 @@ impl Render for TracewerkWindow {
             graph,
         ) {
             (CenterContent::Overview, _) => self.overview_panel(cx, &metrics),
+            (CenterContent::LayeredTrace, _) => self.trace_mode_panel(cx),
+            (CenterContent::RepairQueue, _) => self.repair_mode_panel(cx),
+            (CenterContent::RevisionAndImpact, _) => self.change_mode_panel(),
+            (CenterContent::CoverageMatrix, _) => self.release_mode_panel(cx),
+            (CenterContent::SourceSetup, _) => self.setup_mode_panel(cx),
             (CenterContent::ExplorerAboveGraph, Some(graph)) => div()
                 .flex()
                 .flex_col()
@@ -401,7 +414,6 @@ impl Render for TracewerkWindow {
                 (self.model.selected_id() == Some(id.as_str()))
                     .then(|| Self::caption(reason.clone(), self.theme).px(size("space-3")))
             }))
-            .children(self.draft_form_panel(cx))
             .children(self.discard_confirmation_banner(cx))
             .children(self.close_confirmation_banner(cx))
             .child(
@@ -424,6 +436,8 @@ impl Render for TracewerkWindow {
                     ),
             )
             .child(self.status_bar())
+            .children(self.global_jump_modal(cx))
+            .children(self.draft_form_panel(cx))
     }
 }
 
@@ -470,6 +484,11 @@ enum CenterContent {
     ExplorerAboveGraph,
     GraphOnly,
     EmptyTreePrompt,
+    LayeredTrace,
+    RepairQueue,
+    RevisionAndImpact,
+    CoverageMatrix,
+    SourceSetup,
 }
 
 fn center_content(
@@ -478,16 +497,15 @@ fn center_content(
     has_graph: bool,
 ) -> CenterContent {
     match active_view {
-        ActiveView::NoWorkspace
-        | ActiveView::Dashboard
-        | ActiveView::FailedList
-        | ActiveView::Setup => CenterContent::Overview,
-        ActiveView::Tree
-        | ActiveView::NewId
-        | ActiveView::Revision
-        | ActiveView::Trace
-        | ActiveView::Repair
-        | ActiveView::Release => match (has_separate_explorer, has_graph) {
+        ActiveView::NoWorkspace | ActiveView::Dashboard | ActiveView::FailedList => {
+            CenterContent::Overview
+        }
+        ActiveView::Trace => CenterContent::LayeredTrace,
+        ActiveView::Repair => CenterContent::RepairQueue,
+        ActiveView::Revision => CenterContent::RevisionAndImpact,
+        ActiveView::Release => CenterContent::CoverageMatrix,
+        ActiveView::Setup => CenterContent::SourceSetup,
+        ActiveView::Tree | ActiveView::NewId => match (has_separate_explorer, has_graph) {
             (false, true) => CenterContent::ExplorerAboveGraph,
             (false, false) => CenterContent::ExplorerOnly,
             (true, true) => CenterContent::GraphOnly,
@@ -500,12 +518,7 @@ fn should_render_explorer(active_view: ActiveView, pane_enabled: bool) -> bool {
     pane_enabled
         && matches!(
             active_view,
-            ActiveView::Tree
-                | ActiveView::NewId
-                | ActiveView::Revision
-                | ActiveView::Trace
-                | ActiveView::Repair
-                | ActiveView::Release
+            ActiveView::Tree | ActiveView::NewId | ActiveView::Revision
         )
 }
 

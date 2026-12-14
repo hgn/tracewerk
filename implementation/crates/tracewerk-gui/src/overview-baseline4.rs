@@ -1,6 +1,6 @@
 //! Baseline 4 workspace overview cards, flow bands, priority queue, and mode shortcuts.
 
-use gpui::{Context, SharedString, div, prelude::*};
+use gpui::{Context, FontWeight, SharedString, div, prelude::*};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::model::{OverviewHealthCard, WorkMode};
@@ -8,6 +8,44 @@ use tracewerk_gui::model::{OverviewHealthCard, WorkMode};
 use super::{TracewerkWindow, color, size};
 
 impl TracewerkWindow {
+    fn overview_health_card_button(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        value: String,
+        fg: &'static str,
+        bg: &'static str,
+        card: OverviewHealthCard,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let theme = self.theme;
+        div()
+            .id(id)
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w(size("rail-width"))
+            .gap(size("space-1"))
+            .p(size("space-3"))
+            .rounded(size("radius-md"))
+            .border_1()
+            .border_color(color("line", theme))
+            .bg(color(bg, theme))
+            .cursor_pointer()
+            .hover(move |s| s.border_color(color("accent", theme)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.model.open_overview_health_card(card);
+                cx.notify();
+            }))
+            .child(
+                Self::text(TextRole::Ui, value)
+                    .text_size(size("display"))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(color(fg, theme)),
+            )
+            .child(Self::caption(label, theme))
+    }
+
     pub(super) fn append_baseline4_overview(
         &self,
         mut body: gpui::Div,
@@ -17,43 +55,49 @@ impl TracewerkWindow {
             return body;
         };
         let theme = self.theme;
-        let cards =
-            div()
-                .flex()
-                .flex_wrap()
-                .gap(size("space-2"))
-                .child(
-                    Self::toolbar_button("ov-card-coverage", "Coverage", false, true, theme)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.model
-                                .open_overview_health_card(OverviewHealthCard::Coverage);
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Self::toolbar_button("ov-card-failed", "Failed tests", false, true, theme)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.model
-                                .open_overview_health_card(OverviewHealthCard::FailedTests);
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Self::toolbar_button("ov-card-skipped", "Skipped tests", false, true, theme)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.model
-                                .open_overview_health_card(OverviewHealthCard::SkippedTests);
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    Self::toolbar_button("ov-card-findings", "Findings", false, true, theme)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.model
-                                .open_overview_health_card(OverviewHealthCard::StructuralFindings);
-                            cx.notify();
-                        })),
-                );
+        let cards = div()
+            .flex()
+            .flex_wrap()
+            .gap(size("space-2"))
+            .child(self.overview_health_card_button(
+                "ov-card-coverage",
+                "Coverage",
+                format!(
+                    "{}/{} ({:.0}%)",
+                    ov.coverage.covered, ov.coverage.total, ov.coverage.coverage_percent
+                ),
+                "covered",
+                "covered-soft",
+                OverviewHealthCard::Coverage,
+                cx,
+            ))
+            .child(self.overview_health_card_button(
+                "ov-card-failed",
+                "Failed tests",
+                ov.testcases.failed.to_string(),
+                "uncovered",
+                "uncovered-soft",
+                OverviewHealthCard::FailedTests,
+                cx,
+            ))
+            .child(self.overview_health_card_button(
+                "ov-card-skipped",
+                "Skipped tests",
+                ov.testcases.skipped.to_string(),
+                "ink",
+                "bg-1",
+                OverviewHealthCard::SkippedTests,
+                cx,
+            ))
+            .child(self.overview_health_card_button(
+                "ov-card-findings",
+                "Findings",
+                ov.findings.total.to_string(),
+                "ink",
+                "bg-1",
+                OverviewHealthCard::StructuralFindings,
+                cx,
+            ));
 
         let mut bands_row = div().flex().flex_wrap().gap(size("space-2"));
         for band in &ov.flow.bands {
