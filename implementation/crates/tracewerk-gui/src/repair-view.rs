@@ -14,9 +14,6 @@ use tracewerk_gui::tokens::{ArtifactKind, Theme};
 
 use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
-/// Rows shown per group before the list asks the user to narrow the scope.
-const ROWS_PER_GROUP: usize = 12;
-
 /// Tone token and label for a repair category key.
 fn category_tone(category: &str) -> (&'static str, &'static str) {
     match category {
@@ -735,31 +732,10 @@ impl TracewerkWindow {
                         )
                         .child(Self::caption_at(cause, theme, scale).truncate()),
                 );
-                let selected_pos = group.items.iter().position(|i| selected_item == Some(i));
-                for (pos, item) in group.items.iter().enumerate() {
-                    let visible = pos < ROWS_PER_GROUP || selected_pos == Some(pos);
-                    if visible {
-                        let is_selected = selected_item == Some(item);
-                        list = list.child(self.repair_row(item_ix, item, is_selected, cx));
-                    }
+                for item in &group.items {
+                    let is_selected = selected_item == Some(item);
+                    list = list.child(self.repair_row(item_ix, item, is_selected, cx));
                     item_ix += 1;
-                }
-                if group.items.len() > ROWS_PER_GROUP {
-                    list = list.child(
-                        div()
-                            .px(size_for("space-3", scale))
-                            .py(size_for("space-2", scale))
-                            .border_b_1()
-                            .border_color(color("line", theme))
-                            .child(Self::caption_at(
-                                format!(
-                                    "{} more in this group: use Next, a filter or search",
-                                    group.items.len() - ROWS_PER_GROUP
-                                ),
-                                theme,
-                                scale,
-                            )),
-                    );
                 }
             }
             for cleared in &view.cleared_items {
