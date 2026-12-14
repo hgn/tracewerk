@@ -1,6 +1,6 @@
 //! Headless top menu bar model and command dispatch (`REQ-0113`).
 
-use crate::model::{FocusTarget, ViewModel, WorkspaceState};
+use crate::model::{ArrowDirection, FocusTarget, ViewModel, WorkspaceState};
 use crate::tokens::Theme;
 
 /// Top-level menu identifiers in display order.
@@ -64,6 +64,12 @@ pub enum Shortcut {
     CtrlShiftZ,
     Esc,
     Tab,
+    ShiftTab,
+    Enter,
+    ArrowUp,
+    ArrowDown,
+    ArrowLeft,
+    ArrowRight,
 }
 
 /// One menu item in a top-level menu.
@@ -333,6 +339,12 @@ impl ViewModel {
                 true
             }
             Shortcut::Tab => self.handle_tab(),
+            Shortcut::ShiftTab => self.handle_shift_tab(),
+            Shortcut::Enter => self.handle_enter(),
+            Shortcut::ArrowUp => self.handle_graph_arrow(ArrowDirection::Up),
+            Shortcut::ArrowDown => self.handle_graph_arrow(ArrowDirection::Down),
+            Shortcut::ArrowLeft => self.handle_graph_arrow(ArrowDirection::Left),
+            Shortcut::ArrowRight => self.handle_graph_arrow(ArrowDirection::Right),
         }
     }
 

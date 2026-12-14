@@ -188,13 +188,18 @@ impl TracewerkWindow {
             .mx_auto()
             .child(Self::brand(theme))
             .child(
-                Self::toolbar_button("open", "Open", true, self.model.can_open(), theme).on_click(
-                    cx.listener(|this, _, _, cx| {
-                        if this.model.dispatch(AppCommand::OpenWorkspace) {
-                            this.open_chooser(cx);
-                        }
-                    }),
-                ),
+                Self::toolbar_button(
+                    "open",
+                    "Open",
+                    self.model.needs_chooser(),
+                    self.model.can_open(),
+                    theme,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if this.model.dispatch(AppCommand::OpenWorkspace) {
+                        this.open_chooser(cx);
+                    }
+                })),
             )
             .child(back)
             .child(

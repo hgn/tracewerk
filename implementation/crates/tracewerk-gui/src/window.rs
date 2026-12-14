@@ -230,13 +230,20 @@ impl Render for TracewerkWindow {
                 this.dispatch_command(AppCommand::ShowAbout, window, cx);
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
-                if event.keystroke.key == "escape" {
-                    this.model.handle_shortcut(Shortcut::Esc);
-                    this.sync_focus(window, cx);
-                    cx.stop_propagation();
-                    cx.notify();
-                } else if event.keystroke.key == "tab" {
-                    this.model.handle_shortcut(Shortcut::Tab);
+                let shortcut = match event.keystroke.key.as_str() {
+                    "escape" => Some(Shortcut::Esc),
+                    "tab" if event.keystroke.modifiers.shift => Some(Shortcut::ShiftTab),
+                    "tab" => Some(Shortcut::Tab),
+                    "enter" => Some(Shortcut::Enter),
+                    "up" => Some(Shortcut::ArrowUp),
+                    "down" => Some(Shortcut::ArrowDown),
+                    "left" => Some(Shortcut::ArrowLeft),
+                    "right" => Some(Shortcut::ArrowRight),
+                    _ => None,
+                };
+                if let Some(shortcut) = shortcut
+                    && this.model.handle_shortcut(shortcut)
+                {
                     this.sync_focus(window, cx);
                     cx.stop_propagation();
                     cx.notify();

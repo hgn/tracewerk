@@ -1,0 +1,383 @@
+//! Accessible control names/states, primary-action limits, and header/rare-control
+//! reachability (`REQ-0101`, `REQ-0103`, `REQ-0104`).
+
+use crate::model::{FocusTarget, RevisionState, ViewModel, WorkspaceState};
+
+/// UI region owning an accessible control (`REQ-0101`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ControlRegion {
+    Header,
+    Dashboard,
+    Search,
+    Tree,
+    Graph,
+    Inspector,
+    DraftForm,
+    Dialogs,
+}
+
+/// Requirement-specific badge state exposed alongside non-color text (`REQ-0101`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RequirementBadgeState {
+    Draft,
+    Stale,
+    Missing,
+}
+
+/// Accessible state of one interactive control or graph node (`REQ-0101`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ControlState {
+    pub enabled: bool,
+    pub selected: bool,
+    pub expanded: Option<bool>,
+    pub focused: bool,
+    pub requirement_state: Option<RequirementBadgeState>,
+    pub non_color_indicator: String,
+}
+
+/// Accessible name and state for one interactive control (`REQ-0101`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccessibleControl {
+    pub id: String,
+    pub name: String,
+    pub region: ControlRegion,
+    pub state: ControlState,
+}
+
+/// Logical view kinds checked for primary-action and reachability invariants (`REQ-0103`, `REQ-0104`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewKind {
+    NoWorkspace,
+    Dashboard,
+    Tree,
+    DraftForm,
+    Diagnostics,
+}
+
+/// Metadata for a persistent header control (`REQ-0104`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeaderControl {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub visible: bool,
+    pub enabled: bool,
+    pub primary: bool,
+}
+
+/// Reachability descriptor for a rare control (`REQ-0104`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RareControlPath {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub activations: u8,
+    pub hidden_until_needed: bool,
+}
+
+impl ViewModel {
+    /// Returns accessible names and non-color states for all active controls (`REQ-0101`).
+    pub fn accessible_controls(&self) -> Vec<AccessibleControl> {
+        let mut out = Vec::new();
+        for hc in self.header_controls() {
+            out.push(AccessibleControl {
+                id: hc.id.to_string(),
+                name: hc.label.to_string(),
+                region: ControlRegion::Header,
+                state: ControlState {
+                    enabled: hc.enabled,
+                    selected: false,
+                    expanded: None,
+                    focused: hc.id == "search" && self.focus() == FocusTarget::Search,
+                    requirement_state: None,
+                    non_color_indicator: if hc.enabled { "enabled" } else { "disabled" }.into(),
+                },
+            });
+        }
+
+        if self.dashboard_shown()
+            && let Some(dash) = self.dashboard()
+        {
+            for entry in dash.categories {
+                out.push(AccessibleControl {
+                    id: format!("category-{}", entry.category.key()),
+                    name: format!("{} ({})", entry.label, entry.count),
+                    region: ControlRegion::Dashboard,
+                    state: ControlState {
+                        enabled: true,
+                        selected: self.active_category() == Some(entry.category),
+                        expanded: Some(self.active_category() == Some(entry.category)),
+                        focused: self.focus() == FocusTarget::Dashboard
+                            && self.focused_category() == Some(entry.category),
+                        requirement_state: None,
+                        non_color_indicator: format!("{} items", entry.count),
+                    },
+                });
+            }
+            for task in dash.tasks {
+                out.push(AccessibleControl {
+                    id: format!("task-{}", task.task.key()),
+                    name: task.label.to_string(),
+                    region: ControlRegion::Dashboard,
+                    state: ControlState {
+                        enabled: true,
+                        selected: false,
+                        expanded: None,
+                        focused: false,
+                        requirement_state: None,
+                        non_color_indicator: "action".into(),
+                    },
+                });
+            }
+        }
+
+        for row in self.visible_rows() {
+            let rev_state = self
+                .drafts()
+                .iter()
+                .find(|d| d.id == row.id)
+                .and_then(|d| d.revision_state);
+            let req_state = if row.is_draft {
+                Some(RequirementBadgeState::Draft)
+            } else if rev_state == Some(RevisionState::Stale) {
+                Some(RequirementBadgeState::Stale)
+            } else if rev_state == Some(RevisionState::Missing)
+                || row.verification_state == "unverified"
+            {
+                Some(RequirementBadgeState::Missing)
+            } else {
+                None
+            };
+            let indicator = match req_state {
+                Some(RequirementBadgeState::Draft) => "Draft".to_string(),
+                Some(RequirementBadgeState::Stale) => "Stale".to_string(),
+                Some(RequirementBadgeState::Missing) => "Missing".to_string(),
+                None => row.verification_state.clone(),
+            };
+            out.push(AccessibleControl {
+                id: row.id.clone(),
+                name: format!("{} {}", row.id, row.title),
+                region: ControlRegion::Tree,
+                state: ControlState {
+                    enabled: true,
+                    selected: self.selected_id() == Some(row.id.as_str()),
+                    expanded: row.has_children.then_some(!self.is_collapsed(&row.id)),
+                    focused: self.focus() == FocusTarget::Tree
+                        && self.focused_tree_row() == Some(row.id.as_str()),
+                    requirement_state: req_state,
+                    non_color_indicator: indicator,
+                },
+            });
+        }
+
+        if let Some(graph) = self.graph() {
+            for node in graph.nodes {
+                let is_center = node.id == graph.center;
+                let rev_state = self
+                    .drafts()
+                    .iter()
+                    .find(|d| d.id == node.id)
+                    .and_then(|d| d.revision_state);
+                let req_state = if rev_state == Some(RevisionState::Stale) {
+                    Some(RequirementBadgeState::Stale)
+                } else if rev_state == Some(RevisionState::Missing) {
+                    Some(RequirementBadgeState::Missing)
+                } else {
+                    None
+                };
+                out.push(AccessibleControl {
+                    id: node.id.clone(),
+                    name: node.label.clone(),
+                    region: ControlRegion::Graph,
+                    state: ControlState {
+                        enabled: !is_center,
+                        selected: self.selected_graph_link().map_or(is_center, |link| {
+                            link.kind == node.kind && link.id == node.id
+                        }),
+                        expanded: None,
+                        focused: self.graph_node_has_focus_ring(&node.id),
+                        requirement_state: req_state,
+                        non_color_indicator: if is_center { "selected" } else { "neighbor" }.into(),
+                    },
+                });
+            }
+        }
+
+        if let Some(insp) = self.inspector() {
+            out.push(AccessibleControl {
+                id: format!("inspector-{}", insp.id),
+                name: format!("Inspector: {}", insp.title),
+                region: ControlRegion::Inspector,
+                state: ControlState {
+                    enabled: true,
+                    selected: true,
+                    expanded: None,
+                    focused: self.focus() == FocusTarget::Inspector,
+                    requirement_state: insp.is_draft.then_some(RequirementBadgeState::Draft),
+                    non_color_indicator: insp.verification_state,
+                },
+            });
+        }
+
+        if let Some(draft) = self.active_draft() {
+            out.push(AccessibleControl {
+                id: draft.id.clone(),
+                name: format!("Draft {}", draft.id),
+                region: ControlRegion::DraftForm,
+                state: ControlState {
+                    enabled: true,
+                    selected: self.selected_id() == Some(draft.id.as_str()),
+                    expanded: None,
+                    focused: self.is_draft_focused(),
+                    requirement_state: Some(RequirementBadgeState::Draft),
+                    non_color_indicator: "Draft".into(),
+                },
+            });
+            out.push(AccessibleControl {
+                id: "draft-title".into(),
+                name: "Draft title".into(),
+                region: ControlRegion::DraftForm,
+                state: ControlState {
+                    enabled: true,
+                    selected: false,
+                    expanded: None,
+                    focused: self.focus() == FocusTarget::DraftTitle,
+                    requirement_state: Some(RequirementBadgeState::Draft),
+                    non_color_indicator: "editable".into(),
+                },
+            });
+            out.push(AccessibleControl {
+                id: "draft-description".into(),
+                name: "Draft description".into(),
+                region: ControlRegion::DraftForm,
+                state: ControlState {
+                    enabled: true,
+                    selected: false,
+                    expanded: None,
+                    focused: self.focus() == FocusTarget::DraftDescription,
+                    requirement_state: Some(RequirementBadgeState::Draft),
+                    non_color_indicator: "editable".into(),
+                },
+            });
+        }
+
+        out
+    }
+
+    /// Returns the primary actions for `view` (at most 1 per view) (`REQ-0103`).
+    pub fn primary_actions_for_view(&self, view: ViewKind) -> Vec<&'static str> {
+        match view {
+            ViewKind::NoWorkspace => vec!["Open"],
+            ViewKind::Dashboard => vec!["Explore requirements"],
+            ViewKind::Tree => vec!["New ID"],
+            ViewKind::DraftForm => vec!["Copy Definition"],
+            ViewKind::Diagnostics => vec!["Retry"],
+        }
+    }
+
+    /// Returns the persistent header controls across all 4 layout modes (`REQ-0104`).
+    pub fn header_controls(&self) -> Vec<HeaderControl> {
+        let ready = self.workspace_state() == WorkspaceState::Ready;
+        let no_workspace = self.needs_chooser();
+        vec![
+            HeaderControl {
+                id: "open",
+                label: "Open",
+                visible: true,
+                enabled: self.can_open(),
+                primary: no_workspace,
+            },
+            HeaderControl {
+                id: "dashboard",
+                label: "Dashboard",
+                visible: true,
+                enabled: true,
+                primary: false,
+            },
+            HeaderControl {
+                id: "search",
+                label: "Search",
+                visible: true,
+                enabled: ready,
+                primary: false,
+            },
+            HeaderControl {
+                id: "new-id",
+                label: "New ID",
+                visible: true,
+                enabled: ready,
+                primary: false,
+            },
+            HeaderControl {
+                id: "reload",
+                label: "Reload",
+                visible: true,
+                enabled: self.can_reload(),
+                primary: false,
+            },
+        ]
+    }
+
+    /// Returns rare controls reachable from `view` in at most 2 activations (`REQ-0104`).
+    pub fn rare_controls_from(&self, view: ViewKind) -> Vec<RareControlPath> {
+        let mut paths = vec![
+            RareControlPath {
+                id: "settings",
+                label: "Settings",
+                activations: 2,
+                hidden_until_needed: true,
+            },
+            RareControlPath {
+                id: "theme-light",
+                label: "Theme: Light",
+                activations: 2,
+                hidden_until_needed: true,
+            },
+            RareControlPath {
+                id: "theme-dark",
+                label: "Theme: Dark",
+                activations: 2,
+                hidden_until_needed: true,
+            },
+            RareControlPath {
+                id: "shortcuts",
+                label: "Keyboard Shortcuts",
+                activations: 2,
+                hidden_until_needed: true,
+            },
+            RareControlPath {
+                id: "about",
+                label: "About Tracewerk",
+                activations: 2,
+                hidden_until_needed: true,
+            },
+            RareControlPath {
+                id: "close-workspace",
+                label: "Close Workspace",
+                activations: 2,
+                hidden_until_needed: true,
+            },
+        ];
+        if matches!(view, ViewKind::Tree | ViewKind::DraftForm) {
+            paths.push(RareControlPath {
+                id: "copy-id",
+                label: "Copy ID",
+                activations: 1,
+                hidden_until_needed: true,
+            });
+            paths.push(RareControlPath {
+                id: "copy-definition",
+                label: "Copy Definition",
+                activations: 1,
+                hidden_until_needed: true,
+            });
+        }
+        if view == ViewKind::DraftForm {
+            paths.push(RareControlPath {
+                id: "discard-draft",
+                label: "Discard",
+                activations: 1,
+                hidden_until_needed: true,
+            });
+        }
+        paths
+    }
+}

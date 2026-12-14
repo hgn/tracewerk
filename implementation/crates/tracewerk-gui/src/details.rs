@@ -151,9 +151,49 @@ impl ViewModel {
         })
     }
 
-    /// The inspector values of the selected requirement or active draft.
+    /// The inspector values of the selected requirement, linked graph node, or active draft.
     pub fn inspector(&self) -> Option<Inspector> {
         if let Some(req) = self.selected_requirement() {
+            if let Some(link) = self.selected_graph_link() {
+                let (kind_label, links) = match link.kind {
+                    GraphNodeKind::Arch => ("architecture", &req.arch_links),
+                    GraphNodeKind::Impl => ("implementation", &req.impl_links),
+                    GraphNodeKind::Ver => ("verification", &req.ver_static_links),
+                    GraphNodeKind::Requirement => ("definition", &req.arch_links),
+                };
+                let locations = links
+                    .iter()
+                    .filter(|l| format!("{}:{}", l.file, l.line) == link.id)
+                    .map(|l| InspectorLocation {
+                        kind: kind_label,
+                        file: l.file.clone(),
+                        line: l.line,
+                    })
+                    .collect();
+                let tests = if link.kind == GraphNodeKind::Ver {
+                    req.ver_tests
+                        .iter()
+                        .map(|t| InspectorTest {
+                            classname: t.classname.clone(),
+                            name: t.name.clone(),
+                            outcome: t.outcome.to_string(),
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                return Some(Inspector {
+                    id: link.id.clone(),
+                    title: link.label.clone(),
+                    status: req.status.clone(),
+                    covered: req.covered,
+                    verification_state: req.verification_state.label().to_string(),
+                    is_draft: false,
+                    draft_label: None,
+                    locations,
+                    tests,
+                });
+            }
             let mut locations = vec![InspectorLocation {
                 kind: "definition",
                 file: req.file.clone(),

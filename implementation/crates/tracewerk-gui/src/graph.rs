@@ -15,7 +15,13 @@ impl TracewerkWindow {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let theme = self.theme;
-        let clickable = node.kind == GraphNodeKind::Requirement && !center;
+        let clickable = !center;
+        let selected_link = self
+            .model
+            .selected_graph_link()
+            .is_some_and(|l| l.kind == node.kind && l.id == node.id);
+        let highlighted = center || selected_link;
+        let focused = self.model.graph_node_has_focus_ring(&node.id);
         let mut item = div()
             .id(SharedString::from(format!("graph-{tag}-{}", node.id)))
             .flex()
@@ -26,12 +32,16 @@ impl TracewerkWindow {
             .px(size("space-3"))
             .py(size("space-2"))
             .gap(size("space-1"))
-            .border_1()
             .rounded(size("radius-md"))
-            .bg(color(if center { "accent-soft" } else { "bg-2" }, theme))
+            .bg(color(
+                if highlighted { "accent-soft" } else { "bg-2" },
+                theme,
+            ))
             .border_color(color(
-                if center {
+                if focused {
                     "focus"
+                } else if highlighted {
+                    "accent"
                 } else if clickable {
                     "line-strong"
                 } else {
@@ -39,19 +49,22 @@ impl TracewerkWindow {
                 },
                 theme,
             ));
-        if clickable {
-            let id = node.id.clone();
-            item = item
-                .cursor_pointer()
-                .hover(move |s| {
-                    s.bg(color("bg-3", theme))
-                        .border_color(color("accent", theme))
-                })
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.model.follow(&id);
-                    cx.notify();
-                }));
+        item = if focused {
+            item.border_2()
+        } else {
+            item.border_1()
+        };
+        if clickable || self.model.selected_graph_link().is_some() {
+            item = item.cursor_pointer().hover(move |s| {
+                s.bg(color("bg-3", theme))
+                    .border_color(color("accent", theme))
+            });
         }
+        let id = node.id.clone();
+        item = item.on_click(cx.listener(move |this, _, _, cx| {
+            this.model.activate_graph_node(&id);
+            cx.notify();
+        }));
         let hint = if clickable { " \u{2192}" } else { "" };
         let label = if node.kind == GraphNodeKind::Requirement {
             Self::text(TextRole::Ui, node.label.clone())

@@ -65,7 +65,7 @@ impl ViewModel {
             self.set_search("");
             return;
         }
-        if self.focus() != FocusTarget::Tree && !self.is_draft_focused() {
+        if self.focus() != FocusTarget::Tree {
             self.set_focus(FocusTarget::Tree);
         }
     }

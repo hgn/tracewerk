@@ -7,17 +7,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tracewerk_core::RevisionWorkspace;
-use tracewerk_core::check::check_workspace_with_workers;
-use tracewerk_core::manifest::load_manifest;
 use tracewerk_core::report::CheckReport;
 use tracewerk_core::report::ReportRequirement;
 use tracewerk_core::report::ReportSummary;
 use tracewerk_core::report::ReportViolation;
 use tracewerk_core::report::ReportWarning;
-use tracewerk_core::report::build_check_report;
 
-use crate::layout::{DisplayConfig, LayoutMetrics, SUPPORTED_DISPLAYS, compute_layout};
+use crate::layout::{DisplayConfig, LayoutMetrics, LayoutMode, SUPPORTED_DISPLAYS, compute_layout};
 use crate::tokens::Theme;
+
+#[path = "analysis.rs"]
+mod analysis;
+pub use analysis::{WorkspaceAnalysisRequest, WorkspaceAnalysisResult};
 
 #[path = "dashboard.rs"]
 mod dashboard;
@@ -51,6 +52,17 @@ mod menu;
 pub use menu::{
     AppCommand, CloseWorkspaceOutcome, MenuEntry, MenuId, MenuItemId, MenuSection, Shortcut,
 };
+
+#[path = "accessibility.rs"]
+mod accessibility;
+pub use accessibility::{
+    AccessibleControl, ControlRegion, ControlState, HeaderControl, RareControlPath,
+    RequirementBadgeState, ViewKind,
+};
+
+#[path = "navigation.rs"]
+mod navigation;
+pub use navigation::{ArrowDirection, GraphLayout, GraphNodeBox, GraphRect};
 
 #[path = "progress.rs"]
 mod progress;
@@ -104,6 +116,7 @@ pub struct ViewModel {
     diagnostics: Vec<String>,
     search: String,
     selected: Option<String>,
+    selected_link: Option<GraphNode>,
     /// Earlier selections, oldest first: selected id and the search text then.
     history: Vec<(String, String)>,
     /// The last search text under which the selection was visible in the tree.
@@ -141,6 +154,10 @@ pub struct ViewModel {
     active_task: Option<DashboardTask>,
     last_task_context: Option<TaskContext>,
     layout: LayoutMetrics,
+    focused_category: Option<HealthCategory>,
+    focused_tree_row: Option<String>,
+    focused_graph_node: Option<String>,
+    layout_mode: LayoutMode,
 }
 
 impl Default for ViewModel {
@@ -154,6 +171,7 @@ impl Default for ViewModel {
             diagnostics: Vec::new(),
             search: String::new(),
             selected: None,
+            selected_link: None,
             history: Vec::new(),
             anchor_search: String::new(),
             overview_shown: false,
@@ -191,185 +209,15 @@ impl Default for ViewModel {
                 let (w, h) = SUPPORTED_DISPLAYS[1].logical_size();
                 compute_layout(w, h)
             },
-        }
-    }
-}
-
-type AnalysisOutcome = Result<(CheckReport, Option<RevisionWorkspace>), Vec<String>>;
-
-/// Background workspace analysis request for Open, Reload, and Retry (`REQ-0087`).
-pub struct WorkspaceAnalysisRequest {
-    progress_id: u64,
-    path: PathBuf,
-    reset_selection: bool,
-}
-
-/// Completed workspace analysis result ready to apply on the UI thread.
-pub struct WorkspaceAnalysisResult {
-    progress_id: u64,
-    path: PathBuf,
-    reset_selection: bool,
-    outcome: AnalysisOutcome,
-}
-
-impl WorkspaceAnalysisRequest {
-    /// Returns the progress operation ID associated with this request.
-    pub fn progress_id(&self) -> u64 {
-        self.progress_id
-    }
-
-    /// Runs manifest loading and workspace checking off the UI thread.
-    pub fn run(self) -> WorkspaceAnalysisResult {
-        let outcome = analyze_path(&self.path);
-        WorkspaceAnalysisResult {
-            progress_id: self.progress_id,
-            path: self.path,
-            reset_selection: self.reset_selection,
-            outcome,
-        }
-    }
-
-    /// Runs a caller-supplied operation (such as a test delay) and wraps its outcome.
-    pub fn run_with<F>(self, f: F) -> WorkspaceAnalysisResult
-    where
-        F: FnOnce(&Path) -> AnalysisOutcome,
-    {
-        let outcome = f(&self.path);
-        WorkspaceAnalysisResult {
-            progress_id: self.progress_id,
-            path: self.path,
-            reset_selection: self.reset_selection,
-            outcome,
-        }
-    }
-}
-
-fn analyze_path(path: &Path) -> AnalysisOutcome {
-    let manifest = load_manifest(path).map_err(|diagnostic| vec![diagnostic.to_string()])?;
-    // The same root rule as the command-line tool: the folder of the manifest.
-    let root = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let outcome = check_workspace_with_workers(root, &manifest, Some(0));
-    match build_check_report(&outcome) {
-        Some(report) => Ok((
-            report,
-            RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest),
-        )),
-        None => {
-            let mut diagnostics: Vec<String> =
-                outcome.diagnostics.iter().map(|d| d.to_string()).collect();
-            if diagnostics.is_empty() {
-                diagnostics.push("the workspace has input errors".to_string());
-            }
-            Err(diagnostics)
+            focused_category: None,
+            focused_tree_row: None,
+            focused_graph_node: None,
+            layout_mode: LayoutMode::Wide,
         }
     }
 }
 
 impl ViewModel {
-    /// The empty state: nothing is open and the file chooser is needed.
-    pub fn empty() -> Self {
-        Self::default()
-    }
-
-    /// Opens a workspace from the command-line arguments (without the program name).
-    /// No argument gives the empty state. The first argument is a manifest path.
-    pub fn open_from_args(args: &[String]) -> Self {
-        match args.first() {
-            Some(path) => Self::open(Path::new(path)),
-            None => Self::empty(),
-        }
-    }
-
-    pub fn needs_chooser(&self) -> bool {
-        self.manifest_path.is_none()
-    }
-
-    /// Analyzes the workspace of the manifest file at `path`.
-    pub fn open(path: &Path) -> Self {
-        let mut model = Self::default();
-        model.analyze(path);
-        model
-    }
-
-    /// Opens another manifest in this model. All earlier results are dropped.
-    pub fn open_path(&mut self, path: &Path) {
-        self.reset_workspace_view_state();
-        self.analyze(path);
-    }
-
-    /// Starts an off-thread Open operation with delayed progress tracking (`REQ-0087`).
-    pub fn begin_open(&mut self, path: &Path) -> WorkspaceAnalysisRequest {
-        let progress_id = self.begin_operation(ProgressOperation::Open);
-        WorkspaceAnalysisRequest {
-            progress_id,
-            path: path.to_path_buf(),
-            reset_selection: true,
-        }
-    }
-
-    /// Starts an off-thread Reload operation with delayed progress tracking (`REQ-0087`).
-    pub fn begin_reload(&mut self) -> Option<WorkspaceAnalysisRequest> {
-        let path = self.manifest_path.clone()?;
-        let progress_id = self.begin_operation(ProgressOperation::Reload);
-        Some(WorkspaceAnalysisRequest {
-            progress_id,
-            path,
-            reset_selection: false,
-        })
-    }
-
-    /// Starts an off-thread Retry operation with delayed progress tracking (`REQ-0087`).
-    pub fn begin_retry(&mut self) -> Option<WorkspaceAnalysisRequest> {
-        let path = self.manifest_path.clone()?;
-        let progress_id = self.begin_operation(ProgressOperation::Retry);
-        Some(WorkspaceAnalysisRequest {
-            progress_id,
-            path,
-            reset_selection: false,
-        })
-    }
-
-    /// Applies the result of a background workspace analysis and clears its progress indicator.
-    pub fn finish_analysis(&mut self, result: WorkspaceAnalysisResult) {
-        let succeeded = result.outcome.is_ok();
-        if self.is_operation_active(result.progress_id) {
-            if result.reset_selection {
-                self.reset_workspace_view_state();
-            }
-            self.apply_analysis_outcome(&result.path, result.outcome);
-        }
-        if succeeded {
-            self.finish_operation(result.progress_id);
-        } else {
-            self.fail_operation(result.progress_id);
-        }
-    }
-
-    /// Analyzes the open workspace again from disk. Nothing of the old result stays.
-    pub fn reload(&mut self) {
-        if let Some(path) = self.manifest_path.clone() {
-            self.analyze(&path);
-        }
-    }
-
-    fn reset_workspace_view_state(&mut self) {
-        self.search.clear();
-        self.selected = None;
-        self.history.clear();
-        self.anchor_search.clear();
-        self.overview_shown = false;
-        self.exploring_tree = false;
-        self.task_message = None;
-        self.active_category = None;
-        self.active_task = None;
-        self.last_task_context = None;
-        self.collapsed.clear();
-        self.tree_scroll_offset = 0;
-    }
-
     /// Recomputes window layout metrics for a new logical size without resetting UI state (`REQ-0092`).
     pub fn resize(&mut self, logical_width: f32, logical_height: f32) -> LayoutMetrics {
         self.layout = compute_layout(logical_width, logical_height);
@@ -387,50 +235,12 @@ impl ViewModel {
         self.layout
     }
 
-    fn analyze(&mut self, path: &Path) {
-        let outcome = analyze_path(path);
-        self.apply_analysis_outcome(path, outcome);
-    }
-
-    fn apply_analysis_outcome(
-        &mut self,
-        path: &Path,
-        outcome: Result<(CheckReport, Option<RevisionWorkspace>), Vec<String>>,
-    ) {
-        self.manifest_path = Some(path.to_path_buf());
-        self.report = None;
-        self.revision_workspace = None;
-        self.revision_impact = None;
-        self.dismiss_copy_error();
-        self.diagnostics.clear();
-        match outcome {
-            Ok((report, revision_workspace)) => {
-                self.report = Some(report);
-                self.revision_workspace = revision_workspace;
-                self.refresh_revision_states();
-            }
-            Err(diagnostics) => {
-                self.diagnostics = diagnostics;
-            }
-        }
-        if self.report.is_none() {
-            self.active_category = None;
-        }
-        if let Some(id) = self.selected.clone()
-            && !self.requirements().iter().any(|r| r.id == id)
-            && !self.drafts.iter().any(|d| d.id == id)
-        {
-            self.selected = None;
-        }
-        let known: Vec<String> = self.requirements().iter().map(|r| r.id.clone()).collect();
-        self.history.retain(|(id, _)| known.contains(id));
-    }
-
     /// Selects one requirement. An unknown id clears the selection.
     /// A known id that differs from the selection saves the old selection and
     /// its search text in the selection history.
     pub fn select(&mut self, id: &str) {
         self.overview_shown = false;
+        self.selected_link = None;
         let known = self.requirements().iter().any(|r| r.id == id);
         if !known && self.select_draft(id) {
             return;
@@ -448,6 +258,7 @@ impl ViewModel {
             self.history.push((current, saved));
         }
         self.selected = known.then(|| id.to_string());
+        self.focused_graph_node = self.selected.clone();
         if !self.select_draft(id) {
             self.deactivate_revision();
         }
@@ -474,6 +285,29 @@ impl ViewModel {
         }
     }
 
+    /// Activates a node in the neighbor graph: follows parent/child requirements
+    /// or selects a linked architecture, implementation, or verification node.
+    pub fn activate_graph_node(&mut self, id: &str) {
+        if self.selected_id() == Some(id) {
+            self.selected_link = None;
+            self.focused_graph_node = Some(id.to_string());
+            return;
+        }
+        let Some(graph) = self.graph() else {
+            return;
+        };
+        let Some(node) = graph.nodes.into_iter().find(|n| n.id == id) else {
+            return;
+        };
+        match node.kind {
+            GraphNodeKind::Requirement => self.follow(id),
+            GraphNodeKind::Arch | GraphNodeKind::Impl | GraphNodeKind::Ver => {
+                self.selected_link = Some(node);
+                self.focused_graph_node = Some(id.to_string());
+            }
+        }
+    }
+
     /// Shows the coverage overview with all violations. The selection and Back history stay.
     pub fn show_overview(&mut self) {
         self.overview_shown = true;
@@ -492,8 +326,10 @@ impl ViewModel {
     pub fn back(&mut self) {
         if let Some((id, search)) = self.history.pop() {
             self.overview_shown = false;
+            self.selected_link = None;
             if !self.select_draft(&id) {
                 self.selected = Some(id);
+                self.focused_graph_node = self.selected.clone();
                 self.deactivate_revision();
             }
             self.search = search.clone();
@@ -516,6 +352,10 @@ impl ViewModel {
 
     pub fn selected_id(&self) -> Option<&str> {
         self.selected.as_deref()
+    }
+
+    pub fn selected_graph_link(&self) -> Option<&GraphNode> {
+        self.selected_link.as_ref()
     }
 
     pub fn selected_requirement(&self) -> Option<&ReportRequirement> {
@@ -626,3 +466,7 @@ mod task_progress_tests;
 #[cfg(test)]
 #[path = "resume-resize-tests.rs"]
 mod resume_resize_tests;
+
+#[cfg(test)]
+#[path = "navigation-tests.rs"]
+mod navigation_tests;
