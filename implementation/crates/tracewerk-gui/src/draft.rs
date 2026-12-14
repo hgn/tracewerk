@@ -46,6 +46,16 @@ pub enum DraftState {
 struct DraftSnapshot {
     title: String,
     description: String,
+    title_cursor: usize,
+    description_cursor: usize,
+}
+
+fn clamp_cursor(text: &str, pos: usize) -> usize {
+    let mut clamped = pos.min(text.len());
+    while clamped > 0 && !text.is_char_boundary(clamped) {
+        clamped -= 1;
+    }
+    clamped
 }
 
 /// Session-only requirement draft held in memory (`ADR-0011`).
@@ -55,6 +65,8 @@ pub struct Draft {
     pub role: LinkRole,
     pub title: String,
     pub description: String,
+    pub title_cursor: usize,
+    pub description_cursor: usize,
     pub format: DraftFormat,
     pub state: DraftState,
     base: Option<RevisionBase>,
@@ -68,11 +80,15 @@ pub struct Draft {
 
 impl Draft {
     pub(super) fn from_revision(base: RevisionBase) -> Self {
+        let title_cursor = base.title.len();
+        let description_cursor = base.description.len();
         Self {
             id: base.id.clone(),
             role: LinkRole::Def,
             title: base.title.clone(),
             description: base.description.clone(),
+            title_cursor,
+            description_cursor,
             format: match base.format {
                 DefinitionFormat::Markdown => DraftFormat::Markdown,
                 DefinitionFormat::Yaml => DraftFormat::Yaml,
@@ -118,12 +134,16 @@ impl Draft {
         DraftSnapshot {
             title: self.title.clone(),
             description: self.description.clone(),
+            title_cursor: self.title_cursor,
+            description_cursor: self.description_cursor,
         }
     }
 
     fn apply_snapshot(&mut self, snapshot: DraftSnapshot) {
         self.title = snapshot.title;
         self.description = snapshot.description;
+        self.title_cursor = clamp_cursor(&self.title, snapshot.title_cursor);
+        self.description_cursor = clamp_cursor(&self.description, snapshot.description_cursor);
     }
 
     fn push_undo(&mut self) {
@@ -234,6 +254,8 @@ impl ViewModel {
                 role: generated.role,
                 title: String::new(),
                 description: String::new(),
+                title_cursor: 0,
+                description_cursor: 0,
                 format: DraftFormat::default(),
                 state: DraftState::Clean,
                 base: None,
@@ -324,6 +346,7 @@ impl ViewModel {
         }
         draft.push_undo();
         draft.title = title.to_string();
+        draft.title_cursor = draft.title.len();
         self.sync_legacy_draft_flags();
     }
 
@@ -341,7 +364,26 @@ impl ViewModel {
         }
         draft.push_undo();
         draft.description = normalized;
+        draft.description_cursor = draft.description.len();
         self.sync_legacy_draft_flags();
+    }
+
+    /// Updates the active draft's title cursor position, clamped to a valid char boundary.
+    pub fn set_draft_title_cursor(&mut self, pos: usize) {
+        if let Some(idx) = self.active_draft
+            && let Some(draft) = self.drafts.get_mut(idx)
+        {
+            draft.title_cursor = clamp_cursor(&draft.title, pos);
+        }
+    }
+
+    /// Updates the active draft's description cursor position, clamped to a valid char boundary.
+    pub fn set_draft_description_cursor(&mut self, pos: usize) {
+        if let Some(idx) = self.active_draft
+            && let Some(draft) = self.drafts.get_mut(idx)
+        {
+            draft.description_cursor = clamp_cursor(&draft.description, pos);
+        }
     }
 
     /// Updates the active draft's output format (`REQ-0065`).

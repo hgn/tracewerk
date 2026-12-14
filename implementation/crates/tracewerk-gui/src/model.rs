@@ -16,6 +16,7 @@ use tracewerk_core::report::ReportViolation;
 use tracewerk_core::report::ReportWarning;
 use tracewerk_core::report::build_check_report;
 
+use crate::layout::{DisplayConfig, LayoutMetrics, SUPPORTED_DISPLAYS, compute_layout};
 use crate::tokens::Theme;
 
 #[path = "dashboard.rs"]
@@ -27,7 +28,8 @@ pub use dashboard::{
 #[path = "dashboard-tasks.rs"]
 mod dashboard_tasks;
 pub use dashboard_tasks::{
-    ActiveView, DashboardTask, TaskEntry, TaskStartOutcome, TaskStartRequest, TaskStartResult,
+    ActiveView, DashboardTask, TaskContext, TaskEntry, TaskStartOutcome, TaskStartRequest,
+    TaskStartResult,
 };
 
 #[path = "details.rs"]
@@ -136,6 +138,9 @@ pub struct ViewModel {
     progress: progress::ProgressTracker,
     task_message: Option<String>,
     exploring_tree: bool,
+    active_task: Option<DashboardTask>,
+    last_task_context: Option<TaskContext>,
+    layout: LayoutMetrics,
 }
 
 impl Default for ViewModel {
@@ -180,6 +185,12 @@ impl Default for ViewModel {
             progress: progress::ProgressTracker::default(),
             task_message: None,
             exploring_tree: false,
+            active_task: None,
+            last_task_context: None,
+            layout: {
+                let (w, h) = SUPPORTED_DISPLAYS[1].logical_size();
+                compute_layout(w, h)
+            },
         }
     }
 }
@@ -353,8 +364,27 @@ impl ViewModel {
         self.exploring_tree = false;
         self.task_message = None;
         self.active_category = None;
+        self.active_task = None;
+        self.last_task_context = None;
         self.collapsed.clear();
         self.tree_scroll_offset = 0;
+    }
+
+    /// Recomputes window layout metrics for a new logical size without resetting UI state (`REQ-0092`).
+    pub fn resize(&mut self, logical_width: f32, logical_height: f32) -> LayoutMetrics {
+        self.layout = compute_layout(logical_width, logical_height);
+        self.layout
+    }
+
+    /// Recomputes window layout metrics for one of the supported display configurations (`REQ-0092`).
+    pub fn resize_display(&mut self, display: DisplayConfig) -> LayoutMetrics {
+        let (w, h) = display.logical_size();
+        self.resize(w, h)
+    }
+
+    /// Current adaptive layout metrics.
+    pub fn layout(&self) -> LayoutMetrics {
+        self.layout
     }
 
     fn analyze(&mut self, path: &Path) {
@@ -592,3 +622,7 @@ mod revision_protection_tests;
 #[cfg(test)]
 #[path = "task-progress-tests.rs"]
 mod task_progress_tests;
+
+#[cfg(test)]
+#[path = "resume-resize-tests.rs"]
+mod resume_resize_tests;

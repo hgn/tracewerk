@@ -171,10 +171,9 @@ impl Render for TracewerkWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.theme = self.model.theme();
         let viewport = window.viewport_size();
-        let metrics = tracewerk_gui::layout::compute_layout(
-            f32::from(viewport.width),
-            f32::from(viewport.height),
-        );
+        let metrics = self
+            .model
+            .resize(f32::from(viewport.width), f32::from(viewport.height));
         let offset = self.model.tree_scroll_offset();
         if offset != self.last_tree_scroll_offset {
             self.tree_scroll.scroll_to_item(offset);
