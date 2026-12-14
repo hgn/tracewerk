@@ -304,3 +304,28 @@ fn req_0131_ungrouped_market_bell_returns_empty_branches_and_scoped_rows() {
     assert_eq!(res.total_rows, 5);
     assert_eq!(res.rows.len(), 5);
 }
+
+#[test]
+fn req_0131_scoped_query_computes_branch_rollups_over_matching_rows_before_paging() {
+    let manifest = northline_manifest();
+    let res = query_categories_workspace(
+        &manifest,
+        &CategoryQuery {
+            group: Some("scheduling:dispatch:river-terminal".to_string()),
+            search: Some("OPS-003013".to_string()),
+            page: Some(1),
+            page_size: Some(10),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(res.grouped);
+    assert_eq!(res.total_rows, 1);
+    assert_eq!(res.rows.len(), 1);
+    assert_eq!(res.branches.len(), 1);
+
+    let river = find_branch(&res.branches, "scheduling:dispatch:river-terminal").unwrap();
+    assert_eq!(river.member_count, 1);
+    assert_eq!(river.member_ids, vec![res.rows[0].id.clone()]);
+    assert_eq!(river.verification_states.values().sum::<usize>(), 1);
+}

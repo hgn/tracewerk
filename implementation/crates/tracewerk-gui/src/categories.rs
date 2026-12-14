@@ -193,4 +193,28 @@ impl ViewModel {
         };
         query_categories(report, &self.manifest_groups, &query)
     }
+
+    /// Opens the refinement/trace view focused on the current selection while
+    /// preserving the active category browsing state for `back()`.
+    pub fn trace_selected(&mut self) {
+        let Some(current) = self.selected.clone() else {
+            return;
+        };
+        let dispatch_ms = self.command_dispatch_time();
+        self.with_command_scope(|this| {
+            let saved = if this.selected_visible() {
+                this.search.clone()
+            } else {
+                this.anchor_search.clone()
+            };
+            this.history.push((current.clone(), saved));
+            this.category_history.push(this.category_browse.clone());
+            this.overview_shown = false;
+            this.selected_link = None;
+            this.focused_graph_node = Some(current);
+            this.set_browse_mode(BrowseMode::Refinements);
+            this.reveal_selected();
+        });
+        self.commit_command_dispatch(crate::model::TimedCommand::Select, dispatch_ms);
+    }
 }

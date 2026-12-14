@@ -123,19 +123,19 @@ fn build_branch(
 }
 
 fn build_branches(
-    requirements: &[ReportRequirement],
+    requirements: &[&ReportRequirement],
+    grouped: bool,
     groups: &BTreeMap<String, String>,
-) -> (bool, Vec<CategoryBranch>) {
-    let grouped = requirements.iter().any(|r| requirement_group(r).is_some());
+) -> Vec<CategoryBranch> {
     if !grouped {
-        return (false, Vec::new());
+        return Vec::new();
     }
 
     let mut accum_map: BTreeMap<String, BranchAccum<'_>> = BTreeMap::new();
     let mut top_level: BTreeSet<String> = BTreeSet::new();
     let mut has_uncategorized = false;
 
-    for req in requirements {
+    for &req in requirements {
         if let Some(group_path) = requirement_group(req) {
             let mut prefix = String::new();
             let mut prev_prefix: Option<String> = None;
@@ -181,7 +181,7 @@ fn build_branches(
         branches.push(build_branch(UNCATEGORIZED_PATH, &accum_map, groups));
     }
 
-    (true, branches)
+    branches
 }
 
 fn matches_group(req: &ReportRequirement, target: &str, descendants: bool) -> bool {
@@ -215,7 +215,10 @@ pub fn query_categories(
     groups: &BTreeMap<String, String>,
     query: &CategoryQuery,
 ) -> CategoriesResult {
-    let (grouped, branches) = build_branches(&report.requirements, groups);
+    let grouped = report
+        .requirements
+        .iter()
+        .any(|r| requirement_group(r).is_some());
 
     let group_filter = query
         .group
@@ -238,7 +241,7 @@ pub fn query_categories(
         .map(str::trim)
         .filter(|s| !s.is_empty());
 
-    let mut filtered: Vec<CategoryRow> = report
+    let matching: Vec<&ReportRequirement> = report
         .requirements
         .iter()
         .filter(|req| {
@@ -248,6 +251,12 @@ pub fn query_categories(
                     .is_none_or(|h| req.verification_state.label().eq_ignore_ascii_case(h))
                 && kind_filter.is_none_or(|k| requirement_kind(req).eq_ignore_ascii_case(k))
         })
+        .collect();
+
+    let branches = build_branches(&matching, grouped, groups);
+
+    let mut filtered: Vec<CategoryRow> = matching
+        .into_iter()
         .map(|req| CategoryRow {
             id: req.id.clone(),
             title: req.title.clone(),

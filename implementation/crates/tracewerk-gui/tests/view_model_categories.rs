@@ -143,3 +143,59 @@ fn req_0132_market_bell_shows_refinement_view_with_zero_category_controls() {
     .unwrap();
     assert_eq!(view, expected);
 }
+
+#[test]
+fn req_0132_active_filters_and_trace_selected_restore_across_back_and_reload() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert_eq!(model.error(), None);
+    assert!(model.has_categories());
+
+    model.select_category(Some("scheduling:dispatch:river-terminal"));
+    model.set_category_search("OPS-003013");
+    model.set_category_health_filter(Some("verified"));
+    model.set_category_kind_filter(Some("REQ"));
+    model.set_category_table_page_size(10);
+    model.set_category_table_page(1);
+
+    // Full navigation tree stays intact even when category_view() is scoped/filtered.
+    assert_eq!(model.category_branches().len(), 7);
+    let view = model.category_view();
+    assert_eq!(view.total_rows, 1);
+    assert_eq!(view.rows.len(), 1);
+    let target_id = view.rows[0].id.clone();
+
+    model.select(&target_id);
+    assert_eq!(model.selected_id(), Some(target_id.as_str()));
+
+    model.trace_selected();
+    assert_eq!(model.selected_id(), Some(target_id.as_str()));
+    assert_eq!(model.browse_mode(), BrowseMode::Refinements);
+    assert!(model.can_back());
+
+    model.back();
+    assert_eq!(model.browse_mode(), BrowseMode::Categories);
+    assert_eq!(model.selected_id(), Some(target_id.as_str()));
+    assert_eq!(
+        model.selected_category(),
+        Some("scheduling:dispatch:river-terminal")
+    );
+    assert_eq!(model.category_search(), "OPS-003013");
+    assert_eq!(model.category_health_filter(), Some("verified"));
+    assert_eq!(model.category_kind_filter(), Some("REQ"));
+    assert_eq!(model.category_table_page(), 1);
+    assert_eq!(model.category_table_page_size(), 10);
+
+    model.reload();
+    assert_eq!(model.browse_mode(), BrowseMode::Categories);
+    assert_eq!(model.selected_id(), Some(target_id.as_str()));
+    assert_eq!(
+        model.selected_category(),
+        Some("scheduling:dispatch:river-terminal")
+    );
+    assert_eq!(model.category_search(), "OPS-003013");
+    assert_eq!(model.category_health_filter(), Some("verified"));
+    assert_eq!(model.category_kind_filter(), Some("REQ"));
+    assert_eq!(model.category_table_page(), 1);
+    assert_eq!(model.category_table_page_size(), 10);
+}

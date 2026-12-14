@@ -1,4 +1,6 @@
-use gpui::{Context, FontWeight, IntoElement, SharedString, div, prelude::*, uniform_list};
+use gpui::{
+    Context, FontWeight, IntoElement, MouseButton, SharedString, div, prelude::*, uniform_list,
+};
 
 use tracewerk_core::CategoryBranch;
 use tracewerk_gui::fonts::TextRole;
@@ -175,12 +177,87 @@ impl TracewerkWindow {
         }
     }
 
+    fn category_search_box(&self, cx: &mut Context<Self>, theme: Theme) -> impl IntoElement {
+        let text = self.model.category_search().to_string();
+        let empty = text.is_empty();
+        let shown = if empty {
+            "Filter title or OPS".to_string()
+        } else {
+            text
+        };
+        let ink = if empty { "ink-faint" } else { "ink" };
+        div()
+            .id("cat-search")
+            .track_focus(&self.category_search_focus)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    this.category_search_focus.focus(window, cx);
+                    cx.notify();
+                }),
+            )
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                if event.keystroke.modifiers.control
+                    || event.keystroke.modifiers.alt
+                    || event.keystroke.modifiers.platform
+                    || event.keystroke.key == "escape"
+                    || event.keystroke.key == "tab"
+                {
+                    return;
+                }
+                let mut text = this.model.category_search().to_string();
+                if event.keystroke.key == "backspace" {
+                    text.pop();
+                } else if let Some(input) = &event.keystroke.key_char {
+                    text.push_str(input);
+                } else {
+                    return;
+                }
+                this.model.set_category_search(&text);
+                cx.stop_propagation();
+                cx.notify();
+            }))
+            .flex()
+            .flex_1()
+            .min_w(size("tree-width") * 0.5)
+            .items_center()
+            .h(size("row-height"))
+            .bg(color("bg-0", theme))
+            .border_1()
+            .border_color(color("line-strong", theme))
+            .rounded(size("radius-sm"))
+            .focus(move |s| s.border_color(color("focus", theme)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .px(size("space-2"))
+                    .text_color(color(ink, theme))
+                    .truncate()
+                    .child(shown),
+            )
+            .children((!empty).then(|| {
+                div()
+                    .id("cat-clear-search")
+                    .cursor_pointer()
+                    .px(size("space-1"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.set_category_search("");
+                        cx.notify();
+                    }))
+                    .child(Self::badge("Clear", "ink-muted", "bg-2", theme))
+            }))
+    }
+
     fn category_view_panel(&self, cx: &mut Context<Self>, theme: Theme) -> gpui::Div {
+        let nav_branches = self.model.category_branches();
         let view = self.model.category_view();
         let mut branch_elems = Vec::new();
-        self.category_branch_rows(&view.branches, 0, theme, cx, &mut branch_elems);
+        self.category_branch_rows(&nav_branches, 0, theme, cx, &mut branch_elems);
 
         let desc_active = self.model.category_include_descendants();
+        let active_health = self.model.category_health_filter().map(str::to_string);
+        let active_kind = self.model.category_kind_filter().map(str::to_string);
         let page = self.model.category_table_page();
         let page_size = self.model.category_table_page_size();
         let total_pages = view.total_rows.max(1).div_ceil(page_size.max(1));
@@ -216,11 +293,6 @@ impl TracewerkWindow {
             .collect();
 
         let preview = self.model.selected_requirement().map(|req| {
-            let trace_target = req
-                .parent_ids
-                .first()
-                .or_else(|| req.child_ids.first())
-                .cloned();
             div()
                 .flex()
                 .items_center()
@@ -236,17 +308,64 @@ impl TracewerkWindow {
                         .flex_1()
                         .min_w_0(),
                 )
-                .children(trace_target.map(|target| {
+                .child(
                     div()
                         .id("cat-preview-trace")
                         .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.model.follow(&target);
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.model.trace_selected();
                             cx.notify();
                         }))
-                        .child(Self::badge("Trace", "ink", "accent-soft", theme))
-                }))
+                        .child(Self::badge("Trace", "ink", "accent-soft", theme)),
+                )
         });
+
+        let health_chips = [
+            ("All", None),
+            ("Verified", Some("verified")),
+            ("Failed", Some("failed")),
+            ("Skipped", Some("skipped")),
+            ("Unverified", Some("unverified")),
+            ("Transitive", Some("transitive")),
+        ]
+        .into_iter()
+        .map(|(label, value)| {
+            let is_active = active_health.as_deref() == value;
+            let next_value = if is_active { None } else { value };
+            div()
+                .id(SharedString::from(format!("cat-health-{label}")))
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.model.set_category_health_filter(next_value);
+                    cx.notify();
+                }))
+                .child(Self::badge(
+                    label,
+                    "ink",
+                    if is_active { "accent-soft" } else { "bg-2" },
+                    theme,
+                ))
+        });
+
+        let kind_chips = [("All", None), ("HLR", Some("HLR")), ("REQ", Some("REQ"))]
+            .into_iter()
+            .map(|(label, value)| {
+                let is_active = active_kind.as_deref() == value;
+                let next_value = if is_active { None } else { value };
+                div()
+                    .id(SharedString::from(format!("cat-kind-{label}")))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.model.set_category_kind_filter(next_value);
+                        cx.notify();
+                    }))
+                    .child(Self::badge(
+                        label,
+                        "ink",
+                        if is_active { "accent-soft" } else { "bg-2" },
+                        theme,
+                    ))
+            });
 
         div()
             .flex()
@@ -256,7 +375,7 @@ impl TracewerkWindow {
             .child(
                 div()
                     .flex()
-                    .items_center()
+                    .flex_col()
                     .gap(size("space-1"))
                     .px(size("space-2"))
                     .py(size("space-1"))
@@ -264,104 +383,126 @@ impl TracewerkWindow {
                     .border_color(color("line", theme))
                     .child(
                         div()
-                            .id("cat-descendants-toggle")
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.model.set_category_include_descendants(!desc_active);
-                                cx.notify();
-                            }))
-                            .child(Self::badge(
-                                if desc_active {
-                                    "Descendants: On"
-                                } else {
-                                    "Descendants: Off"
-                                },
-                                "ink",
-                                if desc_active { "accent-soft" } else { "bg-2" },
-                                theme,
-                            )),
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(size("space-1"))
+                            .child(self.category_search_box(cx, theme))
+                            .child(
+                                div()
+                                    .id("cat-descendants-toggle")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.model.set_category_include_descendants(!desc_active);
+                                        cx.notify();
+                                    }))
+                                    .child(Self::badge(
+                                        if desc_active {
+                                            "Descendants: On"
+                                        } else {
+                                            "Descendants: Off"
+                                        },
+                                        "ink",
+                                        if desc_active { "accent-soft" } else { "bg-2" },
+                                        theme,
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .id("cat-pagesize-10")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.model.set_category_table_page_size(10);
+                                        cx.notify();
+                                    }))
+                                    .child(Self::badge(
+                                        "10",
+                                        "ink",
+                                        if page_size == 10 {
+                                            "accent-soft"
+                                        } else {
+                                            "bg-2"
+                                        },
+                                        theme,
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .id("cat-pagesize-25")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.model.set_category_table_page_size(25);
+                                        cx.notify();
+                                    }))
+                                    .child(Self::badge(
+                                        "25",
+                                        "ink",
+                                        if page_size == 25 {
+                                            "accent-soft"
+                                        } else {
+                                            "bg-2"
+                                        },
+                                        theme,
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .id("cat-page-prev")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if page > 1 {
+                                            this.model.set_category_table_page(page - 1);
+                                            cx.notify();
+                                        }
+                                    }))
+                                    .child(Self::badge("Prev", "ink-muted", "bg-2", theme)),
+                            )
+                            .child(Self::text(TextRole::Ui, format!("{page}/{total_pages}")))
+                            .child(
+                                div()
+                                    .id("cat-page-next")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if page < total_pages {
+                                            this.model.set_category_table_page(page + 1);
+                                            cx.notify();
+                                        }
+                                    }))
+                                    .child(Self::badge("Next", "ink-muted", "bg-2", theme)),
+                            ),
                     )
                     .child(
                         div()
-                            .id("cat-pagesize-10")
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.model.set_category_table_page_size(10);
-                                cx.notify();
-                            }))
-                            .child(Self::badge(
-                                "10",
-                                "ink",
-                                if page_size == 10 {
-                                    "accent-soft"
-                                } else {
-                                    "bg-2"
-                                },
-                                theme,
-                            )),
-                    )
-                    .child(
-                        div()
-                            .id("cat-pagesize-25")
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.model.set_category_table_page_size(25);
-                                cx.notify();
-                            }))
-                            .child(Self::badge(
-                                "25",
-                                "ink",
-                                if page_size == 25 {
-                                    "accent-soft"
-                                } else {
-                                    "bg-2"
-                                },
-                                theme,
-                            )),
-                    )
-                    .child(
-                        div()
-                            .id("cat-page-prev")
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if page > 1 {
-                                    this.model.set_category_table_page(page - 1);
-                                    cx.notify();
-                                }
-                            }))
-                            .child(Self::badge("Prev", "ink-muted", "bg-2", theme)),
-                    )
-                    .child(Self::text(TextRole::Ui, format!("{page}/{total_pages}")))
-                    .child(
-                        div()
-                            .id("cat-page-next")
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if page < total_pages {
-                                    this.model.set_category_table_page(page + 1);
-                                    cx.notify();
-                                }
-                            }))
-                            .child(Self::badge("Next", "ink-muted", "bg-2", theme)),
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(size("space-1"))
+                            .child(Self::text(TextRole::Ui, "Health:"))
+                            .children(health_chips)
+                            .child(Self::text(TextRole::Ui, "Kind:"))
+                            .children(kind_chips),
                     ),
             )
             .child(
                 div()
+                    .id("category-tree-scroll")
                     .flex()
                     .flex_col()
                     .flex_none()
-                    .overflow_hidden()
+                    .max_h(size("row-height") * 8.0)
+                    .overflow_y_scroll()
                     .border_b_1()
                     .border_color(color("line", theme))
                     .children(branch_elems),
             )
             .child(
                 div()
+                    .id("category-table-scroll")
                     .flex()
                     .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .overflow_hidden()
+                    .overflow_y_scroll()
                     .children(table_rows),
             )
             .children(preview)
