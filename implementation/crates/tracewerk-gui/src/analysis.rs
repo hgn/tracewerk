@@ -183,6 +183,11 @@ impl ViewModel {
         self.exploring_tree = false;
         self.task_message = None;
         self.active_category = None;
+        self.category_page = 0;
+        self.violations_open = false;
+        self.violations_page = 0;
+        self.active_fix = None;
+        self.fix_session_active = false;
         self.active_task = None;
         self.last_task_context = None;
         self.collapsed.clear();
@@ -225,6 +230,7 @@ impl ViewModel {
         if self.report.is_none() {
             self.active_category = None;
         }
+        self.reconcile_fix_after_reload();
         self.cache.reset_for_report(self.report.as_ref());
         if let Some(id) = self.selected.clone()
             && !self.cache.has_requirement(&id)

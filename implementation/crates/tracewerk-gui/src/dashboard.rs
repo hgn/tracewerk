@@ -2,7 +2,8 @@
 
 use tracewerk_core::report::ReportRequirement;
 
-use crate::model::{ActiveView, DashboardTask, TaskEntry, ViewModel};
+use crate::model::paging::{DRILLDOWN_PAGE_SIZE, page_bounds};
+use crate::model::{ActiveView, DashboardTask, PageInfo, TaskEntry, ViewModel};
 
 /// The 8 health categories shown on the workspace dashboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -122,6 +123,7 @@ pub struct CategoryDrilldown {
     pub category: HealthCategory,
     pub label: &'static str,
     pub count: usize,
+    pub page: PageInfo,
     pub items: Vec<CategoryItem>,
     pub empty_message: Option<&'static str>,
 }
@@ -212,11 +214,13 @@ impl ViewModel {
 
     pub fn open_category(&mut self, category: HealthCategory) -> Option<CategoryDrilldown> {
         self.report()?;
+        self.category_page = 0;
         self.set_active_category(Some(category));
         self.category_drilldown()
     }
 
     pub fn close_category(&mut self) {
+        self.category_page = 0;
         self.set_active_category(None);
     }
 
@@ -228,7 +232,10 @@ impl ViewModel {
             .iter()
             .position(|&c| c == category)
             .unwrap_or(0);
-        let items: Vec<CategoryItem> = cached.members[cat_ix]
+        let member_indices = &cached.members[cat_ix];
+        let count = member_indices.len();
+        let (page, start, end) = page_bounds(count, self.category_page, DRILLDOWN_PAGE_SIZE);
+        let items: Vec<CategoryItem> = member_indices[start..end]
             .iter()
             .filter_map(|&ix| report.requirements.get(ix))
             .map(|r| CategoryItem {
@@ -238,17 +245,55 @@ impl ViewModel {
                 verification_state: r.verification_state.label().to_string(),
             })
             .collect();
-        let count = items.len();
         self.cache
-            .with_state(|state| state.metrics.drilldown_rows_built += count);
+            .with_state(|state| state.metrics.drilldown_rows_built += items.len());
         let empty_message = (count == 0).then_some("No requirements in this category.");
         Some(CategoryDrilldown {
             category,
             label: category.label(),
             count,
+            page,
             items,
             empty_message,
         })
+    }
+
+    pub fn category_page_count(&self) -> usize {
+        let Some(category) = self.active_category() else {
+            return 0;
+        };
+        let Some(report) = self.report() else {
+            return 0;
+        };
+        let cached = self.cache.ensure_categories(report);
+        let cat_ix = HealthCategory::ALL
+            .iter()
+            .position(|&c| c == category)
+            .unwrap_or(0);
+        cached.members[cat_ix].len().div_ceil(DRILLDOWN_PAGE_SIZE)
+    }
+
+    pub fn category_next_page(&mut self) -> Option<CategoryDrilldown> {
+        let page_count = self.category_page_count();
+        if self.category_page + 1 < page_count {
+            self.category_page += 1;
+        }
+        self.category_drilldown()
+    }
+
+    pub fn category_prev_page(&mut self) -> Option<CategoryDrilldown> {
+        self.category_page = self.category_page.saturating_sub(1);
+        self.category_drilldown()
+    }
+
+    pub fn set_category_page(&mut self, page: usize) -> Option<CategoryDrilldown> {
+        let page_count = self.category_page_count();
+        self.category_page = if page_count == 0 {
+            0
+        } else {
+            page.min(page_count - 1)
+        };
+        self.category_drilldown()
     }
 
     pub fn select_from_category(&mut self, id: &str) {

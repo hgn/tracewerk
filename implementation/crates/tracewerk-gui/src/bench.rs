@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use gpui::{Context, Window};
-use tracewerk_gui::model::DashboardTask;
+use tracewerk_gui::model::{DashboardTask, HealthCategory};
 
 use super::TracewerkWindow;
 
@@ -32,6 +32,7 @@ pub(super) struct InteractionBench {
     collapse_samples: Vec<Duration>,
     expand_samples: Vec<Duration>,
     search_samples: Vec<Duration>,
+    covered_samples: Vec<Duration>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -42,6 +43,7 @@ enum InteractionPhase {
     Collapse,
     Expand,
     Search,
+    CoveredDrilldown,
     Done,
 }
 
@@ -79,6 +81,7 @@ impl InteractionBench {
             collapse_samples: Vec::with_capacity(30),
             expand_samples: Vec::with_capacity(30),
             search_samples: Vec::with_capacity(30),
+            covered_samples: Vec::with_capacity(30),
         }
     }
 }
@@ -224,6 +227,17 @@ impl TracewerkWindow {
                     state.trial += 1;
                 }
                 if state.trial >= 30 {
+                    state.phase = InteractionPhase::CoveredDrilldown;
+                    state.trial = 0;
+                    state.setup_done = false;
+                }
+            }
+            InteractionPhase::CoveredDrilldown => {
+                if let Some(start) = state.action_start.take() {
+                    state.covered_samples.push(start.elapsed());
+                    state.trial += 1;
+                }
+                if state.trial >= 30 {
                     state.phase = InteractionPhase::Done;
                 }
             }
@@ -287,17 +301,33 @@ impl TracewerkWindow {
                     this.step_interaction_bench(window, cx);
                 });
             }
+            InteractionPhase::CoveredDrilldown => {
+                if !state.setup_done {
+                    state.setup_done = true;
+                    self.model.show_dashboard();
+                } else {
+                    self.model.close_category();
+                    state.action_start = Some(Instant::now());
+                    self.model.open_category(HealthCategory::Covered);
+                }
+                cx.notify();
+                cx.on_next_frame(window, |this, window, cx| {
+                    this.step_interaction_bench(window, cx);
+                });
+            }
             InteractionPhase::Done => {
                 let scroll_p95 = p95_ms(&mut state.scroll_intervals);
                 let select_p95 = p95_ms(&mut state.select_samples);
                 let collapse_p95 = p95_ms(&mut state.collapse_samples);
                 let expand_p95 = p95_ms(&mut state.expand_samples);
                 let search_p95 = p95_ms(&mut state.search_samples);
+                let covered_p95 = p95_ms(&mut state.covered_samples);
                 println!("BENCH_SCROLL_P95_MS={scroll_p95:.3}");
                 println!("BENCH_SELECT_P95_MS={select_p95:.3}");
                 println!("BENCH_COLLAPSE_P95_MS={collapse_p95:.3}");
                 println!("BENCH_EXPAND_P95_MS={expand_p95:.3}");
                 println!("BENCH_SEARCH_P95_MS={search_p95:.3}");
+                println!("BENCH_COVERED_P95_MS={covered_p95:.3}");
                 cx.quit();
             }
             InteractionPhase::EnterTree => {}
