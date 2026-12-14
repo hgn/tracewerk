@@ -57,10 +57,23 @@ impl IconSpec {
     }
 }
 
+pub const APP_ID: &str = "tracewerk";
 pub const APP_LOGO_PATH: &str = "brand/tracewerk-logo.svg";
 pub const APP_LOGO_16_PATH: &str = "brand/tracewerk-logo-16.svg";
+pub const APP_ICON_LIGHT_PATH: &str = "brand/tracewerk-app-icon-light.svg";
+pub const APP_ICON_DARK_PATH: &str = "brand/tracewerk-app-icon-dark.svg";
 pub const APP_LOGO_SVG: &[u8] = include_bytes!("../assets/logo/tracewerk-logo.svg");
 pub const APP_LOGO_16_SVG: &[u8] = include_bytes!("../assets/logo/tracewerk-logo-16.svg");
+pub const APP_ICON_LIGHT_SVG: &[u8] = include_bytes!("../assets/logo/tracewerk-app-icon-light.svg");
+pub const APP_ICON_DARK_SVG: &[u8] = include_bytes!("../assets/logo/tracewerk-app-icon-dark.svg");
+pub const DESKTOP_ENTRY_TEXT: &str = include_str!("../assets/desktop/tracewerk.desktop");
+
+pub const fn menu_logo_size(scale: crate::tokens::DisplayScale) -> f32 {
+    match scale {
+        crate::tokens::DisplayScale::Standard => 16.0,
+        crate::tokens::DisplayScale::Uhd4k => 24.0,
+    }
+}
 
 pub const fn app_logo_path_for_size(px_size: f32) -> &'static str {
     if px_size < 24.0 {
@@ -68,6 +81,37 @@ pub const fn app_logo_path_for_size(px_size: f32) -> &'static str {
     } else {
         APP_LOGO_PATH
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstalledDesktopAssets {
+    pub desktop_file: std::path::PathBuf,
+    pub light_icon: std::path::PathBuf,
+    pub dark_icon: std::path::PathBuf,
+}
+
+/// Installs the Linux `.desktop` entry and both approved app-icon SVGs under `prefix`.
+pub fn install_linux_desktop_assets(
+    prefix: &std::path::Path,
+) -> std::io::Result<InstalledDesktopAssets> {
+    let app_dir = prefix.join("share/applications");
+    let icon_dir = prefix.join("share/icons/hicolor/scalable/apps");
+    std::fs::create_dir_all(&app_dir)?;
+    std::fs::create_dir_all(&icon_dir)?;
+
+    let desktop_file = app_dir.join("tracewerk.desktop");
+    let light_icon = icon_dir.join("tracewerk-app-icon-light.svg");
+    let dark_icon = icon_dir.join("tracewerk-app-icon-dark.svg");
+
+    std::fs::write(&desktop_file, DESKTOP_ENTRY_TEXT)?;
+    std::fs::write(&light_icon, APP_ICON_LIGHT_SVG)?;
+    std::fs::write(&dark_icon, APP_ICON_DARK_SVG)?;
+
+    Ok(InstalledDesktopAssets {
+        desktop_file,
+        light_icon,
+        dark_icon,
+    })
 }
 
 #[cfg(feature = "gui")]
@@ -80,13 +124,20 @@ impl gpui::AssetSource for TracewerkAssets {
         match path {
             APP_LOGO_PATH => Ok(Some(std::borrow::Cow::Borrowed(APP_LOGO_SVG))),
             APP_LOGO_16_PATH => Ok(Some(std::borrow::Cow::Borrowed(APP_LOGO_16_SVG))),
+            APP_ICON_LIGHT_PATH => Ok(Some(std::borrow::Cow::Borrowed(APP_ICON_LIGHT_SVG))),
+            APP_ICON_DARK_PATH => Ok(Some(std::borrow::Cow::Borrowed(APP_ICON_DARK_SVG))),
             _ => gpui_kit::assets::AllAssets.load(path),
         }
     }
 
     fn list(&self, path: &str) -> gpui::Result<Vec<gpui::SharedString>> {
         let mut items = gpui_kit::assets::AllAssets.list(path)?;
-        for logo_path in [APP_LOGO_PATH, APP_LOGO_16_PATH] {
+        for logo_path in [
+            APP_LOGO_PATH,
+            APP_LOGO_16_PATH,
+            APP_ICON_LIGHT_PATH,
+            APP_ICON_DARK_PATH,
+        ] {
             if logo_path.starts_with(path) {
                 items.push(logo_path.into());
             }

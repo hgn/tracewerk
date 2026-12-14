@@ -211,3 +211,24 @@ fn enabled_menu_actions_dispatch_same_commands_as_toolbar_and_shortcuts() {
     assert!(via_menu.dispatch(AppCommand::Quit));
     assert!(via_menu.quit_requested());
 }
+
+#[test]
+fn req_0155_rendered_menu_order_places_file_immediately_after_app_logo() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let sections = rendered_menu_sections(&model);
+    let ids: Vec<_> = sections.iter().map(|section| section.id).collect();
+    assert_eq!(
+        ids,
+        vec![MenuId::File, MenuId::Edit, MenuId::Help, MenuId::Tracewerk]
+    );
+
+    for theme in [Theme::Light, Theme::Dark] {
+        model.set_theme(theme);
+        assert!(model.open_work_mode(WorkMode::Trace));
+        assert_eq!(model.workspace_view(), ActiveView::Trace);
+        model.click_app_logo();
+        assert_eq!(model.workspace_view(), ActiveView::Dashboard);
+    }
+}

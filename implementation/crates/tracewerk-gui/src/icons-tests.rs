@@ -151,3 +151,92 @@ fn req_0127_all_control_icons_resolve_in_gpui_kit_assets_and_tracewerk_logo_matc
         assert!(crate::tokens::color_value("accent-ink", theme).is_some());
     }
 }
+
+#[test]
+fn req_0155_menu_logo_size_and_svg_selection_for_16_and_24_px() {
+    assert_eq!(menu_logo_size(crate::tokens::DisplayScale::Standard), 16.0);
+    assert_eq!(menu_logo_size(crate::tokens::DisplayScale::Uhd4k), 24.0);
+    assert_eq!(app_logo_path_for_size(16.0), APP_LOGO_16_PATH);
+    assert_eq!(app_logo_path_for_size(24.0), APP_LOGO_PATH);
+}
+
+#[test]
+fn req_0156_embedded_app_icons_match_approved_svgs_byte_for_byte() {
+    assert_eq!(APP_ID, "tracewerk");
+    assert_eq!(
+        APP_ICON_LIGHT_SVG,
+        fs::read(repo_root().join("specs/design/logo/tracewerk-app-icon-light.svg"))
+            .expect("read spec tracewerk-app-icon-light.svg")
+            .as_slice()
+    );
+    assert_eq!(
+        APP_ICON_DARK_SVG,
+        fs::read(repo_root().join("specs/design/logo/tracewerk-app-icon-dark.svg"))
+            .expect("read spec tracewerk-app-icon-dark.svg")
+            .as_slice()
+    );
+    assert!(APP_ICON_LIGHT_PATH.ends_with(".svg"));
+    assert!(APP_ICON_DARK_PATH.ends_with(".svg"));
+}
+
+#[cfg(feature = "gui")]
+#[test]
+fn req_0155_tracewerk_assets_loads_and_renders_menu_logos_at_16_and_24_px() {
+    use gpui::AssetSource;
+    use std::sync::Arc;
+
+    let assets = TracewerkAssets;
+    let loaded_16 = assets
+        .load(APP_LOGO_16_PATH)
+        .expect("load 16px logo")
+        .expect("16px logo present");
+    assert_eq!(loaded_16.as_ref(), APP_LOGO_16_SVG);
+
+    let loaded_24 = assets
+        .load(APP_LOGO_PATH)
+        .expect("load 24px+ logo")
+        .expect("24px+ logo present");
+    assert_eq!(loaded_24.as_ref(), APP_LOGO_SVG);
+
+    let renderer = gpui::SvgRenderer::new(Arc::new(assets));
+    let render_at = |svg: &[u8], px: i32| -> Vec<[u8; 4]> {
+        let parsed = renderer.parse_svg(svg).expect("parse logo svg");
+        let rendered = renderer
+            .render_parsed(
+                &parsed,
+                gpui::SvgSize::Size(gpui::size(gpui::DevicePixels(px), gpui::DevicePixels(px))),
+            )
+            .expect("render logo svg");
+        let size = rendered.size(0);
+        assert_eq!((size.width.0, size.height.0), (px, px));
+        rendered
+            .as_bytes(0)
+            .expect("rendered frame bytes")
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|bgra| [bgra[2], bgra[1], bgra[0], bgra[3]])
+            .collect()
+    };
+
+    let pixels_16 = render_at(APP_LOGO_16_SVG, 16);
+    assert_eq!(pixels_16[7], [0x7d, 0x8a, 0xa8, 0xff]);
+    assert_eq!(pixels_16[3 * 16 + 2], [0x8b, 0x5c, 0xf6, 0xff]);
+    assert_eq!(pixels_16[3 * 16 + 7], [0xff, 0xff, 0xff, 0xff]);
+    assert_eq!(pixels_16[8 * 16 + 4], [0x2f, 0x80, 0xed, 0xff]);
+    assert_eq!(pixels_16[13 * 16 + 10], [0x14, 0xa8, 0xb8, 0xff]);
+
+    let pixels_24 = render_at(APP_LOGO_SVG, 24);
+    for expected in [
+        [0x7d, 0x8a, 0xa8, 0xff],
+        [0x8b, 0x5c, 0xf6, 0xff],
+        [0x2f, 0x80, 0xed, 0xff],
+        [0x14, 0xa8, 0xb8, 0xff],
+        [0xff, 0xff, 0xff, 0xff],
+    ] {
+        assert!(
+            pixels_24.contains(&expected),
+            "24x24 rendered logo missing expected color {expected:?}"
+        );
+    }
+}

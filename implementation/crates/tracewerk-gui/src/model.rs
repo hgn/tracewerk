@@ -82,6 +82,7 @@ pub use repair_queue::{RepairLocationAction, RepairQueueGroup, RepairQueueView};
 mod menu;
 pub use menu::{
     AppCommand, CloseWorkspaceOutcome, MenuEntry, MenuId, MenuItemId, MenuSection, Shortcut,
+    rendered_menu_sections,
 };
 
 #[path = "accessibility.rs"]
