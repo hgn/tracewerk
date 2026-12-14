@@ -277,12 +277,11 @@ fn req_0125_req_0126_req_0127_mode_views_4k_repair_and_matrix_clear_conformance(
         !mode_views.contains("Scope: {group} ×") && !mode_views.contains("Site: {site} ×"),
         "matrix clear controls must not append literal '×' (REQ-0127)"
     );
-    let release_start = mode_views
-        .find("pub(super) fn release_mode_panel(")
-        .expect("release_mode_panel");
-    let release_src = &mode_views[release_start..];
+    let release_src =
+        fs::read_to_string(src.join("matrix-view.rs")).expect("read src/matrix-view.rs");
     assert!(
-        release_src.contains("IconName::Clear"),
+        release_src.contains("pub(super) fn release_mode_panel(")
+            && release_src.contains("IconName::Clear"),
         "release_mode_panel must render Lucide IconName::Clear for scope/site clear controls (REQ-0127)"
     );
 }
