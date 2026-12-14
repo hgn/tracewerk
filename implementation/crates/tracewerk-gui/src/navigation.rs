@@ -94,6 +94,20 @@ impl ViewModel {
     /// Canonical Tab focus order across visible, enabled regions (`REQ-0086`).
     pub fn focus_order(&self) -> Vec<FocusTarget> {
         let ready = self.workspace_state() == WorkspaceState::Ready;
+        if !ready {
+            let mut order = Vec::new();
+            if self.can_open() {
+                order.push(FocusTarget::Open);
+            }
+            order.push(FocusTarget::Dashboard);
+            if self.can_reload() {
+                order.push(FocusTarget::Reload);
+            }
+            if !self.diagnostics().is_empty() {
+                order.push(FocusTarget::Retry);
+            }
+            return order;
+        }
         let dashboard = self.dashboard_shown();
         let panes = match self.layout_mode {
             LayoutMode::Compact => (false, false),

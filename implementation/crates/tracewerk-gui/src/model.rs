@@ -104,6 +104,9 @@ pub use tree::TreeRow;
 /// Which UI region or draft input currently holds keyboard focus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FocusTarget {
+    Open,
+    Reload,
+    Retry,
     Dashboard,
     Search,
     #[default]

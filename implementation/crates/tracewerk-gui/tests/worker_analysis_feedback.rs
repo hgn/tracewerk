@@ -96,75 +96,130 @@ fn assert_model_matches_cli(model: &ViewModel, cli: &Value, context: &str) {
     }
 }
 
+fn run_held_worker_check(
+    model: &mut ViewModel,
+    clock: &FakeClock,
+    op: ProgressOperation,
+    request: tracewerk_gui::model::WorkspaceAnalysisRequest,
+    expected_cli: &Value,
+) {
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let (done_tx, done_rx) = mpsc::channel();
+    let handle = thread::spawn(move || {
+        release_rx.recv().expect("release worker");
+        let res = request.run();
+        done_tx.send(res).expect("send result");
+    });
+
+    assert_eq!(model.progress(), None, "{op:?} must not show at 0 ms");
+    clock.advance(Duration::from_millis(500));
+
+    let indicator = model
+        .progress()
+        .unwrap_or_else(|| panic!("{op:?} progress indicator must appear after 500 ms"));
+    assert_eq!(indicator.operation, op);
+    assert_eq!(indicator.label, op.label());
+
+    let before_focus = model.focus();
+    assert!(
+        model.handle_shortcut(Shortcut::Tab),
+        "{op:?} Tab must be handled while worker is held"
+    );
+    let after_focus = model.focus();
+    assert_ne!(
+        after_focus, before_focus,
+        "{op:?} Tab must change focus while worker is held (before={before_focus:?}, after={after_focus:?})"
+    );
+    assert!(done_rx.try_recv().is_err(), "{op:?} worker released early");
+
+    release_tx.send(()).expect("release");
+    let result = done_rx.recv().expect("worker result");
+    handle.join().expect("join worker");
+    model.finish_analysis(result);
+
+    assert_eq!(
+        model.progress(),
+        None,
+        "{op:?} progress must clear on finish"
+    );
+    assert!(
+        model.diagnostics().is_empty(),
+        "{op:?} diagnostics should be empty: {:?}",
+        model.diagnostics()
+    );
+    assert_model_matches_cli(model, expected_cli, op.label());
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) {
+    std::fs::create_dir_all(dst).expect("create dir");
+    for entry in std::fs::read_dir(src).expect("read dir") {
+        let entry = entry.expect("dir entry");
+        let ty = entry.file_type().expect("file type");
+        let dst_path = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_recursive(&entry.path(), &dst_path);
+        } else {
+            std::fs::copy(entry.path(), dst_path).expect("copy file");
+        }
+    }
+}
+
 #[test]
 fn req_0122_held_open_reload_retry_workers_show_progress_allow_tab_and_match_cli() {
     let manifest = common::market_bell_manifest();
     let expected_cli = cli_json(&manifest, &["check"]);
 
-    let clock = Arc::new(FakeClock::new());
-    let mut model = ViewModel::open(&manifest);
-    model.set_clock(clock.clone());
-
-    for op in [
+    // 1. Open from empty workspace (no report yet).
+    let open_clock = Arc::new(FakeClock::new());
+    let mut open_model = ViewModel::empty();
+    open_model.set_clock(open_clock.clone());
+    assert!(open_model.report().is_none());
+    let open_req = open_model.begin_open(&manifest);
+    run_held_worker_check(
+        &mut open_model,
+        &open_clock,
         ProgressOperation::Open,
+        open_req,
+        &expected_cli,
+    );
+
+    // 2. Reload from healthy workspace (tree view).
+    let _ = open_model.start_task(DashboardTask::ExploreRequirements);
+    let reload_req = open_model.begin_reload().expect("reload request");
+    run_held_worker_check(
+        &mut open_model,
+        &open_clock,
         ProgressOperation::Reload,
+        reload_req,
+        &expected_cli,
+    );
+
+    // 3. Retry from diagnostics view (invalid manifest fixed before Retry).
+    let temp = tempfile::tempdir().expect("tempdir");
+    let src_ws = manifest.parent().expect("market bell workspace");
+    let dst_ws = temp.path().join("market-bell");
+    copy_dir_recursive(src_ws, &dst_ws);
+    let temp_manifest = dst_ws.join("tracewerk.toml");
+    let valid_toml = std::fs::read_to_string(&temp_manifest).expect("read manifest");
+    std::fs::write(&temp_manifest, "not = [valid toml").expect("corrupt manifest");
+
+    let retry_clock = Arc::new(FakeClock::new());
+    let mut retry_model = ViewModel::open(&temp_manifest);
+    retry_model.set_clock(retry_clock.clone());
+    assert!(
+        !retry_model.diagnostics().is_empty(),
+        "corrupt manifest must enter diagnostics view"
+    );
+    std::fs::write(&temp_manifest, valid_toml).expect("restore manifest");
+
+    let retry_req = retry_model.begin_retry().expect("retry request");
+    run_held_worker_check(
+        &mut retry_model,
+        &retry_clock,
         ProgressOperation::Retry,
-    ] {
-        // Ensure tree view is active so Tab moves focus predictably between panes.
-        let _ = model.start_task(DashboardTask::ExploreRequirements);
-
-        let request = match op {
-            ProgressOperation::Open => model.begin_open(&manifest),
-            ProgressOperation::Reload => model.begin_reload().expect("reload request"),
-            ProgressOperation::Retry => model.begin_retry().expect("retry request"),
-            _ => unreachable!(),
-        };
-
-        let (release_tx, release_rx) = mpsc::channel::<()>();
-        let (done_tx, done_rx) = mpsc::channel();
-        let handle = thread::spawn(move || {
-            release_rx.recv().expect("release worker");
-            let res = request.run();
-            done_tx.send(res).expect("send result");
-        });
-
-        assert_eq!(model.progress(), None, "{op:?} must not show at 0 ms");
-        // Simulate holding the worker for 500 ms.
-        clock.advance(Duration::from_millis(500));
-
-        let indicator = model
-            .progress()
-            .unwrap_or_else(|| panic!("{op:?} progress indicator must appear after 500 ms"));
-        assert_eq!(indicator.operation, op);
-        assert_eq!(indicator.label, op.label());
-
-        // While the worker is still held, Tab changes focus on the UI thread.
-        let before_focus = model.focus();
-        assert!(
-            model.handle_shortcut(Shortcut::Tab),
-            "{op:?} Tab must be handled while worker is held"
-        );
-        let after_focus = model.focus();
-        assert_ne!(
-            after_focus, before_focus,
-            "{op:?} Tab must change focus while worker is held (before={before_focus:?}, after={after_focus:?})"
-        );
-        // Also ensure we are still waiting on the worker (not finished yet).
-        assert!(done_rx.try_recv().is_err(), "{op:?} worker released early");
-
-        // Release the worker and apply its result.
-        release_tx.send(()).expect("release");
-        let result = done_rx.recv().expect("worker result");
-        handle.join().expect("join worker");
-        model.finish_analysis(result);
-
-        assert_eq!(
-            model.progress(),
-            None,
-            "{op:?} progress must clear on finish"
-        );
-        assert_model_matches_cli(&model, &expected_cli, op.label());
-    }
+        retry_req,
+        &expected_cli,
+    );
 }
 
 #[test]
@@ -282,22 +337,39 @@ fn req_0122_req_0088_feedback_telemetry_under_400ms_for_all_four_commands() {
                     release_rx.recv().expect("release");
                     done_tx.send(request.run()).expect("send");
                 });
-                let sample = model
-                    .record_feedback_presented()
-                    .expect("feedback sample recorded");
                 if trial == 0 {
-                    thread::sleep(Duration::from_millis(500));
+                    // Immediate redraw before 100 ms must NOT record an unchanged frame.
+                    assert_eq!(
+                        model.record_feedback_presented(),
+                        None,
+                        "{op:?} must not record feedback before progress indicator is eligible"
+                    );
+                    thread::sleep(Duration::from_millis(105));
                     assert!(
                         model.progress().is_some(),
                         "progress indicator visible during 500 ms hold (threshold {:?})",
                         PROGRESS_THRESHOLD
                     );
+                    let sample = model
+                        .record_feedback_presented()
+                        .expect("feedback sample recorded once progress is visible");
+                    thread::sleep(Duration::from_millis(395));
+                    release_tx.send(()).expect("release");
+                    let result = done_rx.recv().expect("result");
+                    handle.join().expect("join");
+                    model.finish_analysis(result);
+                    samples.push(sample);
+                } else {
+                    // Fast completion before progress is due still records completion feedback.
+                    release_tx.send(()).expect("release");
+                    let result = done_rx.recv().expect("result");
+                    handle.join().expect("join");
+                    model.finish_analysis(result);
+                    let sample = model
+                        .record_feedback_presented()
+                        .expect("completion feedback sample recorded");
+                    samples.push(sample);
                 }
-                release_tx.send(()).expect("release");
-                let result = done_rx.recv().expect("result");
-                handle.join().expect("join");
-                model.finish_analysis(result);
-                samples.push(sample);
             }
         }
 

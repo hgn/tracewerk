@@ -437,3 +437,36 @@ fn req_0118_northline_desktop_executable_scroll_and_actions_within_budget() {
         }
     }
 }
+
+#[cfg(feature = "gui")]
+#[test]
+fn req_0122_req_0088_northline_desktop_feedback_p95_and_max_under_400ms() {
+    if !has_display() {
+        eprintln!("skipping desktop GUI test: neither WAYLAND_DISPLAY nor DISPLAY is set");
+        return;
+    }
+
+    let bin = tracewerk_gui_bin();
+    let manifest = northline_manifest();
+    let mut cmd = std::process::Command::new(&bin);
+    cmd.env("TRACEWERK_BENCH_FEEDBACK", "1")
+        .arg("--manifest")
+        .arg(&manifest);
+    let out = run_with_timeout(&mut cmd, GUI_CHILD_TIMEOUT, "tracewerk-gui feedback bench");
+    assert!(
+        out.status.success(),
+        "tracewerk-gui feedback bench failed (requires Wayland/X11 display): {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let violations = parse_metric(&stdout, "BENCH_FEEDBACK_VIOLATIONS");
+    assert_eq!(violations, 0.0, "feedback violations in:\n{stdout}");
+
+    for key in ["OPEN", "RELOAD", "RETRY", "IMPACT"] {
+        let p95 = parse_metric(&stdout, &format!("BENCH_FEEDBACK_{key}_P95_MS"));
+        let max = parse_metric(&stdout, &format!("BENCH_FEEDBACK_{key}_MAX_MS"));
+        eprintln!("REQ-0122/0088 Northline desktop {key}: p95={p95:.0} ms, max={max:.0} ms");
+        assert!(p95 < 400.0, "{key} p95 {p95} ms >= 400 ms");
+        assert!(max < 400.0, "{key} max {max} ms >= 400 ms");
+    }
+}

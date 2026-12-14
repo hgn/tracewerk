@@ -8,12 +8,16 @@ use tracewerk_gui::model::DashboardTask;
 
 use super::TracewerkWindow;
 
+#[path = "bench-feedback.rs"]
+mod feedback;
+
 pub(super) enum BenchState {
     Startup {
         launch_start: Instant,
         scheduled: bool,
     },
     Interactions(Box<InteractionBench>),
+    Feedback(Box<feedback::FeedbackBench>),
 }
 
 pub(super) struct InteractionBench {
@@ -58,6 +62,8 @@ impl BenchState {
             })
         } else if std::env::var_os("TRACEWERK_BENCH_INTERACTIONS").is_some() {
             Some(Self::Interactions(Box::new(InteractionBench::new())))
+        } else if std::env::var_os("TRACEWERK_BENCH_FEEDBACK").is_some() {
+            Some(Self::Feedback(Box::new(feedback::FeedbackBench::new())))
         } else {
             None
         }
@@ -155,6 +161,9 @@ impl TracewerkWindow {
                         this.step_interaction_bench(window, cx);
                     });
                 }
+            }
+            BenchState::Feedback(_) => {
+                self.drive_feedback_bench(window, cx);
             }
         }
     }

@@ -168,7 +168,10 @@ impl TracewerkWindow {
             FocusTarget::Search => self.search_focus.focus(window, cx),
             FocusTarget::DraftTitle => self.draft_title_focus.focus(window, cx),
             FocusTarget::DraftDescription => self.draft_description_focus.focus(window, cx),
-            FocusTarget::Tree
+            FocusTarget::Open
+            | FocusTarget::Reload
+            | FocusTarget::Retry
+            | FocusTarget::Tree
             | FocusTarget::Graph
             | FocusTarget::Inspector
             | FocusTarget::Dashboard => self.root_focus.focus(window, cx),
@@ -208,7 +211,11 @@ impl TracewerkWindow {
 
 impl Render for TracewerkWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let _ = self.model.record_feedback_presented();
+        if self.model.should_record_feedback() {
+            cx.on_next_frame(window, |this, _, _| {
+                let _ = this.model.record_feedback_presented();
+            });
+        }
         self.maybe_drive_bench(window, cx);
         self.theme = self.model.theme();
         let viewport = window.viewport_size();
