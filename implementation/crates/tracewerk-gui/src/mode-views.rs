@@ -14,6 +14,7 @@ use tracewerk_core::TraceDepth;
 use tracewerk_core::TraceDirection;
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::icons::IconName;
+use tracewerk_gui::tokens::DisplayScale;
 
 use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
@@ -472,6 +473,7 @@ impl TracewerkWindow {
             text
         };
         let ink = if empty { "ink-faint" } else { "ink" };
+        let scale = self.display_scale;
         div()
             .id("repair-search")
             .track_focus(&self.repair_search_focus)
@@ -505,7 +507,7 @@ impl TracewerkWindow {
             }))
             .flex()
             .items_center()
-            .h(size("row-height"))
+            .h(size_for("row-height", scale))
             .bg(color("bg-0", theme))
             .border_1()
             .border_color(color("line-strong", theme))
@@ -515,18 +517,25 @@ impl TracewerkWindow {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .px(size("space-2"))
+                    .px(size_for("space-2", scale))
                     .text_color(color(ink, theme))
                     .truncate()
                     .child(shown),
             )
             .children((!empty).then(|| {
-                Self::toolbar_button("repair-clear-search", "Clear", false, true, theme).on_click(
-                    cx.listener(|this, _, _, cx| {
-                        this.model.set_repair_search(None);
-                        cx.notify();
-                    }),
+                Self::toolbar_button_at(
+                    "repair-clear-search",
+                    Some(IconName::Clear),
+                    "Clear",
+                    false,
+                    true,
+                    theme,
+                    scale,
                 )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.model.set_repair_search(None);
+                    cx.notify();
+                }))
             }))
     }
 
@@ -539,13 +548,14 @@ impl TracewerkWindow {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let theme = self.theme;
+        let scale = self.display_scale;
         let border_token = if is_selected { "focus" } else { "line" };
         let mut card = div()
             .id(SharedString::from(format!("{id_prefix}-{item_ix}")))
             .flex()
             .flex_col()
-            .gap(size("space-1"))
-            .p(size("space-3"))
+            .gap(size_for("space-1", scale))
+            .p(size_for("space-3", scale))
             .rounded(size("radius-sm"))
             .border_1()
             .border_color(color(border_token, theme))
@@ -562,21 +572,34 @@ impl TracewerkWindow {
                 )
                 .font_weight(FontWeight::SEMIBOLD),
             )
-            .child(Self::caption(item.raw_message.clone(), theme))
-            .child(Self::caption(format!("Cause: {}", item.cause), theme))
-            .child(Self::caption(format!("Impact: {}", item.impact), theme));
+            .child(Self::caption_at(item.raw_message.clone(), theme, scale))
+            .child(Self::caption_at(
+                format!("Cause: {}", item.cause),
+                theme,
+                scale,
+            ))
+            .child(Self::caption_at(
+                format!("Impact: {}", item.impact),
+                theme,
+                scale,
+            ));
         if item.owner.is_some() || item.last_change.is_some() {
-            card = card.child(Self::caption(
+            card = card.child(Self::caption_at(
                 format!(
                     "Owner: {} | Last change: {}",
                     item.owner.as_deref().unwrap_or("unavailable"),
                     item.last_change.as_deref().unwrap_or("unavailable")
                 ),
                 theme,
+                scale,
             ));
         }
         for (step_ix, step) in item.steps.iter().enumerate() {
-            card = card.child(Self::caption(format!("{}. {}", step_ix + 1, step), theme));
+            card = card.child(Self::caption_at(
+                format!("{}. {}", step_ix + 1, step),
+                theme,
+                scale,
+            ));
         }
         for (loc_ix, loc) in item.locations.iter().enumerate() {
             let actions = tracewerk_gui::model::ViewModel::repair_location_actions(loc);
@@ -584,25 +607,28 @@ impl TracewerkWindow {
                 .flex()
                 .flex_wrap()
                 .items_center()
-                .gap(size("space-2"))
-                .child(Self::caption(
+                .gap(size_for("space-2", scale))
+                .child(Self::caption_at(
                     format!(
                         "{}:{} ({}, {})",
                         loc.file, loc.line, loc.role, loc.editability
                     ),
                     theme,
+                    scale,
                 ));
             for action in actions {
                 let loc_clone = loc.clone();
                 match action {
                     tracewerk_gui::model::RepairLocationAction::OpenInEditor => {
                         loc_row = loc_row.child(
-                            Self::toolbar_button(
+                            Self::toolbar_button_at(
                                 SharedString::from(format!("{id_prefix}-open-{item_ix}-{loc_ix}")),
+                                None,
                                 "Open in editor",
                                 false,
                                 true,
                                 theme,
+                                scale,
                             )
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
@@ -614,14 +640,16 @@ impl TracewerkWindow {
                     }
                     tracewerk_gui::model::RepairLocationAction::InspectReport => {
                         loc_row = loc_row.child(
-                            Self::toolbar_button(
+                            Self::toolbar_button_at(
                                 SharedString::from(format!(
                                     "{id_prefix}-inspect-{item_ix}-{loc_ix}"
                                 )),
+                                None,
                                 "Inspect report",
                                 false,
                                 true,
                                 theme,
+                                scale,
                             )
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
@@ -634,12 +662,14 @@ impl TracewerkWindow {
                     }
                     tracewerk_gui::model::RepairLocationAction::CopyPath => {
                         loc_row = loc_row.child(
-                            Self::toolbar_button(
+                            Self::toolbar_button_at(
                                 SharedString::from(format!("{id_prefix}-copy-{item_ix}-{loc_ix}")),
+                                None,
                                 "Copy path",
                                 false,
                                 true,
                                 theme,
+                                scale,
                             )
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
@@ -663,10 +693,11 @@ impl TracewerkWindow {
 
     pub(super) fn repair_mode_panel(&self, cx: &mut Context<Self>) -> gpui::Div {
         let theme = self.theme;
+        let scale = self.display_scale;
         let active_filter = self.model.repair_category_filter().map(str::to_string);
         let active_group_by = self.model.repair_group_by();
 
-        let mut group_row = div().flex().flex_wrap().gap(size("space-2"));
+        let mut group_row = div().flex().flex_wrap().gap(size_for("space-2", scale));
         for (id, label, group_by) in [
             (
                 "repair-group-cause",
@@ -680,16 +711,23 @@ impl TracewerkWindow {
             ),
         ] {
             group_row = group_row.child(
-                Self::toolbar_button(id, label, active_group_by == group_by, true, theme).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.model.set_repair_group_by(group_by);
-                        cx.notify();
-                    }),
-                ),
+                Self::toolbar_button_at(
+                    id,
+                    None,
+                    label,
+                    active_group_by == group_by,
+                    true,
+                    theme,
+                    scale,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.model.set_repair_group_by(group_by);
+                    cx.notify();
+                })),
             );
         }
 
-        let mut filter_row = div().flex().flex_wrap().gap(size("space-2"));
+        let mut filter_row = div().flex().flex_wrap().gap(size_for("space-2", scale));
         for (id, label, filter) in [
             ("repair-filter-all", "All", None),
             ("repair-filter-failed", "Failed tests", Some("failed")),
@@ -708,23 +746,34 @@ impl TracewerkWindow {
             let is_active = active_filter.as_deref() == filter;
             let next_filter = filter.map(str::to_string);
             filter_row = filter_row.child(
-                Self::toolbar_button(id, label, is_active, true, theme).on_click(cx.listener(
-                    move |this, _, _, cx| {
+                Self::toolbar_button_at(id, None, label, is_active, true, theme, scale).on_click(
+                    cx.listener(move |this, _, _, cx| {
                         this.model
                             .set_repair_category_filter(next_filter.as_deref());
                         cx.notify();
-                    },
-                )),
+                    }),
+                ),
             );
         }
 
-        let mut body = div()
+        let mut left_pane = div()
+            .id("repair-queue-left")
             .flex()
             .flex_col()
-            .gap(size("space-3"))
+            .flex_1()
+            .min_w_0()
+            .gap(size_for("space-3", scale))
             .child(self.repair_search_box(cx))
             .child(group_row)
             .child(filter_row);
+
+        let mut right_pane = div()
+            .id("repair-details-right")
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .gap(size_for("space-3", scale));
 
         if let Some(view) = self.model.repair_queue_view() {
             let progress_text = match view.position {
@@ -734,17 +783,21 @@ impl TracewerkWindow {
                 ),
                 None => format!("0 / {} ({} cleared)", view.total_items, view.cleared_count),
             };
+            left_pane = left_pane.child(Self::caption_at(progress_text.clone(), theme, scale));
+
             let nav_row = div()
                 .flex()
                 .items_center()
-                .gap(size("space-2"))
+                .gap(size_for("space-2", scale))
                 .child(
-                    Self::toolbar_button(
+                    Self::toolbar_button_at(
                         "repair-prev",
+                        None,
                         "Previous",
                         false,
                         view.position.is_some_and(|p| p > 1),
                         theme,
+                        scale,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.model.repair_prev();
@@ -752,23 +805,25 @@ impl TracewerkWindow {
                     })),
                 )
                 .child(
-                    Self::toolbar_button(
+                    Self::toolbar_button_at(
                         "repair-next",
+                        None,
                         "Next",
                         false,
                         view.position.is_some_and(|p| p < view.total_items),
                         theme,
+                        scale,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.model.repair_next();
                         cx.notify();
                     })),
                 )
-                .child(Self::caption(progress_text, theme));
-            body = body.child(nav_row);
+                .child(Self::caption_at(progress_text, theme, scale));
+            right_pane = right_pane.child(nav_row);
 
             if let Some(selected) = view.selected_item() {
-                body = body
+                right_pane = right_pane
                     .child(
                         Self::text(TextRole::Ui, "Selected repair item")
                             .font_weight(FontWeight::SEMIBOLD),
@@ -781,8 +836,8 @@ impl TracewerkWindow {
                     .id("repair-report-preview")
                     .flex()
                     .flex_col()
-                    .gap(size("space-1"))
-                    .p(size("space-3"))
+                    .gap(size_for("space-1", scale))
+                    .p(size_for("space-3", scale))
                     .rounded(size("radius-sm"))
                     .border_1()
                     .border_color(color("line-strong", theme))
@@ -800,12 +855,14 @@ impl TracewerkWindow {
                                 .font_weight(FontWeight::SEMIBOLD),
                             )
                             .child(
-                                Self::toolbar_button(
+                                Self::toolbar_button_at(
                                     "repair-dismiss-preview",
+                                    None,
                                     "Close",
                                     false,
                                     true,
                                     theme,
+                                    scale,
                                 )
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
@@ -823,10 +880,11 @@ impl TracewerkWindow {
                         }
                     }
                     Err(err) => {
-                        preview_box = preview_box.child(Self::caption(err.clone(), theme));
+                        preview_box =
+                            preview_box.child(Self::caption_at(err.clone(), theme, scale));
                     }
                 }
-                body = body.child(preview_box);
+                right_pane = right_pane.child(preview_box);
             }
 
             if !view.cleared_items.is_empty() {
@@ -834,8 +892,8 @@ impl TracewerkWindow {
                     .id("repair-cleared-items")
                     .flex()
                     .flex_col()
-                    .gap(size("space-1"))
-                    .p(size("space-2"))
+                    .gap(size_for("space-1", scale))
+                    .p(size_for("space-2", scale))
                     .rounded(size("radius-sm"))
                     .border_1()
                     .border_color(color("line", theme))
@@ -853,7 +911,7 @@ impl TracewerkWindow {
                         .first()
                         .map(|l| format!(" at {}:{}", l.file, l.line))
                         .unwrap_or_default();
-                    cleared_box = cleared_box.child(Self::caption(
+                    cleared_box = cleared_box.child(Self::caption_at(
                         format!(
                             "[{}] {}{} — cleared",
                             cleared.code,
@@ -861,22 +919,24 @@ impl TracewerkWindow {
                             loc_summary
                         ),
                         theme,
+                        scale,
                     ));
                 }
-                body = body.child(cleared_box);
+                left_pane = left_pane.child(cleared_box);
             }
 
             if view.items.is_empty() {
-                body = body.child(Self::caption(
+                left_pane = left_pane.child(Self::caption_at(
                     "No repair items match the current scope.",
                     theme,
+                    scale,
                 ));
             }
 
             let selected_item = view.selected_item();
             let mut item_ix = 0usize;
             for group in &view.groups {
-                body = body.child(
+                left_pane = left_pane.child(
                     Self::text(
                         TextRole::Ui,
                         format!("{} ({})", group.label, group.items.len()),
@@ -885,7 +945,7 @@ impl TracewerkWindow {
                 );
                 for item in &group.items {
                     let is_selected = selected_item == Some(item);
-                    body = body.child(self.render_repair_item_card(
+                    left_pane = left_pane.child(self.render_repair_item_card(
                         "repair-item",
                         item_ix,
                         item,
@@ -896,8 +956,28 @@ impl TracewerkWindow {
                 }
             }
         } else {
-            body = body.child(Self::caption("No workspace loaded.", theme));
+            left_pane = left_pane.child(Self::caption_at("No workspace loaded.", theme, scale));
         }
+
+        let split = if scale == DisplayScale::Uhd4k {
+            div()
+                .id("repair-split")
+                .flex()
+                .flex_row()
+                .items_start()
+                .gap(size_for("space-4", scale))
+                .child(left_pane)
+                .child(right_pane)
+        } else {
+            div()
+                .id("repair-split")
+                .flex()
+                .flex_col()
+                .gap(size_for("space-3", scale))
+                .child(left_pane)
+                .child(right_pane)
+        };
+        let body = div().flex().flex_col().child(split);
         self.mode_scroll_container("repair-mode-view", "Repair queue", None, body)
     }
 
@@ -928,7 +1008,8 @@ impl TracewerkWindow {
 
     pub(super) fn release_mode_panel(&self, cx: &mut Context<Self>) -> gpui::Div {
         let theme = self.theme;
-        let mut body = div().flex().flex_col().gap(size("space-3"));
+        let scale = self.display_scale;
+        let mut body = div().flex().flex_col().gap(size_for("space-3", scale));
         let Some(view) = self.model.coverage_matrix_view() else {
             body = body.child(Self::caption("No workspace loaded.", theme));
             return self.mode_scroll_container("release-mode-view", "Coverage matrix", None, body);
@@ -953,8 +1034,12 @@ impl TracewerkWindow {
             controls = controls.child(
                 div()
                     .id("matrix-clear-group")
-                    .px(size("space-2"))
-                    .py(size("space-1"))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(size_for("space-1", scale))
+                    .px(size_for("space-2", scale))
+                    .py(size_for("space-1", scale))
                     .rounded(size("radius-sm"))
                     .border_1()
                     .border_color(color("line", theme))
@@ -964,7 +1049,13 @@ impl TracewerkWindow {
                         this.model.set_matrix_group(None, true);
                         cx.notify();
                     }))
-                    .child(Self::caption(format!("Scope: {group} ×"), theme)),
+                    .child(Self::caption_at(format!("Scope: {group}"), theme, scale))
+                    .child(Self::lucide_icon(
+                        IconName::Clear,
+                        "ink-muted",
+                        theme,
+                        scale,
+                    )),
             );
         }
 
@@ -1023,8 +1114,12 @@ impl TracewerkWindow {
             controls = controls.child(
                 div()
                     .id("matrix-clear-site")
-                    .px(size("space-2"))
-                    .py(size("space-1"))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(size_for("space-1", scale))
+                    .px(size_for("space-2", scale))
+                    .py(size_for("space-1", scale))
                     .rounded(size("radius-sm"))
                     .border_1()
                     .border_color(color("line", theme))
@@ -1034,7 +1129,13 @@ impl TracewerkWindow {
                         this.model.set_matrix_site(None);
                         cx.notify();
                     }))
-                    .child(Self::caption(format!("Site: {site} ×"), theme)),
+                    .child(Self::caption_at(format!("Site: {site}"), theme, scale))
+                    .child(Self::lucide_icon(
+                        IconName::Clear,
+                        "ink-muted",
+                        theme,
+                        scale,
+                    )),
             );
         }
 
