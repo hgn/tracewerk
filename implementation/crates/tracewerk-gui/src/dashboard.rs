@@ -2,7 +2,7 @@
 
 use tracewerk_core::report::ReportRequirement;
 
-use crate::model::{FocusTarget, ProgressOperation, ViewModel};
+use crate::model::{DashboardTask, TaskEntry, ViewModel};
 
 /// The 8 health categories shown on the workspace dashboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -84,69 +84,6 @@ pub struct CategoryEntry {
     pub category: HealthCategory,
     pub label: &'static str,
     pub count: usize,
-}
-
-/// One of the four user tasks listed on the dashboard (`REQ-0082`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum DashboardTask {
-    ExploreRequirements,
-    PrepareRequirement,
-    ReviseRequirement,
-    ReviewFailedRequirements,
-}
-
-impl DashboardTask {
-    pub const ALL: [DashboardTask; 4] = [
-        DashboardTask::ExploreRequirements,
-        DashboardTask::PrepareRequirement,
-        DashboardTask::ReviseRequirement,
-        DashboardTask::ReviewFailedRequirements,
-    ];
-
-    pub fn key(self) -> &'static str {
-        match self {
-            DashboardTask::ExploreRequirements => "explore",
-            DashboardTask::PrepareRequirement => "prepare",
-            DashboardTask::ReviseRequirement => "revise",
-            DashboardTask::ReviewFailedRequirements => "review-failed",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            DashboardTask::ExploreRequirements => "Explore requirements",
-            DashboardTask::PrepareRequirement => "Prepare a requirement",
-            DashboardTask::ReviseRequirement => "Revise a requirement",
-            DashboardTask::ReviewFailedRequirements => "Review failed requirements",
-        }
-    }
-}
-
-/// One task entry shown on the dashboard (`REQ-0082`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TaskEntry {
-    pub task: DashboardTask,
-    pub label: &'static str,
-}
-
-/// Primary view currently shown by the model (`REQ-0082`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ActiveView {
-    NoWorkspace,
-    Dashboard,
-    Tree,
-    FailedList,
-    NewId,
-    Revision,
-}
-
-/// Outcome of starting a dashboard task (`REQ-0082`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TaskStartOutcome {
-    Opened(ActiveView),
-    SelectionRequired(String),
-    Failed(String),
-    Superseded,
 }
 
 /// Workspace health summary shown on the dashboard.
@@ -259,104 +196,6 @@ impl ViewModel {
 
     pub fn show_dashboard(&mut self) {
         self.show_overview();
-    }
-
-    /// Starts tracking a dashboard task in the delayed progress tracker (`REQ-0087`).
-    pub fn begin_start_task(&mut self, task: DashboardTask) -> u64 {
-        self.begin_operation(ProgressOperation::StartTask(task))
-    }
-
-    /// Completes a tracked dashboard task and clears its progress indicator (`REQ-0082`, `REQ-0087`).
-    pub fn finish_start_task(&mut self, op_id: u64, task: DashboardTask) -> TaskStartOutcome {
-        if !self.is_operation_active(op_id) {
-            return TaskStartOutcome::Superseded;
-        }
-        let outcome = self.start_task(task);
-        if matches!(outcome, TaskStartOutcome::Failed(_)) {
-            self.fail_operation(op_id);
-        } else {
-            self.finish_operation(op_id);
-        }
-        outcome
-    }
-
-    /// Starts one of the four dashboard tasks in a single action (`REQ-0082`).
-    pub fn start_task(&mut self, task: DashboardTask) -> TaskStartOutcome {
-        if self.report().is_none() {
-            return TaskStartOutcome::Failed("No workspace open".to_string());
-        }
-        match task {
-            DashboardTask::ExploreRequirements => {
-                self.overview_shown = false;
-                self.exploring_tree = true;
-                self.set_active_category(None);
-                self.task_message = None;
-                self.set_focus(FocusTarget::Tree);
-                TaskStartOutcome::Opened(ActiveView::Tree)
-            }
-            DashboardTask::PrepareRequirement => {
-                self.task_message = None;
-                self.exploring_tree = true;
-                match self.new_id() {
-                    Ok(_) => TaskStartOutcome::Opened(ActiveView::NewId),
-                    Err(err) => {
-                        self.task_message = Some(err.clone());
-                        TaskStartOutcome::Failed(err)
-                    }
-                }
-            }
-            DashboardTask::ReviseRequirement => {
-                if self.selected_requirement().is_none() {
-                    let msg = "Select 1 requirement to revise.".to_string();
-                    self.task_message = Some(msg.clone());
-                    return TaskStartOutcome::SelectionRequired(msg);
-                }
-                self.task_message = None;
-                self.exploring_tree = true;
-                match self.revise_selected() {
-                    Ok(_) => TaskStartOutcome::Opened(ActiveView::Revision),
-                    Err(err) => {
-                        self.task_message = Some(err.clone());
-                        TaskStartOutcome::Failed(err)
-                    }
-                }
-            }
-            DashboardTask::ReviewFailedRequirements => {
-                self.task_message = None;
-                self.overview_shown = true;
-                self.open_category(HealthCategory::Failed);
-                TaskStartOutcome::Opened(ActiveView::FailedList)
-            }
-        }
-    }
-
-    /// Current primary view derived from model state (`REQ-0082`).
-    pub fn active_view(&self) -> ActiveView {
-        if self.report().is_none() {
-            return ActiveView::NoWorkspace;
-        }
-        if let Some(draft) = self.active_draft() {
-            return if draft.revision_base().is_some() {
-                ActiveView::Revision
-            } else {
-                ActiveView::NewId
-            };
-        }
-        if self.active_category() == Some(HealthCategory::Failed) && self.dashboard_shown() {
-            return ActiveView::FailedList;
-        }
-        if self.dashboard_shown() {
-            return ActiveView::Dashboard;
-        }
-        ActiveView::Tree
-    }
-
-    pub fn task_message(&self) -> Option<&str> {
-        self.task_message.as_deref()
-    }
-
-    pub fn dismiss_task_message(&mut self) {
-        self.task_message = None;
     }
 
     pub fn open_category(&mut self, category: HealthCategory) -> Option<CategoryDrilldown> {

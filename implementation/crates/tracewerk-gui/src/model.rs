@@ -21,8 +21,13 @@ use crate::tokens::Theme;
 #[path = "dashboard.rs"]
 mod dashboard;
 pub use dashboard::{
-    ActiveView, CategoryDrilldown, CategoryEntry, CategoryItem, Dashboard, DashboardTask,
-    HealthCategory, TaskEntry, TaskStartOutcome, WorkspaceState,
+    CategoryDrilldown, CategoryEntry, CategoryItem, Dashboard, HealthCategory, WorkspaceState,
+};
+
+#[path = "dashboard-tasks.rs"]
+mod dashboard_tasks;
+pub use dashboard_tasks::{
+    ActiveView, DashboardTask, TaskEntry, TaskStartOutcome, TaskStartRequest, TaskStartResult,
 };
 
 #[path = "details.rs"]
@@ -473,6 +478,10 @@ impl ViewModel {
 
     pub(crate) fn set_active_category(&mut self, category: Option<HealthCategory>) {
         self.active_category = category;
+    }
+
+    pub(super) fn revision_workspace_clone(&self) -> Option<RevisionWorkspace> {
+        self.revision_workspace.clone()
     }
 
     pub fn selected_id(&self) -> Option<&str> {
