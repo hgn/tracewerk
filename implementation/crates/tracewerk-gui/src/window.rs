@@ -130,6 +130,7 @@ pub struct TracewerkWindow {
     model: ViewModel,
     theme: tokens::Theme,
     display_scale: tokens::DisplayScale,
+    rem_size_initialized: bool,
     root_focus: FocusHandle,
     search_focus: FocusHandle,
     global_jump_focus: FocusHandle,
@@ -162,6 +163,7 @@ impl TracewerkWindow {
             model,
             theme,
             display_scale: tokens::DisplayScale::Standard,
+            rem_size_initialized: false,
             root_focus: cx.focus_handle(),
             search_focus: cx.focus_handle(),
             global_jump_focus: cx.focus_handle(),
@@ -269,8 +271,9 @@ impl Render for TracewerkWindow {
         let metrics = self
             .model
             .resize(f32::from(viewport.width), f32::from(viewport.height));
-        if metrics.display_scale != self.display_scale {
+        if !self.rem_size_initialized || metrics.display_scale != self.display_scale {
             self.display_scale = metrics.display_scale;
+            self.rem_size_initialized = true;
             apply_theme_font_size(cx, self.display_scale);
             window.set_rem_size(size_for("body", self.display_scale));
         }
@@ -457,16 +460,19 @@ impl Render for TracewerkWindow {
                 .items_center()
                 .justify_center()
                 .bg(color("bg-0", self.theme))
-                .child(Self::caption(
+                .child(Self::caption_at(
                     "Select a requirement from the tree",
                     self.theme,
+                    scale,
                 )),
         };
         self.finish_covered_render_bench(window, cx);
         root.children(self.id_generation_error_banner(cx))
             .children(self.revision_error.as_ref().and_then(|(id, reason)| {
-                (self.model.selected_id() == Some(id.as_str()))
-                    .then(|| Self::caption(reason.clone(), self.theme).px(size("space-3")))
+                (self.model.selected_id() == Some(id.as_str())).then(|| {
+                    Self::caption_at(reason.clone(), self.theme, scale)
+                        .px(size_for("space-3", scale))
+                })
             }))
             .children(self.discard_confirmation_banner(cx))
             .children(self.close_confirmation_banner(cx))
@@ -525,11 +531,14 @@ pub fn run_with_start(
                 )
                 .expect("embedded fonts load");
             cx.activate(true);
-            let options = gpui::WindowOptions {
+            let mut options = gpui::WindowOptions {
                 app_id: Some(icons::APP_ID.to_string()),
                 icon: window_app_icon(),
                 ..TitleBar::window_options()
             };
+            if let Some(titlebar) = options.titlebar.as_mut() {
+                titlebar.title = Some("Tracewerk".into());
+            }
             let opened = gpui_kit::open_window(options, cx, move |_, cx| {
                 cx.new(|cx| TracewerkWindow::new(model, initial_manifest, launch_start, cx))
             });

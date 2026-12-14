@@ -170,3 +170,40 @@ fn req_0125_status_bar_summary_formats_metrics_and_repair_position() {
         "expected repair queue position, got {center:?}"
     );
 }
+
+#[test]
+fn req_0155_command_bar_menus_order_file_edit_help_and_keep_settings_reachable() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let model = ViewModel::open(&manifest);
+    let sections = toolbar::command_bar_menu_sections(&model);
+    let labels: Vec<_> = sections.iter().map(|s| s.label).collect();
+    assert_eq!(labels, vec!["File", "Edit", "Help"]);
+
+    let file_items: Vec<_> = sections[0].items.iter().map(|item| item.id).collect();
+    for expected in [
+        MenuItemId::OpenWorkspace,
+        MenuItemId::Reload,
+        MenuItemId::CloseWorkspace,
+        MenuItemId::Settings,
+        MenuItemId::Quit,
+    ] {
+        assert!(
+            file_items.contains(&expected),
+            "File command-bar menu missing {expected:?}: {file_items:?}"
+        );
+    }
+}
+
+#[test]
+fn req_0155_req_0127_brand_logo_uses_16_and_24_px_without_brand_text() {
+    let std_px = toolbar::brand_logo_px(tokens::DisplayScale::Standard);
+    let uhd_px = toolbar::brand_logo_px(tokens::DisplayScale::Uhd4k);
+    assert_eq!(std_px, 16.0);
+    assert_eq!(uhd_px, 24.0);
+    assert_eq!(
+        icons::app_logo_path_for_size(std_px),
+        icons::APP_LOGO_16_PATH
+    );
+    assert_eq!(icons::app_logo_path_for_size(uhd_px), icons::APP_LOGO_PATH);
+}

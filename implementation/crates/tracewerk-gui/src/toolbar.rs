@@ -8,15 +8,32 @@ use gpui_kit::component::toolbar::{Toolbar, ToolbarGroup};
 use gpui_kit::component::{Disableable, Sizable, TitleBar};
 
 use tracewerk_gui::fonts::TextRole;
-use tracewerk_gui::icons::IconName;
+use tracewerk_gui::icons::{self, IconName};
 use tracewerk_gui::layout::LayoutMetrics;
 use tracewerk_gui::model::{
-    ActiveView, AppCommand, FocusTarget, MenuItemId, ViewModel, WorkMode, WorkspaceState,
-    rendered_menu_sections,
+    ActiveView, AppCommand, FocusTarget, MenuId, MenuItemId, MenuSection, ViewModel, WorkMode,
+    WorkspaceState, rendered_menu_sections,
 };
-use tracewerk_gui::tokens::{self, DisplayScale};
+use tracewerk_gui::tokens::DisplayScale;
 
 use super::{TracewerkWindow, color, line_height_for, size, size_for};
+
+pub(super) const fn brand_logo_px(scale: DisplayScale) -> f32 {
+    icons::menu_logo_size(scale)
+}
+
+pub(super) fn command_bar_menu_sections(model: &ViewModel) -> Vec<MenuSection> {
+    let mut sections = rendered_menu_sections(model);
+    let tracewerk_items = sections
+        .iter()
+        .position(|s| s.id == MenuId::Tracewerk)
+        .map(|idx| sections.remove(idx).items)
+        .unwrap_or_default();
+    if let Some(file_section) = sections.iter_mut().find(|s| s.id == MenuId::File) {
+        file_section.items.extend(tracewerk_items);
+    }
+    sections
+}
 
 pub(super) fn format_thousands(n: usize) -> String {
     let digits = n.to_string();
@@ -86,14 +103,13 @@ impl TracewerkWindow {
         scale: DisplayScale,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
-        let logo_px = tokens::length_for("icon-size", scale).unwrap_or(18.0);
+        let logo_px = brand_logo_px(scale);
         div()
             .id("app-logo")
             .flex()
             .flex_none()
             .items_center()
-            .gap(size_for("space-2", scale))
-            .pr(size_for("space-2", scale))
+            .pr(size_for("space-1", scale))
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.sync_tree_scroll_from_handle();
@@ -101,12 +117,29 @@ impl TracewerkWindow {
                 cx.notify();
             }))
             .child(Self::app_logo(logo_px))
-            .child(
-                Self::text(TextRole::Ui, "Tracewerk")
-                    .text_size(size_for("title", scale))
-                    .line_height(line_height_for("title", scale))
-                    .font_weight(FontWeight::SEMIBOLD),
-            )
+    }
+
+    fn command_bar_menu_button(id: &'static str, section: MenuSection) -> impl IntoElement {
+        let label = section.label;
+        let items = section.items;
+        Button::new(id)
+            .ghost()
+            .small()
+            .child(label)
+            .dropdown_menu(move |mut menu, _, _| {
+                for entry in &items {
+                    if entry.id == MenuItemId::Settings {
+                        menu = menu.separator();
+                    }
+                    menu = menu.menu_with_check_and_disabled(
+                        entry.label,
+                        entry.checked,
+                        menu_item_action(entry.id),
+                        !entry.enabled,
+                    );
+                }
+                menu
+            })
     }
 
     /// A compact toolbar button built from theme tokens. A disabled button gets no
@@ -324,7 +357,10 @@ impl TracewerkWindow {
         let can_back = self.model.can_back();
         let can_reload = self.model.can_reload();
         let active_mode = self.model.active_work_mode();
-        let sections = rendered_menu_sections(&self.model);
+        let mut menu_sections = command_bar_menu_sections(&self.model).into_iter();
+        let file_section = menu_sections.next();
+        let edit_section = menu_sections.next();
+        let help_section = menu_sections.next();
         let entity_for_modes = cx.entity().clone();
 
         let back_btn = Button::new("back")
@@ -421,35 +457,13 @@ impl TracewerkWindow {
                 menu
             });
 
-        let overflow_btn = Button::new("overflow-menu")
-            .ghost()
-            .child(Self::lucide_icon(IconName::Ellipsis, "ink", theme, scale))
-            .dropdown_menu(move |mut menu, _, _| {
-                for (idx, section) in sections.iter().enumerate() {
-                    if idx > 0 {
-                        menu = menu.separator();
-                    }
-                    menu = menu.label(section.label);
-                    for entry in &section.items {
-                        menu = menu.menu_with_check_and_disabled(
-                            entry.label,
-                            entry.checked,
-                            menu_item_action(entry.id),
-                            !entry.enabled,
-                        );
-                    }
-                }
-                menu
-            });
-
         let actions = Toolbar::new("command-bar-actions").child(
             ToolbarGroup::new("command-bar-group")
                 .label("Workspace actions")
                 .child(back_btn)
                 .child(reload_btn)
                 .child(new_id_btn)
-                .content(modes_btn)
-                .content(overflow_btn),
+                .content(modes_btn),
         );
 
         TitleBar::new()
@@ -469,6 +483,9 @@ impl TracewerkWindow {
                         Self::brand(theme, scale, cx)
                             .track_focus(self.focus_handle_for(FocusTarget::Dashboard)),
                     )
+                    .children(file_section.map(|s| Self::command_bar_menu_button("menu-file", s)))
+                    .children(edit_section.map(|s| Self::command_bar_menu_button("menu-edit", s)))
+                    .children(help_section.map(|s| Self::command_bar_menu_button("menu-help", s)))
                     .child(self.workspace_selector(cx))
                     .child(self.focus_chip())
                     .child(self.global_jump_trigger(cx))

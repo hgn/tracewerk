@@ -50,3 +50,51 @@ fn native_gpui_kit_widgets_imported_and_zero_extra_toolkits() {
         );
     }
 }
+
+#[test]
+fn req_0155_command_bar_places_file_after_logo_without_overflow_menu() {
+    let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let toolbar_src = fs::read_to_string(src_dir.join("toolbar.rs")).expect("read toolbar.rs");
+    let window_src = fs::read_to_string(src_dir.join("window.rs")).expect("read window.rs");
+
+    assert!(
+        !toolbar_src.contains("\"overflow-menu\""),
+        "command bar must not render an overflow-menu button"
+    );
+
+    let brand_start = toolbar_src
+        .find("fn brand(")
+        .expect("toolbar.rs must define brand()");
+    let brand_end = toolbar_src[brand_start..]
+        .find("fn toolbar_button(")
+        .map(|offset| brand_start + offset)
+        .expect("brand() boundary");
+    let brand_body = &toolbar_src[brand_start..brand_end];
+    assert!(
+        !brand_body.contains("\"Tracewerk\""),
+        "brand() must not render \"Tracewerk\" text between the app logo and File"
+    );
+
+    let brand_pos = toolbar_src
+        .find("Self::brand(")
+        .expect("command_bar must render Self::brand");
+    let file_pos = toolbar_src
+        .find("\"menu-file\"")
+        .expect("command_bar must render menu-file");
+    let edit_pos = toolbar_src
+        .find("\"menu-edit\"")
+        .expect("command_bar must render menu-edit");
+    let help_pos = toolbar_src
+        .find("\"menu-help\"")
+        .expect("command_bar must render menu-help");
+    assert!(
+        brand_pos < file_pos && file_pos < edit_pos && edit_pos < help_pos,
+        "command bar must order logo, File, Edit, Help"
+    );
+
+    assert!(
+        window_src.contains("TitleBar::window_options()")
+            && window_src.contains("titlebar.title = Some(\"Tracewerk\".into())"),
+        "window.rs must set the Tracewerk window title on TitleBar::window_options()"
+    );
+}

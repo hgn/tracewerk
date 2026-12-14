@@ -186,7 +186,7 @@ impl TracewerkWindow {
         }
 
         body = body
-            .child(Self::section_title("WORKSPACE OVERVIEW", theme))
+            .child(Self::section_title_at("WORKSPACE OVERVIEW", theme, scale))
             .child(cards)
             .child(bands_row)
             .child(queue_col)
