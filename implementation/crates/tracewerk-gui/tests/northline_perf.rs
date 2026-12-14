@@ -188,18 +188,94 @@ fn parse_metric(stdout: &str, key: &str) -> f64 {
 }
 
 #[cfg(feature = "gui")]
+const GUI_CHILD_TIMEOUT: Duration = Duration::from_secs(60);
+
+#[cfg(feature = "gui")]
+fn has_display() -> bool {
+    ["WAYLAND_DISPLAY", "DISPLAY"]
+        .into_iter()
+        .any(|var| std::env::var_os(var).is_some_and(|v| !v.is_empty()))
+}
+
+#[cfg(feature = "gui")]
+fn run_with_timeout(
+    cmd: &mut std::process::Command,
+    timeout: Duration,
+    label: &str,
+) -> std::process::Output {
+    use std::io::Read;
+    use std::process::Stdio;
+
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = cmd
+        .spawn()
+        .unwrap_or_else(|e| panic!("failed to spawn {label}: {e}"));
+
+    let stdout_pipe = child.stdout.take().expect("piped stdout");
+    let stderr_pipe = child.stderr.take().expect("piped stderr");
+    let stdout_handle = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let mut reader = stdout_pipe;
+        let _ = reader.read_to_end(&mut buf);
+        buf
+    });
+    let stderr_handle = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let mut reader = stderr_pipe;
+        let _ = reader.read_to_end(&mut buf);
+        buf
+    });
+
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {
+                if start.elapsed() >= timeout {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let stdout = stdout_handle.join().unwrap_or_default();
+                    let stderr = stderr_handle.join().unwrap_or_default();
+                    panic!(
+                        "{label} timed out after {}s and was killed\nstdout:\n{}\nstderr:\n{}",
+                        timeout.as_secs(),
+                        String::from_utf8_lossy(&stdout),
+                        String::from_utf8_lossy(&stderr),
+                    );
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(e) => panic!("error waiting for {label}: {e}"),
+        }
+    };
+
+    let stdout = stdout_handle.join().unwrap_or_default();
+    let stderr = stderr_handle.join().unwrap_or_default();
+    std::process::Output {
+        status,
+        stdout,
+        stderr,
+    }
+}
+
+#[cfg(feature = "gui")]
 #[test]
 fn req_0117_northline_desktop_executable_warm_launch_p95_within_budget() {
+    if !has_display() {
+        eprintln!("skipping desktop GUI test: neither WAYLAND_DISPLAY nor DISPLAY is set");
+        return;
+    }
+
     let bin = tracewerk_gui_bin();
     let manifest = northline_manifest();
 
     // Warm up OS cache and GPU/shader pipeline.
-    let warm = std::process::Command::new(&bin)
+    let mut warm_cmd = std::process::Command::new(&bin);
+    warm_cmd
         .env("TRACEWERK_BENCH_STARTUP", "1")
         .arg("--manifest")
-        .arg(&manifest)
-        .output()
-        .expect("run tracewerk-gui warmup");
+        .arg(&manifest);
+    let warm = run_with_timeout(&mut warm_cmd, GUI_CHILD_TIMEOUT, "tracewerk-gui warmup");
     assert!(
         warm.status.success(),
         "tracewerk-gui warmup failed (requires Wayland/X11 display): {}",
@@ -208,12 +284,11 @@ fn req_0117_northline_desktop_executable_warm_launch_p95_within_budget() {
 
     let mut samples = Vec::with_capacity(30);
     for _ in 0..30 {
-        let out = std::process::Command::new(&bin)
-            .env("TRACEWERK_BENCH_STARTUP", "1")
+        let mut cmd = std::process::Command::new(&bin);
+        cmd.env("TRACEWERK_BENCH_STARTUP", "1")
             .arg("--manifest")
-            .arg(&manifest)
-            .output()
-            .expect("run tracewerk-gui");
+            .arg(&manifest);
+        let out = run_with_timeout(&mut cmd, GUI_CHILD_TIMEOUT, "tracewerk-gui");
         assert!(
             out.status.success(),
             "tracewerk-gui exited with failure: {}",
@@ -242,14 +317,22 @@ fn req_0117_northline_desktop_executable_warm_launch_p95_within_budget() {
 #[cfg(feature = "gui")]
 #[test]
 fn req_0118_northline_desktop_executable_scroll_and_actions_within_budget() {
+    if !has_display() {
+        eprintln!("skipping desktop GUI test: neither WAYLAND_DISPLAY nor DISPLAY is set");
+        return;
+    }
+
     let bin = tracewerk_gui_bin();
     let manifest = northline_manifest();
-    let out = std::process::Command::new(&bin)
-        .env("TRACEWERK_BENCH_INTERACTIONS", "1")
+    let mut cmd = std::process::Command::new(&bin);
+    cmd.env("TRACEWERK_BENCH_INTERACTIONS", "1")
         .arg("--manifest")
-        .arg(&manifest)
-        .output()
-        .expect("run tracewerk-gui interaction bench");
+        .arg(&manifest);
+    let out = run_with_timeout(
+        &mut cmd,
+        GUI_CHILD_TIMEOUT,
+        "tracewerk-gui interaction bench",
+    );
     assert!(
         out.status.success(),
         "tracewerk-gui interaction bench failed (requires Wayland/X11 display): {}",
