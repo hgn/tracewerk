@@ -603,7 +603,7 @@ impl TracewerkWindow {
                 .flex_wrap()
                 .items_center()
                 .gap(size("space-1"))
-                .max_h(px(120.0))
+                .max_h(size("titlebar-height") * 3.0)
                 .overflow_y_scroll()
                 .child(
                     Self::toolbar_button(
