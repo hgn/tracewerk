@@ -23,12 +23,24 @@
       "note": "The pilot will use one label printer.",
       "attributes": {},
       "file": "requirements/counter.md",
-      "line": 18,
-      "parent_ids": ["0EDC0E932C45A18B"],
+      "line": 19,
+      "parent_ids": [
+        "0EDC0E932C45A18B"
+      ],
       "child_ids": [],
       "arch_links": [],
-      "impl_links": [{"file": "src/pickup.py", "line": 9}],
-      "ver_static_links": [{"file": "tests/test_pickup.py", "line": 12}],
+      "impl_links": [
+        {
+          "file": "src/pickup.py",
+          "line": 9
+        }
+      ],
+      "ver_static_links": [
+        {
+          "file": "tests/test_pickup.py",
+          "line": 12
+        }
+      ],
       "ver_tests": [
         {
           "classname": "tests.test_pickup",
@@ -47,11 +59,18 @@
       "note": "The bakery sets aside paid orders for two hours.",
       "attributes": {},
       "file": "requirements/counter.md",
-      "line": 13,
-      "parent_ids": ["0EDC0E932C45A18B"],
+      "line": 14,
+      "parent_ids": [
+        "0EDC0E932C45A18B"
+      ],
       "child_ids": [],
       "arch_links": [],
-      "impl_links": [{"file": "src/pickup.py", "line": 14}],
+      "impl_links": [
+        {
+          "file": "src/pickup.py",
+          "line": 14
+        }
+      ],
       "ver_static_links": [],
       "ver_tests": []
     },
@@ -65,12 +84,24 @@
       "note": "Staff use the readiness check on the counter screen.",
       "attributes": {},
       "file": "requirements/counter.md",
-      "line": 8,
-      "parent_ids": ["0EDC0E932C45A18B"],
+      "line": 9,
+      "parent_ids": [
+        "0EDC0E932C45A18B"
+      ],
       "child_ids": [],
       "arch_links": [],
-      "impl_links": [{"file": "src/pickup.py", "line": 4}],
-      "ver_static_links": [{"file": "tests/test_pickup.py", "line": 6}],
+      "impl_links": [
+        {
+          "file": "src/pickup.py",
+          "line": 4
+        }
+      ],
+      "ver_static_links": [
+        {
+          "file": "tests/test_pickup.py",
+          "line": 6
+        }
+      ],
       "ver_tests": [
         {
           "classname": "tests.test_pickup",
@@ -87,11 +118,16 @@
       "covered": true,
       "verification_state": "transitive",
       "note": "The pilot starts at one bakery.",
-      "attributes": {"area": "pickup"},
+      "attributes": {
+        "area": "pickup",
+        "kind": "HLR"
+      },
       "file": "requirements/pickup.yaml",
       "line": 2,
       "parent_ids": [],
-      "child_ids": ["0EDC0E932C45A18B"],
+      "child_ids": [
+        "0EDC0E932C45A18B"
+      ],
       "arch_links": [],
       "impl_links": [],
       "ver_static_links": [],
@@ -108,9 +144,20 @@
       "attributes": {},
       "file": "requirements/counter.md",
       "line": 3,
-      "parent_ids": ["0EDC0D4A91B7062F"],
-      "child_ids": ["0EDC04B9D2F718AC", "0EDC07A3F0C516DE", "0EDC0C18B6E2407D"],
-      "arch_links": [{"file": "architecture/pickup.md", "line": 3}],
+      "parent_ids": [
+        "0EDC0D4A91B7062F"
+      ],
+      "child_ids": [
+        "0EDC04B9D2F718AC",
+        "0EDC07A3F0C516DE",
+        "0EDC0C18B6E2407D"
+      ],
+      "arch_links": [
+        {
+          "file": "architecture/pickup.md",
+          "line": 3
+        }
+      ],
       "impl_links": [],
       "ver_static_links": [],
       "ver_tests": []

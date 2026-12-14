@@ -17,3 +17,45 @@ name = "junit"
 kind = "junit"
 root = "."
 include = ["results.xml"]
+
+[[sources]]
+name = "baseline-4-artifacts"
+kind = "text"
+root = "."
+include = ["architecture/scheduler.md", "adr/dispatch-cutoff.md", "src/dispatch.py", "src/delivery.py", "tests/test_dispatch.py"]
+
+[groups]
+"operations" = "Operations work is confirmed for a site."
+"scheduling" = "Work is scheduled for a site."
+"tracking" = "Work progress is tracked for a site."
+"records" = "Operations work is recorded for a site."
+"inventory" = "Stock transfer work is confirmed or recorded."
+"assurance" = "Order dispatch and pallet delivery are reviewed."
+
+[artifacts."architecture/scheduler.md"]
+title = "Terminal scheduler design"
+description = "Design for terminal dispatch scheduling."
+kind = "architecture"
+
+[artifacts."adr/dispatch-cutoff.md"]
+title = "Dispatch cutoff decision"
+description = "Decision for the terminal dispatch cutoff."
+kind = "adr"
+review = true
+
+[artifacts."src/dispatch.py"]
+title = "Dispatch implementation"
+description = "Terminal dispatch scheduling code."
+kind = "implementation"
+owner = "dispatch-team"
+last_change = "2026-12-14"
+
+[artifacts."src/delivery.py"]
+title = "Delivery implementation"
+description = "Delivery recording code."
+kind = "implementation"
+
+[artifacts."tests/test_dispatch.py"]
+title = "Dispatch test cases"
+description = "Dispatch verification cases."
+kind = "test"

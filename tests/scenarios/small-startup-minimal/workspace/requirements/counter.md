@@ -1,6 +1,7 @@
 # Counter workflow
 
 ## TW:DEF:0EDC0E932C45A18B Manage prepaid orders at the counter
+The counter workflow coordinates paid orders, readiness, pickup deadlines, and labels.
 coverage: any
 note: Start with the readiness check while the team adds counter features.
 TW:REF:0EDC0D4A91B7062F
