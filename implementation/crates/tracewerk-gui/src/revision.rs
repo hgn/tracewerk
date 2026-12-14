@@ -369,6 +369,18 @@ impl ViewModel {
     }
 
     pub fn can_copy_id(&self) -> bool {
+        if let Some(draft) = self.active_draft()
+            && !draft.is_revision()
+        {
+            return match draft.mode {
+                tracewerk_core::NewIdMode::Requirement => true,
+                tracewerk_core::NewIdMode::Batch => !draft.reserved_ids.is_empty(),
+                tracewerk_core::NewIdMode::Evidence => draft
+                    .evidence_target_id
+                    .as_deref()
+                    .is_some_and(|s| !s.trim().is_empty()),
+            };
+        }
         self.selected_id().is_some() && !self.is_active_revision_missing()
     }
 
@@ -381,6 +393,9 @@ impl ViewModel {
         if let Some(draft) = self.active_draft() {
             if let Some(reason) = revision_copy_blocked_reason(draft) {
                 return Some(reason);
+            }
+            if !draft.is_revision() {
+                return self.new_id_preview().err();
             }
             return draft.render().err();
         }
@@ -397,10 +412,31 @@ impl ViewModel {
                     .to_string(),
             );
         }
-        let Some(id) = self.selected_id().map(str::to_string) else {
-            return Err("No requirement or draft selected".to_string());
+        let payload = if let Some(draft) = self.active_draft()
+            && !draft.is_revision()
+        {
+            match draft.mode {
+                tracewerk_core::NewIdMode::Requirement => draft.id.clone(),
+                tracewerk_core::NewIdMode::Batch => {
+                    if draft.reserved_ids.is_empty() {
+                        return Err("No reserved batch IDs".to_string());
+                    }
+                    draft.reserved_ids.join("\n")
+                }
+                tracewerk_core::NewIdMode::Evidence => draft
+                    .evidence_target_id
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .ok_or_else(|| "Select a requirement before copying".to_string())?,
+            }
+        } else {
+            self.selected_id()
+                .map(str::to_string)
+                .ok_or_else(|| "No requirement or draft selected".to_string())?
         };
-        self.write_clipboard_payload(id, clipboard)
+        self.write_clipboard_payload(payload, clipboard)
     }
 
     pub fn copy_definition_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
@@ -409,7 +445,11 @@ impl ViewModel {
             return Err(reason);
         }
         let rendered = if let Some(draft) = self.active_draft() {
-            draft.render()?
+            if !draft.is_revision() {
+                self.new_id_preview()?.snippet
+            } else {
+                draft.render()?
+            }
         } else {
             let fields = self
                 .selected_definition_fields()
@@ -430,6 +470,39 @@ impl ViewModel {
                 "Requirement is missing from the workspace; only plain text copy is allowed"
                     .to_string(),
             );
+        }
+        if let Some(draft) = self.active_draft()
+            && !draft.is_revision()
+            && draft.mode == tracewerk_core::NewIdMode::Evidence
+        {
+            if !matches!(role, LinkRole::Arch | LinkRole::Impl | LinkRole::Ver) {
+                return Err("Evidence links only support ARCH, IMPL, and VER".to_string());
+            }
+            let target_id = draft
+                .evidence_target_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Select a requirement before copying evidence".to_string())?;
+            let req = tracewerk_core::NewIdRequest {
+                mode: tracewerk_core::NewIdMode::Evidence,
+                evidence_target_id: Some(target_id.to_string()),
+                evidence_role: Some(role),
+                ..Default::default()
+            };
+            let res = tracewerk_core::prepare_new_id_from_report(
+                self.manifest_path.as_deref(),
+                self.report.as_ref(),
+                &req,
+            )
+            .map_err(|diags| {
+                diags
+                    .into_iter()
+                    .map(|d| d.to_string())
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            })?;
+            return self.write_clipboard_payload(res.snippet, clipboard);
         }
         let Some(id) = self.selected_id().map(str::to_string) else {
             return Err("No requirement or draft selected".to_string());

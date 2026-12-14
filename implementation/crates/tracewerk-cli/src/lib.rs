@@ -27,6 +27,8 @@ pub enum Command {
     Id(commands::id::IdArgs),
     /// Find requirements and links affected by a change.
     Impact(commands::impact::ImpactArgs),
+    /// Prepare a New ID draft, title matches, snippet, and paste target from JSON stdin.
+    NewId(commands::new_id::NewIdArgs),
     /// Run headless workspace queries.
     Query(commands::query::QueryArgs),
 }

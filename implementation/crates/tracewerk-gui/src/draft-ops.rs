@@ -3,6 +3,11 @@
 
 use tracewerk_core::DefinitionFields;
 use tracewerk_core::LinkRole;
+use tracewerk_core::NewIdFormat;
+use tracewerk_core::NewIdMode;
+use tracewerk_core::NewIdRequest;
+use tracewerk_core::NewIdResult;
+use tracewerk_core::prepare_new_id_from_report;
 
 use crate::model::revision::{RevisionState, RevisionVersionView};
 use crate::model::{FocusTarget, TimedCommand, ViewModel};
@@ -62,10 +67,20 @@ impl ViewModel {
                 workspace_version: None,
                 revision_source_issue: None,
                 reconciliation_required: false,
-                context_id,
+                context_id: context_id.clone(),
                 context_title,
-                context_group,
+                context_group: context_group.clone(),
                 context_parent_ids,
+                mode: NewIdMode::Requirement,
+                new_id_format: NewIdFormat::Markdown,
+                category: context_group,
+                parent_id: None,
+                evidence_target_id: context_id,
+                evidence_role: Some(LinkRole::Arch),
+                batch_count: 2,
+                reserved_ids: Vec::new(),
+                title_matches: Vec::new(),
+                paste_target: None,
                 undo_stack: Vec::new(),
                 redo_stack: Vec::new(),
             });
@@ -160,6 +175,7 @@ impl ViewModel {
         draft.title = title.to_string();
         draft.title_cursor = draft.title.len();
         self.cache.invalidate_tree_order();
+        self.refresh_active_new_id();
         self.sync_legacy_draft_flags();
         self.commit_command_dispatch(TimedCommand::Edit, dispatch_ms);
     }
@@ -210,7 +226,256 @@ impl ViewModel {
             && draft.format != format
         {
             draft.format = format;
+            draft.new_id_format = match format {
+                DraftFormat::Markdown => NewIdFormat::Markdown,
+                DraftFormat::Yaml => NewIdFormat::Yaml,
+            };
+            self.refresh_active_new_id();
             self.commit_command_dispatch(TimedCommand::Edit, dispatch_ms);
+        }
+    }
+
+    /// Switches the New ID draft mode (`REQ-0146`, `REQ-0147`, `REQ-0148`).
+    pub fn set_draft_mode(&mut self, mode: NewIdMode) {
+        let Some(idx) = self.active_draft else {
+            return;
+        };
+        if let Some(draft) = self.drafts.get_mut(idx) {
+            if draft.base.is_some() || draft.mode == mode {
+                return;
+            }
+            draft.mode = mode;
+            if mode == NewIdMode::Batch && draft.new_id_format == NewIdFormat::Markdown {
+                draft.new_id_format = NewIdFormat::Id;
+            }
+        }
+        self.refresh_active_new_id();
+    }
+
+    /// Updates the active draft's category (`REQ-0146`).
+    pub fn set_draft_category(&mut self, category: Option<&str>) {
+        let Some(idx) = self.active_draft else {
+            return;
+        };
+        let cleaned = category
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if let Some(draft) = self.drafts.get_mut(idx) {
+            draft.category = cleaned;
+        }
+        self.refresh_active_new_id();
+    }
+
+    /// Updates or clears the active draft's parent ID (`REQ-0146`).
+    pub fn set_draft_parent(&mut self, parent_id: Option<&str>) {
+        let Some(idx) = self.active_draft else {
+            return;
+        };
+        let cleaned = parent_id
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if let Some(draft) = self.drafts.get_mut(idx) {
+            draft.parent_id = cleaned;
+        }
+        self.refresh_active_new_id();
+    }
+
+    /// Sets the evidence role for Link Evidence mode (`REQ-0147`).
+    pub fn set_draft_evidence_role(&mut self, role: LinkRole) {
+        let Some(idx) = self.active_draft else {
+            return;
+        };
+        if let Some(draft) = self.drafts.get_mut(idx) {
+            draft.evidence_role = Some(role);
+        }
+        self.refresh_active_new_id();
+    }
+
+    /// Sets the target requirement ID for Link Evidence mode (`REQ-0147`).
+    pub fn set_draft_evidence_target(&mut self, target_id: Option<&str>) {
+        let Some(idx) = self.active_draft else {
+            return;
+        };
+        let cleaned = target_id
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if let Some(draft) = self.drafts.get_mut(idx) {
+            draft.evidence_target_id = cleaned;
+        }
+        self.refresh_active_new_id();
+    }
+
+    /// Sets the batch reservation count (2..=20) and reserves distinct IDs (`REQ-0148`).
+    pub fn set_draft_batch_count(&mut self, count: usize) -> Result<(), String> {
+        if !(2..=20).contains(&count) {
+            return Err("Batch count must be between 2 and 20".to_string());
+        }
+        let Some(idx) = self.active_draft else {
+            return Err("No active draft".to_string());
+        };
+        if let Some(draft) = self.drafts.get_mut(idx) {
+            draft.batch_count = count;
+            draft.reserved_ids.clear();
+        }
+        self.refresh_active_new_id();
+        Ok(())
+    }
+
+    /// Switches the New ID preview format between Markdown, YAML, and ID only (`REQ-0150`).
+    pub fn set_draft_new_id_format(&mut self, format: NewIdFormat) {
+        let Some(idx) = self.active_draft else {
+            return;
+        };
+        if let Some(draft) = self.drafts.get_mut(idx) {
+            draft.new_id_format = format;
+            match format {
+                NewIdFormat::Markdown => draft.format = DraftFormat::Markdown,
+                NewIdFormat::Yaml => draft.format = DraftFormat::Yaml,
+                NewIdFormat::Id => {}
+            }
+        }
+        self.refresh_active_new_id();
+    }
+
+    /// Regenerates the active draft's ID (or batch of IDs) and updates the preview (`REQ-0150`).
+    pub fn regenerate_draft_ids(&mut self) -> Result<(), String> {
+        let Some(idx) = self.active_draft else {
+            return Err("No active draft".to_string());
+        };
+        let mode = self.drafts.get(idx).map(|d| d.mode).unwrap_or_default();
+        if self.drafts.get(idx).is_some_and(|d| d.base.is_some()) {
+            return Err("Cannot regenerate ID of an existing revision".to_string());
+        }
+        let mut req = self.build_new_id_request(idx)?;
+        req.draft_ids.clear();
+        if mode == NewIdMode::Requirement {
+            if let Some(draft) = self.drafts.get(idx) {
+                req.excluded_ids.push(draft.id.clone());
+            }
+            if req.format != NewIdFormat::Id && req.title.trim().is_empty() {
+                req.format = NewIdFormat::Id;
+            }
+        } else if mode == NewIdMode::Batch {
+            if let Some(draft) = self.drafts.get(idx) {
+                req.excluded_ids.extend(draft.reserved_ids.iter().cloned());
+            }
+            if req.format != NewIdFormat::Id && req.title.trim().is_empty() {
+                req.format = NewIdFormat::Id;
+            }
+        }
+        let result =
+            prepare_new_id_from_report(self.manifest_path.as_deref(), self.report.as_ref(), &req)
+                .map_err(|diags| {
+                diags
+                    .into_iter()
+                    .map(|d| d.to_string())
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            })?;
+        if let Some(draft) = self.drafts.get_mut(idx) {
+            if mode == NewIdMode::Requirement {
+                if let Some(new_id) = result.ids.first().cloned() {
+                    draft.id = new_id.clone();
+                    self.selected = Some(new_id);
+                }
+            } else if mode == NewIdMode::Batch {
+                draft.reserved_ids = result.ids;
+            }
+            draft.title_matches = result.matches;
+            draft.paste_target = result.paste_target;
+        }
+        self.cache.invalidate_tree_order();
+        Ok(())
+    }
+
+    /// Inspects a matching workspace requirement from New ID title matches (`REQ-0149`).
+    pub fn inspect_title_match(&mut self, id: &str) -> bool {
+        if !self.requirements().iter().any(|req| req.id == id) {
+            return false;
+        }
+        self.deactivate_active_draft();
+        self.select(id);
+        true
+    }
+
+    /// Computes the current New ID result from `tracewerk-core` (`REQ-0154`).
+    pub fn new_id_preview(&self) -> Result<NewIdResult, String> {
+        let idx = self
+            .active_draft
+            .ok_or_else(|| "No active draft".to_string())?;
+        let req = self.build_new_id_request(idx)?;
+        prepare_new_id_from_report(self.manifest_path.as_deref(), self.report.as_ref(), &req)
+            .map_err(|diags| {
+                diags
+                    .into_iter()
+                    .map(|d| d.to_string())
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            })
+    }
+
+    fn build_new_id_request(&self, idx: usize) -> Result<NewIdRequest, String> {
+        let draft = self
+            .drafts
+            .get(idx)
+            .ok_or_else(|| "No active draft".to_string())?;
+        let mut excluded_ids = Vec::new();
+        for (other_idx, other) in self.drafts.iter().enumerate() {
+            if other_idx == idx {
+                continue;
+            }
+            excluded_ids.push(other.id.clone());
+            excluded_ids.extend(other.reserved_ids.iter().cloned());
+        }
+        let draft_ids = match draft.mode {
+            NewIdMode::Requirement => vec![draft.id.clone()],
+            NewIdMode::Evidence => Vec::new(),
+            NewIdMode::Batch => draft.reserved_ids.clone(),
+        };
+        Ok(NewIdRequest {
+            mode: draft.mode,
+            format: draft.new_id_format,
+            title: draft.title.clone(),
+            description: draft.description.clone(),
+            category: draft.category.clone(),
+            parent_id: draft.parent_id.clone(),
+            evidence_target_id: draft.evidence_target_id.clone(),
+            evidence_role: draft.evidence_role,
+            batch_count: Some(draft.batch_count),
+            draft_ids,
+            excluded_ids,
+        })
+    }
+
+    fn refresh_active_new_id(&mut self) {
+        let Some(idx) = self.active_draft else {
+            return;
+        };
+        if self.drafts.get(idx).is_some_and(|d| d.base.is_some()) {
+            return;
+        }
+        let Ok(mut req) = self.build_new_id_request(idx) else {
+            return;
+        };
+        // Title matching and paste target should still update even when title is empty.
+        if req.mode == NewIdMode::Requirement
+            && req.format != NewIdFormat::Id
+            && req.title.trim().is_empty()
+        {
+            req.format = NewIdFormat::Id;
+        }
+        if let Ok(result) =
+            prepare_new_id_from_report(self.manifest_path.as_deref(), self.report.as_ref(), &req)
+            && let Some(draft) = self.drafts.get_mut(idx)
+        {
+            if draft.mode == NewIdMode::Batch && draft.reserved_ids.is_empty() {
+                draft.reserved_ids = result.ids;
+            }
+            draft.title_matches = result.matches;
+            draft.paste_target = result.paste_target;
         }
     }
 
@@ -271,17 +536,75 @@ impl ViewModel {
     /// Headless snapshot of the active draft form (`REQ-0065`, `REQ-0071`).
     pub fn draft_form(&self) -> Option<DraftFormView> {
         let draft = self.active_draft()?;
-        let blocked = self.copy_definition_blocked_reason();
-        let preview = if blocked.is_none() {
-            draft.render().ok()
+        let core_result = if draft.base.is_none() {
+            Some(self.new_id_preview())
         } else {
             None
+        };
+        let (blocked, preview) = if let Some(result) = &core_result {
+            match result {
+                Ok(res) => (None, Some(res.snippet.clone())),
+                Err(err) => (Some(err.clone()), None),
+            }
+        } else {
+            let blocked = self.copy_definition_blocked_reason();
+            let preview = if blocked.is_none() {
+                draft.render().ok()
+            } else {
+                None
+            };
+            (blocked, preview)
         };
         let can_reconcile = draft.base.is_some()
             && draft.workspace_version.is_some()
             && (draft.revision_state == Some(RevisionState::Stale)
                 || draft.reconciliation_required);
         let can_copy_plain_text = draft.revision_state == Some(RevisionState::Missing);
+        let can_copy_id = self.can_copy_id();
+        let can_copy_evidence = draft.mode == NewIdMode::Evidence
+            && draft
+                .evidence_target_id
+                .as_deref()
+                .is_some_and(|s| !s.trim().is_empty())
+            && matches!(
+                draft.evidence_role,
+                Some(LinkRole::Arch | LinkRole::Impl | LinkRole::Ver)
+            );
+        let evidence_target_prompt = if draft.mode == NewIdMode::Evidence
+            && draft
+                .evidence_target_id
+                .as_deref()
+                .is_none_or(|s| s.trim().is_empty())
+        {
+            Some("Select a requirement before copying evidence".to_string())
+        } else {
+            None
+        };
+        let title_matches = core_result
+            .as_ref()
+            .and_then(|r| r.as_ref().ok())
+            .map_or_else(|| draft.title_matches.clone(), |r| r.matches.clone());
+        let paste_target = core_result
+            .as_ref()
+            .and_then(|r| r.as_ref().ok())
+            .map_or_else(|| draft.paste_target.clone(), |r| r.paste_target.clone());
+        let mut available_categories: Vec<String> = self
+            .requirements()
+            .iter()
+            .filter_map(|req| req.attributes.get("group"))
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if let Some(cat) = draft.category.as_ref().filter(|s| !s.trim().is_empty()) {
+            available_categories.push(cat.clone());
+        }
+        available_categories.sort();
+        available_categories.dedup();
+        let available_parents: Vec<(String, String)> = self
+            .requirements()
+            .iter()
+            .map(|req| (req.id.clone(), req.title.clone()))
+            .collect();
         Some(DraftFormView {
             id: draft.id.clone(),
             id_read_only: true,
@@ -312,6 +635,21 @@ impl ViewModel {
             context_title: draft.context_title.clone(),
             context_group: draft.context_group.clone(),
             context_parent_ids: draft.context_parent_ids.clone(),
+            mode: draft.mode,
+            new_id_format: draft.new_id_format,
+            category: draft.category.clone(),
+            parent_id: draft.parent_id.clone(),
+            evidence_target_id: draft.evidence_target_id.clone(),
+            evidence_role: draft.evidence_role,
+            batch_count: draft.batch_count,
+            reserved_ids: draft.reserved_ids.clone(),
+            title_matches,
+            paste_target,
+            can_copy_id,
+            can_copy_evidence,
+            evidence_target_prompt,
+            available_categories,
+            available_parents,
         })
     }
 
@@ -326,6 +664,9 @@ impl ViewModel {
 
     pub fn draft_preview(&self) -> Option<String> {
         let draft = self.active_draft()?;
+        if draft.base.is_none() {
+            return self.new_id_preview().ok().map(|res| res.snippet);
+        }
         draft.render().ok()
     }
 
@@ -450,6 +791,8 @@ impl ViewModel {
 
     fn id_collides(&self, candidate: &str) -> bool {
         self.requirements().iter().any(|req| req.id == candidate)
-            || self.drafts.iter().any(|draft| draft.id == candidate)
+            || self.drafts.iter().any(|draft| {
+                draft.id == candidate || draft.reserved_ids.iter().any(|id| id == candidate)
+            })
     }
 }

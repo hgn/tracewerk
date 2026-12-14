@@ -406,10 +406,20 @@ fn req_0112_gui_public_facade_only_and_cli_help_and_exit_codes_unchanged() {
         "tracewerk_core::generate_id",
         "tracewerk_core::GeneratedId",
         "tracewerk_core::LinkRole",
+        "tracewerk_core::NewIdFormat",
+        "tracewerk_core::NewIdMode",
+        "tracewerk_core::NewIdRequest",
+        "tracewerk_core::NewIdResult",
+        "tracewerk_core::PasteTarget",
+        "tracewerk_core::TitleMatch",
+        "tracewerk_core::TitleMatchKind",
+        "tracewerk_core::prepare_new_id_from_report",
+        "tracewerk_core::prepare_new_id_workspace",
         "tracewerk_core::DefinitionFields",
         "tracewerk_core::DefinitionFormat",
         "tracewerk_core::LINK_ROLES",
         "tracewerk_core::render_definition",
+        "tracewerk_core::render_new_definition",
         "tracewerk_core::render_link",
         "tracewerk_core::validate_definition",
         "tracewerk_core::RevisionWorkspace",
@@ -528,6 +538,7 @@ Commands:
   extract  Run the source adapters and write the canonical intermediate file
   id       Generate Tracewerk IDs and optional policy files
   impact   Find requirements and links affected by a change
+  new-id   Prepare a New ID draft, title matches, snippet, and paste target from JSON stdin
   query    Run headless workspace queries
   help     Print this message or the help of the given subcommand(s)
 

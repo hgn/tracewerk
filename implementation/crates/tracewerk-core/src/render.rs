@@ -148,6 +148,41 @@ pub fn render_definition(
     render_fields(fields, format, None)
 }
 
+/// Renders a new requirement definition with optional category and parent refinement (`REQ-0146`).
+pub fn render_new_definition(
+    fields: &DefinitionFields<'_>,
+    format: DefinitionFormat,
+    category: Option<&str>,
+    parent_id: Option<&str>,
+) -> Result<String, RenderError> {
+    let mut base = RevisionBase {
+        id: fields.id.to_string(),
+        title: fields.title.to_string(),
+        description: fields.description.to_string(),
+        status: String::new(),
+        rationale: String::new(),
+        coverage_rule: String::new(),
+        note: String::new(),
+        attributes: BTreeMap::new(),
+        refines: Vec::new(),
+        evidence: Vec::new(),
+        file: String::new(),
+        format,
+        sha256: String::new(),
+    };
+    if let Some(cat) = category.map(str::trim).filter(|s| !s.is_empty()) {
+        base.attributes.insert("group".to_string(), cat.to_string());
+    }
+    if let Some(parent) = parent_id.map(str::trim).filter(|s| !s.is_empty()) {
+        if !is_tracewerk_id(parent) {
+            return Err(RenderError::InvalidId(parent.to_string()));
+        }
+        base.refines.push(parent.to_string());
+    }
+    let has_meta = !base.attributes.is_empty() || !base.refines.is_empty();
+    render_fields(fields, format, has_meta.then_some(&base))
+}
+
 fn metadata(base: &RevisionBase) -> [(&str, &str); 4] {
     [
         ("status", &base.status),

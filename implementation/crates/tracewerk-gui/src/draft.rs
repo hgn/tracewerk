@@ -6,7 +6,11 @@ use tracewerk_core::DefinitionFormat;
 use tracewerk_core::GeneratedId;
 use tracewerk_core::LINK_ROLES;
 use tracewerk_core::LinkRole;
+use tracewerk_core::NewIdFormat;
+use tracewerk_core::NewIdMode;
+use tracewerk_core::PasteTarget;
 use tracewerk_core::RevisionBase;
+use tracewerk_core::TitleMatch;
 
 use crate::model::revision::{RevisionSourceIssue, RevisionState, RevisionVersionView};
 
@@ -80,6 +84,16 @@ pub struct Draft {
     pub context_title: Option<String>,
     pub context_group: Option<String>,
     pub context_parent_ids: Vec<String>,
+    pub mode: NewIdMode,
+    pub new_id_format: NewIdFormat,
+    pub category: Option<String>,
+    pub parent_id: Option<String>,
+    pub evidence_target_id: Option<String>,
+    pub evidence_role: Option<LinkRole>,
+    pub batch_count: usize,
+    pub reserved_ids: Vec<String>,
+    pub title_matches: Vec<TitleMatch>,
+    pub paste_target: Option<PasteTarget>,
     undo_stack: Vec<DraftSnapshot>,
     redo_stack: Vec<DraftSnapshot>,
 }
@@ -88,6 +102,12 @@ impl Draft {
     pub(super) fn from_revision(base: RevisionBase) -> Self {
         let title_cursor = base.title.len();
         let description_cursor = base.description.len();
+        let new_id_format = match base.format {
+            DefinitionFormat::Markdown => NewIdFormat::Markdown,
+            DefinitionFormat::Yaml => NewIdFormat::Yaml,
+        };
+        let category = base.attributes.get("group").cloned();
+        let parent_id = base.refines.first().cloned();
         Self {
             id: base.id.clone(),
             role: LinkRole::Def,
@@ -109,6 +129,16 @@ impl Draft {
             context_title: None,
             context_group: None,
             context_parent_ids: Vec::new(),
+            mode: NewIdMode::Requirement,
+            new_id_format,
+            category,
+            parent_id,
+            evidence_target_id: None,
+            evidence_role: None,
+            batch_count: 2,
+            reserved_ids: Vec::new(),
+            title_matches: Vec::new(),
+            paste_target: None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
         }
@@ -127,7 +157,12 @@ impl Draft {
         let rendered = if let Some(base) = &self.base {
             base.render(&self.title, &self.description, format)
         } else {
-            tracewerk_core::render_definition(&self.definition_fields(), format)
+            tracewerk_core::render_new_definition(
+                &self.definition_fields(),
+                format,
+                self.category.as_deref(),
+                self.parent_id.as_deref(),
+            )
         };
         rendered.map_err(|err| err.to_string())
     }
@@ -170,6 +205,10 @@ impl Draft {
             || !self.undo_stack.is_empty()
             || !self.redo_stack.is_empty()
             || (self.base.is_none() && (!self.title.is_empty() || !self.description.is_empty()))
+    }
+
+    pub(in crate::model) fn is_revision(&self) -> bool {
+        self.base.is_some()
     }
 
     pub(crate) fn can_undo(&self) -> bool {
@@ -217,6 +256,21 @@ pub struct DraftFormView {
     pub context_title: Option<String>,
     pub context_group: Option<String>,
     pub context_parent_ids: Vec<String>,
+    pub mode: NewIdMode,
+    pub new_id_format: NewIdFormat,
+    pub category: Option<String>,
+    pub parent_id: Option<String>,
+    pub evidence_target_id: Option<String>,
+    pub evidence_role: Option<LinkRole>,
+    pub batch_count: usize,
+    pub reserved_ids: Vec<String>,
+    pub title_matches: Vec<TitleMatch>,
+    pub paste_target: Option<PasteTarget>,
+    pub can_copy_id: bool,
+    pub can_copy_evidence: bool,
+    pub evidence_target_prompt: Option<String>,
+    pub available_categories: Vec<String>,
+    pub available_parents: Vec<(String, String)>,
 }
 
 /// Outcome of requesting to discard the active draft (`REQ-0099`, `REQ-0100`).

@@ -4,6 +4,7 @@ pub mod check;
 pub mod extract;
 pub mod id;
 pub mod impact;
+pub mod new_id;
 mod output;
 pub mod query;
 
@@ -33,6 +34,7 @@ pub fn run(cli: Cli) -> u8 {
         Command::Extract(args) => extract::run(&args),
         Command::Id(args) => id::run(&args),
         Command::Impact(args) => impact::run(&args),
+        Command::NewId(args) => new_id::run(&args),
         Command::Query(args) => query::run(&args),
     }
 }
