@@ -12,6 +12,19 @@ use tracewerk_gui::tokens::{self, ArtifactKind, Theme};
 
 use super::{TracewerkWindow, color, kind_color, size};
 
+struct DrilldownHeader<'a, FPrev, FNext, FClose> {
+    title: &'a str,
+    range_label: String,
+    has_prev: bool,
+    has_next: bool,
+    prev_id: &'static str,
+    next_id: &'static str,
+    close_id: &'static str,
+    on_prev: FPrev,
+    on_next: FNext,
+    on_close: FClose,
+}
+
 impl TracewerkWindow {
     pub(super) fn sankey_ribbon_list(edges: &[SankeyEdge], theme: Theme) -> gpui::Div {
         let mut list = div().flex().flex_wrap().gap(size("space-2"));
@@ -71,29 +84,29 @@ impl TracewerkWindow {
             .children(kind.map(|k| Self::kind_chip(k, bg, theme)))
     }
 
-    fn drilldown_header(
-        title: &str,
-        range_label: String,
-        has_prev: bool,
-        has_next: bool,
-        prev_id: &'static str,
-        next_id: &'static str,
-        close_id: &'static str,
-        on_prev: impl Fn(&mut Self, &mut Context<Self>) + 'static,
-        on_next: impl Fn(&mut Self, &mut Context<Self>) + 'static,
-        on_close: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+    fn drilldown_header<FPrev, FNext, FClose>(
+        spec: DrilldownHeader<'_, FPrev, FNext, FClose>,
         theme: Theme,
         cx: &mut Context<Self>,
-    ) -> gpui::Div {
-        let mut prev_btn = Self::toolbar_button(prev_id, "Previous", false, has_prev, theme);
-        if has_prev {
+    ) -> gpui::Div
+    where
+        FPrev: Fn(&mut Self, &mut Context<Self>) + 'static,
+        FNext: Fn(&mut Self, &mut Context<Self>) + 'static,
+        FClose: Fn(&mut Self, &mut Context<Self>) + 'static,
+    {
+        let on_prev = spec.on_prev;
+        let on_next = spec.on_next;
+        let on_close = spec.on_close;
+        let mut prev_btn =
+            Self::toolbar_button(spec.prev_id, "Previous", false, spec.has_prev, theme);
+        if spec.has_prev {
             prev_btn = prev_btn.on_click(cx.listener(move |this, _, _, cx| {
                 on_prev(this, cx);
                 cx.notify();
             }));
         }
-        let mut next_btn = Self::toolbar_button(next_id, "Next", false, has_next, theme);
-        if has_next {
+        let mut next_btn = Self::toolbar_button(spec.next_id, "Next", false, spec.has_next, theme);
+        if spec.has_next {
             next_btn = next_btn.on_click(cx.listener(move |this, _, _, cx| {
                 on_next(this, cx);
                 cx.notify();
@@ -103,17 +116,17 @@ impl TracewerkWindow {
             .flex()
             .items_center()
             .justify_between()
-            .child(Self::section_title(title, theme))
+            .child(Self::section_title(spec.title, theme))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(size("space-2"))
                     .child(prev_btn)
-                    .child(Self::caption(range_label, theme))
+                    .child(Self::caption(spec.range_label, theme))
                     .child(next_btn)
                     .child(
-                        Self::toolbar_button(close_id, "Close", false, true, theme).on_click(
+                        Self::toolbar_button(spec.close_id, "Close", false, true, theme).on_click(
                             cx.listener(move |this, _, _, cx| {
                                 on_close(this, cx);
                                 cx.notify();
@@ -483,16 +496,18 @@ impl TracewerkWindow {
             }
             if let Some(dd) = self.model.category_drilldown() {
                 body = body.child(Self::drilldown_header(
-                    &format!("{} ({})", dd.label, dd.count),
-                    dd.page.range_label(),
-                    dd.page.has_prev,
-                    dd.page.has_next,
-                    "category-prev",
-                    "category-next",
-                    "close-category",
-                    |this, _| this.model.step_category_prev(),
-                    |this, _| this.model.step_category_next(),
-                    |this, _| this.model.close_category(),
+                    DrilldownHeader {
+                        title: &format!("{} ({})", dd.label, dd.count),
+                        range_label: dd.page.range_label(),
+                        has_prev: dd.page.has_prev,
+                        has_next: dd.page.has_next,
+                        prev_id: "category-prev",
+                        next_id: "category-next",
+                        close_id: "close-category",
+                        on_prev: |this, _| this.model.step_category_prev(),
+                        on_next: |this, _| this.model.step_category_next(),
+                        on_close: |this, _| this.model.close_category(),
+                    },
                     theme,
                     cx,
                 ));
@@ -511,16 +526,18 @@ impl TracewerkWindow {
             }
             if let Some(ad) = self.model.arch_links_drilldown() {
                 body = body.child(Self::drilldown_header(
-                    &format!("{} ({})", ad.label, ad.count),
-                    ad.page.range_label(),
-                    ad.page.has_prev,
-                    ad.page.has_next,
-                    "arch-links-prev",
-                    "arch-links-next",
-                    "close-arch-links",
-                    |this, _| this.model.step_arch_links_prev(),
-                    |this, _| this.model.step_arch_links_next(),
-                    |this, _| this.model.close_arch_links(),
+                    DrilldownHeader {
+                        title: &format!("{} ({})", ad.label, ad.count),
+                        range_label: ad.page.range_label(),
+                        has_prev: ad.page.has_prev,
+                        has_next: ad.page.has_next,
+                        prev_id: "arch-links-prev",
+                        next_id: "arch-links-next",
+                        close_id: "close-arch-links",
+                        on_prev: |this, _| this.model.step_arch_links_prev(),
+                        on_next: |this, _| this.model.step_arch_links_next(),
+                        on_close: |this, _| this.model.close_arch_links(),
+                    },
                     theme,
                     cx,
                 ));
