@@ -221,6 +221,7 @@ impl ViewModel {
     /// Recomputes window layout metrics for a new logical size without resetting UI state (`REQ-0092`).
     pub fn resize(&mut self, logical_width: f32, logical_height: f32) -> LayoutMetrics {
         self.layout = compute_layout(logical_width, logical_height);
+        self.layout_mode = self.layout.mode;
         self.layout
     }
 

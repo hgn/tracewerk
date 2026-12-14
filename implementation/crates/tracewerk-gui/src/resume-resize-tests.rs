@@ -28,12 +28,16 @@ fn req_0083_resume_restores_revise_task_context_and_absent_after_restart() {
     model.select(&first_id);
     model.set_search("pickup");
     model.select(LABEL_ID);
-    let expected_history = vec![(first_id, String::new())];
-    model.set_tree_scroll_offset(0);
+    let expected_history = vec![(first_id.clone(), String::new())];
+    model.set_tree_scroll_offset(1);
 
     let outcome = model.start_task(DashboardTask::ReviseRequirement);
     assert_eq!(outcome, TaskStartOutcome::Opened(ActiveView::Revision));
     assert_eq!(model.active_task(), Some(DashboardTask::ReviseRequirement));
+    let initial_draft = model
+        .active_draft()
+        .expect("initial revision draft")
+        .clone();
 
     model.set_draft_title("Revised pickup label");
     model.set_draft_description("Updated pickup label description");
@@ -41,6 +45,8 @@ fn req_0083_resume_restores_revise_task_context_and_absent_after_restart() {
 
     model.show_dashboard();
     assert_eq!(model.active_view(), ActiveView::Dashboard);
+    model.set_tree_scroll_offset(0);
+    model.set_search("transient");
     assert!(model.can_resume());
     let resume_entry = model
         .dashboard()
@@ -61,7 +67,27 @@ fn req_0083_resume_restores_revise_task_context_and_absent_after_restart() {
     assert_eq!(draft.title, "Revised pickup label");
     assert_eq!(draft.description, "Updated pickup label description");
     assert_eq!(draft.undo_len(), 2);
-    assert_eq!(model.tree_scroll_offset(), 0);
+    assert_eq!(model.tree_scroll_offset(), 1);
+
+    // Replay the 2 restored undo steps and the restored selection history.
+    assert!(model.undo_draft());
+    assert_eq!(
+        model
+            .active_draft()
+            .expect("draft after 1st undo")
+            .description,
+        initial_draft.description
+    );
+    assert!(model.undo_draft());
+    assert_eq!(
+        model.active_draft().expect("draft after 2nd undo").title,
+        initial_draft.title
+    );
+    assert!(!model.undo_draft());
+
+    model.back();
+    assert_eq!(model.selected_id(), Some(first_id.as_str()));
+    assert_eq!(model.search(), "");
 
     // Simulate app restart with a fresh ViewModel.
     let restarted = ViewModel::open(&market_bell_manifest());
@@ -111,6 +137,10 @@ fn req_0092_resize_across_supported_displays_and_mode_changes_preserves_state() 
         model.start_task(DashboardTask::ReviseRequirement),
         TaskStartOutcome::Opened(ActiveView::Revision)
     );
+    let initial_draft = model
+        .active_draft()
+        .expect("initial revision draft")
+        .clone();
     model.set_draft_title("Pickup label v2");
     model.set_draft_description("Details for pickup label");
     model.set_draft_title_cursor(6);
@@ -128,10 +158,12 @@ fn req_0092_resize_across_supported_displays_and_mode_changes_preserves_state() 
     for (display, expected_mode) in steps {
         let metrics = model.resize_display(display);
         assert_eq!(metrics.mode, expected_mode);
+        assert_eq!(model.layout_mode(), expected_mode);
         assert_eq!(model.layout(), metrics);
         assert_eq!(model.focus(), FocusTarget::DraftTitle);
         assert_eq!(model.selected_id(), Some(LABEL_ID));
         assert_eq!(model.search(), "pickup");
+        assert_eq!(model.drafts().len(), 1);
         let draft = model.active_draft().expect("draft preserved");
         assert_eq!(draft.title, "Pickup label v2");
         assert_eq!(draft.description, "Details for pickup label");
@@ -150,10 +182,12 @@ fn req_0092_resize_across_supported_displays_and_mode_changes_preserves_state() 
     for (w, h, expected_mode) in mode_steps {
         let metrics = model.resize(w, h);
         assert_eq!(metrics.mode, expected_mode);
+        assert_eq!(model.layout_mode(), expected_mode);
         assert_eq!(model.layout(), metrics);
         assert_eq!(model.focus(), FocusTarget::DraftTitle);
         assert_eq!(model.selected_id(), Some(LABEL_ID));
         assert_eq!(model.search(), "pickup");
+        assert_eq!(model.drafts().len(), 1);
         let draft = model.active_draft().expect("draft preserved");
         assert_eq!(draft.title, "Pickup label v2");
         assert_eq!(draft.description, "Details for pickup label");
@@ -161,4 +195,19 @@ fn req_0092_resize_across_supported_displays_and_mode_changes_preserves_state() 
         assert_eq!(draft.description_cursor, 7);
         assert_eq!(draft.undo_len(), 2);
     }
+
+    assert!(model.undo_draft());
+    assert_eq!(
+        model
+            .active_draft()
+            .expect("draft after 1st undo")
+            .description,
+        initial_draft.description
+    );
+    assert!(model.undo_draft());
+    assert_eq!(
+        model.active_draft().expect("draft after 2nd undo").title,
+        initial_draft.title
+    );
+    assert!(!model.undo_draft());
 }
