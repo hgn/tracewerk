@@ -281,3 +281,72 @@ fn req_0133_req_0134_branch_expansion_updates_hidden_counts_and_full_active_path
         }
     }
 }
+
+#[test]
+fn editor_command_resolution_and_invocation_order() {
+    use tracewerk_gui::model::{build_editor_invocation, resolve_editor_command_with};
+
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let config_dir = tmp.path().join("config");
+    let tw_dir = config_dir.join("tracewerk");
+    std::fs::create_dir_all(&tw_dir).expect("create config dir");
+
+    let ws_manifest = tmp.path().join("ws").join("tracewerk.toml");
+    let other_manifest = tmp.path().join("other").join("tracewerk.toml");
+    let settings_toml = format!(
+        "editor = \"code --goto {{file}}:{{line}}\"\n\n[workspace_overrides]\n\"{}\" = \"hx {{file}}:{{line}}\"\n",
+        ws_manifest.display()
+    );
+    std::fs::write(tw_dir.join("settings.toml"), settings_toml).expect("write settings");
+
+    // 1. Workspace override takes precedence over global Settings and VISUAL/EDITOR.
+    assert_eq!(
+        resolve_editor_command_with(
+            Some(&ws_manifest),
+            Some(&config_dir),
+            Some("vim"),
+            Some("nano"),
+        )
+        .as_deref(),
+        Some("hx {file}:{line}")
+    );
+
+    // 2. Global Settings is used when no workspace override matches.
+    assert_eq!(
+        resolve_editor_command_with(
+            Some(&other_manifest),
+            Some(&config_dir),
+            Some("vim"),
+            Some("nano"),
+        )
+        .as_deref(),
+        Some("code --goto {file}:{line}")
+    );
+
+    // 3. VISUAL / EDITOR are used when no settings file exists.
+    assert_eq!(
+        resolve_editor_command_with(Some(&ws_manifest), None, None, Some("nvim")).as_deref(),
+        Some("nvim")
+    );
+    assert_eq!(
+        resolve_editor_command_with(Some(&ws_manifest), None, None, None),
+        None
+    );
+
+    // 4. Template substitution and bare editor argument construction.
+    let target = tmp.path().join("requirements.md");
+    let templated = build_editor_invocation("code --goto {file}:{line}", &target, 42)
+        .expect("templated invocation");
+    assert_eq!(templated.program, "code");
+    assert_eq!(
+        templated.args,
+        vec!["--goto".to_string(), format!("{}:42", target.display())]
+    );
+
+    let bare = build_editor_invocation("nvim", &target, 42).expect("bare invocation");
+    assert_eq!(bare.program, "nvim");
+    assert_eq!(
+        bare.args,
+        vec!["+42".to_string(), target.display().to_string()]
+    );
+}

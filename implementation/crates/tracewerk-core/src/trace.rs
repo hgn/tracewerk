@@ -183,6 +183,44 @@ fn req_node(
     }
 }
 
+fn insert_hidden_upstream_neighbors(
+    req: &ReportRequirement,
+    by_id: &BTreeMap<&str, &ReportRequirement>,
+    nodes_map: &BTreeMap<String, TraceNode>,
+    hidden_upstream: &mut BTreeSet<String>,
+) {
+    for parent_id in &req.parent_ids {
+        if by_id.contains_key(parent_id.as_str()) && !nodes_map.contains_key(parent_id) {
+            hidden_upstream.insert(parent_id.clone());
+        }
+    }
+}
+
+fn insert_hidden_downstream_neighbors(
+    req: &ReportRequirement,
+    by_id: &BTreeMap<&str, &ReportRequirement>,
+    nodes_map: &BTreeMap<String, TraceNode>,
+    hidden_downstream: &mut BTreeSet<String>,
+) {
+    for child_id in &req.child_ids {
+        if by_id.contains_key(child_id.as_str()) && !nodes_map.contains_key(child_id) {
+            hidden_downstream.insert(child_id.clone());
+        }
+    }
+    for loc in &req.arch_links {
+        hidden_downstream.insert(format!("ARCH:{}:{}", loc.file, loc.line));
+    }
+    for loc in &req.impl_links {
+        hidden_downstream.insert(format!("IMPL:{}:{}", loc.file, loc.line));
+    }
+    for loc in &req.ver_static_links {
+        hidden_downstream.insert(format!("VER:{}:{}", loc.file, loc.line));
+    }
+    for tc in &req.ver_tests {
+        hidden_downstream.insert(format!("JUNIT:{}::{}", tc.classname, tc.name));
+    }
+}
+
 pub fn query_trace(report: &CheckReport, query: &TraceQuery) -> Result<TraceResult, Diagnostic> {
     query_trace_with_workspace(report, None, query)
 }
@@ -499,12 +537,22 @@ pub fn query_trace_expanded_with_workspace(
                                 }),
                             );
                             if newly_added {
-                                for gp_id in &parent.parent_ids {
-                                    if by_id.contains_key(gp_id.as_str())
-                                        && !nodes_map.contains_key(gp_id)
-                                    {
-                                        hidden_upstream.insert(gp_id.clone());
-                                    }
+                                insert_hidden_upstream_neighbors(
+                                    parent,
+                                    &by_id,
+                                    &nodes_map,
+                                    &mut hidden_upstream,
+                                );
+                                if matches!(
+                                    query.direction,
+                                    TraceDirection::Downstream | TraceDirection::Both
+                                ) {
+                                    insert_hidden_downstream_neighbors(
+                                        parent,
+                                        &by_id,
+                                        &nodes_map,
+                                        &mut hidden_downstream,
+                                    );
                                 }
                             }
                         }
@@ -539,28 +587,22 @@ pub fn query_trace_expanded_with_workspace(
                                 }),
                             );
                             if newly_added {
-                                for gc_id in &child.child_ids {
-                                    if by_id.contains_key(gc_id.as_str())
-                                        && !nodes_map.contains_key(gc_id)
-                                    {
-                                        hidden_downstream.insert(gc_id.clone());
-                                    }
-                                }
-                                for loc in &child.arch_links {
-                                    hidden_downstream
-                                        .insert(format!("ARCH:{}:{}", loc.file, loc.line));
-                                }
-                                for loc in &child.impl_links {
-                                    hidden_downstream
-                                        .insert(format!("IMPL:{}:{}", loc.file, loc.line));
-                                }
-                                for loc in &child.ver_static_links {
-                                    hidden_downstream
-                                        .insert(format!("VER:{}:{}", loc.file, loc.line));
-                                }
-                                for tc in &child.ver_tests {
-                                    hidden_downstream
-                                        .insert(format!("JUNIT:{}::{}", tc.classname, tc.name));
+                                insert_hidden_downstream_neighbors(
+                                    child,
+                                    &by_id,
+                                    &nodes_map,
+                                    &mut hidden_downstream,
+                                );
+                                if matches!(
+                                    query.direction,
+                                    TraceDirection::Upstream | TraceDirection::Both
+                                ) {
+                                    insert_hidden_upstream_neighbors(
+                                        child,
+                                        &by_id,
+                                        &nodes_map,
+                                        &mut hidden_upstream,
+                                    );
                                 }
                             }
                         }
@@ -694,4 +736,82 @@ pub fn query_trace_expanded_workspace(
     let workspace = RevisionWorkspace::from_check(outcome);
     query_trace_expanded_with_workspace(&report, workspace.as_ref(), query, expanded_branches)
         .map_err(|d| vec![d])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::coverage::Location;
+    use crate::report::ReportSummary;
+    use crate::verdict::VerificationState;
+
+    fn req(id: &str, parents: &[&str], children: &[&str]) -> ReportRequirement {
+        ReportRequirement {
+            id: id.to_string(),
+            title: id.to_string(),
+            status: "active".to_string(),
+            coverage_rule: "all".to_string(),
+            covered: true,
+            verification_state: VerificationState::Verified,
+            note: String::new(),
+            attributes: BTreeMap::new(),
+            file: "reqs.md".to_string(),
+            line: 1,
+            parent_ids: parents.iter().map(|s| (*s).to_string()).collect(),
+            child_ids: children.iter().map(|s| (*s).to_string()).collect(),
+            arch_links: Vec::new(),
+            impl_links: Vec::new(),
+            ver_static_links: Vec::new(),
+            ver_tests: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn expanded_parent_counts_omitted_downstream_neighbors_in_both_direction() {
+        let mut grandparent = req("GP", &[], &["PARENT", "SIBLING"]);
+        grandparent.arch_links.push(Location {
+            file: "arch.md".to_string(),
+            line: 10,
+        });
+        let parent = req("PARENT", &["GP"], &["FOCUS"]);
+        let sibling = req("SIBLING", &["GP"], &[]);
+        let focus = req("FOCUS", &["PARENT"], &[]);
+
+        let report = CheckReport {
+            schema_version: 1,
+            status: "pass",
+            gate_mode: "strict",
+            coverage_threshold: 100.0,
+            summary: ReportSummary {
+                total: 4,
+                active: 4,
+                waived: 0,
+                deprecated: 0,
+                covered: 4,
+                uncovered: 0,
+                coverage_percent: 100.0,
+            },
+            requirements: vec![grandparent, parent, sibling, focus],
+            violations: Vec::new(),
+            warnings: Vec::new(),
+        };
+
+        let result = query_trace_expanded_with_workspace(
+            &report,
+            None,
+            &TraceQuery {
+                focus_id: "FOCUS".to_string(),
+                depth: TraceDepth::One,
+                direction: TraceDirection::Both,
+            },
+            &BTreeSet::from(["PARENT".to_string()]),
+        )
+        .expect("expanded trace");
+
+        assert!(result.nodes.iter().any(|n| n.id == "GP"));
+        assert!(!result.nodes.iter().any(|n| n.id == "SIBLING"));
+        assert_eq!(result.hidden_upstream, 0);
+        // GP has SIBLING (child) and ARCH:arch.md:10 (evidence) omitted from visible nodes.
+        assert_eq!(result.hidden_downstream, 2);
+    }
 }

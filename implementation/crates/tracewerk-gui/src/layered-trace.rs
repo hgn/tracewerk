@@ -795,3 +795,186 @@ impl ViewModel {
         true
     }
 }
+
+/// Resolved external editor command and argument list (`REQ-0137`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditorInvocation {
+    pub program: String,
+    pub args: Vec<String>,
+}
+
+fn user_settings_dir() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+}
+
+fn non_empty_str(val: Option<&toml::Value>) -> Option<String> {
+    val.and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+fn lookup_workspace_override(
+    table: &toml::map::Map<String, toml::Value>,
+    manifest_path: &Path,
+) -> Option<String> {
+    let raw = manifest_path.to_string_lossy();
+    let normalized = raw.replace('\\', "/");
+    if let Some(cmd) =
+        non_empty_str(table.get(raw.as_ref())).or_else(|| non_empty_str(table.get(&normalized)))
+    {
+        return Some(cmd);
+    }
+    if let Ok(canon) = std::fs::canonicalize(manifest_path) {
+        let canon_str = canon.to_string_lossy();
+        let canon_norm = canon_str.replace('\\', "/");
+        if let Some(cmd) = non_empty_str(table.get(canon_str.as_ref()))
+            .or_else(|| non_empty_str(table.get(&canon_norm)))
+        {
+            return Some(cmd);
+        }
+    }
+    None
+}
+
+/// Resolves the editor command in workspace override, global Settings, then `VISUAL`/`EDITOR` order.
+pub fn resolve_editor_command(manifest_path: Option<&Path>) -> Option<String> {
+    let config_dir = user_settings_dir();
+    let visual = std::env::var("VISUAL").ok();
+    let editor = std::env::var("EDITOR").ok();
+    resolve_editor_command_with(
+        manifest_path,
+        config_dir.as_deref(),
+        visual.as_deref(),
+        editor.as_deref(),
+    )
+}
+
+/// Testable helper for resolving the editor command from explicit config dir and env values.
+pub fn resolve_editor_command_with(
+    manifest_path: Option<&Path>,
+    config_dir: Option<&Path>,
+    visual: Option<&str>,
+    editor: Option<&str>,
+) -> Option<String> {
+    if let Some(settings_path) = config_dir.map(|d| d.join("tracewerk").join("settings.toml"))
+        && let Ok(text) = std::fs::read_to_string(&settings_path)
+        && let Ok(parsed) = toml::from_str::<toml::Value>(&text)
+    {
+        if let Some(mp) = manifest_path {
+            for section in ["workspace_overrides", "workspaces"] {
+                if let Some(table) = parsed.get(section).and_then(|v| v.as_table())
+                    && let Some(cmd) = lookup_workspace_override(table, mp)
+                {
+                    return Some(cmd);
+                }
+            }
+        }
+        if let Some(cmd) = non_empty_str(parsed.get("editor"))
+            .or_else(|| non_empty_str(parsed.get("editor_command")))
+        {
+            return Some(cmd);
+        }
+    }
+
+    visual
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .or_else(|| editor.map(str::trim).filter(|v| !v.is_empty()))
+        .map(str::to_string)
+}
+
+fn split_command_line(cmd_line: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    for ch in cmd_line.chars() {
+        match quote {
+            Some(q) if ch == q => {
+                quote = None;
+            }
+            Some(_) => current.push(ch),
+            None if ch == '\'' || ch == '"' => {
+                quote = Some(ch);
+            }
+            None if ch.is_whitespace() => {
+                if !current.is_empty() {
+                    tokens.push(std::mem::take(&mut current));
+                }
+            }
+            None => current.push(ch),
+        }
+    }
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+    tokens
+}
+
+/// Builds the program and arguments for launching an editor at `path:line`.
+pub fn build_editor_invocation(
+    cmd_line: &str,
+    path: &Path,
+    line: u32,
+) -> Result<EditorInvocation, String> {
+    let tokens = split_command_line(cmd_line);
+    let mut iter = tokens.into_iter();
+    let Some(program) = iter.next() else {
+        return Err("configured editor command is empty".to_string());
+    };
+
+    let abs_path = if path.is_relative() {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(path))
+            .unwrap_or_else(|_| path.to_path_buf())
+    } else {
+        path.to_path_buf()
+    };
+    let file_str = abs_path.display().to_string();
+    let line_str = line.to_string();
+
+    let raw_args: Vec<String> = iter.collect();
+    let has_template = raw_args
+        .iter()
+        .any(|arg| arg.contains("{file}") || arg.contains("{line}"));
+    let mut args: Vec<String> = raw_args
+        .into_iter()
+        .map(|arg| {
+            arg.replace("{file}", &file_str)
+                .replace("{line}", &line_str)
+        })
+        .collect();
+
+    if !has_template {
+        let bin = Path::new(&program)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(&program)
+            .to_ascii_lowercase();
+        if matches!(
+            bin.as_str(),
+            "code" | "code-insiders" | "codium" | "cursor" | "windsurf"
+        ) {
+            args.push("--goto".to_string());
+            args.push(format!("{file_str}:{line_str}"));
+        } else if matches!(
+            bin.as_str(),
+            "subl" | "sublime_text" | "hx" | "helix" | "zed"
+        ) {
+            args.push(format!("{file_str}:{line_str}"));
+        } else if matches!(
+            bin.as_str(),
+            "vim" | "nvim" | "vi" | "nano" | "emacs" | "kate" | "gedit"
+        ) {
+            args.push(format!("+{line_str}"));
+            args.push(file_str);
+        } else {
+            args.push(file_str);
+        }
+    }
+
+    Ok(EditorInvocation { program, args })
+}
