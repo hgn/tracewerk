@@ -9,8 +9,8 @@ use tracewerk_core::manifest::load_manifest;
 use tracewerk_core::report::CheckReport;
 use tracewerk_core::report::build_check_report;
 
-use crate::model::ViewModel;
 use crate::model::progress::ProgressOperation;
+use crate::model::{TimedCommand, ViewModel};
 
 type AnalysisOutcome = Result<(CheckReport, Option<RevisionWorkspace>), Vec<String>>;
 
@@ -147,12 +147,14 @@ impl ViewModel {
 
     /// Opens another manifest in this model. All earlier results are dropped.
     pub fn open_path(&mut self, path: &Path) {
+        self.record_command_dispatch(TimedCommand::Open);
         self.reset_workspace_view_state();
         self.analyze(path);
     }
 
     /// Starts an off-thread Open operation with delayed progress tracking (`REQ-0087`).
     pub fn begin_open(&mut self, path: &Path) -> WorkspaceAnalysisRequest {
+        self.record_async_command_dispatch(TimedCommand::Open);
         let progress_id = self.begin_operation(ProgressOperation::Open);
         WorkspaceAnalysisRequest {
             progress_id,
@@ -164,6 +166,7 @@ impl ViewModel {
     /// Starts an off-thread Reload operation with delayed progress tracking (`REQ-0087`).
     pub fn begin_reload(&mut self) -> Option<WorkspaceAnalysisRequest> {
         let path = self.manifest_path.clone()?;
+        self.record_async_command_dispatch(TimedCommand::Reload);
         let progress_id = self.begin_operation(ProgressOperation::Reload);
         Some(WorkspaceAnalysisRequest {
             progress_id,
@@ -175,6 +178,7 @@ impl ViewModel {
     /// Starts an off-thread Retry operation with delayed progress tracking (`REQ-0087`).
     pub fn begin_retry(&mut self) -> Option<WorkspaceAnalysisRequest> {
         let path = self.manifest_path.clone()?;
+        self.record_async_command_dispatch(TimedCommand::Retry);
         let progress_id = self.begin_operation(ProgressOperation::Retry);
         Some(WorkspaceAnalysisRequest {
             progress_id,
@@ -204,9 +208,12 @@ impl ViewModel {
 
     /// Analyzes the open workspace again from disk. Nothing of the old result stays.
     pub fn reload(&mut self) {
-        if let Some(path) = self.manifest_path.clone() {
-            self.analyze(&path);
-        }
+        let Some(path) = self.manifest_path.clone() else {
+            return;
+        };
+        let dispatch_ms = self.command_dispatch_time();
+        self.analyze(&path);
+        self.commit_command_dispatch(TimedCommand::Reload, dispatch_ms);
     }
 
     fn reset_workspace_view_state(&mut self) {

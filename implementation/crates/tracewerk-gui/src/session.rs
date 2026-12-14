@@ -1,7 +1,16 @@
 //! Session-only UI, dialog, and draft state accessors on `ViewModel`.
 
+use std::path::PathBuf;
+
 use crate::model::{DashboardFocus, FocusTarget, ViewModel};
 use crate::tokens::Theme;
+
+fn os_config_dir() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+}
 
 impl ViewModel {
     pub fn dashboard_focus(&self) -> DashboardFocus {
@@ -47,6 +56,79 @@ impl ViewModel {
 
     pub fn set_os_reduced_motion(&mut self, active: bool) {
         self.os_reduced_motion = active;
+    }
+
+    /// Detects the operating system's reduced-motion preference (`REQ-0107`).
+    pub fn detect_os_reduced_motion() -> bool {
+        if let Ok(val) = std::env::var("TRACEWERK_REDUCED_MOTION") {
+            let trimmed = val.trim();
+            if trimmed == "1" || trimmed.eq_ignore_ascii_case("true") {
+                return true;
+            }
+            if trimmed == "0" || trimmed.eq_ignore_ascii_case("false") {
+                return false;
+            }
+        }
+        if std::env::var("GTK_ENABLE_ANIMATIONS")
+            .ok()
+            .is_some_and(|v| v.trim() == "0" || v.trim().eq_ignore_ascii_case("false"))
+            || std::env::var("QT_ENABLE_ANIMATIONS")
+                .ok()
+                .is_some_and(|v| v.trim() == "0" || v.trim().eq_ignore_ascii_case("false"))
+        {
+            return true;
+        }
+        if let Some(config_dir) = os_config_dir() {
+            for rel in [
+                "gtk-4.0/settings.ini",
+                "gtk-3.0/settings.ini",
+                "kdeglobals",
+                "kwinrc",
+            ] {
+                if let Ok(text) = std::fs::read_to_string(config_dir.join(rel))
+                    && Self::parse_os_reduced_motion_config(&text)
+                {
+                    return true;
+                }
+            }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            if let Ok(out) = std::process::Command::new("defaults")
+                .args(["read", "com.apple.universalaccess", "reduceMotion"])
+                .output()
+                && out.status.success()
+                && String::from_utf8_lossy(&out.stdout).trim() == "1"
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Parses GTK/KDE desktop configuration text for reduced-motion settings (`REQ-0107`).
+    pub fn parse_os_reduced_motion_config(text: &str) -> bool {
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with('#') || trimmed.starts_with(';') {
+                continue;
+            }
+            if let Some((key, val)) = trimmed.split_once('=') {
+                let k = key.trim();
+                let v = val.trim();
+                if k.eq_ignore_ascii_case("gtk-enable-animations")
+                    && (v == "0" || v.eq_ignore_ascii_case("false"))
+                {
+                    return true;
+                }
+                if k.eq_ignore_ascii_case("AnimationDurationFactor")
+                    && v.parse::<f32>().is_ok_and(|f| f <= 0.0)
+                {
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     pub fn session_reduced_motion(&self) -> bool {
