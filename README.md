@@ -1,6 +1,4 @@
-<img src="specs/design/logo/tracewerk-logo.svg" width="96" alt="Tracewerk logo">
-
-# Tracewerk
+# tracewerk
 
 Software project managed by [Leitwerk](https://github.com/hgn/leitwerk) (`0.7.0`).
 
