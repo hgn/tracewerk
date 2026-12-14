@@ -8,6 +8,9 @@ use crate::model::{DashboardTask, ViewModel};
 /// Operations only show a progress indicator once they run longer than 100 ms.
 pub const PROGRESS_THRESHOLD: Duration = Duration::from_millis(100);
 
+/// First-frame feedback limit from `REQ-0088` (strictly less than 400 ms).
+pub const FEEDBACK_LIMIT_MS: u64 = 400;
+
 /// Monotonic clock abstraction for deterministic headless testing.
 pub trait Clock: std::fmt::Debug {
     fn now_millis(&self) -> u64;
@@ -70,17 +73,28 @@ pub struct ProgressIndicator {
     pub animated: bool,
 }
 
+/// First presented feedback frame timing for a dispatched command (`REQ-0088`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FeedbackSample {
+    pub operation: ProgressOperation,
+    pub dispatch_ms: u64,
+    pub presented_ms: u64,
+    pub feedback_ms: u64,
+}
+
 #[derive(Debug, Clone, Copy)]
 struct ActiveOperation {
     id: u64,
     operation: ProgressOperation,
     started_ms: u64,
+    presented: bool,
 }
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ProgressTracker {
     next_id: u64,
     active: Option<ActiveOperation>,
+    feedback_samples: Vec<FeedbackSample>,
 }
 
 impl ProgressTracker {
@@ -91,8 +105,33 @@ impl ProgressTracker {
             id,
             operation,
             started_ms,
+            presented: false,
         });
         id
+    }
+
+    pub(crate) fn record_presented(&mut self, now_ms: u64) -> Option<FeedbackSample> {
+        let active = self.active.as_mut()?;
+        if active.presented {
+            return None;
+        }
+        active.presented = true;
+        let sample = FeedbackSample {
+            operation: active.operation,
+            dispatch_ms: active.started_ms,
+            presented_ms: now_ms,
+            feedback_ms: now_ms.saturating_sub(active.started_ms),
+        };
+        self.feedback_samples.push(sample);
+        Some(sample)
+    }
+
+    pub(crate) fn last_feedback_sample(&self) -> Option<FeedbackSample> {
+        self.feedback_samples.last().copied()
+    }
+
+    pub(crate) fn feedback_samples(&self) -> &[FeedbackSample] {
+        &self.feedback_samples
     }
 
     pub(crate) fn clear(&mut self, id: u64) {
@@ -151,5 +190,20 @@ impl ViewModel {
     pub fn progress(&self) -> Option<ProgressIndicator> {
         self.progress
             .indicator(self.clock.now_millis(), self.effective_reduced_motion())
+    }
+
+    /// Records the first presented feedback frame for the active operation (`REQ-0088`).
+    pub fn record_feedback_presented(&mut self) -> Option<FeedbackSample> {
+        self.progress.record_presented(self.clock.now_millis())
+    }
+
+    /// Returns the most recent first-frame feedback timing sample.
+    pub fn last_feedback_sample(&self) -> Option<FeedbackSample> {
+        self.progress.last_feedback_sample()
+    }
+
+    /// Returns all recorded first-frame feedback timing samples.
+    pub fn feedback_samples(&self) -> &[FeedbackSample] {
+        self.progress.feedback_samples()
     }
 }

@@ -115,8 +115,13 @@ impl TracewerkWindow {
                     let start = *launch_start;
                     cx.on_next_frame(window, move |this, _, cx| {
                         let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+                        let analysis_ms = this
+                            .model
+                            .last_analysis_duration()
+                            .map_or(0.0, |d| d.as_secs_f64() * 1000.0);
                         let m = this.model.metrics();
                         println!("BENCH_STARTUP_MS={elapsed_ms:.3}");
+                        println!("BENCH_ANALYSIS_MS={analysis_ms:.3}");
                         println!(
                             "BENCH_METRICS tree_rows={} drilldown={} violation={} detail={}",
                             m.tree_rows_built,

@@ -316,6 +316,7 @@ fn req_0117_northline_desktop_executable_warm_launch_p95_within_budget() {
     );
 
     let mut samples = Vec::with_capacity(30);
+    let mut analysis_samples = Vec::with_capacity(30);
     for _ in 0..30 {
         let mut cmd = std::process::Command::new(&bin);
         cmd.env("TRACEWERK_BENCH_STARTUP", "1")
@@ -329,21 +330,60 @@ fn req_0117_northline_desktop_executable_warm_launch_p95_within_budget() {
         );
         let stdout = String::from_utf8_lossy(&out.stdout);
         let ms = parse_metric(&stdout, "BENCH_STARTUP_MS");
+        let analysis_ms = parse_metric(&stdout, "BENCH_ANALYSIS_MS");
         assert!(
             stdout.contains("BENCH_METRICS tree_rows=0 drilldown=0 violation=0 detail=0"),
             "unexpected initial dashboard metrics:\n{stdout}"
         );
         samples.push(Duration::from_secs_f64(ms / 1000.0));
+        analysis_samples.push(Duration::from_secs_f64(analysis_ms / 1000.0));
     }
 
     let p95 = p95_ms(&mut samples);
+    let analysis_p95 = p95_ms(&mut analysis_samples);
     let budget_ms = if cfg!(debug_assertions) { 750.0 } else { 200.0 };
+    let analysis_budget_ms = if cfg!(debug_assertions) { 500.0 } else { 75.0 };
     eprintln!(
-        "REQ-0117 desktop executable warm launch p95: {p95:.2} ms (budget <= {budget_ms:.0} ms)"
+        "REQ-0117 desktop executable warm launch p95: {p95:.2} ms (budget <= {budget_ms:.0} ms), analysis p95: {analysis_p95:.2} ms (budget <= {analysis_budget_ms:.0} ms)"
     );
     assert!(
         p95 <= budget_ms,
         "desktop warm launch p95 {p95:.2} ms exceeded budget {budget_ms:.0} ms"
+    );
+    assert!(
+        analysis_p95 <= analysis_budget_ms,
+        "desktop warm analysis p95 {analysis_p95:.2} ms exceeded budget {analysis_budget_ms:.0} ms"
+    );
+}
+
+#[test]
+fn req_0122_northline_warm_launch_analysis_p95_within_75ms() {
+    let manifest = northline_manifest();
+    let mut warmup = ViewModel::empty();
+    let warm_req = warmup.begin_open(&manifest);
+    warmup.finish_analysis(warm_req.run());
+    assert_eq!(warmup.error(), None);
+
+    let mut samples = Vec::with_capacity(30);
+    for _ in 0..30 {
+        let mut model = ViewModel::empty();
+        let request = model.begin_open(&manifest);
+        let result = request.run();
+        let duration = result.analysis_duration();
+        model.finish_analysis(result);
+        assert_eq!(model.error(), None);
+        assert_eq!(model.last_analysis_duration(), Some(duration));
+        let dashboard = model.dashboard().expect("dashboard");
+        assert_eq!(dashboard.total, 5000);
+        samples.push(duration);
+    }
+
+    let p95 = p95_ms(&mut samples);
+    let budget_ms = if cfg!(debug_assertions) { 500.0 } else { 75.0 };
+    eprintln!("REQ-0122 northline warm analysis p95: {p95:.2} ms (budget <= {budget_ms:.0} ms)");
+    assert!(
+        p95 <= budget_ms,
+        "warm analysis p95 {p95:.2} ms exceeded budget {budget_ms:.0} ms"
     );
 }
 

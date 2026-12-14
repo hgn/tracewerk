@@ -90,11 +90,16 @@ pub struct TracewerkWindow {
 }
 
 impl TracewerkWindow {
-    pub fn new(model: ViewModel, launch_start: std::time::Instant, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        model: ViewModel,
+        initial_manifest: Option<std::path::PathBuf>,
+        launch_start: std::time::Instant,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let theme = model.theme();
         Self::sync_app_menus(&model, cx);
         let menu_bar = AppMenuBar::new(cx);
-        Self {
+        let mut window = Self {
             model,
             theme,
             menu_bar,
@@ -108,7 +113,12 @@ impl TracewerkWindow {
             bench: bench::BenchState::from_env(launch_start),
             covered_button_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
             covered_results_rendered: std::rc::Rc::new(std::cell::Cell::new(false)),
+        };
+        if let Some(path) = initial_manifest {
+            let request = window.model.begin_open(&path);
+            window.run_analysis(request, cx);
         }
+        window
     }
 
     fn sync_app_menus(model: &ViewModel, cx: &mut App) {
@@ -198,6 +208,7 @@ impl TracewerkWindow {
 
 impl Render for TracewerkWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _ = self.model.record_feedback_presented();
         self.maybe_drive_bench(window, cx);
         self.theme = self.model.theme();
         let viewport = window.viewport_size();
@@ -385,7 +396,11 @@ impl Render for TracewerkWindow {
     }
 }
 
-pub fn run_with_start(model: ViewModel, launch_start: std::time::Instant) {
+pub fn run_with_start(
+    model: ViewModel,
+    initial_manifest: Option<std::path::PathBuf>,
+    launch_start: std::time::Instant,
+) {
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx: &mut App| {
@@ -410,7 +425,7 @@ pub fn run_with_start(model: ViewModel, launch_start: std::time::Instant) {
                 .expect("embedded fonts load");
             cx.activate(true);
             let opened = gpui_kit::open_window(gpui::WindowOptions::default(), cx, move |_, cx| {
-                cx.new(|cx| TracewerkWindow::new(model, launch_start, cx))
+                cx.new(|cx| TracewerkWindow::new(model, initial_manifest, launch_start, cx))
             });
             cx.spawn(async move |_| opened.await.map(|_| ()))
                 .detach_and_log_err(cx);
