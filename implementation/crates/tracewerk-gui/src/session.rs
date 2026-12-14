@@ -1,9 +1,38 @@
 //! Session-only UI, dialog, and draft state accessors on `ViewModel`.
 
-use crate::model::{FocusTarget, ViewModel};
+use crate::model::{DashboardFocus, FocusTarget, ViewModel};
 use crate::tokens::Theme;
 
 impl ViewModel {
+    pub fn dashboard_focus(&self) -> DashboardFocus {
+        self.dashboard_focus
+    }
+
+    /// Sets the session-only dashboard focus without altering counts, Resume context, or summary visibility.
+    pub fn set_dashboard_focus(&mut self, focus: DashboardFocus) {
+        self.dashboard_focus = focus;
+        self.settings_focused_dashboard_focus = focus;
+    }
+
+    pub fn settings_focused_dashboard_focus(&self) -> DashboardFocus {
+        self.settings_focused_dashboard_focus
+    }
+
+    pub fn step_settings_dashboard_focus(&mut self, forward: bool) {
+        let len = DashboardFocus::ALL.len();
+        let cur = DashboardFocus::ALL
+            .iter()
+            .position(|&f| f == self.settings_focused_dashboard_focus)
+            .unwrap_or(0);
+        let next = if forward {
+            (cur + 1) % len
+        } else if cur == 0 {
+            len - 1
+        } else {
+            cur - 1
+        };
+        self.settings_focused_dashboard_focus = DashboardFocus::ALL[next];
+    }
     pub fn theme(&self) -> Theme {
         self.theme
     }
@@ -146,6 +175,8 @@ impl ViewModel {
         self.exploring_tree = false;
         self.task_message = None;
         self.active_category = None;
+        self.arch_links_open = false;
+        self.arch_links_page = 0;
         self.active_task = None;
         self.last_task_context = None;
         self.collapsed.clear();

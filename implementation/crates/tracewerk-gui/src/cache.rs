@@ -25,6 +25,7 @@ pub struct CacheMetrics {
 pub(crate) struct CachedCategories {
     pub counts: [usize; 8],
     pub members: [Vec<usize>; 8],
+    pub arch_linked_members: Vec<usize>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -126,7 +127,11 @@ impl AnalysisCache {
             }
             let mut counts = [0usize; 8];
             let mut members: [Vec<usize>; 8] = Default::default();
+            let mut arch_linked_members = Vec::new();
             for (ix, req) in report.requirements.iter().enumerate() {
+                if !req.arch_links.is_empty() {
+                    arch_linked_members.push(ix);
+                }
                 for (cat_ix, category) in HealthCategory::ALL.into_iter().enumerate() {
                     if category.matches(req) {
                         counts[cat_ix] += 1;
@@ -135,7 +140,11 @@ impl AnalysisCache {
                 }
             }
             state.metrics.category_scans += 1;
-            let cached = CachedCategories { counts, members };
+            let cached = CachedCategories {
+                counts,
+                members,
+                arch_linked_members,
+            };
             state.categories = Some(cached.clone());
             cached
         })
