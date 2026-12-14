@@ -587,3 +587,79 @@ fn req_0126_uhd_type_line_height_and_spacing_tokens_match_baseline4_json() {
         "4K statusbar-height ({statusbar_h}) must fit caption line-height ({caption_lh}) + padding"
     );
 }
+
+fn extract_token_literal_calls(text: &str, fn_name: &str) -> Vec<(usize, String)> {
+    let mut results = Vec::new();
+    let needle = format!("{fn_name}(");
+    let bytes = text.as_bytes();
+    let mut offset = 0;
+    while let Some(rel_idx) = text[offset..].find(&needle) {
+        let idx = offset + rel_idx;
+        let prefix_ok = idx == 0
+            || (!bytes[idx - 1].is_ascii_alphanumeric()
+                && bytes[idx - 1] != b'_'
+                && bytes[idx - 1] != b'.');
+        let after_paren = idx + needle.len();
+        if prefix_ok {
+            let trimmed = text[after_paren..].trim_start();
+            if let Some(after_quote) = trimmed.strip_prefix('"')
+                && let Some(end_quote) = after_quote.find('"')
+            {
+                let token = &after_quote[..end_quote];
+                let line = text[..idx].bytes().filter(|&b| b == b'\n').count() + 1;
+                results.push((line, token.to_string()));
+            }
+        }
+        offset = after_paren;
+    }
+    results
+}
+
+#[test]
+fn req_0128_req_0131_req_0133_all_gui_color_and_size_token_literals_resolve() {
+    let mut files = Vec::new();
+    collect_src_files(&crate_dir().join("src"), &mut files);
+    let mut missing = Vec::new();
+
+    for (path, text) in files {
+        if path.ends_with("-tests.rs") {
+            continue;
+        }
+        for (line, name) in extract_token_literal_calls(&text, "color") {
+            for theme in Theme::ALL {
+                if color_value(&name, theme).is_none() {
+                    missing.push(format!("{path}:{line}: missing color({name:?}, {theme:?})"));
+                }
+            }
+        }
+        for (line, name) in extract_token_literal_calls(&text, "size") {
+            if length(&name).is_none() {
+                missing.push(format!("{path}:{line}: missing size({name:?})"));
+            }
+        }
+        for (line, name) in extract_token_literal_calls(&text, "size_for") {
+            for scale in [DisplayScale::Standard, DisplayScale::Uhd4k] {
+                if length_for(&name, scale).is_none() {
+                    missing.push(format!(
+                        "{path}:{line}: missing size_for({name:?}, {scale:?})"
+                    ));
+                }
+            }
+        }
+        for (line, name) in extract_token_literal_calls(&text, "line_height_for") {
+            for scale in [DisplayScale::Standard, DisplayScale::Uhd4k] {
+                if line_height_for(&name, scale).is_none() {
+                    missing.push(format!(
+                        "{path}:{line}: missing line_height_for({name:?}, {scale:?})"
+                    ));
+                }
+            }
+        }
+    }
+
+    assert!(
+        missing.is_empty(),
+        "Found unresolved GUI token literals:\n{}",
+        missing.join("\n")
+    );
+}

@@ -248,7 +248,7 @@ impl TracewerkWindow {
             }))
             .flex()
             .flex_1()
-            .min_w(size("tree-width") * 0.5)
+            .min_w(size("explorer-width") * 0.5)
             .items_center()
             .h(size("row-height"))
             .bg(color("bg-0", theme))
