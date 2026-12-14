@@ -620,7 +620,7 @@ impl TracewerkWindow {
                             card.child(Self::caption(format!("{}. {}", step_ix + 1, step), theme));
                     }
                     for (loc_ix, loc) in item.locations.iter().enumerate() {
-                        let actions = crate::model::ViewModel::repair_location_actions(loc);
+                        let actions = tracewerk_gui::model::ViewModel::repair_location_actions(loc);
                         let mut loc_row = div()
                             .flex()
                             .flex_wrap()
@@ -636,7 +636,7 @@ impl TracewerkWindow {
                         for action in actions {
                             let loc_clone = loc.clone();
                             match action {
-                                crate::model::RepairLocationAction::OpenInEditor => {
+                                tracewerk_gui::model::RepairLocationAction::OpenInEditor => {
                                     loc_row = loc_row.child(
                                         Self::toolbar_button(
                                             SharedString::from(format!(
@@ -654,7 +654,7 @@ impl TracewerkWindow {
                                         ),
                                     );
                                 }
-                                crate::model::RepairLocationAction::InspectReport => {
+                                tracewerk_gui::model::RepairLocationAction::InspectReport => {
                                     loc_row = loc_row.child(
                                         Self::toolbar_button(
                                             SharedString::from(format!(
@@ -674,7 +674,7 @@ impl TracewerkWindow {
                                         ),
                                     );
                                 }
-                                crate::model::RepairLocationAction::CopyPath => {
+                                tracewerk_gui::model::RepairLocationAction::CopyPath => {
                                     loc_row = loc_row.child(
                                         Self::toolbar_button(
                                             SharedString::from(format!(
