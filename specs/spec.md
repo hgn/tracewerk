@@ -10,7 +10,7 @@ transitive coverage and bidirectional impact, and renders deterministic JSON,
 Markdown, and terminal outputs. Parallel file scanning uses all available CPU
 cores by default and preserves output order. Baseline 3 adds to the desktop
 app session-only drafts, clipboard transfer, a dashboard, task navigation,
-and an adaptive layout. It still writes nothing to the workspace. Baseline 4 adds headless workspace queries and five desktop views over the public core facade.
+and an adaptive layout. It still writes nothing to the workspace. Baseline 4 adds headless workspace queries over the public core facade. Baseline 4.1 adds the New ID modal and Reload confirmation.
 
 ## User Flows
 1. **Generate Decentralized Tracewerk IDs and Optional Policy File (`REQ-0007`, `REQ-0008`, `REQ-0009`):**
@@ -54,11 +54,18 @@ and an adaptive layout. It still writes nothing to the workspace. Baseline 4 add
    diagnostics and Retry analyzes again.
 
 7. **Generate an ID and Prepare a Requirement on the Desktop (`REQ-0064`..`REQ-0072`, `REQ-0096`..`REQ-0100`, `ADR-0011`):**
-   A user presses Ctrl+N or New ID and gets a core-generated ID; if generation fails, the app shows the error and Retry and creates no draft (`REQ-0098`). The user
-   enters a title and description, picks Markdown or YAML, and sees the draft
-   marked Draft. Copy ID, Copy definition, or Copy link (role REF, ARCH, IMPL, or VER for an existing ID, `REQ-0096`) writes to the clipboard; a failed
-   write shows Retry. Ctrl+Z and Ctrl+Shift+Z undo and redo edits. Drafts stay stable (`REQ-0097`). Cancel keeps the active draft (`REQ-0099`). Only the discard of an edited draft asks for confirmation (`REQ-0100`). Drafts live
-   only in the session and the app writes no workspace file.
+   Ctrl+N opens the blocking New ID modal. Review the current selection or choose Clear context
+   (`REQ-0144`, `REQ-0145`). In New Requirement, edit the title, description, category and
+   parent. Inspect a matching workspace title as you type (`REQ-0146`, `REQ-0149`).
+   Link Evidence uses the selected ID. Reserve Batch generates a list (`REQ-0147`, `REQ-0148`).
+   If generation fails, Retry starts again without adding a draft (`REQ-0098`).
+   Choose Markdown, YAML or ID only. Review Where to paste and open the suggested editor
+   location (`REQ-0150`, `REQ-0151`). Copy ID or Copy Snippet leaves the modal open.
+   Ctrl+Enter copies the preview and closes the modal (`REQ-0152`). Paste and save in the
+   editor, Reload and select Jump to item (`REQ-0153`). A CLI user can prepare the same
+   handoff as JSON (`REQ-0154`). The GUI writes no source file. Drafts support undo and redo
+   and stay stable in the session (`REQ-0097`). Esc keeps the draft for restore (`REQ-0099`).
+   Only the discard of an edited draft asks for confirmation (`REQ-0100`).
 8. **Revise a Description and Verify It (`REQ-0073`..`REQ-0078`, `ADR-0011`):**
    A user selects a requirement and starts Revise. The draft keeps the ID,
    links, and metadata. The impact list shows upstream, downstream, and
@@ -110,6 +117,19 @@ and an adaptive layout. It still writes nothing to the workspace. Baseline 4 add
   - Diagnostics and warnings always go to `stderr`. Single-format output goes to `stdout` or `--out`. Emitting both JSON and Markdown in one call requires both `--json-out` and `--md-out`; combining `--out` with `--json-out` or `--md-out` exits `2` (`E_CLI`).
 - `tracewerk impact <ID>... [--manifest PATH] [--intermediate FILE]... [--direction upstream|downstream|both] [--format terminal|json|markdown] [--out PATH]`
   - Default `--direction both`, `--format terminal`. Accepts bare 16-character uppercase hex Tracewerk IDs only (tokens such as `TW:DEF:<HEX16>` are rejected with `E_UNKNOWN_ID` and exit `2`). Deduplicates repeated IDs; unknown or malformed IDs exit `2`. Same `--intermediate` and optional `--manifest` rules as `check`.
+
+### New ID command (REQ-0154)
+
+`tracewerk new-id [--manifest PATH] --format json` reads one JSON draft request from stdin.
+Use `mode` (requirement, evidence or batch) and `format` (markdown, yaml or id).
+Supply the applicable title, description, category, parent ID, evidence target ID and role,
+or batch count. Pass previously generated draft IDs for preview edits and reserved session
+IDs to exclude from generation. Omit the manifest for a standalone draft without a workspace.
+On success, stdout contains one object with `ids`, `matches`, `snippet` and `paste_target`.
+Each match gives its kind (exact or similar), title, ID and source location. The target gives
+a workspace-relative path and one-based line, or null when no configured source fits.
+Invalid requests use exit 2 and a diagnostic on stderr. The public core facade supplies all
+four results. The GUI reads the same types directly.
 
 ### Baseline 4 workspace queries
 
@@ -391,11 +411,11 @@ These marks use the weights and three columns of REQ-0115.
 ### Baseline 4 desktop contract
 
 Use the [baseline 4 design and scenario contract](design/baseline-4/README.md)
-for the five redesigned views. Its layout, flow columns, mode choices, dashboard preview
+for all seven reference states. Its layout, flow columns, mode choices, dashboard preview
 and 4K metrics replace the corresponding baseline 3 presentation limits on these views.
 The dashboard loads only the visible priority preview before a drilldown. The core provides its summary, band weights and priority rows in the repairs query alongside the full repair list. Its flow groups
 requirements, architecture and implementation links, verification links and JUnit outcomes.
-Each band opens its contributing items. The draft flow keeps the baseline 3 contract.
+Each band opens its contributing items. Every New ID entry opens the modal in flow 7.
 
 ## Architecture References
 
@@ -414,7 +434,13 @@ Each band opens its contributing items. The draft flow keeps the baseline 3 cont
 
 ## Test Seams and Verification Plan
 
-- Compare release views to all five SVGs and inspect the 4K type and spacing on screen
+- Drive the modal with keyboard and pointer and restore the draft after Esc
+  (`REQ-0144`, `REQ-0145`). Extract a child definition, inspect the three evidence tokens,
+  and compare batch IDs (`REQ-0146`, `REQ-0147`, `REQ-0148`). Edit a title and change the
+  preview format (`REQ-0149`, `REQ-0150`). Capture editor arguments and clipboard bytes
+  (`REQ-0151`, `REQ-0152`). Save externally and check the detected location and selection
+  after Reload (`REQ-0153`). Compare core, CLI JSON and GUI results (`REQ-0154`).
+- Compare release views to all seven SVGs and inspect the 4K type and spacing on screen
   (`REQ-0125`, `REQ-0126`). Inspect icon assets and theme bindings (`REQ-0127`).
 - Drive mode, overview and category actions through the model (`REQ-0128`, `REQ-0129`,
   `REQ-0132`). Read Markdown and YAML group data and compare branch totals (`REQ-0130`, `REQ-0131`).

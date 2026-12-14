@@ -1,6 +1,6 @@
 {
-  "baseline": "baseline-4",
-  "frozen_at": "2026-12-14T08:18:07Z",
+  "baseline": "baseline-4.1",
+  "frozen_at": "2026-12-14T08:49:47Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
@@ -24,11 +24,13 @@
     "specs/design/baseline-3/presentation.md": "3b711c55cc922b8835bca6129c04e49c3b59ec8b3668aa5165fc05e04951ad9f",
     "specs/design/baseline-3/prototype.html": "b7f8d9a0f1f1bafb57559aa4a9b22145699969c300b36d338283e22def9720db",
     "specs/design/baseline-3/tokens.json": "df78af460c405f32f7f8bdafb922626e6c79a4ab79dc3ec7670d819c4d807168",
-    "specs/design/baseline-4/README.md": "a113b99f72d6d042e5e2d554e5c85f2ec5e837e893336c5742d14f82bd5adbae",
+    "specs/design/baseline-4/README.md": "c96cf723f0824e01d254efffe971a4fc20a7e94cc5ccb3b74f8de1f20a9e9a20",
     "specs/design/baseline-4/reference/01-shell-and-work-modes.svg": "5ba6bfbd182428274717f32bfd6cb16d0a7bdb5511038b17c5279164e24457f2",
     "specs/design/baseline-4/reference/02-traceability-layered.svg": "94610dd0d35019c17dd8fff564f428ddf156b2e42abed4d29733bd29a7600a0e",
     "specs/design/baseline-4/reference/03-violations-actionable.svg": "803342cd24ca8eda4ee6c2b3e77ceea2cf345c28e934451334b810bc9ff16827",
     "specs/design/baseline-4/reference/04-requirements-by-category.svg": "a3330c2e4733c2349e50420e38a37cf070e4fefce8725825d4611768081cd54d",
+    "specs/design/baseline-4/reference/05-new-id-context.svg": "e1274f91b5760bc8fd7e662717df6a4a63f393c489f96a948e685aaca4d5b201",
+    "specs/design/baseline-4/reference/05b-new-id-after-reload.svg": "3f0db54baf1043c572e250c922922b7dc03d0e900e48afc00f69fc7fcf3ed973",
     "specs/design/baseline-4/reference/06-coverage-matrix.svg": "49eeada89c8ba7cf93a43a37504450e56c2130509b4bf03daba7dad4cc2527d7",
     "specs/design/baseline-4/tokens.json": "af1d29eb8077710c81ad945eb7314727558d531e48414d180c952b3d8a94eb24",
     "specs/design/components/AppShell.md": "0c0f325cda26cea5f858a2c5d40dd3f59366b6d7c5b7a24f13c1c90de02517bd",
@@ -48,9 +50,9 @@
     "specs/design/tokens.css": "463d63288ffb701149663e767b64ca2774b1e8b7d357d6cef20a2f291e651d1a",
     "specs/design/tokens.json": "cb91d3b5060ba0aafc314841303f708b42e03e2974179a0ba02ee6d2102d18cb",
     "specs/design/tracewerk-theme.json": "bd74f2b2dafabee83814c590736dcc5aad0923da53bb906668546a48c0e31eec",
-    "specs/glossary.yaml": "6551f3e2026ae8528ed54b638a87a192b90e0b352acd32c1ada88dae47c73d5f",
+    "specs/glossary.yaml": "50e116a1a69c6d75b3ec269bd6c02f272fbd497b90406be68a95ea2efe16c2c4",
     "specs/hlr.yaml": "5e7bccd1382decc2c8919eab9407550b14bafdd3c8f32f643a7c50588fc9f74b",
-    "specs/requirements.yaml": "e7b3df5d9dc90ebfd67b3045e36aa3719bfff475adbe8dd6cd89693c29370f62",
-    "specs/spec.md": "8c886ee162d05ee4fb285befc46dab6c5ea4dcc56cab5582a52c0080385cc853"
+    "specs/requirements.yaml": "7e34965664fc3b0f8890e219da5a262f20227a80e0b2a3c76d8914a37151d84e",
+    "specs/spec.md": "ed078395a463acb740ee13bb3470d7e7a798ed3b21d1123071ace3cedfc87833"
   }
 }
