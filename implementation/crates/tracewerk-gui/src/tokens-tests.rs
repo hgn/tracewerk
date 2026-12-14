@@ -505,7 +505,8 @@ fn req_0123_req_0089_artifact_kind_text_mark_and_ribbon_contrast_zero_failures()
         }
     }
 
-    let overview_rs = fs::read_to_string(crate_dir().join("src/overview.rs")).expect("overview.rs");
+    let overview_rs = fs::read_to_string(crate_dir().join("src/overview-baseline4.rs"))
+        .expect("overview-baseline4.rs");
     assert!(
         !SANKEY_CHART_INTERACTIVE
             && overview_rs.contains(".interactive(tokens::SANKEY_CHART_INTERACTIVE)"),
