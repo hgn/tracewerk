@@ -37,20 +37,31 @@ fn req_0140_expand_group_filter_gaps_and_inspect_ops_000100_failed_junit_cell() 
     model.expand_matrix_group("records:delivery");
     model.set_matrix_group(Some("records:delivery".to_string()), true);
     model.set_matrix_gaps_only(true);
-    model.set_matrix_failed_only(true);
 
-    let view = model.coverage_matrix_view().expect("matrix view");
+    let gaps_view = model.coverage_matrix_view().expect("gaps matrix view");
     assert!(
-        view.groups
+        gaps_view
+            .groups
             .iter()
             .any(|g| g.path == "records:delivery" && g.expanded),
         "records:delivery group should be expanded"
     );
     assert!(
-        view.rows
-            .iter()
-            .all(|r| r.has_gap && r.junit_run.state == "failed"),
-        "all visible rows should be failed gaps"
+        gaps_view.rows.iter().all(|r| r.has_gap),
+        "all visible rows in gaps_only should have an evidence gap"
+    );
+    assert!(
+        !gaps_view.rows.iter().any(|r| r.id == "6E6981A35D3D9E56"),
+        "OPS-000100 has complete direct links and must not appear in gaps_only"
+    );
+
+    model.set_matrix_gaps_only(false);
+    model.set_matrix_failed_only(true);
+
+    let view = model.coverage_matrix_view().expect("matrix view");
+    assert!(
+        view.rows.iter().all(|r| r.junit_run.state == "failed"),
+        "all visible rows in failed_only should have failed JUnit runs"
     );
 
     assert!(model.open_matrix_cell("6E6981A35D3D9E56", "junit_run"));
@@ -239,4 +250,38 @@ fn req_0140_req_0141_gui_matrix_csv_exports_all_scoped_rows_across_pages() {
             row.id
         );
     }
+}
+
+#[test]
+fn req_0140_matrix_view_exposes_available_sites_for_selection_and_clearing() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Release));
+
+    let view = model.coverage_matrix_view().expect("matrix view");
+    assert_eq!(
+        view.available_sites,
+        vec![
+            "airport-hub".to_string(),
+            "north-depot".to_string(),
+            "river-terminal".to_string(),
+            "west-warehouse".to_string(),
+        ]
+    );
+    assert_eq!(view.site_filter, None);
+
+    model.set_matrix_site(Some("river-terminal".to_string()));
+    let scoped = model.coverage_matrix_view().expect("site-scoped view");
+    assert_eq!(scoped.site_filter.as_deref(), Some("river-terminal"));
+    assert_eq!(scoped.available_sites, view.available_sites);
+    assert!(scoped.rows.iter().all(|r| {
+        r.group
+            .as_deref()
+            .is_some_and(|g| g.split(':').any(|seg| seg == "river-terminal"))
+    }));
+
+    model.set_matrix_site(None);
+    let cleared = model.coverage_matrix_view().expect("cleared site view");
+    assert_eq!(cleared.site_filter, None);
+    assert_eq!(cleared.scoped_count, view.scoped_count);
 }

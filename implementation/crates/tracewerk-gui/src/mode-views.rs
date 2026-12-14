@@ -964,6 +964,57 @@ impl TracewerkWindow {
             );
         }
 
+        if !view.available_sites.is_empty() || view.site_filter.is_some() {
+            let all_sites_active = view.site_filter.is_none();
+            controls = controls.child(
+                div()
+                    .id("matrix-site-all")
+                    .px(size("space-2"))
+                    .py(size("space-1"))
+                    .rounded(size("radius-sm"))
+                    .border_1()
+                    .border_color(if all_sites_active {
+                        color("accent", theme)
+                    } else {
+                        color("line", theme)
+                    })
+                    .bg(color("bg-1", theme))
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.set_matrix_site(None);
+                        cx.notify();
+                    }))
+                    .child(Self::caption("Site: All sites", theme)),
+            );
+            for site in &view.available_sites {
+                let active = view.site_filter.as_deref() == Some(site.as_str());
+                let site_owned = site.clone();
+                controls = controls.child(
+                    div()
+                        .id(SharedString::from(format!("matrix-site-{site}")))
+                        .px(size("space-2"))
+                        .py(size("space-1"))
+                        .rounded(size("radius-sm"))
+                        .border_1()
+                        .border_color(if active {
+                            color("accent", theme)
+                        } else {
+                            color("line", theme)
+                        })
+                        .bg(color("bg-1", theme))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if active {
+                                this.model.set_matrix_site(None);
+                            } else {
+                                this.model.set_matrix_site(Some(site_owned.clone()));
+                            }
+                            cx.notify();
+                        }))
+                        .child(Self::caption(format!("Site: {site}"), theme)),
+                );
+            }
+        }
         if let Some(site) = &view.site_filter {
             controls = controls.child(
                 div()
@@ -1115,14 +1166,122 @@ impl TracewerkWindow {
 
         // Main split: grouped matrix rows on left, optional evidence drawer on right.
         let mut matrix_list = div().flex().flex_col().flex_1().gap(size("space-2"));
+        let mut header_row = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(size("space-2"))
+            .px(size("space-2"))
+            .py(size("space-1"))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(size("inspector-width") * 0.6)
+                    .child(Self::caption("REQUIREMENT", theme)),
+            );
+        for col in &view.columns {
+            let label = match col.as_str() {
+                "arch" => "ARCH",
+                "impl" => "IMPL",
+                "ver_link" => "VER LINK",
+                "junit_run" => "JUNIT RUN",
+                other => other,
+            };
+            header_row = header_row.child(
+                div()
+                    .w(size("inspector-width") * 0.3)
+                    .child(Self::caption(label, theme)),
+            );
+        }
+        header_row = header_row
+            .child(
+                div()
+                    .w(size("inspector-width") * 0.4)
+                    .child(Self::caption("READINESS", theme)),
+            )
+            .child(
+                div()
+                    .w(size("inspector-width") * 0.3)
+                    .child(Self::caption("CHECK", theme)),
+            );
+        matrix_list = matrix_list.child(header_row);
+
         if view.has_categories {
             for group in &view.groups {
                 let path = group.path.clone();
                 let scope_path = group.path.clone();
-                let group_counts = format!(
-                    "{} ({}/{}/{})",
-                    group.total, group.ready_count, group.gap_count, group.failed_count
-                );
+                let mut group_header = div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(size("space-2"))
+                    .child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "matrix-group-toggle-{}",
+                                group.path
+                            )))
+                            .flex()
+                            .flex_row()
+                            .flex_1()
+                            .min_w(size("inspector-width") * 0.6)
+                            .items_center()
+                            .gap(size("space-2"))
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.model.toggle_matrix_group_expanded(&path);
+                                cx.notify();
+                            }))
+                            .child(
+                                Self::text(
+                                    TextRole::Ui,
+                                    format!(
+                                        "{} {} ({} reqs)",
+                                        if group.expanded { "▾" } else { "▸" },
+                                        group.path,
+                                        group.total
+                                    ),
+                                )
+                                .font_weight(FontWeight::SEMIBOLD),
+                            ),
+                    );
+                for col in &view.columns {
+                    let col_count = group.column_totals.get(col).copied().unwrap_or(0);
+                    group_header = group_header.child(
+                        div()
+                            .w(size("inspector-width") * 0.3)
+                            .child(Self::caption(format!("{col_count}/{}", group.total), theme)),
+                    );
+                }
+                group_header = group_header
+                    .child(div().w(size("inspector-width") * 0.4).child(Self::caption(
+                        format!(
+                            "{} ready · {} gap · {} fail",
+                            group.ready_count, group.gap_count, group.failed_count
+                        ),
+                        theme,
+                    )))
+                    .child(
+                        div().w(size("inspector-width") * 0.3).child(
+                            div()
+                                .id(SharedString::from(format!(
+                                    "matrix-group-scope-{}",
+                                    group.path
+                                )))
+                                .px(size("space-2"))
+                                .py(size("space-1"))
+                                .rounded(size("radius-sm"))
+                                .border_1()
+                                .border_color(color("line", theme))
+                                .bg(color("bg-0", theme))
+                                .cursor_pointer()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.model.set_matrix_group(Some(scope_path.clone()), true);
+                                    cx.notify();
+                                }))
+                                .child(Self::caption("Scope", theme)),
+                        ),
+                    );
                 let mut group_card = div()
                     .id(SharedString::from(format!("matrix-group-{}", group.path)))
                     .flex()
@@ -1133,61 +1292,7 @@ impl TracewerkWindow {
                     .border_1()
                     .border_color(color("line", theme))
                     .bg(color("bg-1", theme))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .justify_between()
-                            .items_center()
-                            .gap(size("space-2"))
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!(
-                                        "matrix-group-toggle-{}",
-                                        group.path
-                                    )))
-                                    .flex()
-                                    .flex_row()
-                                    .flex_1()
-                                    .justify_between()
-                                    .cursor_pointer()
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.model.toggle_matrix_group_expanded(&path);
-                                        cx.notify();
-                                    }))
-                                    .child(
-                                        Self::text(
-                                            TextRole::Ui,
-                                            format!(
-                                                "{} {}",
-                                                if group.expanded { "▾" } else { "▸" },
-                                                group.path
-                                            ),
-                                        )
-                                        .font_weight(FontWeight::SEMIBOLD),
-                                    )
-                                    .child(Self::caption(group_counts, theme)),
-                            )
-                            .child(
-                                div()
-                                    .id(SharedString::from(format!(
-                                        "matrix-group-scope-{}",
-                                        group.path
-                                    )))
-                                    .px(size("space-2"))
-                                    .py(size("space-1"))
-                                    .rounded(size("radius-sm"))
-                                    .border_1()
-                                    .border_color(color("line", theme))
-                                    .bg(color("bg-0", theme))
-                                    .cursor_pointer()
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.model.set_matrix_group(Some(scope_path.clone()), true);
-                                        cx.notify();
-                                    }))
-                                    .child(Self::caption("Scope", theme)),
-                            ),
-                    );
+                    .child(group_header);
 
                 if group.expanded {
                     for row in &group.rows {
@@ -1325,68 +1430,91 @@ impl TracewerkWindow {
                 drawer_panel = drawer_panel.child(loc_row);
             }
 
-            drawer_panel = drawer_panel
-                .child(Self::caption(
-                    format!(
-                        "Other cells: ARCH {} • IMPL {} • VER {} • JUNIT {}",
-                        drawer.arch.state,
-                        drawer.impl_cell.state,
-                        drawer.ver_link.state,
-                        drawer.junit_run.state
-                    ),
-                    theme,
-                ))
-                .child(
+            drawer_panel = drawer_panel.child(Self::section_title("FULL ROW EVIDENCE", theme));
+            for (label, col_key, cell) in [
+                ("ARCH", "arch", &drawer.arch),
+                ("IMPL", "impl", &drawer.impl_cell),
+                ("VER", "ver_link", &drawer.ver_link),
+                ("JUNIT", "junit_run", &drawer.junit_run),
+            ] {
+                let locs_summary = if cell.locations.is_empty() {
+                    "—".to_string()
+                } else {
+                    cell.locations
+                        .iter()
+                        .map(|l| format!("{}:{}", l.file, l.line))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                let selected_tag = if drawer.column == col_key {
+                    " (selected)"
+                } else {
+                    ""
+                };
+                drawer_panel = drawer_panel.child(
                     div()
+                        .id(SharedString::from(format!("matrix-drawer-row-{col_key}")))
                         .flex()
-                        .flex_row()
-                        .flex_wrap()
-                        .gap(size("space-2"))
-                        .child(
-                            div()
-                                .id("matrix-drawer-copy-citation")
-                                .px(size("space-2"))
-                                .py(size("space-1"))
-                                .rounded(size("radius-sm"))
-                                .border_1()
-                                .border_color(color("line", theme))
-                                .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.copy_matrix_citation_action(cx);
-                                }))
-                                .child(Self::caption("Copy citation", theme)),
-                        )
-                        .child(
-                            div()
-                                .id("matrix-drawer-open-repair")
-                                .px(size("space-2"))
-                                .py(size("space-1"))
-                                .rounded(size("radius-sm"))
-                                .border_1()
-                                .border_color(color("line", theme))
-                                .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.model.open_repair_from_matrix_drawer();
-                                    cx.notify();
-                                }))
-                                .child(Self::caption("Open in Repair", theme)),
-                        )
-                        .child(
-                            div()
-                                .id("matrix-drawer-open-trace")
-                                .px(size("space-2"))
-                                .py(size("space-1"))
-                                .rounded(size("radius-sm"))
-                                .border_1()
-                                .border_color(color("line", theme))
-                                .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.model.open_trace_from_matrix_drawer();
-                                    cx.notify();
-                                }))
-                                .child(Self::caption("Open in Trace", theme)),
-                        ),
+                        .flex_col()
+                        .gap(size("space-1"))
+                        .child(Self::caption(
+                            format!("{label}: {}{selected_tag} — {locs_summary}", cell.state),
+                            theme,
+                        )),
                 );
+            }
+
+            drawer_panel = drawer_panel.child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .flex_wrap()
+                    .gap(size("space-2"))
+                    .child(
+                        div()
+                            .id("matrix-drawer-copy-citation")
+                            .px(size("space-2"))
+                            .py(size("space-1"))
+                            .rounded(size("radius-sm"))
+                            .border_1()
+                            .border_color(color("line", theme))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.copy_matrix_citation_action(cx);
+                            }))
+                            .child(Self::caption("Copy citation", theme)),
+                    )
+                    .child(
+                        div()
+                            .id("matrix-drawer-open-repair")
+                            .px(size("space-2"))
+                            .py(size("space-1"))
+                            .rounded(size("radius-sm"))
+                            .border_1()
+                            .border_color(color("line", theme))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.model.open_repair_from_matrix_drawer();
+                                cx.notify();
+                            }))
+                            .child(Self::caption("Open in Repair", theme)),
+                    )
+                    .child(
+                        div()
+                            .id("matrix-drawer-open-trace")
+                            .px(size("space-2"))
+                            .py(size("space-1"))
+                            .rounded(size("radius-sm"))
+                            .border_1()
+                            .border_color(color("line", theme))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.model.open_trace_from_matrix_drawer();
+                                cx.notify();
+                            }))
+                            .child(Self::caption("Open in Trace", theme)),
+                    ),
+            );
             split = split.child(drawer_panel);
         }
 
@@ -1402,39 +1530,12 @@ impl TracewerkWindow {
     ) -> gpui::Stateful<gpui::Div> {
         let theme = self.theme;
         let id = row.id.clone();
-        let mut cells = div().flex().flex_row().flex_wrap().gap(size("space-2"));
-        for col in columns {
-            let state = match col.as_str() {
-                "arch" => row.arch.state.as_str(),
-                "impl" => row.impl_cell.state.as_str(),
-                "ver_link" => row.ver_link.state.as_str(),
-                "junit_run" => row.junit_run.state.as_str(),
-                _ => "",
-            };
-            let row_id = row.id.clone();
-            let col_owned = col.clone();
-            cells = cells.child(
-                div()
-                    .id(SharedString::from(format!("matrix-cell-{}-{col}", row.id)))
-                    .px(size("space-2"))
-                    .py(size("space-1"))
-                    .rounded(size("radius-sm"))
-                    .border_1()
-                    .border_color(color("line", theme))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.model.open_matrix_cell(&row_id, &col_owned);
-                        cx.notify();
-                    }))
-                    .child(Self::caption(format!("{col}: {state}"), theme)),
-            );
-        }
-
-        div()
+        let mut row_div = div()
             .id(SharedString::from(format!("matrix-row-{}", row.id)))
             .flex()
-            .flex_col()
-            .gap(size("space-1"))
+            .flex_row()
+            .items_center()
+            .gap(size("space-2"))
             .p(size("space-2"))
             .rounded(size("radius-sm"))
             .border_1()
@@ -1445,13 +1546,50 @@ impl TracewerkWindow {
                 cx.notify();
             }))
             .child(
-                Self::text(
-                    TextRole::Ui,
-                    format!("{} — {} [{}]", row.id, row.title, row.readiness),
-                )
-                .font_weight(FontWeight::SEMIBOLD),
+                div().flex_1().min_w(size("inspector-width") * 0.6).child(
+                    Self::text(TextRole::Ui, format!("{} — {}", row.id, row.title))
+                        .font_weight(FontWeight::SEMIBOLD),
+                ),
+            );
+        for col in columns {
+            let state = match col.as_str() {
+                "arch" => row.arch.state.as_str(),
+                "impl" => row.impl_cell.state.as_str(),
+                "ver_link" => row.ver_link.state.as_str(),
+                "junit_run" => row.junit_run.state.as_str(),
+                _ => "",
+            };
+            let row_id = row.id.clone();
+            let col_owned = col.clone();
+            row_div = row_div.child(
+                div().w(size("inspector-width") * 0.3).child(
+                    div()
+                        .id(SharedString::from(format!("matrix-cell-{}-{col}", row.id)))
+                        .px(size("space-2"))
+                        .py(size("space-1"))
+                        .rounded(size("radius-sm"))
+                        .border_1()
+                        .border_color(color("line", theme))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.model.open_matrix_cell(&row_id, &col_owned);
+                            cx.notify();
+                        }))
+                        .child(Self::caption(state.to_string(), theme)),
+                ),
+            );
+        }
+
+        row_div
+            .child(
+                div()
+                    .w(size("inspector-width") * 0.4)
+                    .child(Self::caption(row.readiness.clone(), theme)),
             )
-            .child(cells)
+            .child(div().w(size("inspector-width") * 0.3).child(Self::caption(
+                if row.covered { "covered" } else { "uncovered" },
+                theme,
+            )))
     }
 
     pub(super) fn setup_mode_panel(&self, cx: &mut Context<Self>) -> gpui::Div {

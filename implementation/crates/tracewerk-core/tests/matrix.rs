@@ -46,7 +46,7 @@ fn req_0139_matrix_query_reports_direct_evidence_junit_outcome_readiness_and_cat
     assert_eq!(ops_100.ver_link.state, "present");
     assert_eq!(ops_100.junit_run.state, "failed");
     assert_eq!(ops_100.readiness, "blocked");
-    assert!(ops_100.has_gap);
+    assert!(!ops_100.has_gap);
 
     let impl_loc = ops_100
         .impl_cell
@@ -339,4 +339,41 @@ fn req_0139_ungrouped_market_bell_returns_empty_category_rollups() {
         .expect("Support prepaid pickup parent");
     assert!(parent.covered);
     assert_eq!(parent.junit_run.state, "absent");
+}
+
+#[test]
+fn req_0139_failed_junit_with_complete_direct_links_is_blocked_not_gap() {
+    let manifest = scenario_manifest("northline");
+    let gaps = query_matrix_workspace(
+        &manifest,
+        &MatrixQuery {
+            group: Some("records:delivery".to_string()),
+            descendants: true,
+            gaps_only: true,
+            ..Default::default()
+        },
+    )
+    .expect("gaps query");
+    assert!(
+        !gaps.rows.iter().any(|r| r.id == "6E6981A35D3D9E56"),
+        "OPS-000100 has complete direct links and must not be reported as a gap"
+    );
+
+    let failed = query_matrix_workspace(
+        &manifest,
+        &MatrixQuery {
+            group: Some("records:delivery".to_string()),
+            descendants: true,
+            failed_only: true,
+            ..Default::default()
+        },
+    )
+    .expect("failed query");
+    let ops_100 = failed
+        .rows
+        .iter()
+        .find(|r| r.id == "6E6981A35D3D9E56")
+        .expect("OPS-000100 in failed rows");
+    assert_eq!(ops_100.readiness, "blocked");
+    assert!(!ops_100.has_gap);
 }

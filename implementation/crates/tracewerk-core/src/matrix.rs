@@ -343,14 +343,16 @@ pub fn query_matrix_with_workspace(
             missing_roles.push("junit_run");
         }
 
-        let (readiness, has_gap) = if junit_run.state == "failed" {
-            ("blocked".to_string(), true)
+        let has_gap = !missing_roles.is_empty() || junit_run.state == "skipped";
+
+        let readiness = if junit_run.state == "failed" {
+            "blocked".to_string()
         } else if junit_run.state == "skipped" {
-            ("deferred".to_string(), true)
+            "deferred".to_string()
         } else if !missing_roles.is_empty() {
-            (format!("missing: {}", missing_roles.join(", ")), true)
+            format!("missing: {}", missing_roles.join(", "))
         } else {
-            ("ready".to_string(), false)
+            "ready".to_string()
         };
 
         if query.gaps_only && !has_gap {

@@ -123,6 +123,7 @@ pub struct CoverageMatrixView {
     pub rows: Vec<MatrixRow>,
     pub drawer: Option<MatrixEvidenceDrawer>,
     pub has_categories: bool,
+    pub available_sites: Vec<String>,
     pub group_filter: Option<String>,
     pub descendants: bool,
     pub site_filter: Option<String>,
@@ -162,7 +163,24 @@ impl ViewModel {
     }
 
     pub fn coverage_matrix_view(&self) -> Option<CoverageMatrixView> {
+        let report = self.report.as_ref()?;
         let result = self.current_matrix_result()?;
+        let mut available_sites = BTreeSet::new();
+        for req in &report.requirements {
+            if let Some(group) = req
+                .attributes
+                .get("group")
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                && let Some(site) = group
+                    .split(':')
+                    .nth(2)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+            {
+                available_sites.insert(site.to_string());
+            }
+        }
         let total_pages = if result.scoped_count == 0 {
             1
         } else {
@@ -214,6 +232,7 @@ impl ViewModel {
             rows: result.rows,
             drawer: self.coverage_matrix.drawer.clone(),
             has_categories: self.has_categories(),
+            available_sites: available_sites.into_iter().collect(),
             group_filter: self.coverage_matrix.group.clone(),
             descendants: self.coverage_matrix.descendants,
             site_filter: self.coverage_matrix.site.clone(),
@@ -333,9 +352,11 @@ impl ViewModel {
     }
 
     pub fn open_matrix_cell(&mut self, id: &str, column: &str) -> bool {
-        let Some(result) = self.current_matrix_result() else {
+        let Some(report) = self.report.as_ref() else {
             return false;
         };
+        let query = self.coverage_matrix.to_unpaged_query();
+        let result = query_matrix_with_workspace(report, self.revision_workspace.as_ref(), &query);
         let Some(row) = result.rows.iter().find(|r| r.id == id) else {
             return false;
         };
