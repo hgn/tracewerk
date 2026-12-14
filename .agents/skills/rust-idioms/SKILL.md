@@ -20,7 +20,8 @@ description: >-
 - Prefer `BTreeMap` and `BTreeSet` over `HashMap` and `HashSet` whenever iteration order reaches output, serialization, or diagnostics.
 - After any `rayon` parallel scan, sort every collected vector by the exact canonical sort key in `specs/spec.md` before validation or rendering so outputs are bit-identical across runs.
 - Normalize `\r\n` to `\n` in extracted multi-line text and always emit workspace-relative `/` paths.
-- Keep every source file under 600 lines by splitting parsers, graph rules, and renderers into cohesive modules.
+- Keep source files small (pilot: target 2000 lines, cap 2500; maintain: cap 600).
+  Split parsers, graph rules, and renderers into cohesive modules.
 
 ## Compact Verification Commands
 - Run targeted checks first to save tokens:

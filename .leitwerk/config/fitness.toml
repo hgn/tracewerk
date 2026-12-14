@@ -5,7 +5,11 @@ scan_roots = ["implementation", "tests/component", "tests/scenarios"]
 # Enforces ADR-0001, ADR-0002, and ADR-0003 deterministically on every PR and agent run.
 
 [size_limits]
+# Hard cap in phase maintain.
 max_file_lines = 600
+# Phase pilot: soft target (warning, guidance for agents) and hard cap.
+pilot_target_file_lines = 2000
+pilot_max_file_lines = 2500
 exclude_globs = ["*.lock", "*.min.js", "*.svg", "*.json"]
 
 [security]
