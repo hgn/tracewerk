@@ -71,6 +71,17 @@ fn gui_uses_no_adapter_graph_or_coverage_code() {
         "tracewerk_core::CategoryQuery",
         "tracewerk_core::CategoryRow",
         "tracewerk_core::query_categories",
+        "tracewerk_core::OverviewActiveContext",
+        "tracewerk_core::OverviewCoverage",
+        "tracewerk_core::OverviewFindings",
+        "tracewerk_core::OverviewFlow",
+        "tracewerk_core::OverviewFlowBand",
+        "tracewerk_core::OverviewPriorityItem",
+        "tracewerk_core::OverviewQuery",
+        "tracewerk_core::OverviewResult",
+        "tracewerk_core::OverviewTestcaseTotals",
+        "tracewerk_core::ops_code",
+        "tracewerk_core::query_overview",
     ];
     for (name, text) in &files {
         for (i, line) in text.lines().enumerate() {

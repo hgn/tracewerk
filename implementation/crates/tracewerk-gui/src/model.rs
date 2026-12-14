@@ -107,6 +107,10 @@ pub use settings::{DashboardFocus, SettingsViewState};
 mod tree;
 pub use tree::TreeRow;
 
+#[path = "work-modes.rs"]
+mod work_modes;
+pub use work_modes::{GlobalJumpMatch, MainView, OverviewHealthCard, WorkMode};
+
 /// Which UI region or draft input currently holds keyboard focus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FocusTarget {
@@ -191,6 +195,11 @@ pub struct ViewModel {
     focused_graph_node: Option<String>,
     layout_mode: LayoutMode,
     cache: cache::AnalysisCache,
+    active_work_mode: Option<WorkMode>,
+    global_jump_open: bool,
+    global_jump_query: String,
+    nav_history: Vec<work_modes::NavigationSnapshot>,
+    nav_order: Vec<work_modes::NavOrigin>,
 }
 
 impl Default for ViewModel {
@@ -261,6 +270,11 @@ impl Default for ViewModel {
             focused_graph_node: None,
             layout_mode: LayoutMode::Wide,
             cache: cache::AnalysisCache::default(),
+            active_work_mode: None,
+            global_jump_open: false,
+            global_jump_query: String::new(),
+            nav_history: Vec::new(),
+            nav_order: Vec::new(),
         }
     }
 }
@@ -312,6 +326,7 @@ impl ViewModel {
                 };
                 this.history.push((current, saved));
                 this.category_history.push(this.category_browse.clone());
+                this.nav_order.push(work_modes::NavOrigin::Selection);
             }
             this.selected = known.then(|| id.to_string());
             this.focused_graph_node = this.selected.clone();
@@ -383,14 +398,26 @@ impl ViewModel {
     }
 
     pub fn can_back(&self) -> bool {
-        !self.history.is_empty()
+        !self.history.is_empty() || !self.nav_history.is_empty()
     }
 
-    /// Returns to the previous selection and its search text.
+    /// Returns to the previous selection and its search text, or previous mode/overview state.
     pub fn back(&mut self) {
         let dispatch_ms = self.command_dispatch_time();
         let popped = self.with_command_scope(|this| {
+            let origin = this.nav_order.pop();
+            if (matches!(origin, Some(work_modes::NavOrigin::ModeTransition))
+                || (this.history.is_empty() && !this.nav_history.is_empty()))
+                && let Some(snap) = this.nav_history.pop()
+            {
+                this.restore_navigation_snapshot(snap);
+                return true;
+            }
             let Some((id, search)) = this.history.pop() else {
+                if let Some(snap) = this.nav_history.pop() {
+                    this.restore_navigation_snapshot(snap);
+                    return true;
+                }
                 return false;
             };
             if let Some(cat_state) = this.category_history.pop() {

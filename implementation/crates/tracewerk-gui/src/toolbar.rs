@@ -85,13 +85,23 @@ impl TracewerkWindow {
             }))
     }
 
-    pub(super) fn brand(theme: tracewerk_gui::tokens::Theme) -> gpui::Div {
+    pub(super) fn brand(
+        theme: tracewerk_gui::tokens::Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
         div()
+            .id("app-logo")
             .flex()
             .flex_none()
             .items_center()
             .gap(size("space-2"))
             .pr(size("space-3"))
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.sync_tree_scroll_from_handle();
+                this.model.click_app_logo();
+                cx.notify();
+            }))
             .child(
                 div()
                     .size(size("icon-size"))
@@ -183,6 +193,13 @@ impl TracewerkWindow {
                 this.dispatch_command(AppCommand::NewId, window, cx);
             }));
         }
+        let can_jump = self.model.workspace_state() == WorkspaceState::Ready;
+        let mut jump = Self::toolbar_button("global-jump", "Jump (Ctrl+K)", false, can_jump, theme);
+        if can_jump {
+            jump = jump.on_click(cx.listener(|this, _, window, cx| {
+                this.dispatch_command(AppCommand::OpenGlobalJump, window, cx);
+            }));
+        }
         let controls = div()
             .flex()
             .items_center()
@@ -190,7 +207,7 @@ impl TracewerkWindow {
             .w_full()
             .max_w(px(metrics.header_control_width))
             .mx_auto()
-            .child(Self::brand(theme))
+            .child(Self::brand(theme, cx))
             .child(
                 Self::toolbar_button(
                     "open",
@@ -220,6 +237,7 @@ impl TracewerkWindow {
             )
             .child(reload)
             .child(new_id)
+            .child(jump)
             .children(
                 (!self.model.dashboard_shown() && self.model.selected_requirement().is_some())
                     .then(|| {

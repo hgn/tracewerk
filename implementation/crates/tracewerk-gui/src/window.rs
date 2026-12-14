@@ -12,7 +12,7 @@ use gpui_kit::component::menu::AppMenuBar;
 
 use tracewerk_core::LinkRole;
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::model::{ActiveView, AppCommand, MenuItemId, Shortcut, ViewModel};
+use tracewerk_gui::model::{ActiveView, AppCommand, MenuItemId, Shortcut, ViewModel, WorkMode};
 use tracewerk_gui::tokens;
 
 #[path = "bench.rs"]
@@ -281,7 +281,15 @@ impl Render for TracewerkWindow {
                 this.dispatch_command(AppCommand::ShowAbout, window, cx);
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                let ctrl = event.keystroke.modifiers.control;
                 let shortcut = match event.keystroke.key.as_str() {
+                    "1" if ctrl => Some(Shortcut::Ctrl1),
+                    "2" if ctrl => Some(Shortcut::Ctrl2),
+                    "3" if ctrl => Some(Shortcut::Ctrl3),
+                    "4" if ctrl => Some(Shortcut::Ctrl4),
+                    "5" if ctrl => Some(Shortcut::Ctrl5),
+                    "6" if ctrl => Some(Shortcut::Ctrl6),
+                    "k" if ctrl => Some(Shortcut::CtrlK),
                     "escape" => Some(Shortcut::Esc),
                     "tab" if event.keystroke.modifiers.shift => Some(Shortcut::ShiftTab),
                     "tab" => Some(Shortcut::Tab),
@@ -330,8 +338,16 @@ impl Render for TracewerkWindow {
         }
 
         let graph = match self.model.active_view() {
-            ActiveView::Tree | ActiveView::NewId | ActiveView::Revision => self.graph_panel(cx),
-            ActiveView::NoWorkspace | ActiveView::Dashboard | ActiveView::FailedList => None,
+            ActiveView::Tree
+            | ActiveView::NewId
+            | ActiveView::Revision
+            | ActiveView::Trace
+            | ActiveView::Repair
+            | ActiveView::Release => self.graph_panel(cx),
+            ActiveView::NoWorkspace
+            | ActiveView::Dashboard
+            | ActiveView::FailedList
+            | ActiveView::Setup => None,
         };
         let center = match (
             center_content(
@@ -387,6 +403,7 @@ impl Render for TracewerkWindow {
                     .flex()
                     .flex_1()
                     .min_h_0()
+                    .child(self.work_mode_rail(cx))
                     .children(
                         should_render_explorer(self.model.active_view(), metrics.panes.explorer)
                             .then(|| self.explorer(cx, &metrics)),
@@ -455,17 +472,21 @@ fn center_content(
     has_graph: bool,
 ) -> CenterContent {
     match active_view {
-        ActiveView::NoWorkspace | ActiveView::Dashboard | ActiveView::FailedList => {
-            CenterContent::Overview
-        }
-        ActiveView::Tree | ActiveView::NewId | ActiveView::Revision => {
-            match (has_separate_explorer, has_graph) {
-                (false, true) => CenterContent::ExplorerAboveGraph,
-                (false, false) => CenterContent::ExplorerOnly,
-                (true, true) => CenterContent::GraphOnly,
-                (true, false) => CenterContent::EmptyTreePrompt,
-            }
-        }
+        ActiveView::NoWorkspace
+        | ActiveView::Dashboard
+        | ActiveView::FailedList
+        | ActiveView::Setup => CenterContent::Overview,
+        ActiveView::Tree
+        | ActiveView::NewId
+        | ActiveView::Revision
+        | ActiveView::Trace
+        | ActiveView::Repair
+        | ActiveView::Release => match (has_separate_explorer, has_graph) {
+            (false, true) => CenterContent::ExplorerAboveGraph,
+            (false, false) => CenterContent::ExplorerOnly,
+            (true, true) => CenterContent::GraphOnly,
+            (true, false) => CenterContent::EmptyTreePrompt,
+        },
     }
 }
 
@@ -473,8 +494,61 @@ fn should_render_explorer(active_view: ActiveView, pane_enabled: bool) -> bool {
     pane_enabled
         && matches!(
             active_view,
-            ActiveView::Tree | ActiveView::NewId | ActiveView::Revision
+            ActiveView::Tree
+                | ActiveView::NewId
+                | ActiveView::Revision
+                | ActiveView::Trace
+                | ActiveView::Repair
+                | ActiveView::Release
         )
+}
+
+impl TracewerkWindow {
+    fn work_mode_rail(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let theme = self.theme;
+        let active = self.model.active_work_mode();
+        let mut rail = div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(size("rail-width"))
+            .gap(size("space-1"))
+            .p(size("space-1"))
+            .bg(color("bg-1", theme))
+            .border_r_1()
+            .border_color(color("line", theme));
+        for mode in WorkMode::ALL {
+            let is_active = active == Some(mode);
+            rail = rail.child(
+                div()
+                    .id(gpui::SharedString::from(format!("rail-{}", mode.key())))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .py(size("space-2"))
+                    .rounded(size("radius-sm"))
+                    .border_1()
+                    .border_color(if is_active {
+                        color("accent", theme)
+                    } else {
+                        color("line", theme)
+                    })
+                    .bg(if is_active {
+                        color("accent-soft", theme)
+                    } else {
+                        color("bg-0", theme)
+                    })
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.model.open_work_mode(mode);
+                        cx.notify();
+                    }))
+                    .child(Self::text(TextRole::Ui, mode.short_label()).text_size(size("caption"))),
+            );
+        }
+        rail
+    }
 }
 
 fn first_visible_tree_row(scroll: &UniformListScrollHandle, row_count: usize) -> Option<usize> {

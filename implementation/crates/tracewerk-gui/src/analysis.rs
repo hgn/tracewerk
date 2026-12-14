@@ -231,6 +231,11 @@ impl ViewModel {
         self.selected_link = None;
         self.history.clear();
         self.category_history.clear();
+        self.nav_history.clear();
+        self.nav_order.clear();
+        self.active_work_mode = None;
+        self.global_jump_open = false;
+        self.global_jump_query.clear();
         self.category_browse = crate::model::categories::CategoryBrowseState::default();
         self.anchor_search.clear();
         self.overview_shown = false;

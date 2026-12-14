@@ -22,6 +22,12 @@ pub mod intermediate;
 pub mod manifest;
 pub mod model;
 pub use model::LinkRole;
+pub mod overview;
+pub use overview::{
+    OverviewActiveContext, OverviewCoverage, OverviewFindings, OverviewFlow, OverviewFlowBand,
+    OverviewPriorityItem, OverviewQuery, OverviewResult, OverviewTestcaseTotals, ops_code,
+    query_overview, query_overview_workspace,
+};
 pub mod policy;
 pub mod policy_dir;
 pub(crate) mod policy_merge;

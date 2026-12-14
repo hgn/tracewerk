@@ -68,7 +68,7 @@ pub struct TaskContext {
     pub focus: FocusTarget,
 }
 
-/// Primary view currently shown by the model (`REQ-0082`).
+/// Primary view currently shown by the model (`REQ-0082`, `REQ-0128`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActiveView {
     NoWorkspace,
@@ -77,6 +77,10 @@ pub enum ActiveView {
     FailedList,
     NewId,
     Revision,
+    Trace,
+    Repair,
+    Release,
+    Setup,
 }
 
 /// Outcome of starting a dashboard task (`REQ-0082`).
@@ -458,10 +462,14 @@ impl ViewModel {
         Some(view)
     }
 
-    /// Current primary view derived from model state (`REQ-0082`).
+    /// Current primary view derived from model state (`REQ-0082`, `REQ-0128`).
     pub fn active_view(&self) -> ActiveView {
         if self.report().is_none() {
-            return ActiveView::NoWorkspace;
+            return if self.active_work_mode() == Some(crate::model::WorkMode::Setup) {
+                ActiveView::Setup
+            } else {
+                ActiveView::NoWorkspace
+            };
         }
         if self.dashboard_shown() {
             return if self.active_category() == Some(HealthCategory::Failed) {
@@ -475,6 +483,16 @@ impl ViewModel {
                 ActiveView::Revision
             } else {
                 ActiveView::NewId
+            };
+        }
+        if let Some(mode) = self.active_work_mode() {
+            return match mode {
+                crate::model::WorkMode::Specify => ActiveView::Tree,
+                crate::model::WorkMode::Trace => ActiveView::Trace,
+                crate::model::WorkMode::Repair => ActiveView::Repair,
+                crate::model::WorkMode::Change => ActiveView::Revision,
+                crate::model::WorkMode::Release => ActiveView::Release,
+                crate::model::WorkMode::Setup => ActiveView::Setup,
             };
         }
         ActiveView::Tree

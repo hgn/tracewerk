@@ -312,13 +312,17 @@ impl ViewModel {
 
     pub fn dashboard_shown(&self) -> bool {
         self.report().is_some()
-            && (self.overview_shown() || (!self.exploring_tree && self.selected_id().is_none()))
+            && (self.overview_shown()
+                || (self.active_work_mode.is_none()
+                    && !self.exploring_tree
+                    && self.selected_id().is_none()))
     }
 
     pub fn show_dashboard(&mut self) {
         if self.active_task().is_some() && self.active_view() != ActiveView::Dashboard {
             self.capture_task_context();
         }
+        self.active_work_mode = None;
         self.close_category();
         self.close_arch_links();
         self.close_violations();

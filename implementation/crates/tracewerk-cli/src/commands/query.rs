@@ -4,7 +4,9 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 use clap::{Args, Subcommand, ValueEnum};
-use tracewerk_core::{CategoryQuery, query_categories_workspace};
+use tracewerk_core::{
+    CategoryQuery, OverviewQuery, query_categories_workspace, query_overview_workspace,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum QueryFormat {
@@ -21,6 +23,24 @@ pub struct QueryArgs {
 pub enum QueryCommand {
     /// Return requirement category branches, counts, health totals, and scoped rows.
     Categories(CategoriesArgs),
+    /// Return workspace overview coverage, testcase outcomes, findings, flow, and priority queue.
+    Overview(OverviewArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct OverviewArgs {
+    /// Path to the manifest. Its directory is the workspace root.
+    #[arg(long, default_value = "tracewerk.toml")]
+    pub manifest: PathBuf,
+    /// Output format.
+    #[arg(long, value_enum, default_value = "json")]
+    pub format: QueryFormat,
+    /// Optional active requirement ID to highlight in active context.
+    #[arg(long)]
+    pub active_id: Option<String>,
+    /// Maximum number of priority queue items to return.
+    #[arg(long)]
+    pub priority_limit: Option<usize>,
 }
 
 #[derive(Debug, Args)]
@@ -57,7 +77,42 @@ pub struct CategoriesArgs {
 pub fn run(args: &QueryArgs) -> u8 {
     match &args.command {
         QueryCommand::Categories(cat_args) => run_categories(cat_args),
+        QueryCommand::Overview(ov_args) => run_overview(ov_args),
     }
+}
+
+fn write_json_result(format: QueryFormat, rendered: Result<String, serde_json::Error>) -> u8 {
+    let rendered = match format {
+        QueryFormat::Json => match rendered {
+            Ok(json) => format!("{json}\n"),
+            Err(err) => {
+                eprintln!("ERROR: E_IO: failed to serialize query output: {err}");
+                return 2;
+            }
+        },
+    };
+    if let Err(err) = io::stdout().write_all(rendered.as_bytes()) {
+        eprintln!("ERROR: E_IO: failed to write stdout: {err}");
+        return 2;
+    }
+    0
+}
+
+fn run_overview(args: &OverviewArgs) -> u8 {
+    let query = OverviewQuery {
+        active_id: args.active_id.clone(),
+        priority_limit: args.priority_limit,
+    };
+    let result = match query_overview_workspace(&args.manifest, &query) {
+        Ok(result) => result,
+        Err(diagnostics) => {
+            for diag in diagnostics {
+                eprintln!("{diag}");
+            }
+            return 2;
+        }
+    };
+    write_json_result(args.format, serde_json::to_string_pretty(&result))
 }
 
 fn run_categories(args: &CategoriesArgs) -> u8 {
@@ -90,19 +145,5 @@ fn run_categories(args: &CategoriesArgs) -> u8 {
         }
     };
 
-    let rendered = match args.format {
-        QueryFormat::Json => match serde_json::to_string_pretty(&result) {
-            Ok(json) => format!("{json}\n"),
-            Err(err) => {
-                eprintln!("ERROR: E_IO: failed to serialize query output: {err}");
-                return 2;
-            }
-        },
-    };
-
-    if let Err(err) = io::stdout().write_all(rendered.as_bytes()) {
-        eprintln!("ERROR: E_IO: failed to write stdout: {err}");
-        return 2;
-    }
-    0
+    write_json_result(args.format, serde_json::to_string_pretty(&result))
 }
