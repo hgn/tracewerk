@@ -110,6 +110,9 @@ pub use tree::TreeRow;
 mod work_modes;
 pub use work_modes::{GlobalJumpMatch, MainView, OverviewHealthCard, WorkMode};
 
+#[path = "work-mode-queries.rs"]
+mod work_mode_queries;
+
 /// Which UI region or draft input currently holds keyboard focus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FocusTarget {
