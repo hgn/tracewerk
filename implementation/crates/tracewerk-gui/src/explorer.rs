@@ -138,6 +138,7 @@ impl TracewerkWindow {
                 div().w(size("space-3")).flex_none().into_any_element()
             };
 
+            let cat_new_id_path = branch.path.clone();
             let row = div()
                 .id(SharedString::from(format!("cat-branch-{}", branch.path)))
                 .flex()
@@ -162,6 +163,21 @@ impl TracewerkWindow {
                     Self::text(TextRole::Ui, branch.label.clone())
                         .flex_1()
                         .min_w_0(),
+                )
+                .child(
+                    Self::toolbar_button(
+                        SharedString::from(format!("cat-new-id-{}", branch.path)),
+                        "New ID",
+                        false,
+                        true,
+                        theme,
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let _ = this.model.open_new_id_for_category(&cat_new_id_path);
+                        this.draft_title_focus.focus(window, cx);
+                        cx.stop_propagation();
+                        cx.notify();
+                    })),
                 )
                 .child(Self::badge(
                     format!("{}", branch.member_count),

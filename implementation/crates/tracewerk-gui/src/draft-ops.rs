@@ -26,6 +26,204 @@ impl ViewModel {
     /// Generates a unique `DEF` Tracewerk ID using `generator`, redrawing on collisions.
     pub fn new_id_with(&mut self, generator: &mut dyn IdGenerator) -> Result<&Draft, String> {
         self.record_command_dispatch(TimedCommand::NewId);
+        let idx = self.create_new_id_draft(generator, true)?;
+        Ok(&self.drafts[idx])
+    }
+
+    /// True when the blocking New ID modal is currently open (`REQ-0144`).
+    pub fn is_new_id_modal_open(&self) -> bool {
+        self.new_id_modal_open
+    }
+
+    fn capture_suspended_revision_draft(&mut self) {
+        if !self.new_id_modal_open
+            && let Some(draft) = self.active_draft()
+            && draft.is_revision()
+        {
+            self.suspended_revision_draft = Some(draft.id.clone());
+        }
+    }
+
+    /// Opens the blocking New ID modal, restoring an existing session draft when available (`REQ-0144`).
+    pub fn open_new_id_modal(&mut self) -> Result<(), String> {
+        self.record_command_dispatch(TimedCommand::NewId);
+        self.capture_suspended_revision_draft();
+        if !self.new_id_modal_open
+            && let Some(idx) = self
+                .drafts
+                .iter()
+                .rposition(|d| !d.is_revision() && !self.cache.has_requirement(&d.id))
+        {
+            let should_refresh_context = self.drafts[idx].state == DraftState::Clean
+                && self.drafts[idx].title.is_empty()
+                && self.drafts[idx].description.is_empty()
+                && self.drafts[idx].reserved_ids.is_empty();
+            if should_refresh_context {
+                let (context_id, context_title, context_group, context_parent_ids) =
+                    if let Some(req) = self.selected_requirement() {
+                        (
+                            Some(req.id.clone()),
+                            Some(req.title.clone()),
+                            req.attributes
+                                .get("group")
+                                .map(|s| s.trim().to_string())
+                                .filter(|s| !s.is_empty()),
+                            req.parent_ids.clone(),
+                        )
+                    } else {
+                        (None, None, None, Vec::new())
+                    };
+                let draft = &mut self.drafts[idx];
+                draft.context_id = context_id.clone();
+                draft.context_title = context_title;
+                draft.context_group = context_group.clone();
+                draft.context_parent_ids = context_parent_ids;
+                draft.mode = NewIdMode::Requirement;
+                draft.category = context_group;
+                draft.parent_id = context_id.clone();
+                draft.evidence_target_id = context_id;
+            }
+            self.active_draft = Some(idx);
+            self.sync_legacy_draft_flags();
+            self.new_id_modal_open = true;
+            self.focus = FocusTarget::DraftTitle;
+            self.search_selected = false;
+            self.refresh_active_new_id();
+            return Ok(());
+        }
+        self.create_new_id_draft(&mut CoreIdGenerator, false)?;
+        Ok(())
+    }
+
+    /// Opens the blocking New ID modal prefilled with a category path (`REQ-0144`, `REQ-0145`).
+    pub fn open_new_id_for_category(&mut self, category: &str) -> Result<(), String> {
+        if !self.new_id_modal_open {
+            self.open_new_id_modal()?;
+        }
+        let cleaned = category.trim();
+        let cleaned = (!cleaned.is_empty()).then(|| cleaned.to_string());
+        if let Some(idx) = self.active_draft
+            && let Some(draft) = self.drafts.get_mut(idx)
+            && !draft.is_revision()
+        {
+            draft.mode = NewIdMode::Requirement;
+            draft.category = cleaned.clone();
+            draft.context_group = cleaned;
+            draft.parent_id = None;
+            draft.context_id = None;
+            draft.context_title = None;
+            draft.context_parent_ids.clear();
+        }
+        self.refresh_active_new_id();
+        Ok(())
+    }
+
+    /// Opens the blocking New ID modal in Link Evidence mode for a missing evidence cell (`REQ-0145`).
+    pub fn open_new_id_for_missing_evidence(
+        &mut self,
+        row_id: &str,
+        role: LinkRole,
+    ) -> Result<(), String> {
+        if !self.new_id_modal_open {
+            self.open_new_id_modal()?;
+        }
+        let cleaned = row_id.trim();
+        let cleaned = (!cleaned.is_empty()).then(|| cleaned.to_string());
+        if let Some(idx) = self.active_draft
+            && let Some(draft) = self.drafts.get_mut(idx)
+            && !draft.is_revision()
+        {
+            draft.mode = NewIdMode::Evidence;
+            draft.evidence_target_id = cleaned;
+            draft.evidence_role = Some(role);
+        }
+        self.refresh_active_new_id();
+        Ok(())
+    }
+
+    /// Clears inherited context fields on the active New ID draft without changing workspace selection (`REQ-0145`).
+    pub fn clear_new_id_context(&mut self) {
+        let Some(idx) = self.active_draft else {
+            return;
+        };
+        if let Some(draft) = self.drafts.get_mut(idx)
+            && !draft.is_revision()
+        {
+            draft.parent_id = None;
+            draft.category = None;
+            draft.context_id = None;
+            draft.context_title = None;
+            draft.context_group = None;
+            draft.context_parent_ids.clear();
+            draft.evidence_target_id = None;
+            draft.evidence_role = None;
+        }
+        self.refresh_active_new_id();
+    }
+
+    /// Closes the blocking New ID modal while retaining the session draft for same-session restore (`REQ-0144`).
+    pub fn close_new_id_modal(&mut self) {
+        self.new_id_modal_open = false;
+        self.pending_copy_closes_modal = false;
+        if let Some(rev_id) = self.suspended_revision_draft.take()
+            && let Some(idx) = self
+                .drafts
+                .iter()
+                .position(|d| d.id == rev_id && d.is_revision())
+        {
+            self.active_draft = Some(idx);
+            self.sync_legacy_draft_flags();
+            self.focus = FocusTarget::DraftTitle;
+            return;
+        }
+        self.deactivate_active_draft();
+        self.focus = if self.report().is_some() {
+            if self.overview_shown {
+                FocusTarget::Dashboard
+            } else {
+                FocusTarget::Tree
+            }
+        } else {
+            FocusTarget::Open
+        };
+    }
+
+    /// Handles a pointer click on the dimmed backdrop behind the blocking New ID modal (`REQ-0144`).
+    pub fn handle_new_id_backdrop_click(&mut self) {
+        // Blocking modal: clicking outside leaves the modal open and workspace selection unchanged.
+    }
+
+    /// Opens the suggested paste target in the configured editor (`REQ-0151`).
+    pub fn open_new_id_paste_target_with(
+        &self,
+        opener: &mut dyn crate::model::SourceOpener,
+    ) -> Result<(), String> {
+        let draft = self
+            .active_draft()
+            .filter(|d| !d.is_revision())
+            .ok_or_else(|| "No active New ID draft".to_string())?;
+        let target = draft
+            .paste_target
+            .as_ref()
+            .ok_or_else(|| "No editable paste target is available".to_string())?;
+        let raw_path = std::path::Path::new(&target.file);
+        let full_path = if raw_path.is_relative() {
+            if let Some(root) = self.manifest_path.as_deref().and_then(|p| p.parent()) {
+                root.join(raw_path)
+            } else {
+                raw_path.to_path_buf()
+            }
+        } else {
+            raw_path.to_path_buf()
+        };
+        opener.open(&full_path, target.line)
+    }
+
+    fn create_new_id_draft(
+        &mut self,
+        generator: &mut dyn IdGenerator,
+        select_new_draft: bool,
+    ) -> Result<usize, String> {
         for _ in 0..=MAX_COLLISION_RETRIES {
             let generated = match generator.generate(LinkRole::Def) {
                 Ok(id) => id,
@@ -74,7 +272,7 @@ impl ViewModel {
                 mode: NewIdMode::Requirement,
                 new_id_format: NewIdFormat::Markdown,
                 category: context_group,
-                parent_id: None,
+                parent_id: context_id.clone(),
                 evidence_target_id: context_id,
                 evidence_role: Some(LinkRole::Arch),
                 batch_count: 2,
@@ -84,14 +282,19 @@ impl ViewModel {
                 undo_stack: Vec::new(),
                 redo_stack: Vec::new(),
             });
-            self.active_draft = Some(self.drafts.len() - 1);
+            let idx = self.drafts.len() - 1;
+            self.active_draft = Some(idx);
             self.draft_active = true;
-            self.selected = Some(draft_id);
-            self.overview_shown = false;
+            if select_new_draft {
+                self.selected = Some(draft_id);
+                self.overview_shown = false;
+            }
+            self.new_id_modal_open = true;
             self.focus = FocusTarget::DraftTitle;
             self.search_selected = false;
             self.cache.invalidate_tree_order();
-            return Ok(self.drafts.last().expect("draft was just pushed"));
+            self.refresh_active_new_id();
+            return Ok(idx);
         }
 
         let err = "generated ID collided with existing workspace or draft IDs".to_string();
@@ -114,6 +317,18 @@ impl ViewModel {
         &self.drafts
     }
 
+    /// True when a revision draft is currently active or suspended behind the New ID modal.
+    pub(in crate::model) fn has_active_or_suspended_revision_draft(&self) -> bool {
+        self.active_draft()
+            .is_some_and(|d| d.revision_base().is_some())
+            || (self.is_new_id_modal_open()
+                && self.suspended_revision_draft.as_deref().is_some_and(|id| {
+                    self.drafts
+                        .iter()
+                        .any(|d| d.id == id && d.revision_base().is_some())
+                }))
+    }
+
     /// Currently active draft, if any.
     pub fn active_draft(&self) -> Option<&Draft> {
         self.active_draft.and_then(|idx| self.drafts.get(idx))
@@ -122,6 +337,9 @@ impl ViewModel {
     /// Deactivates the current draft in the view while preserving all drafts and their edits.
     pub(in crate::model) fn deactivate_active_draft(&mut self) {
         self.active_draft = None;
+        self.suspended_revision_draft = None;
+        self.new_id_modal_open = false;
+        self.pending_copy_closes_modal = false;
         self.sync_legacy_draft_flags();
     }
 
@@ -460,12 +678,10 @@ impl ViewModel {
         let Ok(mut req) = self.build_new_id_request(idx) else {
             return;
         };
-        // Title matching and paste target should still update even when title is empty.
-        if req.mode == NewIdMode::Requirement
-            && req.format != NewIdFormat::Id
-            && req.title.trim().is_empty()
-        {
-            req.format = NewIdFormat::Id;
+        // Keep paste target resolved even before a title is entered.
+        let empty_title = req.title.trim().is_empty();
+        if req.mode == NewIdMode::Requirement && req.format != NewIdFormat::Id && empty_title {
+            req.title = "Draft".to_string();
         }
         if let Ok(result) =
             prepare_new_id_from_report(self.manifest_path.as_deref(), self.report.as_ref(), &req)
@@ -474,7 +690,11 @@ impl ViewModel {
             if draft.mode == NewIdMode::Batch && draft.reserved_ids.is_empty() {
                 draft.reserved_ids = result.ids;
             }
-            draft.title_matches = result.matches;
+            draft.title_matches = if empty_title {
+                Vec::new()
+            } else {
+                result.matches
+            };
             draft.paste_target = result.paste_target;
         }
     }
@@ -704,6 +924,7 @@ impl ViewModel {
     pub fn dismiss_copy_error(&mut self) {
         self.copy_error = None;
         self.pending_copy_payload = None;
+        self.pending_copy_closes_modal = false;
     }
 
     /// Requests discarding the active draft (`REQ-0099`, `REQ-0100`).
@@ -754,6 +975,8 @@ impl ViewModel {
         let removed_id = removed.id;
         if self.drafts.is_empty() {
             self.active_draft = None;
+            self.new_id_modal_open = false;
+            self.pending_copy_closes_modal = false;
             self.draft_active = false;
             self.draft_dirty = false;
             self.draft_can_undo = false;

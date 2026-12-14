@@ -62,8 +62,11 @@ impl TracewerkWindow {
         cx: &mut Context<Self>,
     ) -> Option<gpui::Stateful<gpui::Div>> {
         let draft = self.model.draft_form()?;
-        let theme = self.theme;
         let is_revision = draft.source_file.is_some();
+        if !is_revision && !self.model.is_new_id_modal_open() {
+            return None;
+        }
+        let theme = self.theme;
         let title_empty = draft.title.is_empty();
         let title_shown = if title_empty {
             "Requirement title".to_string()
@@ -138,19 +141,43 @@ impl TracewerkWindow {
             }));
         }
 
+        let copy_def_label = if is_revision {
+            "Copy definition"
+        } else {
+            "Copy Snippet"
+        };
         let can_copy_def = draft.copy_definition_blocked_reason.is_none();
         let mut copy_def_btn = Self::toolbar_button(
             "draft-copy-definition",
-            "Copy definition",
+            copy_def_label,
             false,
             can_copy_def,
             theme,
         );
         if can_copy_def {
-            copy_def_btn = copy_def_btn.on_click(cx.listener(|this, _, _, cx| {
-                this.copy_definition(cx);
+            copy_def_btn = copy_def_btn.on_click(cx.listener(move |this, _, _, cx| {
+                if is_revision {
+                    this.copy_definition(cx);
+                } else {
+                    this.copy_snippet(cx);
+                }
             }));
         }
+        let copy_and_close_btn = (!is_revision).then(|| {
+            let mut btn = Self::toolbar_button(
+                "draft-copy-and-close",
+                "Copy & Close",
+                true,
+                can_copy_def,
+                theme,
+            );
+            if can_copy_def {
+                btn = btn.on_click(cx.listener(|this, _, _, cx| {
+                    this.copy_and_close(cx);
+                }));
+            }
+            btn
+        });
 
         let mut link_buttons = div()
             .flex()
@@ -387,6 +414,7 @@ impl TracewerkWindow {
                     .children(regenerate_btn)
                     .child(copy_id_btn)
                     .child(copy_def_btn)
+                    .children(copy_and_close_btn)
                     .children(plain_text_btn)
                     .children(reconcile_btn),
             )
@@ -495,6 +523,20 @@ impl TracewerkWindow {
                 .child(batch_btn)
         });
 
+        let clear_context_btn = (!is_revision
+            && (draft.parent_id.is_some()
+                || draft.category.is_some()
+                || draft.context_id.is_some()
+                || draft.evidence_target_id.is_some()
+                || draft.evidence_role.is_some()))
+        .then(|| {
+            Self::toolbar_button("draft-clear-context", "Clear context", false, true, theme)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.model.clear_new_id_context();
+                    cx.notify();
+                }))
+        });
+
         let mode_controls = if !is_revision && draft.mode == NewIdMode::Evidence {
             let role_row = div()
                 .flex()
@@ -521,13 +563,20 @@ impl TracewerkWindow {
                             cx.notify();
                         }))
                     }),
-                );
+                )
+                .children(clear_context_btn);
             Some(
                 div()
                     .flex()
                     .flex_col()
                     .gap(size("space-1"))
                     .child(role_row)
+                    .children(
+                        draft
+                            .evidence_target_id
+                            .as_ref()
+                            .map(|target| Self::caption(format!("Target: {target}"), theme)),
+                    )
                     .children(
                         draft
                             .evidence_target_prompt
@@ -559,13 +608,6 @@ impl TracewerkWindow {
         } else if !is_revision {
             let cat_label = draft.category.as_deref().unwrap_or("Uncategorized");
             let parent_label = draft.parent_id.as_deref().unwrap_or("None");
-            let clear_parent = draft.parent_id.is_some().then(|| {
-                Self::toolbar_button("draft-clear-parent", "Clear parent", false, true, theme)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.model.set_draft_parent(None);
-                        cx.notify();
-                    }))
-            });
             let mut category_row = div()
                 .flex()
                 .flex_wrap()
@@ -669,7 +711,7 @@ impl TracewerkWindow {
                             .justify_between()
                             .gap(size("space-2"))
                             .child(Self::caption(format!("Parent: {parent_label}"), theme))
-                            .children(clear_parent),
+                            .children(clear_context_btn),
                     )
                     .child(parent_choices),
             )
@@ -735,7 +777,26 @@ impl TracewerkWindow {
                 Some(target) => format!("Where to paste: {}:{}", target.file, target.line),
                 None => "Where to paste: Unavailable (Copy ID remains available)".to_string(),
             };
-            Self::caption(text, theme)
+            let has_target = draft.paste_target.is_some();
+            let mut open_editor_btn = Self::toolbar_button(
+                "draft-open-in-editor",
+                "Open in editor",
+                false,
+                has_target,
+                theme,
+            );
+            if has_target {
+                open_editor_btn = open_editor_btn.on_click(cx.listener(|this, _, _, cx| {
+                    this.open_new_id_paste_target(cx);
+                }));
+            }
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(size("space-2"))
+                .child(Self::caption(text, theme))
+                .child(open_editor_btn)
         });
 
         let mut panel = div()

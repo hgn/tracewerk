@@ -1561,6 +1561,7 @@ impl TracewerkWindow {
             };
             let row_id = row.id.clone();
             let col_owned = col.clone();
+            let is_missing_impl = col == "impl" && state.eq_ignore_ascii_case("missing");
             row_div = row_div.child(
                 div().w(size("inspector-width") * 0.3).child(
                     div()
@@ -1571,8 +1572,17 @@ impl TracewerkWindow {
                         .border_1()
                         .border_color(color("line", theme))
                         .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.model.open_matrix_cell(&row_id, &col_owned);
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            if is_missing_impl {
+                                let _ = this.model.open_new_id_for_missing_evidence(
+                                    &row_id,
+                                    tracewerk_core::LinkRole::Impl,
+                                );
+                                this.draft_title_focus.focus(window, cx);
+                                cx.stop_propagation();
+                            } else {
+                                this.model.open_matrix_cell(&row_id, &col_owned);
+                            }
                             cx.notify();
                         }))
                         .child(Self::caption(state.to_string(), theme)),

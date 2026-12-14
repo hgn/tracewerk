@@ -338,5 +338,83 @@ impl ViewModel {
         }
         self.history = next_history;
         self.category_history = next_cat_history;
+        self.reconcile_new_id_reload_notice();
+    }
+
+    /// Current New ID reload tracking notice, if any (`REQ-0153`).
+    pub fn new_id_reload_notice(&self) -> Option<&crate::model::NewIdReloadNotice> {
+        self.new_id_reload_notice.as_ref()
+    }
+
+    /// Dismisses the New ID reload notice (`REQ-0153`).
+    pub fn dismiss_new_id_reload_notice(&mut self) {
+        self.new_id_reload_notice = None;
+        self.pending_new_ids.clear();
+    }
+
+    /// Jumps to the newly indexed requirement and clears the confirmation notice (`REQ-0153`).
+    pub fn jump_to_new_id_item(&mut self) -> bool {
+        let Some(crate::model::NewIdReloadNotice::Found { id, .. }) =
+            self.new_id_reload_notice.clone()
+        else {
+            return false;
+        };
+        self.close_new_id_modal();
+        self.overview_shown = false;
+        self.active_category = None;
+        self.active_work_mode = Some(crate::model::WorkMode::Specify);
+        self.select(&id);
+        self.new_id_reload_notice = None;
+        self.selected_id() == Some(id.as_str())
+    }
+
+    fn remove_confirmed_new_id_draft(&mut self, confirmed_id: &str) {
+        let Some(pos) = self
+            .drafts
+            .iter()
+            .position(|d| !d.is_revision() && d.id == confirmed_id)
+        else {
+            return;
+        };
+        let was_active = self.active_draft == Some(pos);
+        self.drafts.remove(pos);
+        if was_active {
+            self.active_draft = None;
+            self.new_id_modal_open = false;
+            self.pending_copy_closes_modal = false;
+        } else if let Some(active) = self.active_draft
+            && active > pos
+        {
+            self.active_draft = Some(active - 1);
+        }
+        self.sync_legacy_draft_flags();
+        self.cache.invalidate_tree_order();
+    }
+
+    fn reconcile_new_id_reload_notice(&mut self) {
+        if self.pending_new_ids.is_empty() {
+            return;
+        }
+        if let Some(report) = &self.report {
+            for idx in (0..self.pending_new_ids.len()).rev() {
+                let id = &self.pending_new_ids[idx];
+                if let Some(req) = report.requirements.iter().find(|r| r.id == *id) {
+                    let found_id = req.id.clone();
+                    self.new_id_reload_notice = Some(crate::model::NewIdReloadNotice::Found {
+                        id: found_id.clone(),
+                        file: req.file.clone(),
+                        line: req.line,
+                    });
+                    self.pending_new_ids.remove(idx);
+                    self.remove_confirmed_new_id_draft(&found_id);
+                    return;
+                }
+            }
+        }
+        if let Some(last_id) = self.pending_new_ids.last() {
+            self.new_id_reload_notice = Some(crate::model::NewIdReloadNotice::Pending {
+                id: last_id.clone(),
+            });
+        }
     }
 }

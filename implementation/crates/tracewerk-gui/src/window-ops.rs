@@ -20,7 +20,16 @@ impl Clipboard for GpuiClipboard<'_, '_> {
     fn write(&mut self, text: &str) -> Result<(), String> {
         self.cx
             .write_to_clipboard(gpui::ClipboardItem::new_string(text.to_string()));
-        Ok(())
+        let verified = self
+            .cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .is_some_and(|actual| actual == text);
+        if verified {
+            Ok(())
+        } else {
+            Err("clipboard unavailable: failed to verify copied text".to_string())
+        }
     }
 }
 
@@ -236,6 +245,30 @@ impl TracewerkWindow {
         let _ = self.model.copy_definition_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
         self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
+    pub(super) fn copy_snippet(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_snippet_with(&mut clipboard);
+        Self::sync_app_menus(&self.model, cx);
+        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
+    pub(super) fn copy_and_close(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_and_close_with(&mut clipboard);
+        Self::sync_app_menus(&self.model, cx);
+        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
+    pub(super) fn open_new_id_paste_target(&mut self, cx: &mut Context<Self>) {
+        let mut opener = SystemSourceOpener {
+            manifest_path: self.model.manifest_path().map(Path::to_path_buf),
+        };
+        let _ = self.model.open_new_id_paste_target_with(&mut opener);
         cx.notify();
     }
 

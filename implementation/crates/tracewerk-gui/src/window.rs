@@ -294,6 +294,13 @@ impl Render for TracewerkWindow {
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 let ctrl = event.keystroke.modifiers.control;
+                if ctrl
+                    && event.keystroke.key.as_str() == "enter"
+                    && this.model.is_new_id_modal_open()
+                {
+                    this.copy_and_close(cx);
+                    return;
+                }
                 let shortcut = match event.keystroke.key.as_str() {
                     "1" if ctrl => Some(Shortcut::Ctrl1),
                     "2" if ctrl => Some(Shortcut::Ctrl2),
@@ -371,11 +378,13 @@ impl Render for TracewerkWindow {
                 .child(self.status_bar());
         }
 
-        let graph = match self.model.active_view() {
-            ActiveView::Tree | ActiveView::NewId => self.graph_panel(cx),
+        let background_view = self.model.workspace_view();
+        let graph = match background_view {
+            ActiveView::Tree => self.graph_panel(cx),
             ActiveView::NoWorkspace
             | ActiveView::Dashboard
             | ActiveView::FailedList
+            | ActiveView::NewId
             | ActiveView::Revision
             | ActiveView::Trace
             | ActiveView::Repair
@@ -383,11 +392,7 @@ impl Render for TracewerkWindow {
             | ActiveView::Setup => None,
         };
         let center = match (
-            center_content(
-                self.model.active_view(),
-                metrics.panes.explorer,
-                graph.is_some(),
-            ),
+            center_content(background_view, metrics.panes.explorer, graph.is_some()),
             graph,
         ) {
             (CenterContent::Overview, _) => self.overview_panel(cx, &metrics),
@@ -435,6 +440,7 @@ impl Render for TracewerkWindow {
             }))
             .children(self.discard_confirmation_banner(cx))
             .children(self.close_confirmation_banner(cx))
+            .children(self.new_id_reload_banner(cx))
             .child(
                 div()
                     .flex()
@@ -442,7 +448,7 @@ impl Render for TracewerkWindow {
                     .min_h_0()
                     .child(self.work_mode_rail(cx))
                     .children(
-                        should_render_explorer(self.model.active_view(), metrics.panes.explorer)
+                        should_render_explorer(background_view, metrics.panes.explorer)
                             .then(|| self.explorer(cx, &metrics)),
                     )
                     .child(center)

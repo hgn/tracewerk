@@ -129,4 +129,91 @@ impl TracewerkWindow {
                 )
         })
     }
+
+    pub(super) fn new_id_reload_banner(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        let notice = self.model.new_id_reload_notice()?;
+        let theme = self.theme;
+        match notice {
+            tracewerk_gui::model::NewIdReloadNotice::Pending { id } => Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .px(size("space-3"))
+                    .py(size("space-2"))
+                    .bg(color("bg-2", theme))
+                    .border_b_1()
+                    .border_color(color("line-strong", theme))
+                    .child(Self::text(
+                        TextRole::Ui,
+                        format!(
+                            "Pending New ID {id} — paste and save in your editor, then Reload."
+                        ),
+                    ))
+                    .child(
+                        Self::toolbar_button(
+                            "dismiss-pending-new-id",
+                            "Dismiss",
+                            false,
+                            true,
+                            theme,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.model.dismiss_new_id_reload_notice();
+                            cx.notify();
+                        })),
+                    ),
+            ),
+            tracewerk_gui::model::NewIdReloadNotice::Found { id, file, line } => Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .px(size("space-3"))
+                    .py(size("space-2"))
+                    .bg(color("bg-2", theme))
+                    .border_b_1()
+                    .border_color(color("line-strong", theme))
+                    .child(Self::text(
+                        TextRole::Ui,
+                        format!("Indexed New ID {id} at {file}:{line}"),
+                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(size("space-2"))
+                            .child(
+                                Self::toolbar_button(
+                                    "jump-new-id-item",
+                                    "Jump to item",
+                                    true,
+                                    true,
+                                    theme,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.model.jump_to_new_id_item();
+                                        cx.notify();
+                                    },
+                                )),
+                            )
+                            .child(
+                                Self::toolbar_button(
+                                    "dismiss-found-new-id",
+                                    "Dismiss",
+                                    false,
+                                    true,
+                                    theme,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.model.dismiss_new_id_reload_notice();
+                                        cx.notify();
+                                    },
+                                )),
+                            ),
+                    ),
+            ),
+        }
+    }
 }

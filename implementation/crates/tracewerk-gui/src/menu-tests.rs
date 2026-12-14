@@ -99,7 +99,7 @@ fn menu_disabled_states_match_no_workspace_and_active_workspace() {
     assert!(!find_item(&model, MenuItemId::Reload).enabled);
     assert!(!find_item(&model, MenuItemId::CloseWorkspace).enabled);
     assert!(!find_item(&model, MenuItemId::Find).enabled);
-    assert!(!find_item(&model, MenuItemId::NewId).enabled);
+    assert!(find_item(&model, MenuItemId::NewId).enabled);
     assert!(!find_item(&model, MenuItemId::Undo).enabled);
     assert!(!find_item(&model, MenuItemId::Redo).enabled);
     assert!(!find_item(&model, MenuItemId::CopyId).enabled);

@@ -71,6 +71,7 @@ pub enum Shortcut {
     AltLeft,
     CtrlZ,
     CtrlShiftZ,
+    CtrlEnter,
     Esc,
     Tab,
     ShiftTab,
@@ -193,7 +194,7 @@ impl ViewModel {
                         id: MenuItemId::NewId,
                         label: "New ID",
                         shortcut: Some("Ctrl+N"),
-                        enabled: ready,
+                        enabled: true,
                         command: AppCommand::NewId,
                         checked: false,
                     },
@@ -292,17 +293,13 @@ impl ViewModel {
                 !matches!(self.close_workspace(), CloseWorkspaceOutcome::NoWorkspace)
             }
             AppCommand::ShowDashboard => {
+                if self.is_new_id_modal_open() {
+                    return false;
+                }
                 self.show_dashboard();
                 true
             }
-            AppCommand::NewId => {
-                if self.workspace_state() == WorkspaceState::Ready {
-                    let _ = self.new_id();
-                    true
-                } else {
-                    false
-                }
-            }
+            AppCommand::NewId => self.open_new_id_modal().is_ok(),
             AppCommand::Undo => self.undo_draft(),
             AppCommand::Redo => self.redo_draft(),
             AppCommand::CopyId => self.can_copy_id(),
@@ -324,8 +321,20 @@ impl ViewModel {
                     false
                 }
             }
-            AppCommand::OpenMode(mode) => self.open_work_mode(mode),
-            AppCommand::OpenGlobalJump => self.open_global_jump(),
+            AppCommand::OpenMode(mode) => {
+                if self.is_new_id_modal_open() {
+                    false
+                } else {
+                    self.open_work_mode(mode)
+                }
+            }
+            AppCommand::OpenGlobalJump => {
+                if self.is_new_id_modal_open() {
+                    false
+                } else {
+                    self.open_global_jump()
+                }
+            }
             AppCommand::ShowKeyboardShortcuts => {
                 self.open_shortcuts_dialog();
                 true
@@ -339,6 +348,41 @@ impl ViewModel {
 
     /// Dispatches a keyboard shortcut through the same command path as buttons and menus (`REQ-0085`).
     pub fn handle_shortcut(&mut self, shortcut: Shortcut) -> bool {
+        struct HeadlessClipboard;
+        impl crate::model::Clipboard for HeadlessClipboard {
+            fn write(&mut self, _text: &str) -> Result<(), String> {
+                Ok(())
+            }
+        }
+        let mut clipboard = HeadlessClipboard;
+        self.handle_shortcut_with_clipboard(shortcut, &mut clipboard)
+    }
+
+    /// Dispatches a keyboard shortcut with an explicit clipboard port (`REQ-0085`, `REQ-0152`).
+    pub fn handle_shortcut_with_clipboard(
+        &mut self,
+        shortcut: Shortcut,
+        clipboard: &mut dyn crate::model::Clipboard,
+    ) -> bool {
+        if self.is_new_id_modal_open()
+            && matches!(
+                shortcut,
+                Shortcut::CtrlK
+                    | Shortcut::Ctrl1
+                    | Shortcut::Ctrl2
+                    | Shortcut::Ctrl3
+                    | Shortcut::Ctrl4
+                    | Shortcut::Ctrl5
+                    | Shortcut::Ctrl6
+                    | Shortcut::Space
+                    | Shortcut::ArrowUp
+                    | Shortcut::ArrowDown
+                    | Shortcut::ArrowLeft
+                    | Shortcut::ArrowRight
+            )
+        {
+            return false;
+        }
         match shortcut {
             Shortcut::CtrlN => self.dispatch(AppCommand::NewId),
             Shortcut::CtrlF => self.dispatch(AppCommand::Find),
@@ -353,6 +397,13 @@ impl ViewModel {
             Shortcut::AltLeft => self.dispatch(AppCommand::Back),
             Shortcut::CtrlZ => self.dispatch(AppCommand::Undo),
             Shortcut::CtrlShiftZ => self.dispatch(AppCommand::Redo),
+            Shortcut::CtrlEnter => {
+                if self.is_new_id_modal_open() {
+                    self.copy_and_close_with(clipboard).is_ok()
+                } else {
+                    false
+                }
+            }
             Shortcut::Esc => {
                 self.handle_escape();
                 true

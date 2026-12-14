@@ -204,11 +204,12 @@ fn req_0098_failed_generation_shows_error_and_retry_without_altering_drafts() {
 }
 
 #[test]
-fn req_0064_dispatch_new_id_opens_draft_only_when_workspace_ready() {
+fn req_0064_dispatch_new_id_opens_draft_even_without_workspace() {
     let mut empty = ViewModel::empty();
-    assert!(!empty.dispatch(AppCommand::NewId));
-    assert!(empty.drafts().is_empty());
-    assert!(empty.active_draft().is_none());
+    assert!(empty.dispatch(AppCommand::NewId));
+    assert_eq!(empty.drafts().len(), 1);
+    assert!(empty.active_draft().is_some());
+    assert!(empty.is_new_id_modal_open());
 
     let mut ready = ViewModel::open(&market_bell_workspace().join("tracewerk.toml"));
     assert!(ready.dispatch(AppCommand::NewId));
