@@ -16,6 +16,7 @@ impl TracewerkWindow {
     ) -> gpui::Stateful<gpui::Div> {
         let theme = self.theme;
         let clickable = node.kind == GraphNodeKind::Requirement && !center;
+        let focused = self.model.graph_node_has_focus_ring(&node.id);
         let mut item = div()
             .id(SharedString::from(format!("graph-{tag}-{}", node.id)))
             .flex()
@@ -26,12 +27,13 @@ impl TracewerkWindow {
             .px(size("space-3"))
             .py(size("space-2"))
             .gap(size("space-1"))
-            .border_1()
             .rounded(size("radius-md"))
             .bg(color(if center { "accent-soft" } else { "bg-2" }, theme))
             .border_color(color(
-                if center {
+                if focused {
                     "focus"
+                } else if center {
+                    "accent"
                 } else if clickable {
                     "line-strong"
                 } else {
@@ -39,6 +41,11 @@ impl TracewerkWindow {
                 },
                 theme,
             ));
+        item = if focused {
+            item.border_2()
+        } else {
+            item.border_1()
+        };
         if clickable {
             let id = node.id.clone();
             item = item
