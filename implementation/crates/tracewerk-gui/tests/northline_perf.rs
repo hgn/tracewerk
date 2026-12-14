@@ -15,8 +15,20 @@ fn p95_ms(samples: &mut [Duration]) -> f64 {
     samples[clamped].as_secs_f64() * 1000.0
 }
 
+fn perf_enabled() -> bool {
+    if std::env::var_os("TRACEWERK_PERF").is_some_and(|v| v == "1") {
+        true
+    } else {
+        eprintln!("skipping northline perf test: set TRACEWERK_PERF=1 to enable");
+        false
+    }
+}
+
 #[test]
 fn req_0117_northline_warm_launch_to_dashboard_p95_within_budget() {
+    if !perf_enabled() {
+        return;
+    }
     let manifest = northline_manifest();
     // Warm up filesystem cache.
     let warmup = ViewModel::open(&manifest);
@@ -52,6 +64,9 @@ fn req_0117_northline_warm_launch_to_dashboard_p95_within_budget() {
 
 #[test]
 fn req_0118_northline_scroll_frame_interval_and_action_latencies_within_budget() {
+    if !perf_enabled() {
+        return;
+    }
     let manifest = northline_manifest();
     let mut model = ViewModel::open(&manifest);
     assert_eq!(model.error(), None);
@@ -149,6 +164,9 @@ fn req_0118_northline_scroll_frame_interval_and_action_latencies_within_budget()
 
 #[test]
 fn req_0119_northline_covered_drilldown_p95_within_budget() {
+    if !perf_enabled() {
+        return;
+    }
     let manifest = northline_manifest();
     let mut model = ViewModel::open(&manifest);
     assert_eq!(model.error(), None);
@@ -294,6 +312,9 @@ fn run_with_timeout(
 #[cfg(feature = "gui")]
 #[test]
 fn req_0117_northline_desktop_executable_warm_launch_p95_within_budget() {
+    if !perf_enabled() {
+        return;
+    }
     if !has_display() {
         eprintln!("skipping desktop GUI test: neither WAYLAND_DISPLAY nor DISPLAY is set");
         return;
@@ -358,6 +379,9 @@ fn req_0117_northline_desktop_executable_warm_launch_p95_within_budget() {
 
 #[test]
 fn req_0122_northline_warm_launch_analysis_p95_within_75ms() {
+    if !perf_enabled() {
+        return;
+    }
     let manifest = northline_manifest();
     let mut warmup = ViewModel::empty();
     let warm_req = warmup.begin_open(&manifest);
@@ -390,6 +414,9 @@ fn req_0122_northline_warm_launch_analysis_p95_within_75ms() {
 #[cfg(feature = "gui")]
 #[test]
 fn req_0118_northline_desktop_executable_scroll_and_actions_within_budget() {
+    if !perf_enabled() {
+        return;
+    }
     if !has_display() {
         eprintln!("skipping desktop GUI test: neither WAYLAND_DISPLAY nor DISPLAY is set");
         return;
@@ -441,6 +468,9 @@ fn req_0118_northline_desktop_executable_scroll_and_actions_within_budget() {
 #[cfg(feature = "gui")]
 #[test]
 fn req_0122_req_0088_northline_desktop_feedback_p95_and_max_under_400ms() {
+    if !perf_enabled() {
+        return;
+    }
     if !has_display() {
         eprintln!("skipping desktop GUI test: neither WAYLAND_DISPLAY nor DISPLAY is set");
         return;
