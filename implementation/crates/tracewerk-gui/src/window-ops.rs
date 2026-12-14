@@ -6,8 +6,8 @@ use std::time::Duration;
 use gpui::{Context, PathPromptOptions, Window};
 use tracewerk_core::LinkRole;
 use tracewerk_gui::model::{
-    AppCommand, Clipboard, DashboardTask, PROGRESS_THRESHOLD, SourceOpener, TaskStartOutcome,
-    WorkspaceAnalysisRequest, build_editor_invocation, resolve_editor_command,
+    AppCommand, BrowseMode, Clipboard, DashboardTask, PROGRESS_THRESHOLD, SourceOpener,
+    TaskStartOutcome, WorkspaceAnalysisRequest, build_editor_invocation, resolve_editor_command,
 };
 
 use super::TracewerkWindow;
@@ -153,7 +153,15 @@ impl TracewerkWindow {
         if handled {
             match cmd {
                 AppCommand::OpenWorkspace => self.open_chooser(cx),
-                AppCommand::Find => self.search_focus.focus(window, cx),
+                AppCommand::Find => {
+                    if self.model.has_categories()
+                        && self.model.browse_mode() == BrowseMode::Categories
+                    {
+                        self.category_search_focus.focus(window, cx);
+                    } else {
+                        self.search_focus.focus(window, cx);
+                    }
+                }
                 AppCommand::OpenGlobalJump => self.global_jump_focus.focus(window, cx),
                 AppCommand::NewId => self.draft_title_focus.focus(window, cx),
                 AppCommand::CopyId => self.copy_id(cx),
