@@ -353,6 +353,7 @@ impl ViewModel {
             DashboardTask::ReviewFailedRequirements => {
                 self.task_message = None;
                 self.overview_shown = true;
+                self.deactivate_active_draft();
                 self.open_category(HealthCategory::Failed);
                 TaskStartOutcome::Opened(ActiveView::FailedList)
             }

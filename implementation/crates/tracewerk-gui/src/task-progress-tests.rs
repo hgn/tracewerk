@@ -473,6 +473,8 @@ fn req_0082_dashboard_navigation_preserves_draft_and_switches_views() {
         TaskStartOutcome::Opened(ActiveView::FailedList)
     );
     assert_eq!(model.active_view(), ActiveView::FailedList);
+    assert!(model.active_draft().is_none());
+    assert!(model.draft_form().is_none());
     assert_eq!(model.drafts()[0].title, "Preserved draft title");
 
     assert_eq!(
