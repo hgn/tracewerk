@@ -39,7 +39,10 @@ impl ViewModel {
     pub fn open_new_id_modal(&mut self) -> Result<(), String> {
         self.record_command_dispatch(TimedCommand::NewId);
         if !self.new_id_modal_open
-            && let Some(idx) = self.drafts.iter().rposition(|d| !d.is_revision())
+            && let Some(idx) = self
+                .drafts
+                .iter()
+                .rposition(|d| !d.is_revision() && !self.cache.has_requirement(&d.id))
         {
             let should_refresh_context = self.drafts[idx].state == DraftState::Clean
                 && self.drafts[idx].title.is_empty()
@@ -73,7 +76,6 @@ impl ViewModel {
             self.active_draft = Some(idx);
             self.sync_legacy_draft_flags();
             self.new_id_modal_open = true;
-            self.overview_shown = false;
             self.focus = FocusTarget::DraftTitle;
             self.search_selected = false;
             self.refresh_active_new_id();
@@ -144,6 +146,7 @@ impl ViewModel {
             draft.context_group = None;
             draft.context_parent_ids.clear();
             draft.evidence_target_id = None;
+            draft.evidence_role = None;
         }
         self.refresh_active_new_id();
     }
@@ -154,7 +157,11 @@ impl ViewModel {
         self.pending_copy_closes_modal = false;
         self.deactivate_active_draft();
         self.focus = if self.report().is_some() {
-            FocusTarget::Tree
+            if self.overview_shown {
+                FocusTarget::Dashboard
+            } else {
+                FocusTarget::Tree
+            }
         } else {
             FocusTarget::Open
         };
@@ -259,9 +266,9 @@ impl ViewModel {
             self.draft_active = true;
             if select_new_draft {
                 self.selected = Some(draft_id);
+                self.overview_shown = false;
             }
             self.new_id_modal_open = true;
-            self.overview_shown = false;
             self.focus = FocusTarget::DraftTitle;
             self.search_selected = false;
             self.cache.invalidate_tree_order();

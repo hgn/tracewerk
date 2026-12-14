@@ -462,11 +462,8 @@ impl ViewModel {
         Some(view)
     }
 
-    /// Current primary view derived from model state (`REQ-0082`, `REQ-0128`, `REQ-0144`).
-    pub fn active_view(&self) -> ActiveView {
-        if self.is_new_id_modal_open() {
-            return ActiveView::NewId;
-        }
+    /// Underlying workspace view behind any blocking modal (`REQ-0144`).
+    pub fn workspace_view(&self) -> ActiveView {
         if self.report().is_none() {
             return if self.active_work_mode() == Some(crate::model::WorkMode::Setup) {
                 ActiveView::Setup
@@ -481,12 +478,10 @@ impl ViewModel {
                 ActiveView::Dashboard
             };
         }
-        if let Some(draft) = self.active_draft() {
-            return if draft.revision_base().is_some() {
-                ActiveView::Revision
-            } else {
-                ActiveView::NewId
-            };
+        if let Some(draft) = self.active_draft()
+            && draft.revision_base().is_some()
+        {
+            return ActiveView::Revision;
         }
         if let Some(mode) = self.active_work_mode() {
             return match mode {
@@ -499,6 +494,22 @@ impl ViewModel {
             };
         }
         ActiveView::Tree
+    }
+
+    /// Current primary view derived from model state (`REQ-0082`, `REQ-0128`, `REQ-0144`).
+    pub fn active_view(&self) -> ActiveView {
+        if self.is_new_id_modal_open() {
+            return ActiveView::NewId;
+        }
+        if self.report().is_none() || self.dashboard_shown() {
+            return self.workspace_view();
+        }
+        if let Some(draft) = self.active_draft()
+            && draft.revision_base().is_none()
+        {
+            return ActiveView::NewId;
+        }
+        self.workspace_view()
     }
 
     pub fn task_message(&self) -> Option<&str> {

@@ -368,6 +368,29 @@ impl ViewModel {
         self.selected_id() == Some(id.as_str())
     }
 
+    fn remove_confirmed_new_id_draft(&mut self, confirmed_id: &str) {
+        let Some(pos) = self
+            .drafts
+            .iter()
+            .position(|d| !d.is_revision() && d.id == confirmed_id)
+        else {
+            return;
+        };
+        let was_active = self.active_draft == Some(pos);
+        self.drafts.remove(pos);
+        if was_active {
+            self.active_draft = None;
+            self.new_id_modal_open = false;
+            self.pending_copy_closes_modal = false;
+        } else if let Some(active) = self.active_draft
+            && active > pos
+        {
+            self.active_draft = Some(active - 1);
+        }
+        self.sync_legacy_draft_flags();
+        self.cache.invalidate_tree_order();
+    }
+
     fn reconcile_new_id_reload_notice(&mut self) {
         if self.pending_new_ids.is_empty() {
             return;
@@ -376,12 +399,14 @@ impl ViewModel {
             for idx in (0..self.pending_new_ids.len()).rev() {
                 let id = &self.pending_new_ids[idx];
                 if let Some(req) = report.requirements.iter().find(|r| r.id == *id) {
+                    let found_id = req.id.clone();
                     self.new_id_reload_notice = Some(crate::model::NewIdReloadNotice::Found {
-                        id: req.id.clone(),
+                        id: found_id.clone(),
                         file: req.file.clone(),
                         line: req.line,
                     });
                     self.pending_new_ids.remove(idx);
+                    self.remove_confirmed_new_id_draft(&found_id);
                     return;
                 }
             }

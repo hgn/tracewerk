@@ -175,6 +175,7 @@ impl TracewerkWindow {
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let _ = this.model.open_new_id_for_category(&cat_new_id_path);
                         this.draft_title_focus.focus(window, cx);
+                        cx.stop_propagation();
                         cx.notify();
                     })),
                 )

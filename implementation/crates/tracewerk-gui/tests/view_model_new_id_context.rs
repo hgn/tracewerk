@@ -258,6 +258,13 @@ fn req_0145_context_prefill_category_parent_missing_impl_and_clear_context() {
     assert_eq!(ev_draft.evidence_target_id.as_deref(), Some(PARENT_ID));
     assert_eq!(ev_draft.evidence_role, Some(LinkRole::Impl));
 
+    // Clear context in Link Evidence clears both target and role while keeping selection.
+    model.clear_new_id_context();
+    let cleared_ev = model.active_draft().expect("draft");
+    assert_eq!(cleared_ev.evidence_target_id, None);
+    assert_eq!(cleared_ev.evidence_role, None);
+    assert_eq!(model.selected_id(), Some(PARENT_ID));
+
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -409,10 +416,11 @@ fn req_0152_copy_id_snippet_copy_and_close_and_ctrl_enter() {
     assert_eq!(clipboard.text.as_deref(), Some(preview.as_str()));
     assert!(!model.is_new_id_modal_open());
 
-    // Reopen and verify Ctrl+Enter copies preview and closes modal.
+    // Reopen and verify Ctrl+Enter copies preview to the clipboard and closes modal.
     model.open_new_id_modal().expect("reopen modal");
     clipboard.text = None;
-    assert!(model.handle_shortcut(Shortcut::CtrlEnter));
+    assert!(model.handle_shortcut_with_clipboard(Shortcut::CtrlEnter, &mut clipboard));
+    assert_eq!(clipboard.text.as_deref(), Some(preview.as_str()));
     assert!(!model.is_new_id_modal_open());
 
     let _ = fs::remove_dir_all(&root);
@@ -515,10 +523,21 @@ fn req_0153_reload_pending_confirmation_jump_to_item_and_enter() {
     model.open_new_id_modal().expect("open modal 2");
     model.set_draft_title("Second external requirement");
     let second_id = model.active_draft().expect("draft 2").id.clone();
+    assert_ne!(
+        second_id, draft_id,
+        "confirmed draft must not be reused on next New ID"
+    );
     let second_snippet = model.new_id_preview().expect("preview 2").snippet;
     model
         .copy_and_close_with(&mut clipboard)
         .expect("copy and close 2");
+    assert!(model.handle_shortcut(Shortcut::CtrlR));
+    assert_eq!(
+        model.new_id_reload_notice(),
+        Some(&NewIdReloadNotice::Pending {
+            id: second_id.clone()
+        })
+    );
     let existing2 = fs::read_to_string(&md_path).expect("read requirements.md");
     fs::write(&md_path, format!("{existing2}\n{second_snippet}\n")).expect("write second");
     assert!(model.handle_shortcut(Shortcut::CtrlR));
@@ -528,6 +547,19 @@ fn req_0153_reload_pending_confirmation_jump_to_item_and_enter() {
     ));
     assert!(model.handle_shortcut(Shortcut::Enter));
     assert_eq!(model.selected_id(), Some(second_id.as_str()));
+
+    // Opening New ID from Release preserves Release as workspace_view() and restores it on close.
+    assert!(model.open_work_mode(tracewerk_gui::model::WorkMode::Release));
+    assert_eq!(model.active_view(), ActiveView::Release);
+    model
+        .open_new_id_for_missing_evidence(PARENT_ID, LinkRole::Impl)
+        .expect("open from release");
+    assert_eq!(model.workspace_view(), ActiveView::Release);
+    assert!(!model.handle_shortcut(Shortcut::CtrlK));
+    assert!(!model.global_jump_open());
+    assert_eq!(model.focus(), FocusTarget::DraftTitle);
+    model.close_new_id_modal();
+    assert_eq!(model.active_view(), ActiveView::Release);
 
     let _ = fs::remove_dir_all(&root);
 }

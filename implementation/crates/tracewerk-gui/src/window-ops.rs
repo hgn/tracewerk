@@ -20,7 +20,16 @@ impl Clipboard for GpuiClipboard<'_, '_> {
     fn write(&mut self, text: &str) -> Result<(), String> {
         self.cx
             .write_to_clipboard(gpui::ClipboardItem::new_string(text.to_string()));
-        Ok(())
+        let verified = self
+            .cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .is_some_and(|actual| actual == text);
+        if verified {
+            Ok(())
+        } else {
+            Err("clipboard unavailable: failed to verify copied text".to_string())
+        }
     }
 }
 

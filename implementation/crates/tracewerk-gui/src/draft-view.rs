@@ -523,6 +523,20 @@ impl TracewerkWindow {
                 .child(batch_btn)
         });
 
+        let clear_context_btn = (!is_revision
+            && (draft.parent_id.is_some()
+                || draft.category.is_some()
+                || draft.context_id.is_some()
+                || draft.evidence_target_id.is_some()
+                || draft.evidence_role.is_some()))
+        .then(|| {
+            Self::toolbar_button("draft-clear-context", "Clear context", false, true, theme)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.model.clear_new_id_context();
+                    cx.notify();
+                }))
+        });
+
         let mode_controls = if !is_revision && draft.mode == NewIdMode::Evidence {
             let role_row = div()
                 .flex()
@@ -549,13 +563,20 @@ impl TracewerkWindow {
                             cx.notify();
                         }))
                     }),
-                );
+                )
+                .children(clear_context_btn);
             Some(
                 div()
                     .flex()
                     .flex_col()
                     .gap(size("space-1"))
                     .child(role_row)
+                    .children(
+                        draft
+                            .evidence_target_id
+                            .as_ref()
+                            .map(|target| Self::caption(format!("Target: {target}"), theme)),
+                    )
                     .children(
                         draft
                             .evidence_target_prompt
@@ -587,16 +608,6 @@ impl TracewerkWindow {
         } else if !is_revision {
             let cat_label = draft.category.as_deref().unwrap_or("Uncategorized");
             let parent_label = draft.parent_id.as_deref().unwrap_or("None");
-            let clear_context_btn = (draft.parent_id.is_some()
-                || draft.category.is_some()
-                || draft.context_id.is_some())
-            .then(|| {
-                Self::toolbar_button("draft-clear-context", "Clear context", false, true, theme)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.model.clear_new_id_context();
-                        cx.notify();
-                    }))
-            });
             let mut category_row = div()
                 .flex()
                 .flex_wrap()

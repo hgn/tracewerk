@@ -1579,6 +1579,7 @@ impl TracewerkWindow {
                                     tracewerk_core::LinkRole::Impl,
                                 );
                                 this.draft_title_focus.focus(window, cx);
+                                cx.stop_propagation();
                             } else {
                                 this.model.open_matrix_cell(&row_id, &col_owned);
                             }
