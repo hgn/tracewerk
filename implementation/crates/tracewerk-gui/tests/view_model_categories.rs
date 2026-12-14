@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use tracewerk_core::{CategoryQuery, query_categories_workspace};
-use tracewerk_gui::model::{BrowseMode, ViewModel};
+use tracewerk_gui::model::{ActiveView, BrowseMode, ViewModel, WorkMode};
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -198,4 +198,30 @@ fn req_0132_active_filters_and_trace_selected_restore_across_back_and_reload() {
     assert_eq!(model.category_kind_filter(), Some("REQ"));
     assert_eq!(model.category_table_page(), 1);
     assert_eq!(model.category_table_page_size(), 10);
+}
+
+#[test]
+fn req_0128_req_0131_northline_open_specify_mode_and_jump_ops_3013_without_panic() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert_eq!(model.error(), None);
+    assert_eq!(model.active_view(), ActiveView::Dashboard);
+
+    assert!(model.open_work_mode(WorkMode::Specify));
+    assert_eq!(model.active_view(), ActiveView::Tree);
+    assert!(!model.category_branches().is_empty());
+    assert!(!model.category_view().rows.is_empty());
+
+    assert!(model.open_global_jump());
+    model.set_global_jump_query("OPS-003013");
+    let jump_matches = model.global_jump_results();
+    assert!(
+        !jump_matches.is_empty(),
+        "expected OPS-003013 global jump match"
+    );
+    let match_id = jump_matches[0].id.clone();
+    assert!(model.activate_global_jump_match(&match_id));
+
+    assert_eq!(model.selected_id(), Some(match_id.as_str()));
+    assert!(!model.category_view().rows.is_empty());
 }

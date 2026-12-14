@@ -264,7 +264,7 @@ impl TracewerkWindow {
             let inactive_stroke = color("line-strong", theme);
             let pill_bg = color("bg-1", theme);
             let active_pill_bg = color("accent-soft", theme);
-            let label_fg = color("text-1", theme);
+            let label_fg = color("ink", theme);
             let active_label_fg = color("accent", theme);
             let label_size = size("caption");
             lanes_row = lanes_row.child(

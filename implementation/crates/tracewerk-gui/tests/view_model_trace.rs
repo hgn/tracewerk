@@ -391,3 +391,18 @@ fn trace_preview_actions_match_previewed_card_after_hover_leave() {
     assert_eq!(model.active_work_mode(), Some(WorkMode::Change));
     assert_eq!(model.selected_id(), Some(ops_0602));
 }
+
+#[test]
+fn req_0128_req_0133_northline_open_trace_mode_from_dashboard_without_panic() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert_eq!(model.error(), None);
+    assert_eq!(model.active_view(), ActiveView::Dashboard);
+
+    assert!(model.open_work_mode(WorkMode::Trace));
+    assert_eq!(model.active_view(), ActiveView::Trace);
+    assert!(
+        model.layered_trace_view().is_some(),
+        "layered trace view should build from dashboard without panicking"
+    );
+}
