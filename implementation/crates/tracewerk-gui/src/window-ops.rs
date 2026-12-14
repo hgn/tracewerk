@@ -6,8 +6,8 @@ use std::time::Duration;
 use gpui::{Context, PathPromptOptions, Window};
 use tracewerk_core::LinkRole;
 use tracewerk_gui::model::{
-    AppCommand, Clipboard, DashboardTask, PROGRESS_THRESHOLD, SourceOpener, TaskStartOutcome,
-    WorkspaceAnalysisRequest, build_editor_invocation, resolve_editor_command,
+    ActiveView, AppCommand, BrowseMode, Clipboard, DashboardTask, PROGRESS_THRESHOLD, SourceOpener,
+    TaskStartOutcome, WorkspaceAnalysisRequest, build_editor_invocation, resolve_editor_command,
 };
 
 use super::TracewerkWindow;
@@ -93,7 +93,6 @@ impl TracewerkWindow {
             let _ = this.update(cx, |this, cx| {
                 this.model.finish_analysis(result);
                 Self::sync_app_menus(&this.model, cx);
-                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                 cx.notify();
             });
         })
@@ -128,7 +127,6 @@ impl TracewerkWindow {
                     this.sync_focus(window, cx);
                 }
                 Self::sync_app_menus(&this.model, cx);
-                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                 cx.notify();
             });
         })
@@ -155,7 +153,21 @@ impl TracewerkWindow {
         if handled {
             match cmd {
                 AppCommand::OpenWorkspace => self.open_chooser(cx),
-                AppCommand::Find => self.search_focus.focus(window, cx),
+                AppCommand::Find => {
+                    if self.model.workspace_view() != ActiveView::Tree {
+                        // Only the Tree view always shows the explorer filter; every other
+                        // view (and compact layouts) uses the visible command bar search.
+                        if self.model.dispatch(AppCommand::OpenGlobalJump) {
+                            self.global_jump_focus.focus(window, cx);
+                        }
+                    } else if self.model.has_categories()
+                        && self.model.browse_mode() == BrowseMode::Categories
+                    {
+                        self.category_search_focus.focus(window, cx);
+                    } else {
+                        self.search_focus.focus(window, cx);
+                    }
+                }
                 AppCommand::OpenGlobalJump => self.global_jump_focus.focus(window, cx),
                 AppCommand::NewId => self.draft_title_focus.focus(window, cx),
                 AppCommand::CopyId => self.copy_id(cx),
@@ -165,7 +177,6 @@ impl TracewerkWindow {
                 _ => {}
             }
             Self::sync_app_menus(&self.model, cx);
-            self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
             cx.notify();
         }
     }
@@ -174,7 +185,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_id_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -244,7 +254,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_definition_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -252,7 +261,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_snippet_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -260,7 +268,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_and_close_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -276,7 +283,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_plain_text_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -284,7 +290,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_link_with(role, &mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
@@ -292,7 +297,6 @@ impl TracewerkWindow {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.retry_copy_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
-        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 

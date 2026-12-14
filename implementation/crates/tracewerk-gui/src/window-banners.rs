@@ -37,7 +37,6 @@ impl TracewerkWindow {
                                     Err(_) => this.model.fail_operation(op_id),
                                 }
                                 Self::sync_app_menus(&this.model, cx);
-                                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                                 cx.notify();
                             });
                         }),
@@ -78,7 +77,6 @@ impl TracewerkWindow {
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.model.confirm_discard_draft();
                                     Self::sync_app_menus(&this.model, cx);
-                                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                                     cx.notify();
                                 })),
                         ),

@@ -46,6 +46,26 @@ impl ViewModel {
         self.manifest_path.as_deref()
     }
 
+    pub fn last_synced_hms(&self) -> Option<&str> {
+        self.last_synced_hms.as_deref()
+    }
+
+    pub fn source_file_names(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        for source in &self.manifest_sources {
+            let label = Path::new(&source.root)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .filter(|s| !s.is_empty() && *s != ".")
+                .unwrap_or(&source.name)
+                .to_string();
+            if !names.contains(&label) {
+                names.push(label);
+            }
+        }
+        names
+    }
+
     /// The input error lines. Empty when the workspace was analyzed.
     pub fn diagnostics(&self) -> &[String] {
         &self.diagnostics

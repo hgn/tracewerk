@@ -663,3 +663,10 @@ fn req_0128_req_0131_req_0133_all_gui_color_and_size_token_literals_resolve() {
         missing.join("\n")
     );
 }
+
+#[test]
+fn req_0126_maximized_4k_viewport_activates_uhd_scale() {
+    assert_eq!(display_scale_for(3840.0, 2100.0), DisplayScale::Uhd4k);
+    assert_eq!(display_scale_for(1920.0, 1080.0), DisplayScale::Standard);
+    assert_eq!(display_scale_for(2560.0, 1600.0), DisplayScale::Standard);
+}

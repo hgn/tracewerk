@@ -206,6 +206,77 @@ impl TracewerkWindow {
         }
     }
 
+    fn tree_search_box(&self, cx: &mut Context<Self>, theme: Theme) -> impl IntoElement {
+        let text = self.model.search().to_string();
+        let empty = text.is_empty();
+        let shown = if empty {
+            "Filter tree by ID or title (Ctrl+F)".to_string()
+        } else {
+            text
+        };
+        let ink = if empty { "ink-faint" } else { "ink" };
+        let scale = self.display_scale;
+        div()
+            .id("tree-search")
+            .track_focus(&self.search_focus)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    this.search_focus.focus(window, cx);
+                    cx.notify();
+                }),
+            )
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                if event.keystroke.modifiers.control
+                    || event.keystroke.modifiers.alt
+                    || event.keystroke.modifiers.platform
+                    || event.keystroke.key == "escape"
+                    || event.keystroke.key == "tab"
+                {
+                    return;
+                }
+                let mut text = this.model.search().to_string();
+                if event.keystroke.key == "backspace" {
+                    text.pop();
+                } else if let Some(input) = &event.keystroke.key_char {
+                    text.push_str(input);
+                } else {
+                    return;
+                }
+                this.model.set_search(&text);
+                cx.stop_propagation();
+                cx.notify();
+            }))
+            .flex()
+            .items_center()
+            .h(size_for("row-height", scale))
+            .bg(color("bg-0", theme))
+            .border_1()
+            .border_color(color("line-strong", theme))
+            .rounded(size("radius-sm"))
+            .focus(move |s| s.border_color(color("focus", theme)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .px(size_for("space-2", scale))
+                    .text_color(color(ink, theme))
+                    .truncate()
+                    .child(shown),
+            )
+            .children((!empty).then(|| {
+                div()
+                    .id("tree-clear-search")
+                    .cursor_pointer()
+                    .px(size_for("space-1", scale))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.set_search("");
+                        cx.notify();
+                    }))
+                    .child(Self::badge_at("Clear", "ink-muted", "bg-2", theme, scale))
+            }))
+    }
+
     fn category_search_box(&self, cx: &mut Context<Self>, theme: Theme) -> impl IntoElement {
         let text = self.model.category_search().to_string();
         let empty = text.is_empty();
@@ -611,10 +682,25 @@ impl TracewerkWindow {
                 )
         });
 
+        let scale = self.display_scale;
         let body = if has_categories && browse_mode == BrowseMode::Categories {
             self.category_view_panel(cx, theme).into_any_element()
         } else {
-            self.rows(cx).into_any_element()
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .child(
+                    div()
+                        .px(size_for("space-2", scale))
+                        .py(size_for("space-1", scale))
+                        .border_b_1()
+                        .border_color(color("line", theme))
+                        .child(self.tree_search_box(cx, theme)),
+                )
+                .child(self.rows(cx))
+                .into_any_element()
         };
 
         div()

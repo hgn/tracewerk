@@ -109,7 +109,6 @@ impl TracewerkWindow {
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.model.keep_revision_draft();
                             Self::sync_app_menus(&this.model, cx);
-                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                             cx.notify();
                         })),
                 )
@@ -118,7 +117,6 @@ impl TracewerkWindow {
                         .on_click(cx.listener(|this, _, _, cx| {
                             let _ = this.model.refresh_revision();
                             Self::sync_app_menus(&this.model, cx);
-                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                             cx.notify();
                         })),
                 )
@@ -127,7 +125,6 @@ impl TracewerkWindow {
                         .on_click(cx.listener(|this, _, _, cx| {
                             let _ = this.model.reconcile_revision();
                             Self::sync_app_menus(&this.model, cx);
-                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                             cx.notify();
                         })),
                 )
@@ -136,7 +133,6 @@ impl TracewerkWindow {
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.model.request_discard_draft();
                             Self::sync_app_menus(&this.model, cx);
-                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
                             cx.notify();
                         })),
                 );

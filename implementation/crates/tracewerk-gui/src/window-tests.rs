@@ -113,3 +113,287 @@ fn req_0156_window_app_icon_renders_approved_light_svg_rgba_pixels() {
         );
     }
 }
+
+#[test]
+fn req_0126_theme_font_size_matches_token_body_size_after_init() {
+    let mut theme = gpui_kit::component::Theme::default();
+    for scale in [tokens::DisplayScale::Standard, tokens::DisplayScale::Uhd4k] {
+        apply_theme_font_size_to_theme(&mut theme, scale);
+        assert_eq!(
+            theme.font_size,
+            px(tokens::length_for("body", scale).expect("body token exists"))
+        );
+    }
+}
+
+#[test]
+fn req_0126_theme_global_font_size_matches_token_body_after_gpui_kit_init() {
+    let checked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let checked_in_app = checked.clone();
+
+    gpui_kit::platform::headless().run(move |cx: &mut App| {
+        gpui_kit::init(cx);
+        cx.spawn(async move |cx| {
+            cx.update(|cx| {
+                for scale in [tokens::DisplayScale::Standard, tokens::DisplayScale::Uhd4k] {
+                    apply_theme_font_size(cx, scale);
+                    assert_eq!(
+                        gpui_kit::component::Theme::global(cx).font_size,
+                        px(tokens::length_for("body", scale).expect("body token exists"))
+                    );
+                }
+                checked_in_app.store(true, std::sync::atomic::Ordering::SeqCst);
+                cx.quit();
+            });
+        })
+        .detach();
+    });
+
+    assert!(checked.load(std::sync::atomic::Ordering::SeqCst));
+}
+
+#[test]
+fn req_0125_req_0128_shell_views_build_and_render_smoke() {
+    use gpui::prelude::*;
+    use tracewerk_gui::model::WorkMode;
+
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let rendered = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let rendered_in_app = rendered.clone();
+
+    gpui_kit::platform::headless()
+        .with_assets(tracewerk_gui::icons::TracewerkAssets)
+        .run(move |cx: &mut App| {
+            gpui_kit::init(cx);
+            apply_theme_font_size(cx, tokens::DisplayScale::Standard);
+            cx.text_system()
+                .add_fonts(
+                    fonts::embedded_fonts()
+                        .into_iter()
+                        .map(std::borrow::Cow::Borrowed)
+                        .collect(),
+                )
+                .expect("embedded fonts load");
+
+            let options = gpui::WindowOptions {
+                ..TitleBar::window_options()
+            };
+            let opened = gpui_kit::open_window(options, cx, move |_, cx| {
+                let model = ViewModel::open(&manifest);
+                cx.new(|cx| TracewerkWindow::new(model, None, std::time::Instant::now(), cx))
+            });
+
+            cx.spawn(async move |cx| {
+                let (any_window, view) = opened.await.expect("open headless window");
+                cx.update(|cx| {
+                    assert_eq!(view.read(cx).model.workspace_view(), ActiveView::Dashboard);
+                    any_window
+                        .update(cx, |_, window, cx| {
+                            let _ = window.draw(cx);
+                        })
+                        .expect("draw dashboard");
+
+                    for mode in WorkMode::ALL {
+                        view.update(cx, |this, cx| {
+                            assert!(this.model.open_work_mode(mode));
+                            assert_eq!(this.model.active_work_mode(), Some(mode));
+                            cx.notify();
+                        });
+                        any_window
+                            .update(cx, |_, window, cx| {
+                                let _ = window.draw(cx);
+                            })
+                            .expect("draw work mode");
+                    }
+
+                    view.update(cx, |this, cx| {
+                        this.model.click_app_logo();
+                        assert_eq!(this.model.workspace_view(), ActiveView::Dashboard);
+                        cx.notify();
+                    });
+                    any_window
+                        .update(cx, |_, window, cx| {
+                            let _ = window.draw(cx);
+                        })
+                        .expect("draw dashboard after logo click");
+
+                    rendered_in_app.store(true, std::sync::atomic::Ordering::SeqCst);
+                    cx.quit();
+                });
+            })
+            .detach();
+        });
+
+    assert!(rendered.load(std::sync::atomic::Ordering::SeqCst));
+}
+
+#[test]
+fn req_0125_status_bar_summary_formats_metrics_and_repair_position() {
+    use tracewerk_gui::model::WorkMode;
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let metrics = toolbar::status_bar_metrics_text(&model);
+    assert!(metrics.contains("reqs"), "expected reqs in {metrics}");
+    assert!(
+        metrics.contains("verified"),
+        "expected verified in {metrics}"
+    );
+    let coverage = model
+        .workspace_overview()
+        .unwrap()
+        .coverage
+        .coverage_percent;
+    assert!(
+        metrics.contains(&format!("{coverage:.1}% verified")),
+        "status bar must use requirement coverage: {metrics}"
+    );
+    assert!(metrics.contains("failed"), "expected failed in {metrics}");
+    assert!(metrics.contains("skipped"), "expected skipped in {metrics}");
+    assert!(
+        metrics.contains("violations"),
+        "expected violations in {metrics}"
+    );
+    assert!(metrics.contains("Synced "), "expected Synced in {metrics}");
+
+    assert!(model.open_work_mode(WorkMode::Repair));
+    let center = toolbar::status_bar_center_text(&model);
+    assert!(
+        center
+            .as_deref()
+            .is_some_and(|s| s.starts_with("Repair queue: item ") && s.contains(" of ")),
+        "expected repair queue position, got {center:?}"
+    );
+}
+
+#[test]
+fn req_0155_command_bar_menus_order_file_edit_help_and_keep_settings_reachable() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let model = ViewModel::open(&manifest);
+    let sections = toolbar::command_bar_menu_sections(&model);
+    let labels: Vec<_> = sections.iter().map(|s| s.label).collect();
+    assert_eq!(labels, vec!["File", "Edit", "Help"]);
+
+    let file_items: Vec<_> = sections[0].items.iter().map(|item| item.id).collect();
+    for expected in [
+        MenuItemId::OpenWorkspace,
+        MenuItemId::Reload,
+        MenuItemId::CloseWorkspace,
+        MenuItemId::Settings,
+        MenuItemId::Quit,
+    ] {
+        assert!(
+            file_items.contains(&expected),
+            "File command-bar menu missing {expected:?}: {file_items:?}"
+        );
+    }
+}
+
+#[test]
+fn req_0155_req_0127_brand_logo_uses_16_and_24_px_without_brand_text() {
+    let std_px = toolbar::brand_logo_px(tokens::DisplayScale::Standard);
+    let uhd_px = toolbar::brand_logo_px(tokens::DisplayScale::Uhd4k);
+    assert_eq!(std_px, 16.0);
+    assert_eq!(uhd_px, 24.0);
+    assert_eq!(
+        icons::app_logo_path_for_size(std_px),
+        icons::APP_LOGO_16_PATH
+    );
+    assert_eq!(icons::app_logo_path_for_size(uhd_px), icons::APP_LOGO_PATH);
+}
+
+#[test]
+fn req_0053_req_0054_specify_find_focuses_tree_filter_and_filters_rows() {
+    use gpui::prelude::*;
+    use tracewerk_gui::model::WorkMode;
+
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let verified = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let verified_in_app = verified.clone();
+
+    gpui_kit::platform::headless()
+        .with_assets(tracewerk_gui::icons::TracewerkAssets)
+        .run(move |cx: &mut App| {
+            gpui_kit::init(cx);
+            apply_theme_font_size(cx, tokens::DisplayScale::Standard);
+            cx.text_system()
+                .add_fonts(
+                    fonts::embedded_fonts()
+                        .into_iter()
+                        .map(std::borrow::Cow::Borrowed)
+                        .collect(),
+                )
+                .expect("embedded fonts load");
+
+            let options = gpui::WindowOptions {
+                ..TitleBar::window_options()
+            };
+            let opened = gpui_kit::open_window(options, cx, move |_, cx| {
+                let model = ViewModel::open(&manifest);
+                cx.new(|cx| TracewerkWindow::new(model, None, std::time::Instant::now(), cx))
+            });
+
+            cx.spawn(async move |cx| {
+                let (any_window, view) = opened.await.expect("open headless window");
+                cx.update(|cx| {
+                    let total_rows = view.read(cx).model.visible_row_count();
+                    assert!(total_rows > 1, "expected multiple rows in fixture");
+
+                    view.update(cx, |this, cx| {
+                        assert!(this.model.open_work_mode(WorkMode::Specify));
+                        cx.notify();
+                    });
+
+                    any_window
+                        .update(cx, |_, window, cx| {
+                            let _ = window.draw(cx);
+                            view.update(cx, |this, cx| {
+                                this.dispatch_command(AppCommand::Find, window, cx);
+                            });
+                            let _ = window.draw(cx);
+                            let search_focused = view.read(cx).search_focus.is_focused(window);
+                            assert!(
+                                search_focused,
+                                "AppCommand::Find should focus a rendered tree-filter input"
+                            );
+
+                            for ch in "pickup".chars() {
+                                let s = ch.to_string();
+                                window.dispatch_event(
+                                    gpui::PlatformInput::KeyDown(gpui::KeyDownEvent {
+                                        keystroke: gpui::Keystroke {
+                                            modifiers: gpui::Modifiers::default(),
+                                            key: s.clone(),
+                                            key_char: Some(s),
+                                        },
+                                        is_held: false,
+                                        prefer_character_input: true,
+                                    }),
+                                    cx,
+                                );
+                            }
+                            let _ = window.draw(cx);
+                        })
+                        .expect("update window for Find");
+
+                    let model = &view.read(cx).model;
+                    assert_eq!(model.search(), "pickup");
+                    assert!(
+                        model.visible_row_count() < total_rows && model.visible_row_count() > 0,
+                        "expected filtered rows for 'pickup', got {} of {}",
+                        model.visible_row_count(),
+                        total_rows
+                    );
+
+                    verified_in_app.store(true, std::sync::atomic::Ordering::SeqCst);
+                    cx.quit();
+                });
+            })
+            .detach();
+        });
+
+    assert!(verified.load(std::sync::atomic::Ordering::SeqCst));
+}

@@ -262,7 +262,7 @@ fn req_0123_sankey_nodes_ribbons_and_legend_carry_artifact_kind_bindings() {
         "overview.rs must render separate mark labels for every node kind"
     );
     assert!(
-        overview_rs.contains("Self::sankey_ribbon_list(&edges, theme)"),
+        overview_rs.contains("Self::sankey_ribbon_list(&edges, theme, scale)"),
         "overview.rs must render ribbon source marks and endpoint labels"
     );
 }
