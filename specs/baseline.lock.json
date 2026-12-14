@@ -1,6 +1,6 @@
 {
-  "baseline": "baseline-4.1",
-  "frozen_at": "2026-12-14T08:49:47Z",
+  "baseline": "baseline-4.2",
+  "frozen_at": "2026-12-14T16:04:30Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
@@ -40,6 +40,11 @@
     "specs/design/components/CoverageMatrix.md": "e2639e8a8d48e131b983396d9d74a8d0872329717684e134ba08a0e506e2218c",
     "specs/design/components/TreeRow.md": "14bddb3434d44b055d003ca316c9de6e24d148cdf7e33a942e8f1217591d6cfe",
     "specs/design/gpui-implementation.md": "d451e7e9d605dee55900d6367ee25acf447a1740cfaad6a1f72510be9bb80866",
+    "specs/design/logo/README.md": "b39ab44b4d8e1de3c858a8ae08bf0f05fd9f99d52f7a3e746f668af84e867e6f",
+    "specs/design/logo/tracewerk-app-icon-dark.svg": "e08a50949427569c1deb21c7e1e04363fe4a64ac9e5726d4a962abb6070942b7",
+    "specs/design/logo/tracewerk-app-icon-light.svg": "fc55e4a175fc4af95ab51811a1a4b507a1bbc7d1c7cf925daa68cc2470daadaa",
+    "specs/design/logo/tracewerk-logo-16.svg": "63069e3ecae4431e46964bbee4a1fea0cc395886ba2785e8aca3c47d67fc3381",
+    "specs/design/logo/tracewerk-logo.svg": "501296bb4f5781067a590b88d4ea104c222c85c4ed2d9308231d1d11a5e9e0ef",
     "specs/design/mockups/AppShell.html": "c45d51823e881805d4d86835bcbb5fda4f5594f0256a11b8e171b68ceca217d6",
     "specs/design/mockups/AppShell.png": "fe1fda371b4e7452391da5f7aaa8bd9b05245eac73d7fc527849a7de4df3bd2c",
     "specs/design/mockups/CommandPalette.html": "4fa4efc7496d491ca4696292dfad4471e84fbcfa7e2d076fda13636c3e3f7aee",
@@ -50,9 +55,9 @@
     "specs/design/tokens.css": "463d63288ffb701149663e767b64ca2774b1e8b7d357d6cef20a2f291e651d1a",
     "specs/design/tokens.json": "cb91d3b5060ba0aafc314841303f708b42e03e2974179a0ba02ee6d2102d18cb",
     "specs/design/tracewerk-theme.json": "bd74f2b2dafabee83814c590736dcc5aad0923da53bb906668546a48c0e31eec",
-    "specs/glossary.yaml": "50e116a1a69c6d75b3ec269bd6c02f272fbd497b90406be68a95ea2efe16c2c4",
+    "specs/glossary.yaml": "e416be0b5646f012617167edb79efa533143ca1336cb765c618fc5e453a5218b",
     "specs/hlr.yaml": "5e7bccd1382decc2c8919eab9407550b14bafdd3c8f32f643a7c50588fc9f74b",
-    "specs/requirements.yaml": "7e34965664fc3b0f8890e219da5a262f20227a80e0b2a3c76d8914a37151d84e",
-    "specs/spec.md": "ed078395a463acb740ee13bb3470d7e7a798ed3b21d1123071ace3cedfc87833"
+    "specs/requirements.yaml": "a96766126641420eeeba20612bc59146f8b0ae0ef7bb8b23f657ed57a87934f1",
+    "specs/spec.md": "5cdd64ee800cc85c9e26e24f0fad0198d15664255328b41745890bc1c183ace7"
   }
 }
