@@ -964,6 +964,25 @@ impl TracewerkWindow {
             );
         }
 
+        if let Some(site) = &view.site_filter {
+            controls = controls.child(
+                div()
+                    .id("matrix-clear-site")
+                    .px(size("space-2"))
+                    .py(size("space-1"))
+                    .rounded(size("radius-sm"))
+                    .border_1()
+                    .border_color(color("line", theme))
+                    .bg(color("bg-1", theme))
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.set_matrix_site(None);
+                        cx.notify();
+                    }))
+                    .child(Self::caption(format!("Site: {site} ×"), theme)),
+            );
+        }
+
         let gaps_active = view.gaps_only;
         controls = controls.child(
             div()
@@ -1099,6 +1118,7 @@ impl TracewerkWindow {
         if view.has_categories {
             for group in &view.groups {
                 let path = group.path.clone();
+                let scope_path = group.path.clone();
                 let group_counts = format!(
                     "{} ({}/{}/{})",
                     group.total, group.ready_count, group.gap_count, group.failed_count
@@ -1115,30 +1135,58 @@ impl TracewerkWindow {
                     .bg(color("bg-1", theme))
                     .child(
                         div()
-                            .id(SharedString::from(format!(
-                                "matrix-group-toggle-{}",
-                                group.path
-                            )))
                             .flex()
                             .flex_row()
                             .justify_between()
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.model.toggle_matrix_group_expanded(&path);
-                                cx.notify();
-                            }))
+                            .items_center()
+                            .gap(size("space-2"))
                             .child(
-                                Self::text(
-                                    TextRole::Ui,
-                                    format!(
-                                        "{} {}",
-                                        if group.expanded { "▾" } else { "▸" },
+                                div()
+                                    .id(SharedString::from(format!(
+                                        "matrix-group-toggle-{}",
                                         group.path
-                                    ),
-                                )
-                                .font_weight(FontWeight::SEMIBOLD),
+                                    )))
+                                    .flex()
+                                    .flex_row()
+                                    .flex_1()
+                                    .justify_between()
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.model.toggle_matrix_group_expanded(&path);
+                                        cx.notify();
+                                    }))
+                                    .child(
+                                        Self::text(
+                                            TextRole::Ui,
+                                            format!(
+                                                "{} {}",
+                                                if group.expanded { "▾" } else { "▸" },
+                                                group.path
+                                            ),
+                                        )
+                                        .font_weight(FontWeight::SEMIBOLD),
+                                    )
+                                    .child(Self::caption(group_counts, theme)),
                             )
-                            .child(Self::caption(group_counts, theme)),
+                            .child(
+                                div()
+                                    .id(SharedString::from(format!(
+                                        "matrix-group-scope-{}",
+                                        group.path
+                                    )))
+                                    .px(size("space-2"))
+                                    .py(size("space-1"))
+                                    .rounded(size("radius-sm"))
+                                    .border_1()
+                                    .border_color(color("line", theme))
+                                    .bg(color("bg-0", theme))
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.model.set_matrix_group(Some(scope_path.clone()), true);
+                                        cx.notify();
+                                    }))
+                                    .child(Self::caption("Scope", theme)),
+                            ),
                     );
 
                 if group.expanded {

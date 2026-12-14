@@ -179,13 +179,15 @@ fn junit_cell(req: &ReportRequirement, prov: &mut ProvenanceIndex<'_>) -> Matrix
             message: None,
         };
     }
+    let priority = |outcome: &str| match outcome {
+        "failed" => 3,
+        "passed" => 2,
+        "skipped" => 1,
+        _ => 0,
+    };
     let mut chosen = &req.ver_tests[0];
     for tc in &req.ver_tests {
-        if tc.outcome == "failed" {
-            chosen = tc;
-            break;
-        }
-        if tc.outcome == "skipped" && chosen.outcome != "failed" {
+        if priority(tc.outcome) > priority(chosen.outcome) {
             chosen = tc;
         }
     }
@@ -385,16 +387,11 @@ pub fn query_matrix_with_workspace(
     for col in &columns {
         column_totals.insert(col.clone(), 0);
     }
+    let has_any_group = report.requirements.iter().any(|r| req_group(r).is_some());
     let mut category_totals: BTreeMap<String, usize> = BTreeMap::new();
     let mut rollups_map: BTreeMap<String, MatrixCategoryRollup> = BTreeMap::new();
 
     for row in &rows {
-        let cat = row
-            .group
-            .clone()
-            .unwrap_or_else(|| UNCATEGORIZED_PATH.to_string());
-        *category_totals.entry(cat).or_insert(0) += 1;
-
         for col in &columns {
             if column_qualifies(row, col)
                 && let Some(c) = column_totals.get_mut(col)
@@ -402,6 +399,16 @@ pub fn query_matrix_with_workspace(
                 *c += 1;
             }
         }
+
+        if !has_any_group {
+            continue;
+        }
+
+        let cat = row
+            .group
+            .clone()
+            .unwrap_or_else(|| UNCATEGORIZED_PATH.to_string());
+        *category_totals.entry(cat).or_insert(0) += 1;
 
         for branch_path in branch_paths_for_row(row) {
             let entry = rollups_map.entry(branch_path.clone()).or_insert_with(|| {

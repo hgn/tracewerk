@@ -67,6 +67,20 @@ impl CoverageMatrixState {
             page_size: Some(self.page_size),
         }
     }
+
+    pub fn to_unpaged_query(&self) -> MatrixQuery {
+        MatrixQuery {
+            group: self.group.clone(),
+            descendants: self.descendants,
+            site: self.site.clone(),
+            gaps_only: self.gaps_only,
+            failed_only: self.failed_only,
+            order: self.order,
+            columns: Some(self.columns.clone()),
+            page: None,
+            page_size: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -372,7 +386,9 @@ impl ViewModel {
     }
 
     pub fn export_matrix_csv(&self) -> Option<String> {
-        let result = self.current_matrix_result()?;
+        let report = self.report.as_ref()?;
+        let query = self.coverage_matrix.to_unpaged_query();
+        let result = query_matrix_with_workspace(report, self.revision_workspace.as_ref(), &query);
         Some(render_matrix_csv(&result))
     }
 
@@ -386,7 +402,30 @@ impl ViewModel {
         if !self.open_work_mode(WorkMode::Repair) {
             return false;
         }
-        self.select(&id);
+        let mut item = self
+            .repair_queue
+            .items
+            .iter()
+            .find(|i| i.target_id.as_deref() == Some(id.as_str()))
+            .cloned();
+        if item.is_none()
+            && (!self.repair_queue.search.is_empty() || self.repair_category_filter.is_some())
+        {
+            self.repair_queue.search.clear();
+            self.repair_category_filter = None;
+            self.refresh_repair_queue(false);
+            item = self
+                .repair_queue
+                .items
+                .iter()
+                .find(|i| i.target_id.as_deref() == Some(id.as_str()))
+                .cloned();
+        }
+        if let Some(item) = item {
+            self.select_repair_item(&item);
+        } else {
+            self.select(&id);
+        }
         true
     }
 

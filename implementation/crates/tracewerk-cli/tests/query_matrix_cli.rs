@@ -164,3 +164,67 @@ fn req_0140_req_0141_cli_query_matrix_csv_contains_scoped_ids_and_visible_column
         );
     }
 }
+
+#[test]
+fn req_0141_cli_query_matrix_site_gaps_order_and_ungrouped_parity() {
+    let northline = workspace_manifest("northline");
+    let northline_str = northline.to_str().expect("utf8 path");
+    let market_bell = workspace_manifest("small-startup-minimal");
+    let market_bell_str = market_bell.to_str().expect("utf8 path");
+
+    // Northline with --site, --gaps-only, and --order gaps-first.
+    let out_nl = run_cli(&[
+        "query",
+        "matrix",
+        "--manifest",
+        northline_str,
+        "--site",
+        "delivery",
+        "--gaps-only",
+        "--order",
+        "gaps-first",
+        "--format",
+        "json",
+    ]);
+    assert!(
+        out_nl.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out_nl.stderr)
+    );
+    let cli_nl: Value = serde_json::from_slice(&out_nl.stdout).expect("valid JSON");
+    let core_nl = query_matrix_workspace(
+        &northline,
+        &MatrixQuery {
+            site: Some("delivery".to_string()),
+            gaps_only: true,
+            order: MatrixOrder::GapsFirst,
+            ..Default::default()
+        },
+    )
+    .expect("core northline site query");
+    assert_eq!(cli_nl, serde_json::to_value(&core_nl).expect("core json"));
+
+    // Market Bell (ungrouped) must emit empty category_rollups.
+    let out_mb = run_cli(&[
+        "query",
+        "matrix",
+        "--manifest",
+        market_bell_str,
+        "--format",
+        "json",
+    ]);
+    assert!(
+        out_mb.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out_mb.stderr)
+    );
+    let cli_mb: Value = serde_json::from_slice(&out_mb.stdout).expect("valid JSON");
+    let core_mb = query_matrix_workspace(&market_bell, &MatrixQuery::default())
+        .expect("core market bell query");
+    assert_eq!(cli_mb, serde_json::to_value(&core_mb).expect("core json"));
+    assert_eq!(
+        cli_mb["category_rollups"].as_array().map(Vec::len),
+        Some(0),
+        "ungrouped Market Bell must return empty category_rollups"
+    );
+}

@@ -152,5 +152,91 @@ fn req_0140_req_0141_gui_matrix_csv_export_and_core_parity() {
     assert_eq!(view.column_totals, core_res.column_totals);
     assert_eq!(view.category_rollups, core_res.category_rollups);
     assert_eq!(view.rows, core_res.rows);
-    assert_eq!(csv, render_matrix_csv(&core_res));
+
+    let unpaged_core = query_matrix_workspace(
+        &manifest,
+        &MatrixQuery {
+            group: Some("records:delivery".to_string()),
+            descendants: true,
+            order: MatrixOrder::GapsFirst,
+            columns: Some(vec!["arch".to_string(), "junit_run".to_string()]),
+            ..Default::default()
+        },
+    )
+    .expect("unpaged core matrix");
+    assert_eq!(csv, render_matrix_csv(&unpaged_core));
+}
+
+#[test]
+fn req_0140_matrix_drawer_opens_repair_on_matching_repair_item_and_trace_on_same_id() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Release));
+    model.set_matrix_group(Some("records:delivery".to_string()), true);
+    assert!(model.open_matrix_cell("6E6981A35D3D9E56", "junit_run"));
+
+    // Even if a stale repair search filter was set, opening Repair from the drawer
+    // must select the matching RepairItem for the drawer's requirement ID.
+    model.set_repair_search(Some("nonexistent_filter_token"));
+    assert!(model.open_repair_from_matrix_drawer());
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Repair));
+    assert_eq!(model.selected_id(), Some("6E6981A35D3D9E56"));
+    let repair_view = model.repair_queue_view().expect("repair queue view");
+    let selected_item = repair_view
+        .selected_item()
+        .expect("matching repair item must be selected");
+    assert_eq!(selected_item.target_id.as_deref(), Some("6E6981A35D3D9E56"));
+
+    assert!(model.can_back());
+    model.back();
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Release));
+
+    assert!(model.open_trace_from_matrix_drawer());
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Trace));
+    assert_eq!(model.selected_id(), Some("6E6981A35D3D9E56"));
+    let trace_view = model.layered_trace_view().expect("layered trace view");
+    assert_eq!(
+        trace_view.focused_card_id.as_deref(),
+        Some("6E6981A35D3D9E56")
+    );
+}
+
+#[test]
+fn req_0140_req_0141_gui_matrix_csv_exports_all_scoped_rows_across_pages() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Release));
+    model.set_matrix_group(Some("records:delivery".to_string()), true);
+    model.set_matrix_order(MatrixOrder::Id);
+    assert!(model.set_matrix_columns(vec!["arch".to_string(), "junit_run".to_string()]));
+    model.set_matrix_page_size(5);
+    model.set_matrix_page(1);
+
+    let view = model.coverage_matrix_view().expect("matrix view");
+    assert!(view.scoped_count > 5, "expected >5 rows in scope");
+    assert_eq!(view.rows.len(), 5, "visible page should have 5 rows");
+
+    let csv = model.export_matrix_csv().expect("matrix csv");
+    let unpaged_core = query_matrix_workspace(
+        &manifest,
+        &MatrixQuery {
+            group: Some("records:delivery".to_string()),
+            descendants: true,
+            order: MatrixOrder::Id,
+            columns: Some(vec!["arch".to_string(), "junit_run".to_string()]),
+            ..Default::default()
+        },
+    )
+    .expect("unpaged core matrix");
+
+    assert_eq!(csv, render_matrix_csv(&unpaged_core));
+    for row in &unpaged_core.rows {
+        assert!(
+            csv.lines()
+                .skip(1)
+                .any(|line| line.starts_with(&format!("{},", row.id))),
+            "CSV must include scoped row {} even when paged",
+            row.id
+        );
+    }
 }

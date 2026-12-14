@@ -1,7 +1,12 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use tracewerk_core::coverage::VerTest;
+use tracewerk_core::report::{CheckReport, ReportRequirement, ReportSummary};
+use tracewerk_core::verdict::VerificationState;
 use tracewerk_core::{
-    MatrixOrder, MatrixQuery, UNCATEGORIZED_PATH, format_matrix_citation, query_matrix_workspace,
+    MatrixOrder, MatrixQuery, UNCATEGORIZED_PATH, format_matrix_citation, query_matrix,
+    query_matrix_workspace,
 };
 
 fn scenario_manifest(name: &str) -> PathBuf {
@@ -251,4 +256,87 @@ fn req_0139_gaps_and_failed_filters_return_exact_expected_rows() {
     assert!(citation.contains("6E6981A35D3D9E56"));
     assert!(citation.contains(&loc.file));
     assert!(citation.contains(&loc.line.to_string()));
+}
+
+#[test]
+fn req_0139_junit_cell_aggregates_passed_over_skipped_matching_verdict_rule() {
+    let req = ReportRequirement {
+        id: "AAA1111111111111".to_string(),
+        title: "Requirement with skipped and passed testcases".to_string(),
+        status: "active".to_string(),
+        coverage_rule: "direct".to_string(),
+        covered: true,
+        verification_state: VerificationState::Verified,
+        note: String::new(),
+        attributes: BTreeMap::new(),
+        file: "reqs/sample.md".to_string(),
+        line: 10,
+        parent_ids: Vec::new(),
+        child_ids: Vec::new(),
+        arch_links: Vec::new(),
+        impl_links: Vec::new(),
+        ver_static_links: Vec::new(),
+        ver_tests: vec![
+            VerTest {
+                classname: "tests.test_sample".to_string(),
+                name: "test_skipped_variant".to_string(),
+                outcome: "skipped",
+            },
+            VerTest {
+                classname: "tests.test_sample".to_string(),
+                name: "test_passed_variant".to_string(),
+                outcome: "passed",
+            },
+        ],
+    };
+    let report = CheckReport {
+        schema_version: 1,
+        status: "pass",
+        gate_mode: "strict",
+        coverage_threshold: 100.0,
+        summary: ReportSummary {
+            total: 1,
+            active: 1,
+            waived: 0,
+            deprecated: 0,
+            covered: 1,
+            uncovered: 0,
+            coverage_percent: 100.0,
+        },
+        requirements: vec![req],
+        violations: Vec::new(),
+        warnings: Vec::new(),
+    };
+
+    let result = query_matrix(&report, &MatrixQuery::default());
+    assert_eq!(result.scoped_count, 1);
+    let row = &result.rows[0];
+    assert_eq!(row.junit_run.state, "passed");
+    assert_eq!(row.junit_run.outcome.as_deref(), Some("passed"));
+    assert_eq!(result.column_totals.get("junit_run").copied(), Some(1));
+}
+
+#[test]
+fn req_0139_ungrouped_market_bell_returns_empty_category_rollups() {
+    let manifest = scenario_manifest("small-startup-minimal");
+    let result = query_matrix_workspace(&manifest, &MatrixQuery::default()).expect("market bell");
+
+    assert_eq!(result.scoped_count, 5);
+    assert!(
+        result.category_rollups.is_empty(),
+        "ungrouped workspace must return empty category_rollups, got {:?}",
+        result.category_rollups
+    );
+    assert!(
+        result.category_totals.is_empty(),
+        "ungrouped workspace must return empty category_totals, got {:?}",
+        result.category_totals
+    );
+    let parent = result
+        .rows
+        .iter()
+        .find(|r| r.id == "0EDC0D4A91B7062F")
+        .expect("Support prepaid pickup parent");
+    assert!(parent.covered);
+    assert_eq!(parent.junit_run.state, "absent");
 }
