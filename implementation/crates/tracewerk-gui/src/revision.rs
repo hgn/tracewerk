@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use crate::model::TimedCommand;
+
 use tracewerk_core::DefinitionFormat;
 use tracewerk_core::ImpactDirection;
 use tracewerk_core::ImpactReport;
@@ -161,6 +163,7 @@ impl ViewModel {
 
     /// Opens the selected workspace requirement in a session-only revision (REQ-0073).
     pub fn revise_selected(&mut self) -> Result<&Draft, String> {
+        self.record_command_dispatch(TimedCommand::Edit);
         let id = self
             .selected_requirement()
             .ok_or("No requirement selected")?
@@ -198,6 +201,7 @@ impl ViewModel {
         {
             return None;
         }
+        self.record_async_command_dispatch(TimedCommand::Impact);
         self.impact_request_id += 1;
         let number = self.impact_request_id;
         let progress_id = self.begin_operation(ProgressOperation::Impact);
@@ -342,6 +346,7 @@ impl ViewModel {
 
     /// Copies only the edited title and description as plain text (`REQ-0078`).
     pub fn copy_plain_text_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        self.record_command_dispatch(TimedCommand::Copy);
         let draft = self.active_draft().ok_or("No active draft")?;
         if draft.revision_state != Some(RevisionState::Missing) {
             return Err("Plain text copy is only for missing revisions".to_string());
@@ -381,6 +386,7 @@ impl ViewModel {
     }
 
     pub fn copy_id_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        self.record_command_dispatch(TimedCommand::Copy);
         if self.is_active_revision_missing() {
             return Err(
                 "Requirement is missing from the workspace; only plain text copy is allowed"
@@ -394,6 +400,7 @@ impl ViewModel {
     }
 
     pub fn copy_definition_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        self.record_command_dispatch(TimedCommand::Copy);
         if let Some(reason) = self.copy_definition_blocked_reason() {
             return Err(reason);
         }
@@ -413,6 +420,7 @@ impl ViewModel {
         role: LinkRole,
         clipboard: &mut dyn Clipboard,
     ) -> Result<(), String> {
+        self.record_command_dispatch(TimedCommand::Copy);
         if self.is_active_revision_missing() {
             return Err(
                 "Requirement is missing from the workspace; only plain text copy is allowed"
@@ -427,6 +435,7 @@ impl ViewModel {
     }
 
     pub fn retry_copy_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        self.record_command_dispatch(TimedCommand::Copy);
         let Some(payload) = self.pending_copy_payload.clone() else {
             return Err("Nothing to retry".to_string());
         };

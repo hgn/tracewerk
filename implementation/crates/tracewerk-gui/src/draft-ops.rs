@@ -5,7 +5,7 @@ use tracewerk_core::DefinitionFields;
 use tracewerk_core::LinkRole;
 
 use crate::model::revision::{RevisionState, RevisionVersionView};
-use crate::model::{FocusTarget, ViewModel};
+use crate::model::{FocusTarget, TimedCommand, ViewModel};
 
 use super::{
     COPY_LINK_ROLES, Clipboard, CoreIdGenerator, DRAFT_LABEL, DiscardDraftOutcome, Draft,
@@ -20,6 +20,7 @@ impl ViewModel {
 
     /// Generates a unique `DEF` Tracewerk ID using `generator`, redrawing on collisions.
     pub fn new_id_with(&mut self, generator: &mut dyn IdGenerator) -> Result<&Draft, String> {
+        self.record_command_dispatch(TimedCommand::NewId);
         for _ in 0..=MAX_COLLISION_RETRIES {
             let generated = match generator.generate(LinkRole::Def) {
                 Ok(id) => id,
@@ -108,6 +109,7 @@ impl ViewModel {
 
     /// Selects an open draft by ID and activates it in the form.
     pub fn select_draft(&mut self, id: &str) -> bool {
+        self.record_command_dispatch(TimedCommand::Select);
         let Some(idx) = self.drafts.iter().position(|d| d.id == id) else {
             return false;
         };
@@ -120,6 +122,7 @@ impl ViewModel {
 
     /// Updates the active draft's title at once and records an undo step (`REQ-0065`, `REQ-0072`).
     pub fn set_draft_title(&mut self, title: &str) {
+        self.record_command_dispatch(TimedCommand::Edit);
         let Some(idx) = self.active_draft else {
             return;
         };
@@ -138,6 +141,7 @@ impl ViewModel {
 
     /// Updates the active draft's multi-line description at once and records an undo step (`REQ-0065`, `REQ-0072`).
     pub fn set_draft_description(&mut self, description: &str) {
+        self.record_command_dispatch(TimedCommand::Edit);
         let normalized = description.replace("\r\n", "\n");
         let Some(idx) = self.active_draft else {
             return;
@@ -174,6 +178,7 @@ impl ViewModel {
 
     /// Updates the active draft's output format (`REQ-0065`).
     pub fn set_draft_format(&mut self, format: DraftFormat) {
+        self.record_command_dispatch(TimedCommand::Edit);
         if let Some(idx) = self.active_draft
             && let Some(draft) = self.drafts.get_mut(idx)
         {
@@ -183,6 +188,7 @@ impl ViewModel {
 
     /// Undoes the last title/description edit when the draft form holds focus (`REQ-0072`).
     pub fn undo_draft(&mut self) -> bool {
+        self.record_command_dispatch(TimedCommand::Undo);
         if !self.is_draft_focused() {
             return false;
         }

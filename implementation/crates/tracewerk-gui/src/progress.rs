@@ -82,6 +82,90 @@ pub struct FeedbackSample {
     pub feedback_ms: u64,
 }
 
+/// The 14 pointer/keyboard commands timed for first-frame feedback (`REQ-0088`, `REQ-0107`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TimedCommand {
+    Select,
+    Search,
+    Drilldown,
+    Back,
+    NewId,
+    Edit,
+    Undo,
+    Copy,
+    TaskStart,
+    Resume,
+    Open,
+    Reload,
+    Retry,
+    Impact,
+}
+
+impl TimedCommand {
+    pub const ALL: [Self; 14] = [
+        Self::Select,
+        Self::Search,
+        Self::Drilldown,
+        Self::Back,
+        Self::NewId,
+        Self::Edit,
+        Self::Undo,
+        Self::Copy,
+        Self::TaskStart,
+        Self::Resume,
+        Self::Open,
+        Self::Reload,
+        Self::Retry,
+        Self::Impact,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Select => "SELECT",
+            Self::Search => "SEARCH",
+            Self::Drilldown => "DRILLDOWN",
+            Self::Back => "BACK",
+            Self::NewId => "NEW_ID",
+            Self::Edit => "EDIT",
+            Self::Undo => "UNDO",
+            Self::Copy => "COPY",
+            Self::TaskStart => "TASK_START",
+            Self::Resume => "RESUME",
+            Self::Open => "OPEN",
+            Self::Reload => "RELOAD",
+            Self::Retry => "RETRY",
+            Self::Impact => "IMPACT",
+        }
+    }
+}
+
+/// Reduced-motion state reported by the model (`REQ-0107`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MotionState {
+    pub reduced_motion: bool,
+    pub animations: usize,
+    pub transitions: usize,
+    pub transition_duration_ms: u64,
+}
+
+/// First presented feedback frame timing and motion telemetry for a timed command (`REQ-0088`, `REQ-0107`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommandFeedbackSample {
+    pub command: TimedCommand,
+    pub dispatch_ms: u64,
+    pub presented_ms: u64,
+    pub feedback_ms: u64,
+    pub animations: usize,
+    pub transitions: usize,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PendingCommand {
+    command: TimedCommand,
+    started_ms: u64,
+    completed: bool,
+}
+
 #[derive(Debug, Clone, Copy)]
 struct ActiveOperation {
     id: u64,
@@ -103,6 +187,8 @@ pub(crate) struct ProgressTracker {
     active: Option<ActiveOperation>,
     pending_feedback: Option<PendingFeedback>,
     feedback_samples: Vec<FeedbackSample>,
+    pending_command: Option<PendingCommand>,
+    command_feedback_samples: Vec<CommandFeedbackSample>,
 }
 
 impl ProgressTracker {
@@ -169,6 +255,58 @@ impl ProgressTracker {
         {
             pending.completed = true;
         }
+        if let Some(pending) = self.pending_command.as_mut() {
+            pending.completed = true;
+        }
+    }
+
+    pub(crate) fn begin_command(
+        &mut self,
+        command: TimedCommand,
+        started_ms: u64,
+        completed: bool,
+    ) {
+        self.pending_command = Some(PendingCommand {
+            command,
+            started_ms,
+            completed,
+        });
+    }
+
+    pub(crate) fn should_record_command_presented(&self, visible_feedback: bool) -> bool {
+        self.pending_command
+            .is_some_and(|pending| pending.completed || visible_feedback)
+    }
+
+    pub(crate) fn record_command_presented(
+        &mut self,
+        now_ms: u64,
+        visible_feedback: bool,
+        motion: MotionState,
+    ) -> Option<CommandFeedbackSample> {
+        let pending = self.pending_command?;
+        if !pending.completed && !visible_feedback {
+            return None;
+        }
+        self.pending_command = None;
+        let sample = CommandFeedbackSample {
+            command: pending.command,
+            dispatch_ms: pending.started_ms,
+            presented_ms: now_ms,
+            feedback_ms: now_ms.saturating_sub(pending.started_ms),
+            animations: motion.animations,
+            transitions: motion.transitions,
+        };
+        self.command_feedback_samples.push(sample);
+        Some(sample)
+    }
+
+    pub(crate) fn last_command_feedback_sample(&self) -> Option<CommandFeedbackSample> {
+        self.command_feedback_samples.last().copied()
+    }
+
+    pub(crate) fn command_feedback_samples(&self) -> &[CommandFeedbackSample] {
+        &self.command_feedback_samples
     }
 
     pub(crate) fn is_active(&self, id: u64) -> bool {
@@ -236,14 +374,19 @@ impl ViewModel {
     /// True when the current frame displays command feedback (progress or completion) (`REQ-0088`).
     pub fn should_record_feedback(&self) -> bool {
         let now_ms = self.clock.now_millis();
-        self.progress
-            .should_record_presented(self.has_visible_feedback(now_ms))
+        let visible = self.has_visible_feedback(now_ms);
+        self.progress.should_record_presented(visible)
+            || self.progress.should_record_command_presented(visible)
     }
 
     /// Records the first presented feedback frame for the active or just-completed operation (`REQ-0088`).
     pub fn record_feedback_presented(&mut self) -> Option<FeedbackSample> {
         let now_ms = self.clock.now_millis();
         let visible = self.has_visible_feedback(now_ms);
+        let motion = self.motion_state();
+        let _ = self
+            .progress
+            .record_command_presented(now_ms, visible, motion);
         self.progress.record_presented(now_ms, visible)
     }
 
@@ -255,5 +398,57 @@ impl ViewModel {
     /// Returns all recorded first-frame feedback timing samples.
     pub fn feedback_samples(&self) -> &[FeedbackSample] {
         self.progress.feedback_samples()
+    }
+
+    /// Reports current motion/animation counts under effective reduced-motion settings (`REQ-0107`).
+    pub fn motion_state(&self) -> MotionState {
+        let reduced_motion = self.effective_reduced_motion();
+        if reduced_motion {
+            MotionState {
+                reduced_motion: true,
+                animations: 0,
+                transitions: 0,
+                transition_duration_ms: 0,
+            }
+        } else {
+            MotionState {
+                reduced_motion: false,
+                animations: 1,
+                transitions: 1,
+                transition_duration_ms: 150,
+            }
+        }
+    }
+
+    /// Records dispatch of a synchronous command for first-frame telemetry (`REQ-0088`).
+    pub fn record_command_dispatch(&mut self, command: TimedCommand) {
+        let now_ms = self.clock.now_millis();
+        self.progress.begin_command(command, now_ms, true);
+    }
+
+    /// Records dispatch of an asynchronous command awaiting progress or completion (`REQ-0088`).
+    pub(crate) fn record_async_command_dispatch(&mut self, command: TimedCommand) {
+        let now_ms = self.clock.now_millis();
+        self.progress.begin_command(command, now_ms, false);
+    }
+
+    /// Records the first presented feedback frame for any timed command (`REQ-0088`, `REQ-0107`).
+    pub fn record_command_feedback_presented(&mut self) -> Option<CommandFeedbackSample> {
+        let now_ms = self.clock.now_millis();
+        let visible = self.has_visible_feedback(now_ms);
+        let motion = self.motion_state();
+        let _ = self.progress.record_presented(now_ms, visible);
+        self.progress
+            .record_command_presented(now_ms, visible, motion)
+    }
+
+    /// Returns the most recent timed-command feedback sample.
+    pub fn last_command_feedback_sample(&self) -> Option<CommandFeedbackSample> {
+        self.progress.last_command_feedback_sample()
+    }
+
+    /// Returns all recorded timed-command feedback samples.
+    pub fn command_feedback_samples(&self) -> &[CommandFeedbackSample] {
+        self.progress.command_feedback_samples()
     }
 }

@@ -225,6 +225,7 @@ impl ViewModel {
     }
 
     pub fn open_category(&mut self, category: HealthCategory) -> Option<CategoryDrilldown> {
+        self.record_command_dispatch(crate::model::TimedCommand::Drilldown);
         self.report()?;
         self.activate_category(category);
         self.category_drilldown()
@@ -320,5 +321,6 @@ impl ViewModel {
 
     pub fn select_from_category(&mut self, id: &str) {
         self.select(id);
+        self.record_command_dispatch(crate::model::TimedCommand::Select);
     }
 }

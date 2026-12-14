@@ -109,3 +109,35 @@ fn req_0110_dashboard_and_form_centered_within_one_px() {
         odd.logical_width
     );
 }
+
+#[test]
+fn req_0091_req_0109_content_width_fits_client_width_and_4k_limits_without_horizontal_scroll() {
+    for display in SUPPORTED_DISPLAYS {
+        let m = layout_for_display(display);
+        assert!(
+            m.content_width() <= m.logical_width,
+            "content width {} exceeds logical width {} for {:?}",
+            m.content_width(),
+            m.logical_width,
+            display
+        );
+        assert!(
+            !m.has_horizontal_shell_scroll(),
+            "horizontal shell scroll active for {:?}",
+            display
+        );
+        assert!(m.dashboard_width <= 1440.0);
+        assert!(m.header_control_width <= 1440.0);
+        assert!(m.form_width <= 720.0);
+        assert!((280.0..=400.0).contains(&m.explorer_width));
+        assert!((360.0..=480.0).contains(&m.inspector_width));
+        assert!(m.dashboard_margins.diff() <= 1.0);
+        assert!(m.form_margins.diff() <= 1.0);
+    }
+
+    let four_k = layout_for_display(DisplayConfig::new(3840, 2160, 100));
+    assert_eq!(four_k.logical_width, 3840.0);
+    assert_eq!(four_k.logical_height, 2160.0);
+    assert!(four_k.content_width() <= 3840.0);
+    assert!(!four_k.has_horizontal_shell_scroll());
+}

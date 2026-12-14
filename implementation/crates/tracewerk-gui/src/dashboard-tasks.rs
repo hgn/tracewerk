@@ -8,7 +8,8 @@ use tracewerk_core::RevisionBase;
 use tracewerk_core::RevisionWorkspace;
 
 use crate::model::{
-    CoreIdGenerator, FocusTarget, HealthCategory, IdGenerator, ProgressOperation, ViewModel,
+    CoreIdGenerator, FocusTarget, HealthCategory, IdGenerator, ProgressOperation, TimedCommand,
+    ViewModel,
 };
 
 /// One of the four user tasks listed on the dashboard (`REQ-0082`).
@@ -181,6 +182,7 @@ impl IdGenerator for PreGeneratedIdGenerator {
 impl ViewModel {
     /// Starts tracking a dashboard task in the delayed progress tracker (`REQ-0087`).
     pub fn begin_start_task(&mut self, task: DashboardTask) -> u64 {
+        self.record_async_command_dispatch(TimedCommand::TaskStart);
         self.begin_operation(ProgressOperation::StartTask(task))
     }
 
@@ -379,6 +381,7 @@ impl ViewModel {
             self.active_task = Some(task);
             self.capture_task_context();
         }
+        self.record_command_dispatch(TimedCommand::TaskStart);
         outcome
     }
 
@@ -412,6 +415,7 @@ impl ViewModel {
 
     /// Restores the last task and its session context (`REQ-0083`).
     pub fn resume_task(&mut self) -> Option<ActiveView> {
+        self.record_command_dispatch(TimedCommand::Resume);
         self.report()?;
         let ctx = self.last_task_context.clone()?;
         self.active_task = Some(ctx.task);

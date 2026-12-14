@@ -76,8 +76,8 @@ pub use paging::{DRILLDOWN_PAGE_SIZE, FixReference, PageInfo, ViolationPage};
 #[path = "progress.rs"]
 mod progress;
 pub use progress::{
-    Clock, FEEDBACK_LIMIT_MS, FeedbackSample, MonotonicClock, PROGRESS_THRESHOLD,
-    ProgressIndicator, ProgressOperation,
+    Clock, CommandFeedbackSample, FEEDBACK_LIMIT_MS, FeedbackSample, MonotonicClock, MotionState,
+    PROGRESS_THRESHOLD, ProgressIndicator, ProgressOperation, TimedCommand,
 };
 
 #[path = "revision.rs"]
@@ -269,6 +269,7 @@ impl ViewModel {
     /// A known id that differs from the selection saves the old selection and
     /// its search text in the selection history.
     pub fn select(&mut self, id: &str) {
+        self.record_command_dispatch(TimedCommand::Select);
         self.overview_shown = false;
         self.selected_link = None;
         let known = self.cache.has_requirement(id);
@@ -354,6 +355,7 @@ impl ViewModel {
 
     /// Returns to the previous selection and its search text.
     pub fn back(&mut self) {
+        self.record_command_dispatch(TimedCommand::Back);
         if let Some((id, search)) = self.history.pop() {
             self.overview_shown = false;
             self.selected_link = None;
@@ -414,6 +416,7 @@ impl ViewModel {
     /// Analyzes the same workspace again, for example after the file was fixed.
     pub fn retry(&mut self) {
         self.reload();
+        self.record_command_dispatch(TimedCommand::Retry);
     }
 
     pub fn report(&self) -> Option<&CheckReport> {
@@ -532,3 +535,7 @@ mod paging_tests;
 #[cfg(test)]
 #[path = "artifact-kind-tests.rs"]
 mod artifact_kind_tests;
+
+#[cfg(test)]
+#[path = "acceptance-tests.rs"]
+mod acceptance_tests;

@@ -28,6 +28,7 @@ pub struct TreeRow {
 impl ViewModel {
     /// Sets the search text. An empty text shows all requirements.
     pub fn set_search(&mut self, text: &str) {
+        self.record_command_dispatch(crate::model::TimedCommand::Search);
         if self.search != text {
             self.search = text.to_string();
             self.cache.invalidate_tree_order();
