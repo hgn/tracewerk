@@ -442,6 +442,7 @@ fn req_0112_gui_public_facade_only_and_cli_help_and_exit_codes_unchanged() {
         "tracewerk_core::TraceResult",
         "tracewerk_core::query_trace",
         "tracewerk_core::query_trace_with_workspace",
+        "tracewerk_core::query_trace_expanded_with_workspace",
         "tracewerk_core::RepairGroupBy",
         "tracewerk_core::RepairsQuery",
         "tracewerk_core::RepairsResult",

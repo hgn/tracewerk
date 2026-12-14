@@ -192,6 +192,15 @@ pub fn query_trace_with_workspace(
     workspace: Option<&RevisionWorkspace>,
     query: &TraceQuery,
 ) -> Result<TraceResult, Diagnostic> {
+    query_trace_expanded_with_workspace(report, workspace, query, &BTreeSet::new())
+}
+
+pub fn query_trace_expanded_with_workspace(
+    report: &CheckReport,
+    workspace: Option<&RevisionWorkspace>,
+    query: &TraceQuery,
+    expanded_branches: &BTreeSet<String>,
+) -> Result<TraceResult, Diagnostic> {
     let by_id: BTreeMap<&str, &ReportRequirement> = report
         .requirements
         .iter()
@@ -443,6 +452,203 @@ pub fn query_trace_with_workspace(
         }
     }
 
+    if !expanded_branches.is_empty() {
+        let mut expanded_done: BTreeSet<String> = BTreeSet::new();
+        loop {
+            let next_branches: Vec<String> = expanded_branches
+                .iter()
+                .filter(|id| nodes_map.contains_key(*id) && !expanded_done.contains(*id))
+                .cloned()
+                .collect();
+            if next_branches.is_empty() {
+                break;
+            }
+            for branch_id in next_branches {
+                expanded_done.insert(branch_id.clone());
+                let Some(&branch_req) = by_id.get(branch_id.as_str()) else {
+                    continue;
+                };
+                let branch_hop = nodes_map.get(&branch_id).map_or(0, |n| n.hop);
+                let next_hop = branch_hop + 1;
+
+                if matches!(
+                    query.direction,
+                    TraceDirection::Upstream | TraceDirection::Both
+                ) {
+                    for parent_id in &branch_req.parent_ids {
+                        if let Some(&parent) = by_id.get(parent_id.as_str()) {
+                            let newly_added = !nodes_map.contains_key(&parent.id);
+                            nodes_map.entry(parent.id.clone()).or_insert_with(|| {
+                                req_node(parent, next_hop, "upstream", &desc_by_id)
+                            });
+                            let (ref_file, ref_line) = ref_locs
+                                .get(&(branch_req.id.as_str(), parent.id.as_str()))
+                                .map_or_else(
+                                    || (branch_req.file.clone(), branch_req.line),
+                                    |(f, l)| ((*f).to_string(), *l),
+                                );
+                            push_edge(
+                                branch_req.id.clone(),
+                                parent.id.clone(),
+                                "REF",
+                                Some(TraceLocation {
+                                    file: ref_file,
+                                    line: ref_line,
+                                    role: "REF".to_string(),
+                                    editability: "editable".to_string(),
+                                }),
+                            );
+                            if newly_added {
+                                for gp_id in &parent.parent_ids {
+                                    if by_id.contains_key(gp_id.as_str())
+                                        && !nodes_map.contains_key(gp_id)
+                                    {
+                                        hidden_upstream.insert(gp_id.clone());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if matches!(
+                    query.direction,
+                    TraceDirection::Downstream | TraceDirection::Both
+                ) {
+                    for child_id in &branch_req.child_ids {
+                        if let Some(&child) = by_id.get(child_id.as_str()) {
+                            let newly_added = !nodes_map.contains_key(&child.id);
+                            nodes_map.entry(child.id.clone()).or_insert_with(|| {
+                                req_node(child, next_hop, "downstream", &desc_by_id)
+                            });
+                            let (ref_file, ref_line) = ref_locs
+                                .get(&(child.id.as_str(), branch_req.id.as_str()))
+                                .map_or_else(
+                                    || (child.file.clone(), child.line),
+                                    |(f, l)| ((*f).to_string(), *l),
+                                );
+                            push_edge(
+                                branch_req.id.clone(),
+                                child.id.clone(),
+                                "REF",
+                                Some(TraceLocation {
+                                    file: ref_file,
+                                    line: ref_line,
+                                    role: "REF".to_string(),
+                                    editability: "editable".to_string(),
+                                }),
+                            );
+                            if newly_added {
+                                for gc_id in &child.child_ids {
+                                    if by_id.contains_key(gc_id.as_str())
+                                        && !nodes_map.contains_key(gc_id)
+                                    {
+                                        hidden_downstream.insert(gc_id.clone());
+                                    }
+                                }
+                                for loc in &child.arch_links {
+                                    hidden_downstream
+                                        .insert(format!("ARCH:{}:{}", loc.file, loc.line));
+                                }
+                                for loc in &child.impl_links {
+                                    hidden_downstream
+                                        .insert(format!("IMPL:{}:{}", loc.file, loc.line));
+                                }
+                                for loc in &child.ver_static_links {
+                                    hidden_downstream
+                                        .insert(format!("VER:{}:{}", loc.file, loc.line));
+                                }
+                                for tc in &child.ver_tests {
+                                    hidden_downstream
+                                        .insert(format!("JUNIT:{}::{}", tc.classname, tc.name));
+                                }
+                            }
+                        }
+                    }
+
+                    let mut add_branch_ev =
+                        |id: String,
+                         kind: &str,
+                         title: String,
+                         role: &str,
+                         file: String,
+                         line: u32,
+                         editability: &str| {
+                            let loc = TraceLocation {
+                                file,
+                                line,
+                                role: role.to_string(),
+                                editability: editability.to_string(),
+                            };
+                            nodes_map.entry(id.clone()).or_insert_with(|| TraceNode {
+                                id: id.clone(),
+                                kind: kind.to_string(),
+                                title,
+                                description: None,
+                                owner: None,
+                                last_change: None,
+                                group: None,
+                                verification_state: None,
+                                covered: None,
+                                hop: next_hop,
+                                lane: kind.to_string(),
+                                locations: vec![loc.clone()],
+                            });
+                            push_edge(branch_req.id.clone(), id, role, Some(loc));
+                        };
+
+                    for loc in &branch_req.arch_links {
+                        add_branch_ev(
+                            format!("ARCH:{}:{}", loc.file, loc.line),
+                            "arch",
+                            loc.file.clone(),
+                            "ARCH",
+                            loc.file.clone(),
+                            loc.line,
+                            "editable",
+                        );
+                    }
+                    for loc in &branch_req.impl_links {
+                        add_branch_ev(
+                            format!("IMPL:{}:{}", loc.file, loc.line),
+                            "impl",
+                            loc.file.clone(),
+                            "IMPL",
+                            loc.file.clone(),
+                            loc.line,
+                            "editable",
+                        );
+                    }
+                    for loc in &branch_req.ver_static_links {
+                        add_branch_ev(
+                            format!("VER:{}:{}", loc.file, loc.line),
+                            "ver",
+                            loc.file.clone(),
+                            "VER",
+                            loc.file.clone(),
+                            loc.line,
+                            "editable",
+                        );
+                    }
+                    for tc in &branch_req.ver_tests {
+                        let (junit_file, junit_line) = junit_locs
+                            .get(&(tc.classname.as_str(), tc.name.as_str()))
+                            .map_or_else(|| (String::new(), 0), |(f, l)| ((*f).to_string(), *l));
+                        add_branch_ev(
+                            format!("JUNIT:{}::{}", tc.classname, tc.name),
+                            "junit",
+                            format!("{}::{} ({})", tc.classname, tc.name, tc.outcome),
+                            "JUNIT",
+                            junit_file,
+                            junit_line,
+                            "generated",
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     hidden_upstream.retain(|id| !nodes_map.contains_key(id));
     hidden_downstream.retain(|id| !nodes_map.contains_key(id));
 
@@ -468,6 +674,14 @@ pub fn query_trace_workspace(
     manifest_path: &Path,
     query: &TraceQuery,
 ) -> Result<TraceResult, Vec<Diagnostic>> {
+    query_trace_expanded_workspace(manifest_path, query, &BTreeSet::new())
+}
+
+pub fn query_trace_expanded_workspace(
+    manifest_path: &Path,
+    query: &TraceQuery,
+    expanded_branches: &BTreeSet<String>,
+) -> Result<TraceResult, Vec<Diagnostic>> {
     let manifest = load_manifest(manifest_path).map_err(|d| vec![d])?;
     let root = manifest_path
         .parent()
@@ -478,5 +692,6 @@ pub fn query_trace_workspace(
         return Err(outcome.diagnostics);
     };
     let workspace = RevisionWorkspace::from_check(outcome);
-    query_trace_with_workspace(&report, workspace.as_ref(), query).map_err(|d| vec![d])
+    query_trace_expanded_with_workspace(&report, workspace.as_ref(), query, expanded_branches)
+        .map_err(|d| vec![d])
 }

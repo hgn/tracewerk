@@ -56,8 +56,8 @@ pub use draft::{
 #[path = "layered-trace.rs"]
 mod layered_trace;
 pub use layered_trace::{
-    LayeredTraceState, LayeredTraceView, TraceCardDetails, TraceCardView, TraceEdgeView, TraceLane,
-    TraceLaneColumn,
+    LayeredTraceState, LayeredTraceView, SourceOpener, TraceCardDetails, TraceCardView,
+    TraceEdgeView, TraceLane, TraceLaneColumn,
 };
 
 #[path = "menu.rs"]

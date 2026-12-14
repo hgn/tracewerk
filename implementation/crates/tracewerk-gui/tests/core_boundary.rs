@@ -91,6 +91,7 @@ fn gui_uses_no_adapter_graph_or_coverage_code() {
         "tracewerk_core::TraceResult",
         "tracewerk_core::query_trace",
         "tracewerk_core::query_trace_with_workspace",
+        "tracewerk_core::query_trace_expanded_with_workspace",
         "tracewerk_core::RepairGroupBy",
         "tracewerk_core::RepairsQuery",
         "tracewerk_core::RepairsResult",

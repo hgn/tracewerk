@@ -6,7 +6,7 @@ use std::time::Duration;
 use gpui::{Context, PathPromptOptions, Window};
 use tracewerk_core::LinkRole;
 use tracewerk_gui::model::{
-    AppCommand, Clipboard, DashboardTask, PROGRESS_THRESHOLD, TaskStartOutcome,
+    AppCommand, Clipboard, DashboardTask, PROGRESS_THRESHOLD, SourceOpener, TaskStartOutcome,
     WorkspaceAnalysisRequest,
 };
 
@@ -21,6 +21,72 @@ impl Clipboard for GpuiClipboard<'_, '_> {
         self.cx
             .write_to_clipboard(gpui::ClipboardItem::new_string(text.to_string()));
         Ok(())
+    }
+}
+
+struct SystemSourceOpener;
+
+impl SourceOpener for SystemSourceOpener {
+    fn open(&mut self, path: &std::path::Path, line: u32) -> Result<(), String> {
+        if !path.exists() {
+            return Err(format!("file not found: {}", path.display()));
+        }
+        let editor = std::env::var("VISUAL")
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .or_else(|| {
+                std::env::var("EDITOR")
+                    .ok()
+                    .filter(|v| !v.trim().is_empty())
+            });
+        if let Some(cmd_line) = editor {
+            let mut parts = cmd_line.split_whitespace();
+            let Some(program) = parts.next() else {
+                return Err("configured editor command is empty".to_string());
+            };
+            let mut cmd = std::process::Command::new(program);
+            for arg in parts {
+                cmd.arg(arg);
+            }
+            let bin = std::path::Path::new(program)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(program)
+                .to_ascii_lowercase();
+            if matches!(
+                bin.as_str(),
+                "code" | "code-insiders" | "codium" | "cursor" | "windsurf"
+            ) {
+                cmd.arg("--goto").arg(format!("{}:{line}", path.display()));
+            } else if matches!(
+                bin.as_str(),
+                "subl" | "sublime_text" | "hx" | "helix" | "zed"
+            ) {
+                cmd.arg(format!("{}:{line}", path.display()));
+            } else if matches!(
+                bin.as_str(),
+                "vim" | "nvim" | "vi" | "nano" | "emacs" | "kate" | "gedit"
+            ) {
+                cmd.arg(format!("+{line}")).arg(path);
+            } else {
+                cmd.arg(path);
+            }
+            cmd.spawn()
+                .map(|_| ())
+                .map_err(|e| format!("failed to launch {program}: {e}"))
+        } else {
+            #[cfg(target_os = "linux")]
+            let launcher = "xdg-open";
+            #[cfg(target_os = "macos")]
+            let launcher = "open";
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+            let launcher = "xdg-open";
+            std::process::Command::new(launcher)
+                .arg(path)
+                .spawn()
+                .map(|_| ())
+                .map_err(|e| format!("failed to launch {launcher}: {e}"))
+        }
     }
 }
 
@@ -140,6 +206,12 @@ impl TracewerkWindow {
     pub(super) fn copy_trace_card_id(&mut self, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_trace_card_id_with(&mut clipboard);
+        cx.notify();
+    }
+
+    pub(super) fn open_trace_card_source(&mut self, cx: &mut Context<Self>) {
+        let mut opener = SystemSourceOpener;
+        let _ = self.model.open_trace_card_source_with(&mut opener);
         cx.notify();
     }
 

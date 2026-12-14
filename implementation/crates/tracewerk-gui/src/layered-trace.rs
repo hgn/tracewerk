@@ -1,6 +1,7 @@
 //! Headless five-lane layered trace view model and interactions (`REQ-0134`, `REQ-0141`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::path::{Path, PathBuf};
 
 use tracewerk_core::TraceDepth;
 use tracewerk_core::TraceDirection;
@@ -9,11 +10,16 @@ use tracewerk_core::TraceLocation;
 use tracewerk_core::TraceNode;
 use tracewerk_core::TraceQuery;
 use tracewerk_core::TraceResult;
-use tracewerk_core::query_trace_with_workspace;
+use tracewerk_core::query_trace_expanded_with_workspace;
 
 use super::navigation::ArrowDirection;
 use super::work_modes::WorkMode;
 use super::{ActiveView, Clipboard, ViewModel};
+
+/// Opens a source file at a 1-based line number in an external editor or system handler.
+pub trait SourceOpener {
+    fn open(&mut self, path: &Path, line: u32) -> Result<(), String>;
+}
 
 /// The five canonical lanes of the layered trace view (`REQ-0134`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -257,70 +263,89 @@ impl ViewModel {
             .or_else(|| report.requirements.first().map(|r| r.id.clone()))
     }
 
-    fn merge_expanded_branches(
-        &self,
-        base: &TraceResult,
-    ) -> (BTreeMap<String, TraceNode>, Vec<TraceEdge>) {
-        let mut nodes: BTreeMap<String, TraceNode> = base
-            .nodes
-            .iter()
-            .map(|n| (n.id.clone(), n.clone()))
-            .collect();
-        let mut edge_keys: BTreeSet<(String, String, String)> = base
-            .edges
-            .iter()
-            .map(|e| (e.source.clone(), e.target.clone(), e.role.clone()))
-            .collect();
-        let mut edges = base.edges.clone();
+    fn compute_active_path(
+        focus_id: &str,
+        target_id: &str,
+        edges: &[TraceEdge],
+    ) -> (BTreeSet<String>, BTreeSet<(String, String, String)>) {
+        let mut active_nodes = BTreeSet::from([focus_id.to_string(), target_id.to_string()]);
+        let mut active_edges = BTreeSet::new();
 
-        let Some(report) = self.report.as_ref() else {
-            return (nodes, edges);
-        };
-
-        for branch_id in &self.layered_trace.expanded_branches {
-            if !nodes.contains_key(branch_id) {
-                continue;
-            }
-            if let Ok(extra) = query_trace_with_workspace(
-                report,
-                self.revision_workspace.as_ref(),
-                &TraceQuery {
-                    focus_id: branch_id.clone(),
-                    depth: TraceDepth::One,
-                    direction: self.layered_trace.direction,
-                },
-            ) {
-                for mut node in extra.nodes {
-                    if node.id != base.focus_id && !nodes.contains_key(&node.id) {
-                        if node.lane == "focus" {
-                            node.lane = "upstream".to_string();
-                        }
-                        nodes.insert(node.id.clone(), node);
-                    }
+        if target_id == focus_id {
+            for edge in edges {
+                if edge.source == focus_id || edge.target == focus_id {
+                    active_nodes.insert(edge.source.clone());
+                    active_nodes.insert(edge.target.clone());
+                    active_edges.insert((
+                        edge.source.clone(),
+                        edge.target.clone(),
+                        edge.role.clone(),
+                    ));
                 }
-                for edge in extra.edges {
-                    let key = (edge.source.clone(), edge.target.clone(), edge.role.clone());
-                    if edge_keys.insert(key) {
-                        edges.push(edge);
+            }
+            return (active_nodes, active_edges);
+        }
+
+        let mut adj: BTreeMap<&str, Vec<(&str, &TraceEdge)>> = BTreeMap::new();
+        for edge in edges {
+            adj.entry(edge.source.as_str())
+                .or_default()
+                .push((edge.target.as_str(), edge));
+            adj.entry(edge.target.as_str())
+                .or_default()
+                .push((edge.source.as_str(), edge));
+        }
+
+        let mut dist: BTreeMap<&str, usize> = BTreeMap::from([(focus_id, 0)]);
+        let mut queue = VecDeque::from([focus_id]);
+        while let Some(curr) = queue.pop_front() {
+            let d = dist[curr];
+            if let Some(neighbors) = adj.get(curr) {
+                for &(next, _) in neighbors {
+                    if !dist.contains_key(next) {
+                        dist.insert(next, d + 1);
+                        queue.push_back(next);
                     }
                 }
             }
         }
 
-        edges.sort_by(|a, b| {
-            a.source
-                .cmp(&b.source)
-                .then_with(|| a.target.cmp(&b.target))
-                .then_with(|| a.role.cmp(&b.role))
-        });
-        (nodes, edges)
+        if !dist.contains_key(target_id) {
+            return (active_nodes, active_edges);
+        }
+
+        let mut visited_back = BTreeSet::from([target_id]);
+        let mut back_queue = VecDeque::from([target_id]);
+        while let Some(curr) = back_queue.pop_front() {
+            let d = dist[curr];
+            if d == 0 {
+                continue;
+            }
+            if let Some(neighbors) = adj.get(curr) {
+                for &(prev, edge) in neighbors {
+                    if dist.get(prev).copied() == Some(d - 1) {
+                        active_nodes.insert(prev.to_string());
+                        active_edges.insert((
+                            edge.source.clone(),
+                            edge.target.clone(),
+                            edge.role.clone(),
+                        ));
+                        if visited_back.insert(prev) {
+                            back_queue.push_back(prev);
+                        }
+                    }
+                }
+            }
+        }
+
+        (active_nodes, active_edges)
     }
 
     /// Builds the complete headless 5-lane layered trace view (`REQ-0134`, `REQ-0141`).
     pub fn layered_trace_view(&self) -> Option<LayeredTraceView> {
         let report = self.report.as_ref()?;
         let focus_id = self.current_trace_focus_id()?;
-        let core_result = query_trace_with_workspace(
+        let core_result = query_trace_expanded_with_workspace(
             report,
             self.revision_workspace.as_ref(),
             &TraceQuery {
@@ -328,10 +353,15 @@ impl ViewModel {
                 depth: self.layered_trace.depth,
                 direction: self.layered_trace.direction,
             },
+            &self.layered_trace.expanded_branches,
         )
         .ok()?;
 
-        let (nodes_map, all_edges) = self.merge_expanded_branches(&core_result);
+        let nodes_map: BTreeMap<String, TraceNode> = core_result
+            .nodes
+            .iter()
+            .map(|n| (n.id.clone(), n.clone()))
+            .collect();
 
         let target_card_id = self
             .layered_trace
@@ -346,14 +376,8 @@ impl ViewModel {
             })
             .unwrap_or(focus_id.as_str());
 
-        let mut active_ids: BTreeSet<String> =
-            BTreeSet::from([focus_id.clone(), target_card_id.to_string()]);
-        for edge in &all_edges {
-            if edge.source == target_card_id || edge.target == target_card_id {
-                active_ids.insert(edge.source.clone());
-                active_ids.insert(edge.target.clone());
-            }
-        }
+        let (active_ids, active_edge_keys) =
+            Self::compute_active_path(&focus_id, target_card_id, &core_result.edges);
 
         let focused_id = self
             .layered_trace
@@ -419,11 +443,16 @@ impl ViewModel {
             })
             .collect();
 
-        let edges = all_edges
-            .into_iter()
+        let edges = core_result
+            .edges
+            .iter()
+            .cloned()
             .map(|edge| {
-                let active_path = (edge.source == target_card_id || edge.target == target_card_id)
-                    || (active_ids.contains(&edge.source) && active_ids.contains(&edge.target));
+                let active_path = active_edge_keys.contains(&(
+                    edge.source.clone(),
+                    edge.target.clone(),
+                    edge.role.clone(),
+                ));
                 TraceEdgeView {
                     source: edge.source,
                     target: edge.target,
@@ -531,8 +560,7 @@ impl ViewModel {
 
     pub fn trace_card_details(&self, card_id: &str) -> Option<TraceCardDetails> {
         let view = self.layered_trace_view()?;
-        let (nodes_map, _) = self.merge_expanded_branches(&view.core_result);
-        let node = nodes_map.get(card_id)?;
+        let node = view.core_result.nodes.iter().find(|n| n.id == card_id)?;
         let active_ids: BTreeSet<String> = view
             .lanes
             .iter()
@@ -583,16 +611,47 @@ impl ViewModel {
         Ok(id)
     }
 
-    pub fn open_trace_card_source(&mut self) -> Option<TraceLocation> {
-        let id = self.active_trace_card_id()?;
-        let details = self.trace_card_details(&id)?;
-        let loc = details.primary_location?;
+    pub fn open_trace_card_source_with(
+        &mut self,
+        opener: &mut dyn SourceOpener,
+    ) -> Result<TraceLocation, String> {
+        let Some(id) = self.active_trace_card_id() else {
+            return Err("No trace card selected".to_string());
+        };
+        let Some(details) = self.trace_card_details(&id) else {
+            return Err("No trace card details available".to_string());
+        };
+        let Some(loc) = details.primary_location else {
+            return Err("No source location for selected card".to_string());
+        };
         if loc.file.is_empty() || loc.line == 0 {
-            return None;
+            return Err("Invalid source location".to_string());
         }
-        self.layered_trace.last_opened_source = Some(loc.clone());
-        self.task_message = Some(format!("Opened source {}:{}", loc.file, loc.line));
-        Some(loc)
+        let workspace_root = self
+            .manifest_path
+            .as_deref()
+            .and_then(Path::parent)
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let target_path = if Path::new(&loc.file).is_absolute() {
+            PathBuf::from(&loc.file)
+        } else {
+            workspace_root.join(&loc.file)
+        };
+        match opener.open(&target_path, loc.line) {
+            Ok(()) => {
+                self.layered_trace.last_opened_source = Some(loc.clone());
+                self.task_message = Some(format!("Opened source {}:{}", loc.file, loc.line));
+                Ok(loc)
+            }
+            Err(err) => {
+                self.task_message = Some(format!(
+                    "Failed to open source {}:{}: {err}",
+                    loc.file, loc.line
+                ));
+                Err(err)
+            }
+        }
     }
 
     pub fn open_trace_card_impact(&mut self) -> bool {

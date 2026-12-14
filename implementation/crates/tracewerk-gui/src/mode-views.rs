@@ -1,5 +1,9 @@
 //! Dedicated Baseline 4 main views for Trace, Repair, Change, Release, and Setup modes.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
 use gpui::{Context, FontWeight, SharedString, div, prelude::*};
 
 use tracewerk_core::MatrixOrder;
@@ -109,12 +113,15 @@ impl TracewerkWindow {
             ));
             body = body.child(controls);
 
-            // Five trace lanes
+            // Five trace lanes with thin labeled connectors
+            let card_bounds: Rc<RefCell<BTreeMap<String, gpui::Bounds<gpui::Pixels>>>> =
+                Rc::new(RefCell::new(BTreeMap::new()));
             let mut lanes_row = div()
+                .relative()
                 .flex()
                 .flex_row()
                 .items_start()
-                .gap(size("space-3"))
+                .gap(size("space-6"))
                 .w_full();
             for col in &view.lanes {
                 let mut lane_col = div()
@@ -228,42 +235,143 @@ impl TracewerkWindow {
                         }
                         card_box = card_box.child(card_actions);
                     }
+                    let bounds_map = card_bounds.clone();
+                    let bounds_id = card.id.clone();
+                    card_box = card_box.relative().child(
+                        gpui::canvas(
+                            move |bounds, _, _| {
+                                bounds_map.borrow_mut().insert(bounds_id.clone(), bounds);
+                            },
+                            |_, (), _, _| {},
+                        )
+                        .absolute()
+                        .inset_0()
+                        .size_full(),
+                    );
                     lane_col = lane_col.child(card_box);
                 }
                 lanes_row = lanes_row.child(lane_col);
             }
-            body = body.child(lanes_row);
+            let edges_for_paint = view.edges.clone();
+            let bounds_for_paint = card_bounds.clone();
+            let active_stroke = color("accent", theme);
+            let inactive_stroke = color("line-strong", theme);
+            let pill_bg = color("bg-1", theme);
+            let active_pill_bg = color("accent-soft", theme);
+            let label_fg = color("text-1", theme);
+            let active_label_fg = color("accent", theme);
+            let label_size = size("caption");
+            lanes_row = lanes_row.child(
+                gpui::canvas(
+                    |_, _, _| {},
+                    move |_, (), window, cx| {
+                        let map = bounds_for_paint.borrow();
+                        let label_font = window.text_style().font();
+                        for edge in &edges_for_paint {
+                            let (Some(src), Some(dst)) =
+                                (map.get(&edge.source), map.get(&edge.target))
+                            else {
+                                continue;
+                            };
+                            let src_center_x = src.origin.x + src.size.width * 0.5;
+                            let dst_center_x = dst.origin.x + dst.size.width * 0.5;
+                            let src_y = src.origin.y + src.size.height * 0.5;
+                            let dst_y = dst.origin.y + dst.size.height * 0.5;
+                            let same_col = (src_center_x - dst_center_x).abs() < size("space-2");
+                            let (start, end, ctrl_a, ctrl_b, label_pos) = if same_col {
+                                let x = src.origin.x;
+                                let bow = size("space-4");
+                                let start = gpui::point(x, src_y);
+                                let end = gpui::point(x, dst_y);
+                                let ctrl_a = gpui::point(x - bow, src_y);
+                                let ctrl_b = gpui::point(x - bow, dst_y);
+                                let mid = gpui::point(x - bow, (src_y + dst_y) * 0.5);
+                                (start, end, ctrl_a, ctrl_b, mid)
+                            } else if src_center_x < dst_center_x {
+                                let start = gpui::point(src.origin.x + src.size.width, src_y);
+                                let end = gpui::point(dst.origin.x, dst_y);
+                                let mid_x = (start.x + end.x) * 0.5;
+                                let ctrl_a = gpui::point(mid_x, start.y);
+                                let ctrl_b = gpui::point(mid_x, end.y);
+                                let mid = gpui::point(mid_x, (start.y + end.y) * 0.5);
+                                (start, end, ctrl_a, ctrl_b, mid)
+                            } else {
+                                let start = gpui::point(src.origin.x, src_y);
+                                let end = gpui::point(dst.origin.x + dst.size.width, dst_y);
+                                let mid_x = (start.x + end.x) * 0.5;
+                                let ctrl_a = gpui::point(mid_x, start.y);
+                                let ctrl_b = gpui::point(mid_x, end.y);
+                                let mid = gpui::point(mid_x, (start.y + end.y) * 0.5);
+                                (start, end, ctrl_a, ctrl_b, mid)
+                            };
 
-            // Labeled edges with active-path emphasis
-            body = body.child(Self::section_title("EDGES", theme));
-            for edge in &view.edges {
-                let loc_suffix = edge
-                    .location
-                    .as_ref()
-                    .filter(|l| !l.file.is_empty())
-                    .map(|l| format!(" @ {}:{}", l.file, l.line))
-                    .unwrap_or_default();
-                let mut edge_row = div()
-                    .px(size("space-2"))
-                    .py(size("space-1"))
-                    .rounded(size("radius-sm"))
-                    .bg(if edge.active_path {
-                        color("accent-soft", theme)
-                    } else {
-                        color("bg-1", theme)
-                    })
-                    .child(Self::caption(
-                        format!(
-                            "{} --[{}]--> {}{}",
-                            edge.source, edge.role, edge.target, loc_suffix
-                        ),
-                        theme,
-                    ));
-                if edge.active_path {
-                    edge_row = edge_row.border_1().border_color(color("accent", theme));
-                }
-                body = body.child(edge_row);
-            }
+                            let stroke_w = if edge.active_path {
+                                gpui::px(tracewerk_gui::tokens::FOCUS_RING_PX)
+                            } else {
+                                gpui::px(tracewerk_gui::tokens::FOCUS_RING_PX * 0.5)
+                            };
+                            let stroke_color = if edge.active_path {
+                                active_stroke
+                            } else {
+                                inactive_stroke
+                            };
+                            let mut pb = gpui::PathBuilder::stroke(stroke_w);
+                            pb.move_to(start);
+                            pb.cubic_bezier_to(end, ctrl_a, ctrl_b);
+                            if let Ok(path) = pb.build() {
+                                window.paint_path(path, stroke_color);
+                            }
+
+                            let label = SharedString::from(edge.role.clone());
+                            let fg = if edge.active_path {
+                                active_label_fg
+                            } else {
+                                label_fg
+                            };
+                            let bg = if edge.active_path {
+                                active_pill_bg
+                            } else {
+                                pill_bg
+                            };
+                            let run = gpui::TextRun {
+                                len: label.len(),
+                                font: label_font.clone(),
+                                color: fg,
+                                background_color: None,
+                                underline: None,
+                                strikethrough: None,
+                            };
+                            let shaped =
+                                window
+                                    .text_system()
+                                    .shape_line(label, label_size, &[run], None);
+                            let pad_x = size("space-1");
+                            let pad_y = size("space-1") * 0.25;
+                            let line_h = label_size + size("space-1");
+                            let pill_w = shaped.width + pad_x * 2.0;
+                            let pill_h = line_h + pad_y * 2.0;
+                            let pill_origin =
+                                gpui::point(label_pos.x - pill_w * 0.5, label_pos.y - pill_h * 0.5);
+                            window.paint_quad(gpui::fill(
+                                gpui::Bounds::new(pill_origin, gpui::size(pill_w, pill_h)),
+                                bg,
+                            ));
+                            let _ = shaped.paint(
+                                gpui::point(pill_origin.x + pad_x, pill_origin.y + pad_y),
+                                line_h,
+                                gpui::TextAlign::Left,
+                                None,
+                                window,
+                                cx,
+                            );
+                        }
+                    },
+                )
+                .absolute()
+                .inset_0()
+                .size_full(),
+            );
+            body = body.child(lanes_row);
 
             // Selected / hovered / pinned card preview & actions
             if let Some(preview) = &view.preview {
@@ -305,8 +413,7 @@ impl TracewerkWindow {
                     actions = actions.child(
                         Self::pill_button("trace-open-source", "Open source", false, theme)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.model.open_trace_card_source();
-                                cx.notify();
+                                this.open_trace_card_source(cx);
                             })),
                     );
                 }

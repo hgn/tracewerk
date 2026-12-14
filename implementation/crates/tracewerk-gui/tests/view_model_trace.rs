@@ -1,8 +1,10 @@
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use tracewerk_core::{TraceDepth, TraceDirection, TraceQuery, query_trace_workspace};
-use tracewerk_gui::model::{ActiveView, Clipboard, Shortcut, TraceLane, ViewModel, WorkMode};
+use tracewerk_core::{TraceDepth, TraceDirection, TraceQuery, query_trace_expanded_workspace};
+use tracewerk_gui::model::{
+    ActiveView, Clipboard, Shortcut, SourceOpener, TraceLane, ViewModel, WorkMode,
+};
 
 fn northline_manifest() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -16,6 +18,22 @@ struct TestClipboard(Option<String>);
 impl Clipboard for TestClipboard {
     fn write(&mut self, text: &str) -> Result<(), String> {
         self.0 = Some(text.to_string());
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct TestSourceOpener {
+    fail_with: Option<String>,
+    opened: Vec<(PathBuf, u32)>,
+}
+
+impl SourceOpener for TestSourceOpener {
+    fn open(&mut self, path: &Path, line: u32) -> Result<(), String> {
+        if let Some(err) = &self.fail_with {
+            return Err(err.clone());
+        }
+        self.opened.push((path.to_path_buf(), line));
         Ok(())
     }
 }
@@ -73,14 +91,15 @@ fn req_0134_req_0141_five_lanes_two_hop_state_branch_expansion_and_core_parity()
     assert!(view.preview.is_some());
     assert!(!view.legend.is_empty());
 
-    // Exact domain parity with public core query_trace_workspace.
-    let core_trace = query_trace_workspace(
+    // Exact domain parity with public core query_trace_expanded_workspace.
+    let core_trace = query_trace_expanded_workspace(
         &manifest,
         &TraceQuery {
             focus_id: ops_3013.to_string(),
             depth: TraceDepth::Two,
             direction: TraceDirection::Both,
         },
+        &BTreeSet::from([ops_0602.to_string()]),
     )
     .expect("core trace");
     assert_eq!(view.core_result, core_trace);
@@ -140,12 +159,27 @@ fn req_0134_keyboard_and_pointer_selection_details_pin_copy_source_impact_and_br
     assert_eq!(copied, ops_0602);
     assert_eq!(clipboard.0.as_deref(), Some(ops_0602));
 
+    let mut failing_opener = TestSourceOpener {
+        fail_with: Some("editor missing".to_string()),
+        opened: Vec::new(),
+    };
+    assert!(
+        model
+            .open_trace_card_source_with(&mut failing_opener)
+            .is_err()
+    );
+    assert_eq!(model.last_opened_trace_source(), None);
+
+    let mut opener = TestSourceOpener::default();
     let opened_source = model
-        .open_trace_card_source()
+        .open_trace_card_source_with(&mut opener)
         .expect("open trace card source");
     assert_eq!(opened_source.file, "requirements.md");
     assert_eq!(opened_source.line, 2345);
     assert_eq!(model.last_opened_trace_source(), Some(&opened_source));
+    assert_eq!(opener.opened.len(), 1);
+    assert!(opener.opened[0].0.ends_with("requirements.md"));
+    assert_eq!(opener.opened[0].1, 2345);
 
     assert!(model.open_trace_card_impact());
     assert_eq!(model.active_work_mode(), Some(WorkMode::Change));
@@ -164,4 +198,86 @@ fn req_0134_keyboard_and_pointer_selection_details_pin_copy_source_impact_and_br
     assert!(model.return_to_trace_breadcrumb(0));
     assert_eq!(model.selected_id(), Some(ops_3013));
     assert_eq!(model.trace_breadcrumbs(), vec![ops_3013.to_string()]);
+}
+
+#[test]
+fn req_0133_req_0134_branch_expansion_updates_hidden_counts_and_full_active_path() {
+    let manifest = northline_manifest();
+    let ops_3013 = "002072C6FE034A0E";
+    let ops_0602 = "E53F9644B39E4DF2";
+    let ops_0120 = "3F4B1A70C074718E";
+
+    let mut model = ViewModel::open(&manifest);
+    model.select(ops_3013);
+    assert!(model.open_work_mode(WorkMode::Trace));
+
+    // At default depth 1, OPS-000120 is hidden upstream.
+    let base_view = model.layered_trace_view().expect("base view");
+    assert_eq!(base_view.hidden_upstream, 1);
+
+    // Expanding OPS-000602 reveals OPS-000120, and expanding OPS-000120 reveals its parent
+    // while hidden_upstream always equals the remaining omitted ancestors from core.
+    assert!(model.toggle_trace_branch(ops_0602));
+    let expanded_view = model.layered_trace_view().expect("expanded view");
+    assert!(
+        expanded_view.lanes[0]
+            .cards
+            .iter()
+            .any(|c| c.id == ops_0120)
+    );
+    assert_eq!(
+        expanded_view.hidden_upstream,
+        expanded_view.core_result.hidden_upstream
+    );
+    assert!(model.toggle_trace_branch(ops_0120));
+    let fully_expanded_view = model.layered_trace_view().expect("fully expanded view");
+    assert!(fully_expanded_view.lanes[0].cards.len() > expanded_view.lanes[0].cards.len());
+    let all_up = query_trace_expanded_workspace(
+        &manifest,
+        &TraceQuery {
+            focus_id: ops_3013.to_string(),
+            depth: TraceDepth::All,
+            direction: TraceDirection::Upstream,
+        },
+        &BTreeSet::new(),
+    )
+    .expect("all upstream");
+    let visible_ids: BTreeSet<&str> = fully_expanded_view
+        .core_result
+        .nodes
+        .iter()
+        .map(|n| n.id.as_str())
+        .collect();
+    let expected_hidden_up = all_up
+        .nodes
+        .iter()
+        .filter(|n| !visible_ids.contains(n.id.as_str()))
+        .count();
+    assert_eq!(fully_expanded_view.hidden_upstream, expected_hidden_up);
+
+    // Selecting two-hop ancestor OPS-000120 emphasizes the full path
+    // OPS-003013 -> OPS-000602 -> OPS-000120 and excludes unrelated downstream edges.
+    assert!(model.focus_trace_card(ops_0120));
+    let path_view = model.layered_trace_view().expect("path view");
+    let link_1 = path_view
+        .edges
+        .iter()
+        .find(|e| e.source == ops_3013 && e.target == ops_0602)
+        .expect("first hop edge");
+    let link_2 = path_view
+        .edges
+        .iter()
+        .find(|e| e.source == ops_0602 && e.target == ops_0120)
+        .expect("second hop edge");
+    assert!(link_1.active_path, "first hop must be on active path");
+    assert!(link_2.active_path, "second hop must be on active path");
+    for edge in &path_view.edges {
+        if edge.source == ops_3013 && edge.role != "REF" {
+            assert!(
+                !edge.active_path,
+                "unrelated evidence edge {:?} must not be active",
+                edge
+            );
+        }
+    }
 }

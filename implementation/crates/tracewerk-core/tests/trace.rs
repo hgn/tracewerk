@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use tracewerk_core::{TraceDepth, TraceDirection, TraceQuery, query_trace_workspace};
+use tracewerk_core::{
+    TraceDepth, TraceDirection, TraceQuery, query_trace_expanded_workspace, query_trace_workspace,
+};
 
 fn scenario_manifest(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -229,4 +231,52 @@ fn req_0133_edge_source_token_locations_and_exact_hidden_counts() {
         .filter(|n| !d1_ids.contains(n.id.as_str()))
         .count();
     assert_eq!(d1_0602.hidden_downstream, omitted);
+}
+
+#[test]
+fn req_0133_expanded_branch_updates_hidden_counts() {
+    let manifest = scenario_manifest("northline");
+    let ops_3013 = "002072C6FE034A0E";
+    let ops_0602 = "E53F9644B39E4DF2";
+    let ops_0120 = "3F4B1A70C074718E";
+
+    let query = TraceQuery {
+        focus_id: ops_3013.to_string(),
+        depth: TraceDepth::One,
+        direction: TraceDirection::Both,
+    };
+
+    let base = query_trace_workspace(&manifest, &query).expect("base trace");
+    assert_eq!(base.hidden_upstream, 1);
+    assert!(!base.nodes.iter().any(|n| n.id == ops_0120));
+
+    let expanded =
+        query_trace_expanded_workspace(&manifest, &query, &BTreeSet::from([ops_0602.to_string()]))
+            .expect("expanded trace");
+    assert!(expanded.nodes.iter().any(|n| n.id == ops_0120));
+    assert_eq!(expanded.hidden_upstream, 1);
+
+    let expanded_both = query_trace_expanded_workspace(
+        &manifest,
+        &query,
+        &BTreeSet::from([ops_0602.to_string(), ops_0120.to_string()]),
+    )
+    .expect("expanded both");
+    let all_up = query_trace_workspace(
+        &manifest,
+        &TraceQuery {
+            focus_id: ops_3013.to_string(),
+            depth: TraceDepth::All,
+            direction: TraceDirection::Upstream,
+        },
+    )
+    .expect("all upstream");
+    let expanded_ids: BTreeSet<&str> = expanded_both.nodes.iter().map(|n| n.id.as_str()).collect();
+    let omitted_upstream = all_up
+        .nodes
+        .iter()
+        .filter(|n| !expanded_ids.contains(n.id.as_str()))
+        .count();
+    assert!(expanded_both.nodes.len() > expanded.nodes.len());
+    assert_eq!(expanded_both.hidden_upstream, omitted_upstream);
 }
