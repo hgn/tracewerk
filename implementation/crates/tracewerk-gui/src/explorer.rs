@@ -345,7 +345,8 @@ impl TracewerkWindow {
                     if is_active { "accent-soft" } else { "bg-2" },
                     theme,
                 ))
-        });
+        })
+        .collect::<Vec<_>>();
 
         let kind_chips = [("All", None), ("HLR", Some("HLR")), ("REQ", Some("REQ"))]
             .into_iter()
@@ -365,7 +366,8 @@ impl TracewerkWindow {
                         if is_active { "accent-soft" } else { "bg-2" },
                         theme,
                     ))
-            });
+            })
+            .collect::<Vec<_>>();
 
         div()
             .flex()
