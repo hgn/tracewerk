@@ -11,7 +11,7 @@ use tracewerk_gui::model::{DashboardCardKind, SankeyColumn, SankeyEdge, SankeyNo
 use tracewerk_gui::tokens::{self, ArtifactKind, Theme};
 
 use super::overview_drilldown::DrilldownHeader;
-use super::{TracewerkWindow, color, kind_color, size};
+use super::{TracewerkWindow, color, kind_color, line_height_for, size, size_for};
 
 impl TracewerkWindow {
     pub(super) fn sankey_ribbon_list(edges: &[SankeyEdge], theme: Theme) -> gpui::Div {
@@ -80,13 +80,16 @@ impl TracewerkWindow {
         metrics: &LayoutMetrics,
     ) -> gpui::Div {
         let theme = self.theme;
+        let scale = self.display_scale;
         let mut body = div()
             .flex()
             .flex_col()
             .w_full()
             .max_w(px(metrics.dashboard_width))
             .mx_auto()
-            .gap(px(metrics.group_gap));
+            .gap(px(metrics.group_gap))
+            .text_size(size_for("body", scale))
+            .line_height(line_height_for("body", scale));
         if let Some(d) = self.model.dashboard() {
             let fraction = if d.total == 0 {
                 0.0
@@ -103,7 +106,8 @@ impl TracewerkWindow {
                             d.covered, d.total, d.coverage_percent
                         ),
                     )
-                    .text_size(size("display"))
+                    .text_size(size_for("display", scale))
+                    .line_height(line_height_for("display", scale))
                     .font_weight(FontWeight::SEMIBOLD),
                 )
                 .child(

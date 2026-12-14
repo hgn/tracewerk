@@ -141,3 +141,27 @@ fn req_0091_req_0109_content_width_fits_client_width_and_4k_limits_without_horiz
     assert!(four_k.content_width() <= 3840.0);
     assert!(!four_k.has_horizontal_shell_scroll());
 }
+
+#[test]
+fn req_0126_uhd_layout_includes_84px_rail_and_zero_horizontal_shell_scroll() {
+    for display in SUPPORTED_DISPLAYS {
+        let m = layout_for_display(display);
+        assert_eq!(m.rail_width, tokens::BASELINE4_RAIL_WIDTH);
+        assert!(!m.has_horizontal_shell_scroll());
+        assert!(
+            m.rail_width + m.explorer_width + m.work_surface_width + m.inspector_width
+                <= m.logical_width
+        );
+    }
+
+    let d1080 = layout_for_display(DisplayConfig::new(1920, 1080, 100));
+    assert_eq!(d1080.display_scale, tokens::DisplayScale::Standard);
+
+    let d1600 = layout_for_display(DisplayConfig::new(2560, 1600, 100));
+    assert_eq!(d1600.display_scale, tokens::DisplayScale::Standard);
+
+    let d4k = layout_for_display(DisplayConfig::new(3840, 2160, 100));
+    assert_eq!(d4k.display_scale, tokens::DisplayScale::Uhd4k);
+    assert_eq!(d4k.rail_width, 84.0);
+    assert!(!d4k.has_horizontal_shell_scroll());
+}

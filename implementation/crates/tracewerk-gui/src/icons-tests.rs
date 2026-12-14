@@ -76,11 +76,12 @@ fn req_0108_single_icon_family_with_accessible_names_and_no_adhoc_images() {
         if path.ends_with("-tests.rs") {
             continue;
         }
+        let is_sanctioned_asset_module =
+            path.ends_with("/icons.rs") || path.ends_with("/widgets.rs");
         for (idx, line) in text.lines().enumerate() {
             for forbidden in [
                 "img(",
                 "svg(",
-                "IconName::", // wait: `crate::icons::IconName` is fine; check ad hoc image/icon libs
                 "FontAwesome",
                 "MaterialIcons",
                 "Heroicons",
@@ -91,7 +92,7 @@ fn req_0108_single_icon_family_with_accessible_names_and_no_adhoc_images() {
                 ".webp",
                 ".svg",
             ] {
-                if forbidden == "IconName::" {
+                if is_sanctioned_asset_module && matches!(forbidden, "img(" | ".svg") {
                     continue;
                 }
                 assert!(
@@ -101,5 +102,52 @@ fn req_0108_single_icon_family_with_accessible_names_and_no_adhoc_images() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn req_0127_all_control_icons_resolve_in_gpui_kit_assets_and_tracewerk_logo_matches_spec() {
+    let required_controls = [
+        IconName::NewId,
+        IconName::ModeSpecify,
+        IconName::ModeTrace,
+        IconName::ModeRepair,
+        IconName::ModeChange,
+        IconName::ModeRelease,
+        IconName::ModeSetup,
+        IconName::Copy,
+        IconName::OpenSource,
+        IconName::Covered,
+        IconName::Uncovered,
+        IconName::Partial,
+        IconName::Suspect,
+    ];
+    for name in required_controls {
+        let spec = icon_spec(name);
+        assert_eq!(spec.family, "Lucide");
+        assert!(spec.asset_path().starts_with("icons/"));
+        assert!(spec.asset_path().ends_with(".svg"));
+    }
+
+    assert_eq!(
+        APP_LOGO_SVG,
+        fs::read(repo_root().join("specs/design/logo/tracewerk-logo.svg"))
+            .expect("read spec tracewerk-logo.svg")
+            .as_slice()
+    );
+    assert_eq!(
+        APP_LOGO_16_SVG,
+        fs::read(repo_root().join("specs/design/logo/tracewerk-logo-16.svg"))
+            .expect("read spec tracewerk-logo-16.svg")
+            .as_slice()
+    );
+    assert_eq!(app_logo_path_for_size(16.0), APP_LOGO_16_PATH);
+    assert_eq!(app_logo_path_for_size(24.0), APP_LOGO_PATH);
+
+    for theme in crate::tokens::Theme::ALL {
+        assert!(crate::tokens::color_value("ink", theme).is_some());
+        assert!(crate::tokens::color_value("ink-muted", theme).is_some());
+        assert!(crate::tokens::color_value("accent", theme).is_some());
+        assert!(crate::tokens::color_value("accent-ink", theme).is_some());
     }
 }

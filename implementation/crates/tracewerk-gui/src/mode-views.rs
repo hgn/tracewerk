@@ -13,8 +13,9 @@ use tracewerk_core::RepairItem;
 use tracewerk_core::TraceDepth;
 use tracewerk_core::TraceDirection;
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::icons::IconName;
 
-use super::{TracewerkWindow, color, size};
+use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
 impl TracewerkWindow {
     fn mode_scroll_container(
@@ -25,6 +26,7 @@ impl TracewerkWindow {
         body: gpui::Div,
     ) -> gpui::Div {
         let theme = self.theme;
+        let scale = self.display_scale;
         let scroll = div()
             .id(id)
             .flex()
@@ -32,7 +34,9 @@ impl TracewerkWindow {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .p(size("space-4"))
+            .p(size_for("space-4", scale))
+            .text_size(size_for("body", scale))
+            .line_height(line_height_for("body", scale))
             .bg(color("bg-0", theme))
             .child(body);
         div()
@@ -41,7 +45,7 @@ impl TracewerkWindow {
             .flex_1()
             .min_w_0()
             .min_h_0()
-            .child(Self::panel_header(title, note, theme))
+            .child(Self::panel_header_at(title, note, theme, scale))
             .child(scroll)
     }
 
@@ -1232,15 +1236,20 @@ impl TracewerkWindow {
                                 this.model.toggle_matrix_group_expanded(&path);
                                 cx.notify();
                             }))
+                            .child(Self::lucide_icon(
+                                if group.expanded {
+                                    IconName::Collapse
+                                } else {
+                                    IconName::Expand
+                                },
+                                "ink-muted",
+                                theme,
+                                self.display_scale,
+                            ))
                             .child(
                                 Self::text(
                                     TextRole::Ui,
-                                    format!(
-                                        "{} {} ({} reqs)",
-                                        if group.expanded { "▾" } else { "▸" },
-                                        group.path,
-                                        group.total
-                                    ),
+                                    format!("{} ({} reqs)", group.path, group.total),
                                 )
                                 .font_weight(FontWeight::SEMIBOLD),
                             ),

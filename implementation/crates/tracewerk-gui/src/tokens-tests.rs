@@ -518,3 +518,72 @@ fn req_0123_req_0089_artifact_kind_text_mark_and_ribbon_contrast_zero_failures()
         failures.join("\n")
     );
 }
+
+#[test]
+fn req_0126_uhd_type_line_height_and_spacing_tokens_match_baseline4_json() {
+    let ext = read_json("specs/design/baseline-4/tokens.json");
+    assert_eq!(
+        BASELINE4_RAIL_WIDTH,
+        ext["railWidth"].as_f64().unwrap() as f32
+    );
+    assert_eq!(display_scale_for(1920.0, 1080.0), DisplayScale::Standard);
+    assert_eq!(display_scale_for(2560.0, 1600.0), DisplayScale::Standard);
+    assert_eq!(display_scale_for(3840.0, 2160.0), DisplayScale::Uhd4k);
+
+    let uhd_type = ext["uhd"]["type"].as_object().expect("uhd.type object");
+    for (name, spec_val) in uhd_type {
+        let font_size = spec_val["fontSize"].as_f64().unwrap() as f32;
+        let line_height = spec_val["lineHeight"].as_f64().unwrap() as f32;
+        assert_eq!(
+            length_for(name, DisplayScale::Uhd4k),
+            Some(font_size),
+            "4K fontSize mismatch for {name}"
+        );
+        assert_eq!(
+            line_height_for(name, DisplayScale::Uhd4k),
+            Some(line_height),
+            "4K lineHeight mismatch for {name}"
+        );
+        let spec = type_spec_for(name, DisplayScale::Uhd4k).expect("type spec");
+        assert_eq!(spec.font_size, font_size);
+        assert_eq!(spec.line_height, line_height);
+    }
+    assert_eq!(length_for("body", DisplayScale::Uhd4k), Some(17.0));
+    assert_eq!(line_height_for("body", DisplayScale::Uhd4k), Some(24.0));
+    assert_eq!(length_for("caption", DisplayScale::Uhd4k), Some(15.0));
+    assert_eq!(line_height_for("caption", DisplayScale::Uhd4k), Some(22.0));
+
+    let uhd_spacing = ext["uhd"]["spacing"]
+        .as_object()
+        .expect("uhd.spacing object");
+    for (name, val) in uhd_spacing {
+        let px = val.as_f64().unwrap() as f32;
+        assert_eq!(
+            length_for(name, DisplayScale::Uhd4k),
+            Some(px),
+            "4K spacing mismatch for {name}"
+        );
+    }
+    assert_eq!(length_for("space-2", DisplayScale::Uhd4k), Some(10.0));
+
+    // Grown 4K row and bar heights fit line height + vertical padding
+    let row_h = length_for("row-height", DisplayScale::Uhd4k).expect("4K row-height");
+    let body_lh = line_height_for("body", DisplayScale::Uhd4k).expect("4K body lh");
+    let pad_1 = length_for("space-1", DisplayScale::Uhd4k).expect("4K space-1");
+    assert!(
+        row_h >= body_lh + pad_1 * 2.0,
+        "4K row-height ({row_h}) must fit body line-height ({body_lh}) + padding"
+    );
+    let titlebar_h = length_for("titlebar-height", DisplayScale::Uhd4k).expect("4K titlebar");
+    let title_lh = line_height_for("title", DisplayScale::Uhd4k).expect("4K title lh");
+    assert!(
+        titlebar_h >= title_lh + pad_1 * 2.0,
+        "4K titlebar-height ({titlebar_h}) must fit title line-height ({title_lh}) + padding"
+    );
+    let statusbar_h = length_for("statusbar-height", DisplayScale::Uhd4k).expect("4K statusbar");
+    let caption_lh = line_height_for("caption", DisplayScale::Uhd4k).expect("4K caption lh");
+    assert!(
+        statusbar_h >= caption_lh + pad_1 * 2.0,
+        "4K statusbar-height ({statusbar_h}) must fit caption line-height ({caption_lh}) + padding"
+    );
+}

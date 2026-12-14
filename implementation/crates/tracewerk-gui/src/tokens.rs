@@ -246,6 +246,182 @@ pub fn length(name: &str) -> Option<f32> {
         .map(|t| t.px)
 }
 
+pub const BASELINE4_RAIL_WIDTH: f32 = 84.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DisplayScale {
+    Standard,
+    Uhd4k,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TypeSpec {
+    pub name: &'static str,
+    pub font_size: f32,
+    pub line_height: f32,
+    pub font_weight: u16,
+}
+
+pub const UHD_TYPE_SPECS: &[TypeSpec] = &[
+    TypeSpec {
+        name: "display",
+        font_size: 30.0,
+        line_height: 38.0,
+        font_weight: 600,
+    },
+    TypeSpec {
+        name: "title",
+        font_size: 22.0,
+        line_height: 30.0,
+        font_weight: 600,
+    },
+    TypeSpec {
+        name: "body",
+        font_size: 17.0,
+        line_height: 24.0,
+        font_weight: 400,
+    },
+    TypeSpec {
+        name: "body-strong",
+        font_size: 17.0,
+        line_height: 24.0,
+        font_weight: 600,
+    },
+    TypeSpec {
+        name: "caption",
+        font_size: 15.0,
+        line_height: 22.0,
+        font_weight: 400,
+    },
+    TypeSpec {
+        name: "id",
+        font_size: 15.0,
+        line_height: 22.0,
+        font_weight: 400,
+    },
+    TypeSpec {
+        name: "label",
+        font_size: 14.0,
+        line_height: 20.0,
+        font_weight: 600,
+    },
+    TypeSpec {
+        name: "id-sm",
+        font_size: 14.0,
+        line_height: 20.0,
+        font_weight: 400,
+    },
+];
+
+pub const UHD_SPACING: &[LengthToken] = &[
+    LengthToken {
+        name: "space-1",
+        px: 5.0,
+    },
+    LengthToken {
+        name: "space-2",
+        px: 10.0,
+    },
+    LengthToken {
+        name: "space-3",
+        px: 15.0,
+    },
+    LengthToken {
+        name: "space-4",
+        px: 20.0,
+    },
+    LengthToken {
+        name: "space-6",
+        px: 30.0,
+    },
+    LengthToken {
+        name: "space-8",
+        px: 40.0,
+    },
+];
+
+pub const UHD_SIZES: &[LengthToken] = &[
+    LengthToken {
+        name: "row-height",
+        px: 36.0,
+    },
+    LengthToken {
+        name: "titlebar-height",
+        px: 48.0,
+    },
+    LengthToken {
+        name: "statusbar-height",
+        px: 34.0,
+    },
+    LengthToken {
+        name: "rail-width",
+        px: BASELINE4_RAIL_WIDTH,
+    },
+    LengthToken {
+        name: "explorer-width",
+        px: 280.0,
+    },
+    LengthToken {
+        name: "inspector-width",
+        px: 360.0,
+    },
+    LengthToken {
+        name: "icon-size",
+        px: 18.0,
+    },
+];
+
+pub const fn display_scale_for(logical_width: f32, logical_height: f32) -> DisplayScale {
+    if logical_width >= 3840.0 && logical_height >= 2160.0 {
+        DisplayScale::Uhd4k
+    } else {
+        DisplayScale::Standard
+    }
+}
+
+pub fn type_spec_for(name: &str, scale: DisplayScale) -> Option<TypeSpec> {
+    match scale {
+        DisplayScale::Uhd4k => UHD_TYPE_SPECS.iter().find(|t| t.name == name).copied(),
+        DisplayScale::Standard => {
+            let size_tok = TYPE_SIZES.iter().find(|t| t.name == name)?;
+            let font_size = size_tok.px;
+            let font_weight = TYPE_STYLES
+                .iter()
+                .find(|t| t.name == name)
+                .map_or(400, |t| t.font_weight);
+            Some(TypeSpec {
+                name: size_tok.name,
+                font_size,
+                line_height: (font_size * 1.4).round(),
+                font_weight,
+            })
+        }
+    }
+}
+
+pub fn line_height_for(name: &str, scale: DisplayScale) -> Option<f32> {
+    type_spec_for(name, scale).map(|t| t.line_height)
+}
+
+pub fn length_for(name: &str, scale: DisplayScale) -> Option<f32> {
+    if name == "rail-width" {
+        return Some(BASELINE4_RAIL_WIDTH);
+    }
+    if scale == DisplayScale::Uhd4k {
+        if let Some(spec) = UHD_TYPE_SPECS.iter().find(|t| t.name == name) {
+            return Some(spec.font_size);
+        }
+        if let Some(tok) = [UHD_SPACING, UHD_SIZES]
+            .iter()
+            .flat_map(|table| table.iter())
+            .find(|t| t.name == name)
+        {
+            return Some(tok.px);
+        }
+    }
+    length(name)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
     Light,
