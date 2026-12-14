@@ -243,9 +243,9 @@ fn verify_new_id_after_reload_flow(parent_id: &str) {
 
 #[test]
 fn req_0125_req_0126_req_0127_mode_views_4k_repair_and_matrix_clear_conformance() {
-    let mode_views =
-        fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mode-views.rs"))
-            .expect("read src/mode-views.rs");
+    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mode_views = fs::read_to_string(src.join("mode-views.rs")).expect("read src/mode-views.rs")
+        + &fs::read_to_string(src.join("repair-view.rs")).expect("read src/repair-view.rs");
 
     // 153-01: Repair mode must place queue/controls on left and selected details/navigation on right at 4K.
     assert!(
@@ -255,23 +255,21 @@ fn req_0125_req_0126_req_0127_mode_views_4k_repair_and_matrix_clear_conformance(
         "repair_mode_panel must provide side-by-side repair-queue-left and repair-details-right at 4K (REQ-0125)"
     );
 
-    // 153-02: render_repair_item_card must use scale-aware caption_at and space-2 for 4K 15/22 captions and 10px gaps.
-    let card_start = mode_views
-        .find("fn render_repair_item_card(")
-        .expect("render_repair_item_card");
+    // 153-02: repair queue rows must use scale-aware caption_at and space-2 for 4K captions.
+    let card_start = mode_views.find("fn repair_row(").expect("repair_row");
     let card_end = mode_views[card_start..]
-        .find("pub(super) fn repair_mode_panel(")
+        .find("fn repair_location_row(")
         .map(|i| card_start + i)
-        .expect("repair_mode_panel");
+        .expect("repair_location_row");
     let card_src = &mode_views[card_start..card_end];
     assert!(
         !card_src.contains("Self::caption("),
-        "render_repair_item_card must use Self::caption_at(..., scale) instead of unscaled Self::caption (REQ-0126)"
+        "repair_row must use Self::caption_at(..., scale) instead of unscaled Self::caption (REQ-0126)"
     );
     assert!(
         !card_src.contains("size(\"space-2\")")
             && card_src.contains("size_for(\"space-2\", scale)"),
-        "render_repair_item_card must use size_for(\"space-2\", scale) (REQ-0126)"
+        "repair_row must use size_for(\"space-2\", scale) (REQ-0126)"
     );
 
     // 153-03: Matrix scope/site clear controls must use Lucide Clear icon rather than literal '×'.
