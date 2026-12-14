@@ -28,11 +28,12 @@ impl TracewerkWindow {
                     .text_color(color("uncovered", theme)),
             )
             .child(
-                Self::toolbar_button("retry", "Retry", true, true, theme).on_click(cx.listener(
-                    |this, _, _, cx| {
+                Self::toolbar_button("retry", "Retry", true, true, theme)
+                    .track_focus(&self.retry_focus)
+                    .focus(move |s| s.border_color(color("focus", theme)))
+                    .on_click(cx.listener(|this, _, _, cx| {
                         this.start_retry(cx);
-                    },
-                )),
+                    })),
             );
         for line in self.model.diagnostics() {
             body = body.child(Self::text(TextRole::Path, line.clone()).text_size(size("id")));

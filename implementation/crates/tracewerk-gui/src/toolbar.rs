@@ -168,7 +168,9 @@ impl TracewerkWindow {
             }));
         }
         let can_reload = self.model.can_reload();
-        let mut reload = Self::toolbar_button("reload", "Reload", false, can_reload, theme);
+        let mut reload = Self::toolbar_button("reload", "Reload", false, can_reload, theme)
+            .track_focus(&self.reload_focus)
+            .focus(move |s| s.border_color(color("focus", theme)));
         if can_reload {
             reload = reload.on_click(cx.listener(|this, _, window, cx| {
                 this.dispatch_command(AppCommand::Reload, window, cx);
@@ -197,6 +199,8 @@ impl TracewerkWindow {
                     self.model.can_open(),
                     theme,
                 )
+                .track_focus(&self.open_focus)
+                .focus(move |s| s.border_color(color("focus", theme)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if this.model.dispatch(AppCommand::OpenWorkspace) {
                         this.open_chooser(cx);
@@ -205,13 +209,14 @@ impl TracewerkWindow {
             )
             .child(back)
             .child(
-                Self::toolbar_button("dashboard", "Dashboard", false, true, theme).on_click(
-                    cx.listener(|this, _, _, cx| {
+                Self::toolbar_button("dashboard", "Dashboard", false, true, theme)
+                    .track_focus(&self.dashboard_focus)
+                    .focus(move |s| s.border_color(color("focus", theme)))
+                    .on_click(cx.listener(|this, _, _, cx| {
                         this.sync_tree_scroll_from_handle();
                         this.model.dispatch(AppCommand::ShowDashboard);
                         cx.notify();
-                    }),
-                ),
+                    })),
             )
             .child(reload)
             .child(new_id)
