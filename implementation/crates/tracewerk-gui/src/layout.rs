@@ -220,11 +220,6 @@ pub fn layout_for_display(display: DisplayConfig) -> LayoutMetrics {
 }
 
 #[cfg(feature = "gui")]
-fn size(name: &str) -> gpui::Pixels {
-    px(tokens::length(name).expect("token exists"))
-}
-
-#[cfg(feature = "gui")]
 fn size_for(name: &str, scale: tokens::DisplayScale) -> gpui::Pixels {
     px(tokens::length_for(name, scale).expect("token exists"))
 }
