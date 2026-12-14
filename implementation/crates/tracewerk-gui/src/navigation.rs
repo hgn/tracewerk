@@ -179,9 +179,7 @@ impl ViewModel {
                 let Some(id) = self.focused_graph_node.clone() else {
                     return false;
                 };
-                if self.selected_id() != Some(id.as_str()) {
-                    self.follow(&id);
-                }
+                self.activate_graph_node(&id);
                 true
             }
             _ => false,
@@ -363,14 +361,12 @@ impl ViewModel {
         y: f32,
     ) -> Option<String> {
         let hit = self.hit_test_graph_at(logical_width, logical_height, x, y)?;
-        let is_clickable_req = self.graph().is_some_and(|g| {
-            g.nodes
-                .iter()
-                .any(|n| n.id == hit && n.kind == GraphNodeKind::Requirement && n.id != g.center)
-        });
-        if is_clickable_req {
+        if self
+            .graph()
+            .is_some_and(|g| g.nodes.iter().any(|n| n.id == hit))
+        {
             self.focused_graph_node = Some(hit.clone());
-            self.follow(&hit);
+            self.activate_graph_node(&hit);
         }
         Some(hit)
     }

@@ -411,3 +411,65 @@ fn req_0111_graph_node_hit_test_exact_bounds_at_three_resolutions() {
         }
     }
 }
+
+#[test]
+fn graph_linked_node_click_and_enter_select_in_inspector() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut key_model = ViewModel::open(&manifest);
+    let mut click_model = ViewModel::open(&manifest);
+
+    let req_id = key_model
+        .requirements()
+        .iter()
+        .find(|r| {
+            !r.arch_links.is_empty() || !r.impl_links.is_empty() || !r.ver_static_links.is_empty()
+        })
+        .expect("requirement with linked nodes")
+        .id
+        .clone();
+    key_model.select(&req_id);
+    click_model.select(&req_id);
+
+    let link_node = key_model
+        .graph()
+        .expect("graph")
+        .nodes
+        .into_iter()
+        .find(|n| n.kind != GraphNodeKind::Requirement)
+        .expect("linked node");
+
+    key_model.set_focus(FocusTarget::Graph);
+    let mut found = false;
+    for _ in 0..20 {
+        if key_model.focused_graph_node() == Some(link_node.id.as_str()) {
+            found = true;
+            break;
+        }
+        key_model.handle_shortcut(Shortcut::ArrowDown);
+    }
+    assert!(found, "arrow keys must reach linked node {}", link_node.id);
+    assert!(key_model.handle_shortcut(Shortcut::Enter));
+
+    let layout = click_model.graph_layout(2560.0, 1600.0).expect("layout");
+    let link_box = layout
+        .nodes
+        .iter()
+        .find(|n| n.id == link_node.id)
+        .expect("linked node box");
+    let (cx, cy) = link_box.rect.center();
+    assert_eq!(
+        click_model.click_graph_at(2560.0, 1600.0, cx, cy),
+        Some(link_node.id.clone())
+    );
+
+    assert_eq!(key_model.selected_id(), click_model.selected_id());
+    assert_eq!(key_model.graph(), click_model.graph());
+    assert_eq!(key_model.inspector(), click_model.inspector());
+    let insp = key_model.inspector().expect("linked node inspector");
+    assert_eq!(insp.id, link_node.id);
+    assert!(!insp.locations.is_empty());
+    assert_eq!(
+        format!("{}:{}", insp.locations[0].file, insp.locations[0].line),
+        link_node.id
+    );
+}

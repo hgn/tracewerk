@@ -139,6 +139,7 @@ impl ViewModel {
         self.diagnostics.clear();
         self.search.clear();
         self.selected = None;
+        self.selected_link = None;
         self.history.clear();
         self.anchor_search.clear();
         self.overview_shown = false;

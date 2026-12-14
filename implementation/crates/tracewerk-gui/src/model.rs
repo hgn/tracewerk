@@ -115,6 +115,7 @@ pub struct ViewModel {
     diagnostics: Vec<String>,
     search: String,
     selected: Option<String>,
+    selected_link: Option<GraphNode>,
     /// Earlier selections, oldest first: selected id and the search text then.
     history: Vec<(String, String)>,
     /// The last search text under which the selection was visible in the tree.
@@ -166,6 +167,7 @@ impl Default for ViewModel {
             diagnostics: Vec::new(),
             search: String::new(),
             selected: None,
+            selected_link: None,
             history: Vec::new(),
             anchor_search: String::new(),
             overview_shown: false,
@@ -211,6 +213,7 @@ impl ViewModel {
     /// its search text in the selection history.
     pub fn select(&mut self, id: &str) {
         self.overview_shown = false;
+        self.selected_link = None;
         let known = self.requirements().iter().any(|r| r.id == id);
         if !known && self.select_draft(id) {
             return;
@@ -255,6 +258,29 @@ impl ViewModel {
         }
     }
 
+    /// Activates a node in the neighbor graph: follows parent/child requirements
+    /// or selects a linked architecture, implementation, or verification node.
+    pub fn activate_graph_node(&mut self, id: &str) {
+        if self.selected_id() == Some(id) {
+            self.selected_link = None;
+            self.focused_graph_node = Some(id.to_string());
+            return;
+        }
+        let Some(graph) = self.graph() else {
+            return;
+        };
+        let Some(node) = graph.nodes.into_iter().find(|n| n.id == id) else {
+            return;
+        };
+        match node.kind {
+            GraphNodeKind::Requirement => self.follow(id),
+            GraphNodeKind::Arch | GraphNodeKind::Impl | GraphNodeKind::Ver => {
+                self.selected_link = Some(node);
+                self.focused_graph_node = Some(id.to_string());
+            }
+        }
+    }
+
     /// Shows the coverage overview with all violations. The selection and Back history stay.
     pub fn show_overview(&mut self) {
         self.overview_shown = true;
@@ -273,6 +299,7 @@ impl ViewModel {
     pub fn back(&mut self) {
         if let Some((id, search)) = self.history.pop() {
             self.overview_shown = false;
+            self.selected_link = None;
             if !self.select_draft(&id) {
                 self.selected = Some(id);
                 self.focused_graph_node = self.selected.clone();
@@ -298,6 +325,10 @@ impl ViewModel {
 
     pub fn selected_id(&self) -> Option<&str> {
         self.selected.as_deref()
+    }
+
+    pub fn selected_graph_link(&self) -> Option<&GraphNode> {
+        self.selected_link.as_ref()
     }
 
     pub fn selected_requirement(&self) -> Option<&ReportRequirement> {

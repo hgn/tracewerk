@@ -1,7 +1,7 @@
 //! Accessible control names/states, primary-action limits, and header/rare-control
 //! reachability (`REQ-0101`, `REQ-0103`, `REQ-0104`).
 
-use crate::model::{FocusTarget, GraphNodeKind, RevisionState, ViewModel, WorkspaceState};
+use crate::model::{FocusTarget, RevisionState, ViewModel, WorkspaceState};
 
 /// UI region owning an accessible control (`REQ-0101`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -188,8 +188,10 @@ impl ViewModel {
                     name: node.label.clone(),
                     region: ControlRegion::Graph,
                     state: ControlState {
-                        enabled: node.kind == GraphNodeKind::Requirement && !is_center,
-                        selected: is_center,
+                        enabled: !is_center,
+                        selected: self.selected_graph_link().map_or(is_center, |link| {
+                            link.kind == node.kind && link.id == node.id
+                        }),
                         expanded: None,
                         focused: self.graph_node_has_focus_ring(&node.id),
                         requirement_state: req_state,

@@ -174,6 +174,7 @@ impl ViewModel {
     fn reset_workspace_view_state(&mut self) {
         self.search.clear();
         self.selected = None;
+        self.selected_link = None;
         self.history.clear();
         self.anchor_search.clear();
         self.overview_shown = false;
