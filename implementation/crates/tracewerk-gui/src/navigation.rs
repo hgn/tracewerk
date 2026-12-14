@@ -174,6 +174,13 @@ impl ViewModel {
             self.set_dashboard_focus(focus);
             return true;
         }
+        if !self.global_jump_open()
+            && !self.shortcuts_dialog_open()
+            && !self.about_dialog_open()
+            && self.active_view() == crate::model::ActiveView::Trace
+        {
+            return self.handle_trace_enter();
+        }
         match self.focus() {
             FocusTarget::Dashboard => {
                 if let Some(category) = self.focused_category {
@@ -212,6 +219,13 @@ impl ViewModel {
             let forward = matches!(dir, ArrowDirection::Down | ArrowDirection::Right);
             self.step_settings_dashboard_focus(forward);
             return true;
+        }
+        if !self.global_jump_open()
+            && !self.shortcuts_dialog_open()
+            && !self.about_dialog_open()
+            && self.active_view() == crate::model::ActiveView::Trace
+        {
+            return self.handle_trace_arrow(dir);
         }
         self.handle_graph_arrow(dir)
     }

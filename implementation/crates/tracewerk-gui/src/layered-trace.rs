@@ -1,0 +1,738 @@
+//! Headless five-lane layered trace view model and interactions (`REQ-0134`, `REQ-0141`).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use tracewerk_core::TraceDepth;
+use tracewerk_core::TraceDirection;
+use tracewerk_core::TraceEdge;
+use tracewerk_core::TraceLocation;
+use tracewerk_core::TraceNode;
+use tracewerk_core::TraceQuery;
+use tracewerk_core::TraceResult;
+use tracewerk_core::query_trace_with_workspace;
+
+use super::navigation::ArrowDirection;
+use super::work_modes::WorkMode;
+use super::{ActiveView, Clipboard, ViewModel};
+
+/// The five canonical lanes of the layered trace view (`REQ-0134`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum TraceLane {
+    HlrOrParent,
+    Req,
+    Arch,
+    Impl,
+    Ver,
+}
+
+impl TraceLane {
+    pub const ALL: [TraceLane; 5] = [
+        TraceLane::HlrOrParent,
+        TraceLane::Req,
+        TraceLane::Arch,
+        TraceLane::Impl,
+        TraceLane::Ver,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TraceLane::HlrOrParent => "HLR / Parent",
+            TraceLane::Req => "REQ",
+            TraceLane::Arch => "ARCH",
+            TraceLane::Impl => "IMPL",
+            TraceLane::Ver => "VER",
+        }
+    }
+
+    pub fn from_core_lane(lane: &str) -> Self {
+        match lane {
+            "upstream" => TraceLane::HlrOrParent,
+            "focus" | "downstream" => TraceLane::Req,
+            "arch" => TraceLane::Arch,
+            "impl" => TraceLane::Impl,
+            _ => TraceLane::Ver,
+        }
+    }
+}
+
+/// Persisted session state for the layered trace view.
+#[derive(Debug, Clone)]
+pub struct LayeredTraceState {
+    pub depth: TraceDepth,
+    pub direction: TraceDirection,
+    pub expanded_branches: BTreeSet<String>,
+    pub focused_card_id: Option<String>,
+    pub hovered_card_id: Option<String>,
+    pub detail_card_id: Option<String>,
+    pub pinned_card_id: Option<String>,
+    pub breadcrumbs: Vec<String>,
+    pub last_opened_source: Option<TraceLocation>,
+}
+
+impl Default for LayeredTraceState {
+    fn default() -> Self {
+        Self {
+            depth: TraceDepth::One,
+            direction: TraceDirection::Both,
+            expanded_branches: BTreeSet::new(),
+            focused_card_id: None,
+            hovered_card_id: None,
+            detail_card_id: None,
+            pinned_card_id: None,
+            breadcrumbs: Vec::new(),
+            last_opened_source: None,
+        }
+    }
+}
+
+/// Card summary rendered inside a trace lane.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TraceCardView {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub lane: TraceLane,
+    pub hop: usize,
+    pub is_focus: bool,
+    pub is_focused: bool,
+    pub is_hovered: bool,
+    pub is_pinned: bool,
+    pub is_active_path: bool,
+    pub is_expanded: bool,
+    pub is_requirement: bool,
+    pub verification_state: Option<&'static str>,
+    pub covered: Option<bool>,
+    pub primary_location: Option<TraceLocation>,
+}
+
+/// One lane column in the five-lane trace view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TraceLaneColumn {
+    pub lane: TraceLane,
+    pub label: &'static str,
+    pub cards: Vec<TraceCardView>,
+}
+
+/// Labeled edge between two cards in the layered trace view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TraceEdgeView {
+    pub source: String,
+    pub target: String,
+    pub role: String,
+    pub location: Option<TraceLocation>,
+    pub active_path: bool,
+}
+
+/// Detailed inspection payload for a hovered, Space-opened, or pinned trace card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TraceCardDetails {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub description: Option<String>,
+    pub owner: Option<String>,
+    pub last_change: Option<String>,
+    pub group: Option<String>,
+    pub lane: TraceLane,
+    pub hop: usize,
+    pub verification_state: Option<&'static str>,
+    pub covered: Option<bool>,
+    pub locations: Vec<TraceLocation>,
+    pub primary_location: Option<TraceLocation>,
+    pub is_requirement: bool,
+    pub is_pinned: bool,
+    pub is_active_path: bool,
+    pub can_open_source: bool,
+    pub can_show_impact: bool,
+}
+
+/// Complete headless view snapshot for the five-lane layered trace (`REQ-0134`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LayeredTraceView {
+    pub focus_id: String,
+    pub depth: TraceDepth,
+    pub direction: TraceDirection,
+    pub breadcrumbs: Vec<String>,
+    pub expanded_branches: Vec<String>,
+    pub lanes: Vec<TraceLaneColumn>,
+    pub edges: Vec<TraceEdgeView>,
+    pub hidden_upstream: usize,
+    pub hidden_downstream: usize,
+    pub focused_card_id: Option<String>,
+    pub hovered_card_id: Option<String>,
+    pub pinned_card_id: Option<String>,
+    pub preview: Option<TraceCardDetails>,
+    pub legend: Vec<(&'static str, &'static str)>,
+    pub core_result: TraceResult,
+}
+
+fn primary_location_for(node: &TraceNode) -> Option<TraceLocation> {
+    node.locations
+        .iter()
+        .find(|l| !l.file.is_empty() && l.line > 0 && l.editability == "editable")
+        .or_else(|| node.locations.first())
+        .cloned()
+}
+
+fn card_details_from_node(
+    node: &TraceNode,
+    pinned_id: Option<&str>,
+    active_ids: &BTreeSet<String>,
+) -> TraceCardDetails {
+    let primary_location = primary_location_for(node);
+    let can_open_source = primary_location
+        .as_ref()
+        .is_some_and(|l| !l.file.is_empty() && l.line > 0);
+    let is_requirement = node.verification_state.is_some();
+    TraceCardDetails {
+        id: node.id.clone(),
+        kind: node.kind.clone(),
+        title: node.title.clone(),
+        description: node.description.clone(),
+        owner: node.owner.clone(),
+        last_change: node.last_change.clone(),
+        group: node.group.clone(),
+        lane: TraceLane::from_core_lane(&node.lane),
+        hop: node.hop,
+        verification_state: node.verification_state.map(|s| s.label()),
+        covered: node.covered,
+        locations: node.locations.clone(),
+        primary_location,
+        is_requirement,
+        is_pinned: pinned_id == Some(node.id.as_str()),
+        is_active_path: active_ids.contains(&node.id),
+        can_open_source,
+        can_show_impact: is_requirement,
+    }
+}
+
+impl ViewModel {
+    pub fn trace_depth(&self) -> TraceDepth {
+        self.layered_trace.depth
+    }
+
+    pub fn set_trace_depth(&mut self, depth: TraceDepth) {
+        self.layered_trace.depth = depth;
+    }
+
+    pub fn trace_direction(&self) -> TraceDirection {
+        self.layered_trace.direction
+    }
+
+    pub fn set_trace_direction(&mut self, direction: TraceDirection) {
+        self.layered_trace.direction = direction;
+    }
+
+    pub fn trace_breadcrumbs(&self) -> Vec<String> {
+        let Some(focus_id) = self.current_trace_focus_id() else {
+            return self.layered_trace.breadcrumbs.clone();
+        };
+        let mut trail = self.layered_trace.breadcrumbs.clone();
+        if trail.last().map(String::as_str) != Some(focus_id.as_str()) {
+            trail.push(focus_id);
+        }
+        trail
+    }
+
+    pub fn focused_trace_card_id(&self) -> Option<&str> {
+        self.layered_trace.focused_card_id.as_deref()
+    }
+
+    pub fn hovered_trace_card_id(&self) -> Option<&str> {
+        self.layered_trace.hovered_card_id.as_deref()
+    }
+
+    pub fn pinned_trace_card_id(&self) -> Option<&str> {
+        self.layered_trace.pinned_card_id.as_deref()
+    }
+
+    pub fn last_opened_trace_source(&self) -> Option<&TraceLocation> {
+        self.layered_trace.last_opened_source.as_ref()
+    }
+
+    fn current_trace_focus_id(&self) -> Option<String> {
+        let report = self.report.as_ref()?;
+        self.selected
+            .clone()
+            .or_else(|| report.requirements.first().map(|r| r.id.clone()))
+    }
+
+    fn merge_expanded_branches(
+        &self,
+        base: &TraceResult,
+    ) -> (BTreeMap<String, TraceNode>, Vec<TraceEdge>) {
+        let mut nodes: BTreeMap<String, TraceNode> = base
+            .nodes
+            .iter()
+            .map(|n| (n.id.clone(), n.clone()))
+            .collect();
+        let mut edge_keys: BTreeSet<(String, String, String)> = base
+            .edges
+            .iter()
+            .map(|e| (e.source.clone(), e.target.clone(), e.role.clone()))
+            .collect();
+        let mut edges = base.edges.clone();
+
+        let Some(report) = self.report.as_ref() else {
+            return (nodes, edges);
+        };
+
+        for branch_id in &self.layered_trace.expanded_branches {
+            if !nodes.contains_key(branch_id) {
+                continue;
+            }
+            if let Ok(extra) = query_trace_with_workspace(
+                report,
+                self.revision_workspace.as_ref(),
+                &TraceQuery {
+                    focus_id: branch_id.clone(),
+                    depth: TraceDepth::One,
+                    direction: self.layered_trace.direction,
+                },
+            ) {
+                for mut node in extra.nodes {
+                    if node.id != base.focus_id && !nodes.contains_key(&node.id) {
+                        if node.lane == "focus" {
+                            node.lane = "upstream".to_string();
+                        }
+                        nodes.insert(node.id.clone(), node);
+                    }
+                }
+                for edge in extra.edges {
+                    let key = (edge.source.clone(), edge.target.clone(), edge.role.clone());
+                    if edge_keys.insert(key) {
+                        edges.push(edge);
+                    }
+                }
+            }
+        }
+
+        edges.sort_by(|a, b| {
+            a.source
+                .cmp(&b.source)
+                .then_with(|| a.target.cmp(&b.target))
+                .then_with(|| a.role.cmp(&b.role))
+        });
+        (nodes, edges)
+    }
+
+    /// Builds the complete headless 5-lane layered trace view (`REQ-0134`, `REQ-0141`).
+    pub fn layered_trace_view(&self) -> Option<LayeredTraceView> {
+        let report = self.report.as_ref()?;
+        let focus_id = self.current_trace_focus_id()?;
+        let core_result = query_trace_with_workspace(
+            report,
+            self.revision_workspace.as_ref(),
+            &TraceQuery {
+                focus_id: focus_id.clone(),
+                depth: self.layered_trace.depth,
+                direction: self.layered_trace.direction,
+            },
+        )
+        .ok()?;
+
+        let (nodes_map, all_edges) = self.merge_expanded_branches(&core_result);
+
+        let target_card_id = self
+            .layered_trace
+            .focused_card_id
+            .as_deref()
+            .filter(|id| nodes_map.contains_key(*id))
+            .or_else(|| {
+                self.layered_trace
+                    .pinned_card_id
+                    .as_deref()
+                    .filter(|id| nodes_map.contains_key(*id))
+            })
+            .unwrap_or(focus_id.as_str());
+
+        let mut active_ids: BTreeSet<String> =
+            BTreeSet::from([focus_id.clone(), target_card_id.to_string()]);
+        for edge in &all_edges {
+            if edge.source == target_card_id || edge.target == target_card_id {
+                active_ids.insert(edge.source.clone());
+                active_ids.insert(edge.target.clone());
+            }
+        }
+
+        let focused_id = self
+            .layered_trace
+            .focused_card_id
+            .clone()
+            .filter(|id| nodes_map.contains_key(id))
+            .or_else(|| Some(focus_id.clone()));
+        let hovered_id = self
+            .layered_trace
+            .hovered_card_id
+            .clone()
+            .filter(|id| nodes_map.contains_key(id));
+        let pinned_id = self
+            .layered_trace
+            .pinned_card_id
+            .clone()
+            .filter(|id| nodes_map.contains_key(id));
+
+        let mut lane_buckets: BTreeMap<TraceLane, Vec<TraceCardView>> = TraceLane::ALL
+            .into_iter()
+            .map(|lane| (lane, Vec::new()))
+            .collect();
+
+        for node in nodes_map.values() {
+            let lane = TraceLane::from_core_lane(&node.lane);
+            let card = TraceCardView {
+                id: node.id.clone(),
+                kind: node.kind.clone(),
+                title: node.title.clone(),
+                lane,
+                hop: node.hop,
+                is_focus: node.id == focus_id,
+                is_focused: focused_id.as_deref() == Some(node.id.as_str()),
+                is_hovered: hovered_id.as_deref() == Some(node.id.as_str()),
+                is_pinned: pinned_id.as_deref() == Some(node.id.as_str()),
+                is_active_path: active_ids.contains(&node.id),
+                is_expanded: self.layered_trace.expanded_branches.contains(&node.id),
+                is_requirement: node.verification_state.is_some(),
+                verification_state: node.verification_state.map(|s| s.label()),
+                covered: node.covered,
+                primary_location: primary_location_for(node),
+            };
+            if let Some(bucket) = lane_buckets.get_mut(&lane) {
+                bucket.push(card);
+            }
+        }
+
+        for cards in lane_buckets.values_mut() {
+            cards.sort_by(|a, b| {
+                b.is_focus
+                    .cmp(&a.is_focus)
+                    .then_with(|| a.hop.cmp(&b.hop))
+                    .then_with(|| a.id.cmp(&b.id))
+            });
+        }
+
+        let lanes = TraceLane::ALL
+            .into_iter()
+            .map(|lane| TraceLaneColumn {
+                lane,
+                label: lane.label(),
+                cards: lane_buckets.remove(&lane).unwrap_or_default(),
+            })
+            .collect();
+
+        let edges = all_edges
+            .into_iter()
+            .map(|edge| {
+                let active_path = (edge.source == target_card_id || edge.target == target_card_id)
+                    || (active_ids.contains(&edge.source) && active_ids.contains(&edge.target));
+                TraceEdgeView {
+                    source: edge.source,
+                    target: edge.target,
+                    role: edge.role,
+                    location: edge.location,
+                    active_path,
+                }
+            })
+            .collect();
+
+        let preview_id = self
+            .layered_trace
+            .detail_card_id
+            .as_deref()
+            .filter(|id| nodes_map.contains_key(*id))
+            .or(hovered_id.as_deref())
+            .or(pinned_id.as_deref())
+            .or(focused_id.as_deref());
+        let preview = preview_id
+            .and_then(|id| nodes_map.get(id))
+            .map(|node| card_details_from_node(node, pinned_id.as_deref(), &active_ids));
+
+        Some(LayeredTraceView {
+            focus_id,
+            depth: self.layered_trace.depth,
+            direction: self.layered_trace.direction,
+            breadcrumbs: self.trace_breadcrumbs(),
+            expanded_branches: self
+                .layered_trace
+                .expanded_branches
+                .iter()
+                .cloned()
+                .collect(),
+            lanes,
+            edges,
+            hidden_upstream: core_result.hidden_upstream,
+            hidden_downstream: core_result.hidden_downstream,
+            focused_card_id: focused_id,
+            hovered_card_id: hovered_id,
+            pinned_card_id: pinned_id,
+            preview,
+            legend: vec![
+                ("HLR / Parent", "Upstream requirements"),
+                ("REQ", "Focus & child requirements"),
+                ("ARCH", "Architecture evidence"),
+                ("IMPL", "Implementation evidence"),
+                ("VER", "Verification & JUnit"),
+                ("Active path", "Connected to selected card"),
+            ],
+            core_result,
+        })
+    }
+
+    pub fn toggle_trace_branch(&mut self, node_id: &str) -> bool {
+        let Some(view) = self.layered_trace_view() else {
+            return false;
+        };
+        let exists = view
+            .lanes
+            .iter()
+            .any(|l| l.cards.iter().any(|c| c.id == node_id));
+        if !exists {
+            return false;
+        }
+        if !self.layered_trace.expanded_branches.remove(node_id) {
+            self.layered_trace
+                .expanded_branches
+                .insert(node_id.to_string());
+        }
+        true
+    }
+
+    pub fn focus_trace_card(&mut self, card_id: &str) -> bool {
+        let Some(view) = self.layered_trace_view() else {
+            return false;
+        };
+        let exists = view
+            .lanes
+            .iter()
+            .any(|l| l.cards.iter().any(|c| c.id == card_id));
+        if !exists {
+            return false;
+        }
+        self.layered_trace.focused_card_id = Some(card_id.to_string());
+        self.layered_trace.detail_card_id = Some(card_id.to_string());
+        true
+    }
+
+    pub fn hover_trace_card(&mut self, card_id: Option<&str>) {
+        self.layered_trace.hovered_card_id = card_id.map(str::to_string);
+        if let Some(id) = card_id {
+            self.layered_trace.detail_card_id = Some(id.to_string());
+        }
+    }
+
+    pub fn hovered_trace_card_details(&self) -> Option<TraceCardDetails> {
+        let hovered_id = self.layered_trace.hovered_card_id.as_deref()?;
+        self.trace_card_details(hovered_id)
+    }
+
+    pub fn selected_trace_card_details(&self) -> Option<TraceCardDetails> {
+        let view = self.layered_trace_view()?;
+        view.preview
+    }
+
+    pub fn trace_card_details(&self, card_id: &str) -> Option<TraceCardDetails> {
+        let view = self.layered_trace_view()?;
+        let (nodes_map, _) = self.merge_expanded_branches(&view.core_result);
+        let node = nodes_map.get(card_id)?;
+        let active_ids: BTreeSet<String> = view
+            .lanes
+            .iter()
+            .flat_map(|l| l.cards.iter())
+            .filter(|c| c.is_active_path)
+            .map(|c| c.id.clone())
+            .collect();
+        Some(card_details_from_node(
+            node,
+            view.pinned_card_id.as_deref(),
+            &active_ids,
+        ))
+    }
+
+    pub fn pin_trace_card(&mut self, card_id: &str) -> bool {
+        let Some(view) = self.layered_trace_view() else {
+            return false;
+        };
+        let exists = view
+            .lanes
+            .iter()
+            .any(|l| l.cards.iter().any(|c| c.id == card_id));
+        if !exists {
+            return false;
+        }
+        self.layered_trace.pinned_card_id = Some(card_id.to_string());
+        self.layered_trace.focused_card_id = Some(card_id.to_string());
+        self.layered_trace.detail_card_id = Some(card_id.to_string());
+        true
+    }
+
+    pub fn active_trace_card_id(&self) -> Option<String> {
+        let view = self.layered_trace_view()?;
+        view.focused_card_id
+            .or(view.pinned_card_id)
+            .or(Some(view.focus_id))
+    }
+
+    pub fn copy_trace_card_id_with(
+        &mut self,
+        clipboard: &mut dyn Clipboard,
+    ) -> Result<String, String> {
+        let Some(id) = self.active_trace_card_id() else {
+            return Err("No trace card selected".to_string());
+        };
+        clipboard.write(&id)?;
+        self.task_message = Some(format!("Copied trace ID {id}"));
+        Ok(id)
+    }
+
+    pub fn open_trace_card_source(&mut self) -> Option<TraceLocation> {
+        let id = self.active_trace_card_id()?;
+        let details = self.trace_card_details(&id)?;
+        let loc = details.primary_location?;
+        if loc.file.is_empty() || loc.line == 0 {
+            return None;
+        }
+        self.layered_trace.last_opened_source = Some(loc.clone());
+        self.task_message = Some(format!("Opened source {}:{}", loc.file, loc.line));
+        Some(loc)
+    }
+
+    pub fn open_trace_card_impact(&mut self) -> bool {
+        let Some(id) = self.active_trace_card_id() else {
+            return false;
+        };
+        if !self.cache.has_requirement(&id) {
+            return false;
+        }
+        self.push_navigation_snapshot();
+        self.select(&id);
+        self.open_work_mode(WorkMode::Change);
+        let _ = self.begin_revision_impact();
+        true
+    }
+
+    pub fn follow_trace_node(&mut self, target_id: &str) -> bool {
+        if !self.cache.has_requirement(target_id) {
+            return false;
+        }
+        if let Some(current_focus) = self.current_trace_focus_id()
+            && self.layered_trace.breadcrumbs.last().map(String::as_str)
+                != Some(current_focus.as_str())
+        {
+            self.layered_trace.breadcrumbs.push(current_focus);
+        }
+        self.select(target_id);
+        self.layered_trace.focused_card_id = Some(target_id.to_string());
+        self.layered_trace.detail_card_id = Some(target_id.to_string());
+        true
+    }
+
+    pub fn return_to_trace_breadcrumb(&mut self, index: usize) -> bool {
+        let trail = self.trace_breadcrumbs();
+        let Some(target) = trail.get(index).cloned() else {
+            return false;
+        };
+        if !self.cache.has_requirement(&target) {
+            return false;
+        }
+        self.layered_trace.breadcrumbs.truncate(index);
+        self.select(&target);
+        self.layered_trace.focused_card_id = Some(target.clone());
+        self.layered_trace.detail_card_id = Some(target);
+        true
+    }
+
+    pub fn return_to_previous_trace_breadcrumb(&mut self) -> bool {
+        let Some(prev) = self.layered_trace.breadcrumbs.pop() else {
+            return false;
+        };
+        if !self.cache.has_requirement(&prev) {
+            return false;
+        }
+        self.select(&prev);
+        self.layered_trace.focused_card_id = Some(prev.clone());
+        self.layered_trace.detail_card_id = Some(prev);
+        true
+    }
+
+    pub(crate) fn handle_space(&mut self) -> bool {
+        if self.active_view() != ActiveView::Trace {
+            return false;
+        }
+        let Some(id) = self.active_trace_card_id() else {
+            return false;
+        };
+        self.layered_trace.focused_card_id = Some(id.clone());
+        self.layered_trace.detail_card_id = Some(id);
+        true
+    }
+
+    pub(crate) fn handle_trace_enter(&mut self) -> bool {
+        let Some(id) = self.active_trace_card_id() else {
+            return false;
+        };
+        self.pin_trace_card(&id)
+    }
+
+    pub(crate) fn handle_trace_arrow(&mut self, dir: ArrowDirection) -> bool {
+        let Some(view) = self.layered_trace_view() else {
+            return false;
+        };
+        let non_empty_lanes: Vec<&TraceLaneColumn> = view
+            .lanes
+            .iter()
+            .filter(|col| !col.cards.is_empty())
+            .collect();
+        if non_empty_lanes.is_empty() {
+            return false;
+        }
+
+        let current_id = view
+            .focused_card_id
+            .as_deref()
+            .unwrap_or(view.focus_id.as_str());
+        let (cur_lane_idx, cur_card_idx) = non_empty_lanes
+            .iter()
+            .enumerate()
+            .find_map(|(li, col)| {
+                col.cards
+                    .iter()
+                    .position(|c| c.id == current_id)
+                    .map(|ci| (li, ci))
+            })
+            .unwrap_or((0, 0));
+
+        let next_id = match dir {
+            ArrowDirection::Left => {
+                let target_lane = if cur_lane_idx == 0 {
+                    non_empty_lanes.len() - 1
+                } else {
+                    cur_lane_idx - 1
+                };
+                let cards = &non_empty_lanes[target_lane].cards;
+                cards[cur_card_idx.min(cards.len() - 1)].id.clone()
+            }
+            ArrowDirection::Right => {
+                let target_lane = (cur_lane_idx + 1) % non_empty_lanes.len();
+                let cards = &non_empty_lanes[target_lane].cards;
+                cards[cur_card_idx.min(cards.len() - 1)].id.clone()
+            }
+            ArrowDirection::Up => {
+                let cards = &non_empty_lanes[cur_lane_idx].cards;
+                let next_card = if cur_card_idx == 0 {
+                    cards.len() - 1
+                } else {
+                    cur_card_idx - 1
+                };
+                cards[next_card].id.clone()
+            }
+            ArrowDirection::Down => {
+                let cards = &non_empty_lanes[cur_lane_idx].cards;
+                let next_card = (cur_card_idx + 1) % cards.len();
+                cards[next_card].id.clone()
+            }
+        };
+
+        self.layered_trace.focused_card_id = Some(next_id.clone());
+        self.layered_trace.detail_card_id = Some(next_id);
+        true
+    }
+}

@@ -304,6 +304,22 @@ impl Render for TracewerkWindow {
                     "tab" if event.keystroke.modifiers.shift => Some(Shortcut::ShiftTab),
                     "tab" => Some(Shortcut::Tab),
                     "enter" => Some(Shortcut::Enter),
+                    "space"
+                        if this.model.active_view() == ActiveView::Trace
+                            && !this.model.global_jump_open()
+                            && !this.model.settings_open()
+                            && !this.model.shortcuts_dialog_open()
+                            && !this.model.about_dialog_open()
+                            && !this.model.close_confirmation_pending()
+                            && !this.model.discard_confirmation_pending()
+                            && !this.search_focus.is_focused(window)
+                            && !this.global_jump_focus.is_focused(window)
+                            && !this.category_search_focus.is_focused(window)
+                            && !this.draft_title_focus.is_focused(window)
+                            && !this.draft_description_focus.is_focused(window) =>
+                    {
+                        Some(Shortcut::Space)
+                    }
                     "up" => Some(Shortcut::ArrowUp),
                     "down" => Some(Shortcut::ArrowDown),
                     "left" => Some(Shortcut::ArrowLeft),

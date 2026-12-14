@@ -8,7 +8,9 @@ use serde::Serialize;
 use crate::check::check_workspace_with_workers;
 use crate::error::{Diagnostic, E_CLI};
 use crate::manifest::load_manifest;
+use crate::model::LinkRole;
 use crate::report::{CheckReport, ReportRequirement, build_check_report};
+use crate::revision::RevisionWorkspace;
 use crate::verdict::VerificationState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -123,19 +125,28 @@ pub struct TraceResult {
     pub hidden_downstream: usize,
 }
 
-fn req_node(req: &ReportRequirement, hop: usize, lane: &str) -> TraceNode {
+fn req_node(
+    req: &ReportRequirement,
+    hop: usize,
+    lane: &str,
+    desc_by_id: &BTreeMap<&str, &str>,
+) -> TraceNode {
     let kind = req
         .attributes
         .get("kind")
         .map(|s| s.trim().to_ascii_lowercase())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "req".to_string());
-    let description = req
-        .attributes
-        .get("description")
-        .or_else(|| req.attributes.get("text"))
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
+    let description = desc_by_id
+        .get(req.id.as_str())
+        .map(|s| (*s).to_string())
+        .or_else(|| {
+            req.attributes
+                .get("description")
+                .or_else(|| req.attributes.get("text"))
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        });
     let owner = req
         .attributes
         .get("owner")
@@ -173,6 +184,14 @@ fn req_node(req: &ReportRequirement, hop: usize, lane: &str) -> TraceNode {
 }
 
 pub fn query_trace(report: &CheckReport, query: &TraceQuery) -> Result<TraceResult, Diagnostic> {
+    query_trace_with_workspace(report, None, query)
+}
+
+pub fn query_trace_with_workspace(
+    report: &CheckReport,
+    workspace: Option<&RevisionWorkspace>,
+    query: &TraceQuery,
+) -> Result<TraceResult, Diagnostic> {
     let by_id: BTreeMap<&str, &ReportRequirement> = report
         .requirements
         .iter()
@@ -187,6 +206,33 @@ pub fn query_trace(report: &CheckReport, query: &TraceQuery) -> Result<TraceResu
         ));
     };
 
+    let mut desc_by_id: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut ref_locs: BTreeMap<(&str, &str), (&str, u32)> = BTreeMap::new();
+    let mut junit_locs: BTreeMap<(&str, &str), (&str, u32)> = BTreeMap::new();
+    if let Some(ws) = workspace {
+        let intermediate = &ws.0;
+        for req in &intermediate.requirements {
+            let desc = req.description.trim();
+            if !desc.is_empty() {
+                desc_by_id.entry(req.id.as_str()).or_insert(desc);
+            }
+        }
+        for link in &intermediate.links {
+            if link.role == LinkRole::Ref
+                && let Some(src) = link.source_id.as_deref()
+            {
+                ref_locs
+                    .entry((src, link.target_id.as_str()))
+                    .or_insert((link.file.as_str(), link.line));
+            }
+        }
+        for tr in &intermediate.test_results {
+            junit_locs
+                .entry((tr.classname.as_str(), tr.name.as_str()))
+                .or_insert((tr.file.as_str(), tr.line));
+        }
+    }
+
     let max_hops = query.depth.max_hops();
     let mut nodes_map: BTreeMap<String, TraceNode> = BTreeMap::new();
     let mut edges_set: BTreeSet<(String, String, String, Option<String>, u32)> = BTreeSet::new();
@@ -194,7 +240,7 @@ pub fn query_trace(report: &CheckReport, query: &TraceQuery) -> Result<TraceResu
     let mut hidden_upstream: BTreeSet<String> = BTreeSet::new();
     let mut hidden_downstream: BTreeSet<String> = BTreeSet::new();
 
-    nodes_map.insert(focus.id.clone(), req_node(focus, 0, "focus"));
+    nodes_map.insert(focus.id.clone(), req_node(focus, 0, "focus", &desc_by_id));
 
     let mut push_edge = |source: String, target: String, role: &str, loc: Option<TraceLocation>| {
         let key = (
@@ -226,7 +272,7 @@ pub fn query_trace(report: &CheckReport, query: &TraceQuery) -> Result<TraceResu
             };
             for parent_id in &curr.parent_ids {
                 if max_hops.is_some_and(|m| hop >= m) {
-                    if !visited.contains(parent_id) {
+                    if by_id.contains_key(parent_id.as_str()) && !visited.contains(parent_id) {
                         hidden_upstream.insert(parent_id.clone());
                     }
                     continue;
@@ -235,14 +281,20 @@ pub fn query_trace(report: &CheckReport, query: &TraceQuery) -> Result<TraceResu
                 if let Some(&parent) = by_id.get(parent_id.as_str()) {
                     nodes_map
                         .entry(parent.id.clone())
-                        .or_insert_with(|| req_node(parent, next_hop, "upstream"));
+                        .or_insert_with(|| req_node(parent, next_hop, "upstream", &desc_by_id));
+                    let (ref_file, ref_line) = ref_locs
+                        .get(&(curr.id.as_str(), parent.id.as_str()))
+                        .map_or_else(
+                            || (curr.file.clone(), curr.line),
+                            |(f, l)| ((*f).to_string(), *l),
+                        );
                     push_edge(
                         curr.id.clone(),
                         parent.id.clone(),
                         "REF",
                         Some(TraceLocation {
-                            file: curr.file.clone(),
-                            line: curr.line,
+                            file: ref_file,
+                            line: ref_line,
                             role: "REF".to_string(),
                             editability: "editable".to_string(),
                         }),
@@ -270,7 +322,7 @@ pub fn query_trace(report: &CheckReport, query: &TraceQuery) -> Result<TraceResu
 
             for child_id in &curr.child_ids {
                 if max_hops.is_some_and(|m| hop >= m) {
-                    if !visited.contains(child_id) {
+                    if by_id.contains_key(child_id.as_str()) && !visited.contains(child_id) {
                         hidden_downstream.insert(child_id.clone());
                     }
                     continue;
@@ -279,14 +331,20 @@ pub fn query_trace(report: &CheckReport, query: &TraceQuery) -> Result<TraceResu
                 if let Some(&child) = by_id.get(child_id.as_str()) {
                     nodes_map
                         .entry(child.id.clone())
-                        .or_insert_with(|| req_node(child, next_hop, "downstream"));
+                        .or_insert_with(|| req_node(child, next_hop, "downstream", &desc_by_id));
+                    let (ref_file, ref_line) = ref_locs
+                        .get(&(child.id.as_str(), curr.id.as_str()))
+                        .map_or_else(
+                            || (child.file.clone(), child.line),
+                            |(f, l)| ((*f).to_string(), *l),
+                        );
                     push_edge(
                         curr.id.clone(),
                         child.id.clone(),
                         "REF",
                         Some(TraceLocation {
-                            file: child.file.clone(),
-                            line: child.line,
+                            file: ref_file,
+                            line: ref_line,
                             role: "REF".to_string(),
                             editability: "editable".to_string(),
                         }),
@@ -369,18 +427,24 @@ pub fn query_trace(report: &CheckReport, query: &TraceQuery) -> Result<TraceResu
             }
             for tc in &curr.ver_tests {
                 let id = format!("JUNIT:{}::{}", tc.classname, tc.name);
+                let (junit_file, junit_line) = junit_locs
+                    .get(&(tc.classname.as_str(), tc.name.as_str()))
+                    .map_or_else(|| (String::new(), 0), |(f, l)| ((*f).to_string(), *l));
                 add_ev(
                     id,
                     "junit",
                     format!("{}::{} ({})", tc.classname, tc.name, tc.outcome),
                     "JUNIT",
-                    String::new(),
-                    0,
+                    junit_file,
+                    junit_line,
                     "generated",
                 );
             }
         }
     }
+
+    hidden_upstream.retain(|id| !nodes_map.contains_key(id));
+    hidden_downstream.retain(|id| !nodes_map.contains_key(id));
 
     edges.sort_by(|a, b| {
         a.source
@@ -413,5 +477,6 @@ pub fn query_trace_workspace(
     let Some(report) = build_check_report(&outcome) else {
         return Err(outcome.diagnostics);
     };
-    query_trace(&report, query).map_err(|d| vec![d])
+    let workspace = RevisionWorkspace::from_check(outcome);
+    query_trace_with_workspace(&report, workspace.as_ref(), query).map_err(|d| vec![d])
 }

@@ -43,69 +43,303 @@ impl TracewerkWindow {
     pub(super) fn trace_mode_panel(&self, cx: &mut Context<Self>) -> gpui::Div {
         let theme = self.theme;
         let mut body = div().flex().flex_col().gap(size("space-3"));
-        if let Some(trace) = self
-            .model
-            .layered_trace(TraceDepth::Two, TraceDirection::Both)
-        {
-            body = body
-                .child(Self::caption(
-                    format!(
-                        "Focus: {} • Depth: {} • Hidden upstream: {} • Hidden downstream: {}",
-                        trace.focus_id, trace.depth, trace.hidden_upstream, trace.hidden_downstream
-                    ),
+        if let Some(view) = self.model.layered_trace_view() {
+            // Breadcrumb bar
+            let mut breadcrumbs = div().flex().flex_wrap().items_center().gap(size("space-1"));
+            breadcrumbs = breadcrumbs.child(Self::caption("Path:", theme));
+            for (idx, crumb) in view.breadcrumbs.iter().enumerate() {
+                let is_last = idx + 1 == view.breadcrumbs.len();
+                if idx > 0 {
+                    breadcrumbs = breadcrumbs.child(Self::caption(">", theme));
+                }
+                let mut chip = Self::pill_button(
+                    SharedString::from(format!("trace-crumb-{idx}")),
+                    crumb.clone(),
+                    is_last,
                     theme,
-                ))
-                .child(Self::section_title("TRACE NODES", theme));
-            for node in &trace.nodes {
-                let id = node.id.clone();
-                let is_req = node.verification_state.is_some();
-                let mut row = div()
-                    .id(SharedString::from(format!("trace-node-{}", node.id)))
+                );
+                if !is_last {
+                    chip = chip.on_click(cx.listener(move |this, _, _, cx| {
+                        this.model.return_to_trace_breadcrumb(idx);
+                        cx.notify();
+                    }));
+                }
+                breadcrumbs = breadcrumbs.child(chip);
+            }
+            body = body.child(breadcrumbs);
+
+            // Depth, direction, and hidden-neighbor summary controls
+            let mut controls = div().flex().flex_wrap().items_center().gap(size("space-2"));
+            controls = controls.child(Self::caption("Depth:", theme));
+            for (id, label, depth) in [
+                ("trace-depth-1", "1", TraceDepth::One),
+                ("trace-depth-2", "2", TraceDepth::Two),
+                ("trace-depth-all", "all", TraceDepth::All),
+            ] {
+                controls = controls.child(
+                    Self::pill_button(id, label, view.depth == depth, theme).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            this.model.set_trace_depth(depth);
+                            cx.notify();
+                        },
+                    )),
+                );
+            }
+            controls = controls.child(Self::caption("Direction:", theme));
+            for (id, label, dir) in [
+                ("trace-dir-up", "Upstream", TraceDirection::Upstream),
+                ("trace-dir-down", "Downstream", TraceDirection::Downstream),
+                ("trace-dir-both", "Both", TraceDirection::Both),
+            ] {
+                controls = controls.child(
+                    Self::pill_button(id, label, view.direction == dir, theme).on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            this.model.set_trace_direction(dir);
+                            cx.notify();
+                        }),
+                    ),
+                );
+            }
+            controls = controls.child(Self::caption(
+                format!(
+                    "Hidden upstream: {} • Hidden downstream: {}",
+                    view.hidden_upstream, view.hidden_downstream
+                ),
+                theme,
+            ));
+            body = body.child(controls);
+
+            // Five trace lanes
+            let mut lanes_row = div()
+                .flex()
+                .flex_row()
+                .items_start()
+                .gap(size("space-3"))
+                .w_full();
+            for col in &view.lanes {
+                let mut lane_col = div()
+                    .id(SharedString::from(format!("trace-lane-{}", col.label)))
                     .flex()
                     .flex_col()
-                    .gap(size("space-1"))
+                    .flex_1()
+                    .min_w_0()
+                    .gap(size("space-2"))
                     .p(size("space-2"))
                     .rounded(size("radius-sm"))
                     .border_1()
-                    .border_color(if node.id == trace.focus_id {
+                    .border_color(color("line", theme))
+                    .bg(color("bg-1", theme))
+                    .child(Self::section_title(col.label, theme));
+
+                if col.cards.is_empty() {
+                    lane_col = lane_col.child(Self::caption("None", theme));
+                }
+                for card in &col.cards {
+                    let card_id = card.id.clone();
+                    let hover_id = card.id.clone();
+                    let expand_id = card.id.clone();
+                    let follow_id = card.id.clone();
+                    let border = if card.is_focused {
+                        color("focus", theme)
+                    } else if card.is_pinned || card.is_focus {
                         color("accent", theme)
                     } else {
                         color("line", theme)
-                    })
-                    .bg(color("bg-1", theme))
-                    .child(
-                        Self::text(
-                            TextRole::Ui,
-                            format!(
-                                "[{} / hop {}] {} — {}",
-                                node.lane, node.hop, node.id, node.title
-                            ),
+                    };
+                    let bg = if card.is_active_path {
+                        color("accent-soft", theme)
+                    } else {
+                        color("bg-0", theme)
+                    };
+                    let mut card_box = div()
+                        .id(SharedString::from(format!("trace-card-{}", card.id)))
+                        .flex()
+                        .flex_col()
+                        .gap(size("space-1"))
+                        .p(size("space-2"))
+                        .rounded(size("radius-sm"))
+                        .border_1()
+                        .border_color(border)
+                        .bg(bg)
+                        .cursor_pointer()
+                        .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                            if *hovered {
+                                this.model.hover_trace_card(Some(&hover_id));
+                            } else {
+                                this.model.hover_trace_card(None);
+                            }
+                            cx.notify();
+                        }))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.model.focus_trace_card(&card_id);
+                            cx.notify();
+                        }))
+                        .child(
+                            Self::text(TextRole::IdSm, card.id.clone())
+                                .font_weight(FontWeight::SEMIBOLD),
                         )
-                        .font_weight(FontWeight::SEMIBOLD),
+                        .child(Self::text(TextRole::Ui, card.title.clone()));
+                    if let Some(loc) = &card.primary_location
+                        && !loc.file.is_empty()
+                    {
+                        card_box = card_box.child(Self::caption(
+                            format!("{}:{} ({})", loc.file, loc.line, loc.role),
+                            theme,
+                        ));
+                    }
+                    if card.is_requirement {
+                        let mut card_actions = div().flex().flex_wrap().gap(size("space-1"));
+                        card_actions = card_actions.child(
+                            Self::pill_button(
+                                SharedString::from(format!("trace-expand-{}", card.id)),
+                                if card.is_expanded {
+                                    "Collapse"
+                                } else {
+                                    "Expand"
+                                },
+                                card.is_expanded,
+                                theme,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.model.toggle_trace_branch(&expand_id);
+                                    cx.stop_propagation();
+                                    cx.notify();
+                                },
+                            )),
+                        );
+                        if !card.is_focus {
+                            card_actions = card_actions.child(
+                                Self::pill_button(
+                                    SharedString::from(format!("trace-follow-{}", card.id)),
+                                    "Follow",
+                                    false,
+                                    theme,
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.model.follow_trace_node(&follow_id);
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    },
+                                )),
+                            );
+                        }
+                        card_box = card_box.child(card_actions);
+                    }
+                    lane_col = lane_col.child(card_box);
+                }
+                lanes_row = lanes_row.child(lane_col);
+            }
+            body = body.child(lanes_row);
+
+            // Labeled edges with active-path emphasis
+            body = body.child(Self::section_title("EDGES", theme));
+            for edge in &view.edges {
+                let loc_suffix = edge
+                    .location
+                    .as_ref()
+                    .filter(|l| !l.file.is_empty())
+                    .map(|l| format!(" @ {}:{}", l.file, l.line))
+                    .unwrap_or_default();
+                let mut edge_row = div()
+                    .px(size("space-2"))
+                    .py(size("space-1"))
+                    .rounded(size("radius-sm"))
+                    .bg(if edge.active_path {
+                        color("accent-soft", theme)
+                    } else {
+                        color("bg-1", theme)
+                    })
+                    .child(Self::caption(
+                        format!(
+                            "{} --[{}]--> {}{}",
+                            edge.source, edge.role, edge.target, loc_suffix
+                        ),
+                        theme,
+                    ));
+                if edge.active_path {
+                    edge_row = edge_row.border_1().border_color(color("accent", theme));
+                }
+                body = body.child(edge_row);
+            }
+
+            // Selected / hovered / pinned card preview & actions
+            if let Some(preview) = &view.preview {
+                let pin_id = preview.id.clone();
+                let mut preview_box = div()
+                    .flex()
+                    .flex_col()
+                    .gap(size("space-2"))
+                    .p(size("space-3"))
+                    .rounded(size("radius-sm"))
+                    .border_1()
+                    .border_color(color("line-strong", theme))
+                    .bg(color("bg-1", theme))
+                    .child(Self::section_title("CARD PREVIEW", theme))
+                    .child(
+                        Self::text(TextRole::Ui, format!("{} — {}", preview.id, preview.title))
+                            .font_weight(FontWeight::SEMIBOLD),
                     );
-                if let Some(loc) = node.locations.first() {
-                    row = row.child(Self::caption(
-                        format!("{}:{} ({})", loc.file, loc.line, loc.role),
+                if let Some(desc) = &preview.description {
+                    preview_box = preview_box.child(Self::caption(desc.clone(), theme));
+                }
+                if let Some(loc) = &preview.primary_location
+                    && !loc.file.is_empty()
+                {
+                    preview_box = preview_box.child(Self::caption(
+                        format!("Source: {}:{} ({})", loc.file, loc.line, loc.editability),
                         theme,
                     ));
                 }
-                if is_req {
-                    row = row
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.model.select(&id);
-                            cx.notify();
-                        }));
+                let mut actions = div().flex().flex_wrap().gap(size("space-2"));
+                actions = actions.child(
+                    Self::pill_button("trace-copy-id", "Copy ID", false, theme).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.copy_trace_card_id(cx);
+                        }),
+                    ),
+                );
+                if preview.can_open_source {
+                    actions = actions.child(
+                        Self::pill_button("trace-open-source", "Open source", false, theme)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.model.open_trace_card_source();
+                                cx.notify();
+                            })),
+                    );
                 }
-                body = body.child(row);
+                if preview.can_show_impact {
+                    actions = actions.child(
+                        Self::pill_button("trace-show-impact", "Show impact", false, theme)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.model.open_trace_card_impact();
+                                cx.notify();
+                            })),
+                    );
+                }
+                actions = actions.child(
+                    Self::pill_button("trace-pin-card", "Pin", preview.is_pinned, theme).on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            this.model.pin_trace_card(&pin_id);
+                            cx.notify();
+                        }),
+                    ),
+                );
+                preview_box = preview_box.child(actions);
+                body = body.child(preview_box);
             }
-            body = body.child(Self::section_title("EDGES", theme));
-            for edge in &trace.edges {
-                body = body.child(Self::caption(
-                    format!("{} --[{}]--> {}", edge.source, edge.role, edge.target),
-                    theme,
-                ));
+
+            // Legend
+            let mut legend_row = div()
+                .flex()
+                .flex_wrap()
+                .gap(size("space-3"))
+                .pt(size("space-2"));
+            for (key, desc) in &view.legend {
+                legend_row = legend_row.child(Self::caption(format!("{key}: {desc}"), theme));
             }
+            body = body.child(legend_row);
         } else {
             body = body.child(Self::caption(
                 "Select a requirement to inspect its layered trace.",

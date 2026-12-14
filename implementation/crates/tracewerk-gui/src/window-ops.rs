@@ -137,6 +137,12 @@ impl TracewerkWindow {
         cx.notify();
     }
 
+    pub(super) fn copy_trace_card_id(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_trace_card_id_with(&mut clipboard);
+        cx.notify();
+    }
+
     pub(super) fn copy_definition(&mut self, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_definition_with(&mut clipboard);
