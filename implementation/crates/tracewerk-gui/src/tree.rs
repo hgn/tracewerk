@@ -8,6 +8,7 @@ use tracewerk_core::report::ReportRequirement;
 
 use crate::model::cache::{CachedTreeOrder, TreeNodeRef};
 use crate::model::{DRAFT_LABEL, ViewModel};
+use crate::tokens::ArtifactKind;
 
 /// One row of the flat, fully expanded requirement tree.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,6 +22,7 @@ pub struct TreeRow {
     pub has_children: bool,
     pub is_draft: bool,
     pub draft_label: Option<&'static str>,
+    pub artifact_kind: ArtifactKind,
 }
 
 impl ViewModel {
@@ -144,6 +146,9 @@ impl ViewModel {
                     has_children,
                     is_draft: false,
                     draft_label: is_draft_revision.then_some(DRAFT_LABEL),
+                    artifact_kind: ArtifactKind::from_requirement_kind_attr(
+                        req.attributes.get("kind").map(String::as_str),
+                    ),
                 }
             }
             TreeNodeRef::Draft { draft_idx } => {
@@ -158,6 +163,7 @@ impl ViewModel {
                     has_children: false,
                     is_draft: true,
                     draft_label: Some(DRAFT_LABEL),
+                    artifact_kind: ArtifactKind::Draft,
                 }
             }
         }

@@ -68,6 +68,11 @@ impl TracewerkWindow {
                             .pr(size("space-2"))
                             .text_size(size("body"))
                             .child(toggle)
+                            .child(Self::kind_chip(
+                                row.artifact_kind,
+                                if is_selected { "accent-soft" } else { "bg-1" },
+                                theme,
+                            ))
                             .child(
                                 Self::text(TextRole::Ui, row.title)
                                     .flex_1()

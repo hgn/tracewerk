@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use tracewerk_core::report::ReportRequirement;
 
 use crate::model::ViewModel;
+use crate::tokens::ArtifactKind;
 
 /// The three columns of the dashboard Sankey traceability flow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -80,6 +81,28 @@ pub struct SankeyNode {
     pub id: String,
     pub label: String,
     pub count: usize,
+    pub kinds: Vec<ArtifactKind>,
+}
+
+impl SankeyNode {
+    pub fn primary_kind(&self) -> ArtifactKind {
+        self.kinds.first().copied().unwrap_or(ArtifactKind::Req)
+    }
+
+    /// Returns one `(ArtifactKind, "[LABEL]")` mark per kind on this node.
+    pub fn mark_labels(&self) -> Vec<(ArtifactKind, String)> {
+        if self.kinds.is_empty() {
+            return vec![(
+                ArtifactKind::Req,
+                format!("[{}]", ArtifactKind::Req.label()),
+            )];
+        }
+        self.kinds
+            .iter()
+            .copied()
+            .map(|kind| (kind, format!("[{}]", kind.label())))
+            .collect()
+    }
 }
 
 /// One positive-weight directed link between adjacent columns.
@@ -90,6 +113,8 @@ pub struct SankeyEdge {
     pub target_column: SankeyColumn,
     pub target_id: String,
     pub weight: usize,
+    pub source_kinds: Vec<ArtifactKind>,
+    pub label: String,
 }
 
 /// Complete 3-column Sankey traceability flow derived from `tracewerk-core`.
@@ -98,6 +123,19 @@ pub struct SankeyFlow {
     pub total: usize,
     pub nodes: Vec<SankeyNode>,
     pub edges: Vec<SankeyEdge>,
+    pub legend: Vec<ArtifactKind>,
+}
+
+fn binding_kinds(binding: BindingClass) -> Vec<ArtifactKind> {
+    match binding {
+        BindingClass::ImplAndVer => vec![ArtifactKind::Impl, ArtifactKind::Ver],
+        BindingClass::ImplOnly => vec![ArtifactKind::Impl],
+        BindingClass::VerOnly => vec![ArtifactKind::Ver],
+        BindingClass::Deprecated
+        | BindingClass::Waived
+        | BindingClass::TransitiveParent
+        | BindingClass::Unlinked => vec![ArtifactKind::Req],
+    }
 }
 
 fn smallest_root_ancestor_bfs(
@@ -225,13 +263,26 @@ impl ViewModel {
             }
 
             let mut nodes = Vec::new();
+            let mut root_kinds: BTreeMap<String, ArtifactKind> = BTreeMap::new();
             for (id, count) in col1_counts {
                 if count > 0 {
+                    let kind = state
+                        .id_index
+                        .get(&id)
+                        .and_then(|&ix| reqs.get(ix))
+                        .map(|r| {
+                            ArtifactKind::from_requirement_kind_attr(
+                                r.attributes.get("kind").map(String::as_str),
+                            )
+                        })
+                        .unwrap_or(ArtifactKind::Req);
+                    root_kinds.insert(id.clone(), kind);
                     nodes.push(SankeyNode {
                         column: SankeyColumn::RootGroup,
                         label: id.clone(),
                         id,
                         count,
+                        kinds: vec![kind],
                     });
                 }
             }
@@ -242,6 +293,7 @@ impl ViewModel {
                         id: binding.key().to_string(),
                         label: binding.label().to_string(),
                         count,
+                        kinds: binding_kinds(binding),
                     });
                 }
             }
@@ -252,6 +304,7 @@ impl ViewModel {
                         id: state_label.to_string(),
                         label: state_label.to_string(),
                         count,
+                        kinds: vec![ArtifactKind::Ver],
                     });
                 }
             }
@@ -259,31 +312,46 @@ impl ViewModel {
             let mut edges = Vec::new();
             for ((root, binding), weight) in col1_to_2 {
                 if weight > 0 {
+                    let root_kind = root_kinds.get(&root).copied().unwrap_or(ArtifactKind::Req);
+                    let label = format!("{root} -> {}", binding.label());
                     edges.push(SankeyEdge {
                         source_column: SankeyColumn::RootGroup,
                         source_id: root,
                         target_column: SankeyColumn::Binding,
                         target_id: binding.key().to_string(),
                         weight,
+                        source_kinds: vec![root_kind],
+                        label,
                     });
                 }
             }
             for ((binding, state_label), weight) in col2_to_3 {
                 if weight > 0 {
+                    let label = format!("{} -> {state_label}", binding.label());
                     edges.push(SankeyEdge {
                         source_column: SankeyColumn::Binding,
                         source_id: binding.key().to_string(),
                         target_column: SankeyColumn::VerificationState,
                         target_id: state_label.to_string(),
                         weight,
+                        source_kinds: binding_kinds(binding),
+                        label,
                     });
                 }
             }
+
+            let legend: Vec<ArtifactKind> = nodes
+                .iter()
+                .flat_map(|n| n.kinds.iter().copied())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect();
 
             let flow = SankeyFlow {
                 total: summary.total,
                 nodes,
                 edges,
+                legend,
             };
             state.metrics.sankey_calculations += 1;
             state.sankey = Some(flow.clone());

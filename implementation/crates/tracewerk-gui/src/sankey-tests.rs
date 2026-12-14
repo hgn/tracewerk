@@ -182,3 +182,87 @@ TW:REF:0000000000000001
         .sum();
     assert_eq!(col1_to_2, 3);
 }
+
+#[test]
+fn req_0123_sankey_nodes_ribbons_and_legend_carry_artifact_kind_bindings() {
+    use crate::tokens::{ArtifactKind, Theme, artifact_kind_color_value};
+
+    let model = ViewModel::open(&market_bell_manifest());
+    let flow = model.sankey_flow().expect("sankey flow");
+
+    assert!(!flow.legend.is_empty(), "legend must not be empty");
+    let mut unique_legend = std::collections::BTreeSet::new();
+    for &kind in &flow.legend {
+        assert!(unique_legend.insert(kind), "duplicate legend kind {kind:?}");
+        for theme in Theme::ALL {
+            let _ = artifact_kind_color_value(kind, theme);
+        }
+    }
+
+    for node in &flow.nodes {
+        assert!(
+            !node.kinds.is_empty(),
+            "SankeyNode {:?} has empty kinds",
+            node.id
+        );
+        let primary = node.primary_kind();
+        assert!(node.kinds.contains(&primary));
+        match node.column {
+            SankeyColumn::RootGroup => {
+                assert!(matches!(
+                    primary,
+                    ArtifactKind::Hlr | ArtifactKind::Adr | ArtifactKind::Req
+                ));
+            }
+            SankeyColumn::Binding => {
+                if node.id == "impl_and_ver" {
+                    assert_eq!(node.kinds, vec![ArtifactKind::Impl, ArtifactKind::Ver]);
+                    assert_eq!(
+                        node.mark_labels(),
+                        vec![
+                            (ArtifactKind::Impl, "[IMPL]".to_string()),
+                            (ArtifactKind::Ver, "[VER]".to_string()),
+                        ]
+                    );
+                } else if node.id == "impl_only" {
+                    assert_eq!(node.kinds, vec![ArtifactKind::Impl]);
+                } else if node.id == "ver_only" {
+                    assert_eq!(node.kinds, vec![ArtifactKind::Ver]);
+                } else {
+                    assert_eq!(node.kinds, vec![ArtifactKind::Req]);
+                }
+            }
+            SankeyColumn::VerificationState => {
+                assert_eq!(node.kinds, vec![ArtifactKind::Ver]);
+            }
+        }
+    }
+
+    for edge in &flow.edges {
+        assert!(
+            !edge.source_kinds.is_empty(),
+            "ribbon {} -> {} missing source_kinds",
+            edge.source_id,
+            edge.target_id
+        );
+        assert!(
+            !edge.label.is_empty(),
+            "ribbon {} -> {} missing label",
+            edge.source_id,
+            edge.target_id
+        );
+    }
+
+    let overview_rs = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/overview.rs"),
+    )
+    .expect("overview.rs");
+    assert!(
+        overview_rs.contains(".labels(") && overview_rs.contains("mark_labels()"),
+        "overview.rs must render separate mark labels for every node kind"
+    );
+    assert!(
+        overview_rs.contains("Self::sankey_ribbon_list(&edges, theme)"),
+        "overview.rs must render ribbon source marks and endpoint labels"
+    );
+}

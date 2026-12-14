@@ -29,6 +29,8 @@ mod graph;
 mod inspector;
 #[path = "overview.rs"]
 mod overview;
+#[path = "overview-violations.rs"]
+mod overview_violations;
 #[path = "revision-view.rs"]
 mod revision_view;
 #[path = "settings-view.rs"]
@@ -68,6 +70,11 @@ gpui_kit::actions!(
 
 fn color(name: &str, theme: tokens::Theme) -> Hsla {
     let hex = tokens::color_value(name, theme).expect("token exists");
+    rgb(hex).into()
+}
+
+fn kind_color(kind: tokens::ArtifactKind, theme: tokens::Theme) -> Hsla {
+    let hex = tokens::artifact_kind_color_value(kind, theme);
     rgb(hex).into()
 }
 

@@ -19,6 +19,19 @@ pub enum IconName {
     Uncovered,
     Partial,
     Suspect,
+    KindHlr,
+    KindReq,
+    KindArch,
+    KindImpl,
+    KindVer,
+    KindAdr,
+    KindSourceFile,
+    KindManifest,
+    KindPolicyFile,
+    KindIntermediateFile,
+    KindJunitReport,
+    KindTestcase,
+    KindDraft,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +80,27 @@ pub const ALL_ICONS: &[IconSpec] = &[
         "Partially covered requirement",
     ),
     lucide(IconName::Suspect, "alert-triangle", "Suspect link"),
+    lucide(IconName::KindHlr, "layers", "High-level requirement"),
+    lucide(IconName::KindReq, "file-text", "Requirement"),
+    lucide(IconName::KindArch, "boxes", "Architecture specification"),
+    lucide(IconName::KindImpl, "code", "Implementation artifact"),
+    lucide(IconName::KindVer, "shield-check", "Verification artifact"),
+    lucide(IconName::KindAdr, "scale", "Architecture decision record"),
+    lucide(IconName::KindSourceFile, "file-code", "Source file"),
+    lucide(IconName::KindManifest, "file-cog", "Workspace manifest"),
+    lucide(IconName::KindPolicyFile, "file-lock", "Policy file"),
+    lucide(
+        IconName::KindIntermediateFile,
+        "file-stack",
+        "Intermediate file",
+    ),
+    lucide(
+        IconName::KindJunitReport,
+        "clipboard-check",
+        "JUnit test report",
+    ),
+    lucide(IconName::KindTestcase, "flask-conical", "Test case"),
+    lucide(IconName::KindDraft, "file-pen", "Draft requirement"),
 ];
 
 pub fn icon_spec(name: IconName) -> &'static IconSpec {
@@ -74,6 +108,26 @@ pub fn icon_spec(name: IconName) -> &'static IconSpec {
         Some(spec) => spec,
         None => &ALL_ICONS[0],
     }
+}
+
+pub fn artifact_kind_icon(kind: crate::tokens::ArtifactKind) -> &'static IconSpec {
+    use crate::tokens::ArtifactKind;
+    let name = match kind {
+        ArtifactKind::Hlr => IconName::KindHlr,
+        ArtifactKind::Req => IconName::KindReq,
+        ArtifactKind::Arch => IconName::KindArch,
+        ArtifactKind::Impl => IconName::KindImpl,
+        ArtifactKind::Ver => IconName::KindVer,
+        ArtifactKind::Adr => IconName::KindAdr,
+        ArtifactKind::SourceFile => IconName::KindSourceFile,
+        ArtifactKind::Manifest => IconName::KindManifest,
+        ArtifactKind::PolicyFile => IconName::KindPolicyFile,
+        ArtifactKind::IntermediateFile => IconName::KindIntermediateFile,
+        ArtifactKind::JunitReport => IconName::KindJunitReport,
+        ArtifactKind::Testcase => IconName::KindTestcase,
+        ArtifactKind::Draft => IconName::KindDraft,
+    };
+    icon_spec(name)
 }
 
 #[cfg(test)]

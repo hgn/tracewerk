@@ -3,20 +3,51 @@ use std::collections::BTreeMap;
 use gpui::{Context, FontWeight, SharedString, div, prelude::*, px, relative};
 use gpui_kit::base::plot::shape::SankeyLink;
 use gpui_kit::component::chart::SankeyChart;
+use gpui_kit::component::chart::SankeyLabel;
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
-use tracewerk_gui::model::{SankeyColumn, SankeyNode};
-use tracewerk_gui::tokens::Theme;
+use tracewerk_gui::model::{SankeyColumn, SankeyEdge, SankeyNode};
+use tracewerk_gui::tokens::{self, ArtifactKind, Theme};
 
-use super::{TracewerkWindow, color, size};
+use super::{TracewerkWindow, color, kind_color, size};
 
 impl TracewerkWindow {
+    pub(super) fn sankey_ribbon_list(edges: &[SankeyEdge], theme: Theme) -> gpui::Div {
+        let mut list = div().flex().flex_wrap().gap(size("space-2"));
+        for edge in edges {
+            let mut chip = div()
+                .flex()
+                .items_center()
+                .gap(size("space-1"))
+                .px(size("space-2"))
+                .py(size("space-1"))
+                .rounded(size("radius-sm"))
+                .border_1()
+                .border_color(color("line", theme))
+                .bg(color("bg-1", theme));
+            for &kind in &edge.source_kinds {
+                chip = chip.child(Self::kind_chip(kind, "bg-2", theme));
+            }
+            chip = chip
+                .child(Self::text(TextRole::Ui, edge.label.clone()).text_size(size("caption")))
+                .child(Self::badge(
+                    edge.weight.to_string(),
+                    "ink-muted",
+                    "bg-2",
+                    theme,
+                ));
+            list = list.child(chip);
+        }
+        list
+    }
+
     pub(super) fn stat_card(
         label: &str,
         value: String,
         fg: &str,
         bg: &str,
+        kind: Option<ArtifactKind>,
         theme: Theme,
     ) -> gpui::Div {
         div()
@@ -37,6 +68,7 @@ impl TracewerkWindow {
                     .text_color(color(fg, theme)),
             )
             .child(Self::caption(label.to_string(), theme))
+            .children(kind.map(|k| Self::kind_chip(k, bg, theme)))
     }
 
     /// The opening view: live workspace health counts, 8 health categories, and drilldown.
@@ -98,6 +130,7 @@ impl TracewerkWindow {
                             d.total.to_string(),
                             "ink",
                             "bg-1",
+                            Some(ArtifactKind::Req),
                             theme,
                         ))
                         .child(Self::stat_card(
@@ -105,6 +138,7 @@ impl TracewerkWindow {
                             d.covered.to_string(),
                             "covered",
                             "covered-soft",
+                            None,
                             theme,
                         ))
                         .child(Self::stat_card(
@@ -112,6 +146,7 @@ impl TracewerkWindow {
                             d.uncovered.to_string(),
                             "uncovered",
                             "uncovered-soft",
+                            None,
                             theme,
                         )),
                 )
@@ -223,6 +258,11 @@ impl TracewerkWindow {
                                 this.model.activate_category(cat);
                                 cx.notify();
                             }))
+                            .child(Self::kind_chip(
+                                entry.artifact_kind,
+                                if is_active { "accent-soft" } else { "bg-2" },
+                                theme,
+                            ))
                             .child(
                                 Self::text(TextRole::Ui, entry.label)
                                     .font_weight(FontWeight::SEMIBOLD),
@@ -260,19 +300,28 @@ impl TracewerkWindow {
                     })
                     .collect();
                 let appear = !self.model.effective_reduced_motion();
+                let legend = flow.legend.clone();
+                let edges = flow.edges.clone();
                 let chart = SankeyChart::new(flow.nodes, links)
                     .id("dashboard-sankey")
                     .accessibility_label("Requirement traceability flow")
                     .appear(appear)
-                    .node_label(|n: &SankeyNode| SharedString::from(n.label.clone()))
-                    .node_color(move |n: &SankeyNode| match n.column {
-                        SankeyColumn::RootGroup => color("accent", theme),
-                        SankeyColumn::Binding => color("line-strong", theme),
-                        SankeyColumn::VerificationState => {
-                            let (fg, _) = Self::tone(&n.id);
-                            color(fg, theme)
-                        }
-                    });
+                    .interactive(tokens::SANKEY_CHART_INTERACTIVE)
+                    .link_opacity(tokens::SANKEY_RIBBON_OPACITY)
+                    .labels(move |n: &SankeyNode, _| {
+                        let mut lines: Vec<SankeyLabel> = n
+                            .mark_labels()
+                            .into_iter()
+                            .map(|(kind, mark)| {
+                                SankeyLabel::new(mark).color(kind_color(kind, theme))
+                            })
+                            .collect();
+                        lines.push(
+                            SankeyLabel::new(n.label.clone()).color(color("ink-muted", theme)),
+                        );
+                        lines
+                    })
+                    .node_color(move |n: &SankeyNode| kind_color(n.primary_kind(), theme));
                 body = body
                     .child(Self::section_title("TRACEABILITY FLOW", theme))
                     .child(
@@ -285,7 +334,9 @@ impl TracewerkWindow {
                             .border_color(color("line", theme))
                             .bg(color("bg-1", theme))
                             .child(chart),
-                    );
+                    )
+                    .child(Self::kind_legend(&legend, theme))
+                    .child(Self::sankey_ribbon_list(&edges, theme));
             }
             if let Some(dd) = self.model.category_drilldown() {
                 let mut prev_btn = Self::toolbar_button(
@@ -370,6 +421,7 @@ impl TracewerkWindow {
                                     this.model.select_from_category(&id);
                                     cx.notify();
                                 }))
+                                .child(Self::kind_chip(item.artifact_kind, "bg-2", theme))
                                 .child(
                                     div()
                                         .flex()
@@ -394,157 +446,7 @@ impl TracewerkWindow {
                     self.covered_results_rendered.set(true);
                 }
             }
-            body = body.child(Self::section_title("VIOLATIONS", theme));
-            let violation_count = self.model.violations().len();
-            if violation_count == 0 && !self.model.violations_open() {
-                body = body.child(Self::caption("The check found no violations.", theme));
-            } else if !self.model.violations_open() {
-                body = body.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(Self::caption(
-                            format!("{violation_count} violations found"),
-                            theme,
-                        ))
-                        .child(
-                            Self::toolbar_button(
-                                "open-violations",
-                                "Open Violations",
-                                false,
-                                true,
-                                theme,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.model.open_violations();
-                                cx.notify();
-                            })),
-                        ),
-                );
-            } else if let Some(vp) = self.model.violation_page() {
-                let mut prev_btn = Self::toolbar_button(
-                    "violations-prev",
-                    "Previous",
-                    false,
-                    vp.page.has_prev,
-                    theme,
-                );
-                if vp.page.has_prev {
-                    prev_btn = prev_btn.on_click(cx.listener(|this, _, _, cx| {
-                        this.model.violations_prev_page();
-                        cx.notify();
-                    }));
-                }
-                let mut next_btn =
-                    Self::toolbar_button("violations-next", "Next", false, vp.page.has_next, theme);
-                if vp.page.has_next {
-                    next_btn = next_btn.on_click(cx.listener(|this, _, _, cx| {
-                        this.model.violations_next_page();
-                        cx.notify();
-                    }));
-                }
-                let mut fix_btn = Self::toolbar_button(
-                    "next-item-to-fix",
-                    "Next item to fix",
-                    true,
-                    vp.fixable_count > 0,
-                    theme,
-                );
-                if vp.fixable_count > 0 {
-                    fix_btn = fix_btn.on_click(cx.listener(|this, _, _, cx| {
-                        this.model.next_reference_to_fix();
-                        cx.notify();
-                    }));
-                }
-                body = body.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(size("space-2"))
-                        .child(Self::caption(vp.page.range_label(), theme))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(size("space-2"))
-                                .child(prev_btn)
-                                .child(next_btn)
-                                .child(fix_btn)
-                                .child(
-                                    Self::toolbar_button(
-                                        "close-violations",
-                                        "Close",
-                                        false,
-                                        true,
-                                        theme,
-                                    )
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            this.model.close_violations();
-                                            cx.notify();
-                                        },
-                                    )),
-                                ),
-                        ),
-                );
-                if vp.fix_complete {
-                    body = body.child(Self::caption(
-                        "All references have been fixed (0 remaining).",
-                        theme,
-                    ));
-                } else if let Some(fix) = vp.active_fix {
-                    body = body.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(size("space-1"))
-                            .p(size("space-3"))
-                            .rounded(size("radius-md"))
-                            .border_1()
-                            .border_color(color("accent", theme))
-                            .bg(color("accent-soft", theme))
-                            .child(
-                                Self::text(
-                                    TextRole::Id,
-                                    format!("{} — {}:{}", fix.target_id, fix.file, fix.line),
-                                )
-                                .font_weight(FontWeight::SEMIBOLD),
-                            )
-                            .child(Self::caption(fix.message, theme)),
-                    );
-                }
-                for (ix, v) in vp.items.into_iter().enumerate() {
-                    let target = v.target_id.unwrap_or_default();
-                    let loc = if target.is_empty() {
-                        format!("{}:{}", v.file, v.line)
-                    } else {
-                        format!("{}:{} ({target})", v.file, v.line)
-                    };
-                    body = body.child(
-                        div()
-                            .id(SharedString::from(format!(
-                                "violation-{}-{ix}",
-                                vp.page.start
-                            )))
-                            .flex()
-                            .flex_col()
-                            .gap(size("space-1"))
-                            .px(size("space-3"))
-                            .py(size("space-2"))
-                            .rounded(size("radius-md"))
-                            .border_1()
-                            .border_color(color("line-strong", theme))
-                            .bg(color("bg-2", theme))
-                            .child(
-                                Self::text(TextRole::Id, format!("{} — {loc}", v.code))
-                                    .font_weight(FontWeight::SEMIBOLD),
-                            )
-                            .child(Self::caption(v.message, theme)),
-                    );
-                }
-            }
+            body = self.append_overview_violations(body, cx);
         } else {
             body = body
                 .child(

@@ -1,10 +1,12 @@
+use std::collections::BTreeSet;
+
 use gpui::{Context, FontWeight, SharedString, div, prelude::*, px};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::model::GraphNodeKind;
-use tracewerk_gui::tokens::{self, Theme};
+use tracewerk_gui::tokens::{self, ArtifactKind, Theme};
 
-use super::{TracewerkWindow, color, size};
+use super::{TracewerkWindow, color, kind_color, size};
 
 impl TracewerkWindow {
     pub(super) fn graph_node(
@@ -37,18 +39,13 @@ impl TracewerkWindow {
                 if highlighted { "accent-soft" } else { "bg-2" },
                 theme,
             ))
-            .border_color(color(
-                if focused {
-                    "focus"
-                } else if highlighted {
-                    "accent"
-                } else if clickable {
-                    "line-strong"
-                } else {
-                    "line"
-                },
-                theme,
-            ));
+            .border_color(if focused {
+                color("focus", theme)
+            } else if highlighted {
+                color("accent", theme)
+            } else {
+                kind_color(node.artifact_kind, theme)
+            });
         item = if focused {
             item.border_2()
         } else {
@@ -75,16 +72,28 @@ impl TracewerkWindow {
                 .text_size(size("id"))
         };
         item.child(
-            Self::text(TextRole::Ui, format!("{tag}{hint}"))
-                .text_size(size("caption"))
-                .text_color(color(
-                    if clickable || center {
-                        "accent"
-                    } else {
-                        "ink-muted"
-                    },
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(size("space-2"))
+                .child(Self::kind_chip(
+                    node.artifact_kind,
+                    if highlighted { "accent-soft" } else { "bg-2" },
                     theme,
-                )),
+                ))
+                .child(
+                    Self::text(TextRole::Ui, format!("{tag}{hint}"))
+                        .text_size(size("caption"))
+                        .text_color(color(
+                            if clickable || center {
+                                "accent"
+                            } else {
+                                "ink-muted"
+                            },
+                            theme,
+                        )),
+                ),
         )
         .child(label.font_weight(if center {
             FontWeight::SEMIBOLD
@@ -120,6 +129,13 @@ impl TracewerkWindow {
         }
         let theme = self.theme;
         let graph = self.model.graph()?;
+        let legend_kinds: Vec<ArtifactKind> = graph
+            .nodes
+            .iter()
+            .map(|n| n.artifact_kind)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
         let (mut parents, mut center, mut children, mut links) = (vec![], vec![], vec![], vec![]);
         let parent_ids = self
             .model
@@ -155,7 +171,9 @@ impl TracewerkWindow {
             .items_center()
             .justify_center()
             .p(size("space-4"))
-            .bg(color("bg-0", theme));
+            .gap(size("space-3"))
+            .bg(color("bg-0", theme))
+            .child(Self::kind_legend(&legend_kinds, theme));
         if !parents.is_empty() {
             canvas = canvas
                 .child(Self::band(parents))

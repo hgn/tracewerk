@@ -513,6 +513,81 @@ pub const LAYOUT: LayoutTokens = LayoutTokens {
     primary_target: 36.0,
 };
 
+#[path = "artifact-kind.rs"]
+mod artifact_kind;
+pub use artifact_kind::{
+    ArtifactKind, SANKEY_CHART_INTERACTIVE, SANKEY_RIBBON_MIN_OPACITY, SANKEY_RIBBON_OPACITY,
+    alpha_composite, artifact_kind_color, artifact_kind_color_value,
+};
+
+pub const ARTIFACT_KIND_COLORS: &[ColorToken] = &[
+    ColorToken {
+        name: "HLR",
+        dark: 0xb99bf4,
+        light: 0x54358a,
+    },
+    ColorToken {
+        name: "REQ",
+        dark: 0x85b8ff,
+        light: 0x134f90,
+    },
+    ColorToken {
+        name: "ARCH",
+        dark: 0x72d3df,
+        light: 0x00616e,
+    },
+    ColorToken {
+        name: "IMPL",
+        dark: 0xffb46e,
+        light: 0x874300,
+    },
+    ColorToken {
+        name: "VER",
+        dark: 0x63d9af,
+        light: 0x00644e,
+    },
+    ColorToken {
+        name: "ADR",
+        dark: 0xee9ace,
+        light: 0x8a356d,
+    },
+    ColorToken {
+        name: "source-file",
+        dark: 0x92c9e0,
+        light: 0x215c70,
+    },
+    ColorToken {
+        name: "manifest",
+        dark: 0xebc85c,
+        light: 0x71560a,
+    },
+    ColorToken {
+        name: "policy-file",
+        dark: 0xff9ba7,
+        light: 0x8a3543,
+    },
+    ColorToken {
+        name: "intermediate-file",
+        dark: 0xacb4f7,
+        light: 0x434b89,
+    },
+    ColorToken {
+        name: "junit-report",
+        dark: 0xc5d989,
+        light: 0x546321,
+    },
+    ColorToken {
+        name: "testcase",
+        dark: 0x94d397,
+        light: 0x346238,
+    },
+    ColorToken {
+        name: "draft",
+        dark: 0xffa589,
+        light: 0x914329,
+    },
+];
+
 pub fn text_styles(_theme: Theme) -> &'static [TextStyleToken] {
     TYPE_STYLES
 }
