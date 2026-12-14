@@ -598,6 +598,7 @@ impl TracewerkWindow {
             }
 
             let mut parent_choices = div()
+                .id("draft-parent-choices")
                 .flex()
                 .flex_wrap()
                 .items_center()
