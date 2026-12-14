@@ -13,7 +13,7 @@ pub(super) enum BenchState {
         launch_start: Instant,
         scheduled: bool,
     },
-    Interactions(InteractionBench),
+    Interactions(Box<InteractionBench>),
 }
 
 pub(super) struct InteractionBench {
@@ -52,7 +52,7 @@ impl BenchState {
                 scheduled: false,
             })
         } else if std::env::var_os("TRACEWERK_BENCH_INTERACTIONS").is_some() {
-            Some(Self::Interactions(InteractionBench::new()))
+            Some(Self::Interactions(Box::new(InteractionBench::new())))
         } else {
             None
         }
