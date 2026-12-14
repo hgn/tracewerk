@@ -45,6 +45,8 @@ mod revision_view;
 mod settings_view;
 #[path = "toolbar.rs"]
 mod toolbar;
+#[path = "trace-view.rs"]
+mod trace_view;
 #[path = "widgets.rs"]
 mod widgets;
 #[path = "window-banners.rs"]
