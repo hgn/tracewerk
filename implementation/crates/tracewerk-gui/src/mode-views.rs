@@ -812,7 +812,7 @@ impl TracewerkWindow {
                     Ok(snippet) => {
                         for line in snippet.lines() {
                             preview_box =
-                                preview_box.child(Self::text(TextRole::Mono, line.to_string()));
+                                preview_box.child(Self::text(TextRole::Path, line.to_string()));
                         }
                     }
                     Err(err) => {
