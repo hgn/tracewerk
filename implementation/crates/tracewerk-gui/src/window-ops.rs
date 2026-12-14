@@ -154,11 +154,9 @@ impl TracewerkWindow {
             match cmd {
                 AppCommand::OpenWorkspace => self.open_chooser(cx),
                 AppCommand::Find => {
-                    if !matches!(
-                        self.model.workspace_view(),
-                        ActiveView::Tree | ActiveView::NewId | ActiveView::Revision
-                    ) {
-                        // Views without the explorer use the visible command bar search.
+                    if self.model.workspace_view() != ActiveView::Tree {
+                        // Only the Tree view always shows the explorer filter; every other
+                        // view (and compact layouts) uses the visible command bar search.
                         if self.model.dispatch(AppCommand::OpenGlobalJump) {
                             self.global_jump_focus.focus(window, cx);
                         }
