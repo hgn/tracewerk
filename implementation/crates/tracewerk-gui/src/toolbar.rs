@@ -52,11 +52,8 @@ pub(super) fn status_bar_metrics_text(model: &ViewModel) -> String {
         return "No workspace loaded".to_string();
     };
     let reqs = format_thousands(ov.coverage.total);
-    let verified_pct = if ov.testcases.total > 0 {
-        ov.testcases.passed as f64 * 100.0 / ov.testcases.total as f64
-    } else {
-        ov.coverage.coverage_percent
-    };
+    // Same measure as the Requirement Coverage card; testcase totals stay separate.
+    let verified_pct = ov.coverage.coverage_percent;
     let failed = format_thousands(ov.testcases.failed);
     let skipped = format_thousands(ov.testcases.skipped);
     let violations = format_thousands(ov.findings.violations);

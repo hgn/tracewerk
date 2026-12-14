@@ -6,7 +6,7 @@ use std::time::Duration;
 use gpui::{Context, PathPromptOptions, Window};
 use tracewerk_core::LinkRole;
 use tracewerk_gui::model::{
-    AppCommand, BrowseMode, Clipboard, DashboardTask, PROGRESS_THRESHOLD, SourceOpener,
+    ActiveView, AppCommand, BrowseMode, Clipboard, DashboardTask, PROGRESS_THRESHOLD, SourceOpener,
     TaskStartOutcome, WorkspaceAnalysisRequest, build_editor_invocation, resolve_editor_command,
 };
 
@@ -154,7 +154,15 @@ impl TracewerkWindow {
             match cmd {
                 AppCommand::OpenWorkspace => self.open_chooser(cx),
                 AppCommand::Find => {
-                    if self.model.has_categories()
+                    if !matches!(
+                        self.model.workspace_view(),
+                        ActiveView::Tree | ActiveView::NewId | ActiveView::Revision
+                    ) {
+                        // Views without the explorer use the visible command bar search.
+                        if self.model.dispatch(AppCommand::OpenGlobalJump) {
+                            self.global_jump_focus.focus(window, cx);
+                        }
+                    } else if self.model.has_categories()
                         && self.model.browse_mode() == BrowseMode::Categories
                     {
                         self.category_search_focus.focus(window, cx);

@@ -240,6 +240,15 @@ fn req_0125_status_bar_summary_formats_metrics_and_repair_position() {
         metrics.contains("verified"),
         "expected verified in {metrics}"
     );
+    let coverage = model
+        .workspace_overview()
+        .unwrap()
+        .coverage
+        .coverage_percent;
+    assert!(
+        metrics.contains(&format!("{coverage:.1}% verified")),
+        "status bar must use requirement coverage: {metrics}"
+    );
     assert!(metrics.contains("failed"), "expected failed in {metrics}");
     assert!(metrics.contains("skipped"), "expected skipped in {metrics}");
     assert!(
