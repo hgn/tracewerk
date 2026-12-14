@@ -55,7 +55,10 @@ impl TracewerkWindow {
         button
     }
 
-    pub(super) fn draft_form_panel(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+    pub(super) fn draft_form_panel(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Stateful<gpui::Div>> {
         let draft = self.model.draft_form()?;
         let theme = self.theme;
         let is_revision = draft.source_file.is_some();
