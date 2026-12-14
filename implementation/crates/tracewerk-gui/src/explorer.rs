@@ -230,7 +230,7 @@ impl TracewerkWindow {
                 .border_t_1()
                 .border_color(color("line", theme))
                 .bg(color("bg-2", theme))
-                .child(Self::text(TextRole::Mono, req.id.clone()))
+                .child(Self::text(TextRole::Id, req.id.clone()))
                 .child(
                     Self::text(TextRole::Ui, req.title.clone())
                         .flex_1()
