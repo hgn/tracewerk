@@ -1,0 +1,395 @@
+//! Coverage matrix query and audit CSV export (`REQ-0139`, `REQ-0140`, `REQ-0141`).
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde::Serialize;
+
+use crate::categories::UNCATEGORIZED_PATH;
+use crate::check::check_workspace_with_workers;
+use crate::coverage::Location;
+use crate::error::Diagnostic;
+use crate::manifest::load_manifest;
+use crate::report::{CheckReport, ReportRequirement, build_check_report};
+use crate::verdict::VerificationState;
+
+pub const DEFAULT_MATRIX_COLUMNS: [&str; 4] = ["arch", "impl", "ver_link", "junit_run"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MatrixOrder {
+    #[default]
+    Id,
+    GapsFirst,
+}
+
+impl MatrixOrder {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "id" => Some(Self::Id),
+            "gaps-first" => Some(Self::GapsFirst),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MatrixQuery {
+    pub group: Option<String>,
+    pub descendants: bool,
+    pub site: Option<String>,
+    pub gaps_only: bool,
+    pub order: MatrixOrder,
+    pub columns: Option<Vec<String>>,
+    pub page: Option<usize>,
+    pub page_size: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MatrixLocation {
+    pub file: String,
+    pub line: u32,
+    pub role: String,
+    pub editability: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MatrixCell {
+    pub state: String,
+    pub locations: Vec<MatrixLocation>,
+    pub testcase: Option<String>,
+    pub outcome: Option<String>,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MatrixRow {
+    pub id: String,
+    pub title: String,
+    pub group: Option<String>,
+    pub covered: bool,
+    pub verification_state: VerificationState,
+    pub readiness: String,
+    pub has_gap: bool,
+    pub arch: MatrixCell,
+    #[serde(rename = "impl")]
+    pub impl_cell: MatrixCell,
+    pub ver_link: MatrixCell,
+    pub junit_run: MatrixCell,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MatrixResult {
+    pub scoped_count: usize,
+    pub page: usize,
+    pub page_size: usize,
+    pub columns: Vec<String>,
+    pub column_totals: BTreeMap<String, usize>,
+    pub category_totals: BTreeMap<String, usize>,
+    pub rows: Vec<MatrixRow>,
+}
+
+fn req_group(req: &ReportRequirement) -> Option<String> {
+    req.attributes
+        .get("group")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+fn matches_group(group: Option<&str>, target: &str, descendants: bool) -> bool {
+    if target == UNCATEGORIZED_PATH {
+        return group.is_none();
+    }
+    let Some(g) = group else {
+        return false;
+    };
+    if g == target {
+        return true;
+    }
+    descendants
+        && g.strip_prefix(target)
+            .is_some_and(|rest| rest.starts_with(':'))
+}
+
+fn link_cell(links: &[Location], role: &str) -> MatrixCell {
+    let mut locations: Vec<MatrixLocation> = links
+        .iter()
+        .map(|l| MatrixLocation {
+            file: l.file.clone(),
+            line: l.line,
+            role: role.to_string(),
+            editability: "editable".to_string(),
+        })
+        .collect();
+    locations.sort_by(|a, b| a.file.cmp(&b.file).then_with(|| a.line.cmp(&b.line)));
+    MatrixCell {
+        state: if locations.is_empty() {
+            "missing".to_string()
+        } else {
+            "present".to_string()
+        },
+        locations,
+        testcase: None,
+        outcome: None,
+        message: None,
+    }
+}
+
+fn junit_cell(req: &ReportRequirement) -> MatrixCell {
+    if req.ver_tests.is_empty() {
+        return MatrixCell {
+            state: "absent".to_string(),
+            locations: Vec::new(),
+            testcase: None,
+            outcome: None,
+            message: None,
+        };
+    }
+    let mut chosen = &req.ver_tests[0];
+    for tc in &req.ver_tests {
+        if tc.outcome == "failed" {
+            chosen = tc;
+            break;
+        }
+        if tc.outcome == "skipped" && chosen.outcome != "failed" {
+            chosen = tc;
+        }
+    }
+    let state = match req.verification_state {
+        VerificationState::Failed => "failed",
+        VerificationState::Skipped => "skipped",
+        VerificationState::Verified => "passed",
+        _ => chosen.outcome,
+    };
+    let tc_id = if chosen.classname.is_empty() {
+        chosen.name.clone()
+    } else {
+        format!("{}::{}", chosen.classname, chosen.name)
+    };
+    let message = match state {
+        "failed" => Some(format!("Testcase {tc_id} failed")),
+        "skipped" => Some(format!("Testcase {tc_id} skipped")),
+        _ => None,
+    };
+    MatrixCell {
+        state: state.to_string(),
+        locations: Vec::new(),
+        testcase: Some(tc_id),
+        outcome: Some(chosen.outcome.to_string()),
+        message,
+    }
+}
+
+pub fn query_matrix(report: &CheckReport, query: &MatrixQuery) -> MatrixResult {
+    let columns = query
+        .columns
+        .clone()
+        .filter(|c| !c.is_empty())
+        .unwrap_or_else(|| {
+            DEFAULT_MATRIX_COLUMNS
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect()
+        });
+
+    let mut rows: Vec<MatrixRow> = Vec::new();
+    for req in &report.requirements {
+        let group = req_group(req);
+        if let Some(target_group) = query.group.as_deref()
+            && !matches_group(group.as_deref(), target_group, query.descendants)
+        {
+            continue;
+        }
+        if let Some(site) = query
+            .site
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let has_site = group
+                .as_deref()
+                .is_some_and(|g| g.split(':').any(|seg| seg == site));
+            if !has_site {
+                continue;
+            }
+        }
+
+        let arch = link_cell(&req.arch_links, "ARCH");
+        let impl_cell = link_cell(&req.impl_links, "IMPL");
+        let ver_link = link_cell(&req.ver_static_links, "VER");
+        let junit_run = junit_cell(req);
+
+        let mut missing_roles = Vec::new();
+        if arch.state == "missing" {
+            missing_roles.push("arch");
+        }
+        if impl_cell.state == "missing" {
+            missing_roles.push("impl");
+        }
+        if ver_link.state == "missing" {
+            missing_roles.push("ver_link");
+        }
+
+        let (readiness, has_gap) = if junit_run.state == "failed" {
+            ("blocked".to_string(), true)
+        } else if junit_run.state == "skipped" {
+            ("deferred".to_string(), true)
+        } else if !missing_roles.is_empty() || junit_run.state == "absent" {
+            if missing_roles.is_empty() {
+                ("missing: junit_run".to_string(), true)
+            } else {
+                (format!("missing: {}", missing_roles.join(", ")), true)
+            }
+        } else {
+            ("ready".to_string(), false)
+        };
+
+        if query.gaps_only && !has_gap {
+            continue;
+        }
+
+        rows.push(MatrixRow {
+            id: req.id.clone(),
+            title: req.title.clone(),
+            group,
+            covered: req.covered,
+            verification_state: req.verification_state,
+            readiness,
+            has_gap,
+            arch,
+            impl_cell,
+            ver_link,
+            junit_run,
+        });
+    }
+
+    match query.order {
+        MatrixOrder::Id => rows.sort_by(|a, b| a.id.cmp(&b.id)),
+        MatrixOrder::GapsFirst => {
+            rows.sort_by(|a, b| b.has_gap.cmp(&a.has_gap).then_with(|| a.id.cmp(&b.id)))
+        }
+    }
+
+    let scoped_count = rows.len();
+    let mut column_totals: BTreeMap<String, usize> = BTreeMap::new();
+    for col in &columns {
+        column_totals.insert(col.clone(), 0);
+    }
+    let mut category_totals: BTreeMap<String, usize> = BTreeMap::new();
+    for row in &rows {
+        let cat = row
+            .group
+            .clone()
+            .unwrap_or_else(|| UNCATEGORIZED_PATH.to_string());
+        *category_totals.entry(cat).or_insert(0) += 1;
+
+        if let Some(c) = column_totals.get_mut("arch")
+            && row.arch.state == "present"
+        {
+            *c += 1;
+        }
+        if let Some(c) = column_totals.get_mut("impl")
+            && row.impl_cell.state == "present"
+        {
+            *c += 1;
+        }
+        if let Some(c) = column_totals.get_mut("ver_link")
+            && row.ver_link.state == "present"
+        {
+            *c += 1;
+        }
+        if let Some(c) = column_totals.get_mut("junit_run")
+            && row.junit_run.state == "passed"
+        {
+            *c += 1;
+        }
+    }
+
+    let (page, page_size, paged_rows) = if query.page.is_some() || query.page_size.is_some() {
+        let page = query.page.unwrap_or(1).max(1);
+        let page_size = query.page_size.unwrap_or(50).max(1);
+        let start = (page - 1).saturating_mul(page_size);
+        let slice = if start < scoped_count {
+            let end = (start + page_size).min(scoped_count);
+            rows.drain(start..end).collect()
+        } else {
+            Vec::new()
+        };
+        (page, page_size, slice)
+    } else {
+        (1, scoped_count, rows)
+    };
+
+    MatrixResult {
+        scoped_count,
+        page,
+        page_size,
+        columns,
+        column_totals,
+        category_totals,
+        rows: paged_rows,
+    }
+}
+
+fn csv_escape(field: &str) -> String {
+    if field.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", field.replace('"', "\"\""))
+    } else {
+        field.to_string()
+    }
+}
+
+pub fn render_matrix_csv(result: &MatrixResult) -> String {
+    let mut headers = vec![
+        "id".to_string(),
+        "title".to_string(),
+        "group".to_string(),
+        "covered".to_string(),
+        "readiness".to_string(),
+    ];
+    for col in &result.columns {
+        headers.push(col.clone());
+    }
+    let mut out = String::new();
+    out.push_str(&headers.join(","));
+    out.push('\n');
+
+    for row in &result.rows {
+        let mut fields = vec![
+            csv_escape(&row.id),
+            csv_escape(&row.title),
+            csv_escape(row.group.as_deref().unwrap_or("")),
+            row.covered.to_string(),
+            csv_escape(&row.readiness),
+        ];
+        for col in &result.columns {
+            let val = match col.as_str() {
+                "arch" => row.arch.state.as_str(),
+                "impl" => row.impl_cell.state.as_str(),
+                "ver_link" => row.ver_link.state.as_str(),
+                "junit_run" => row.junit_run.state.as_str(),
+                _ => "",
+            };
+            fields.push(csv_escape(val));
+        }
+        out.push_str(&fields.join(","));
+        out.push('\n');
+    }
+    out
+}
+
+pub fn query_matrix_workspace(
+    manifest_path: &Path,
+    query: &MatrixQuery,
+) -> Result<MatrixResult, Vec<Diagnostic>> {
+    let manifest = load_manifest(manifest_path).map_err(|d| vec![d])?;
+    let root = manifest_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let outcome = check_workspace_with_workers(root, &manifest, Some(0));
+    let Some(report) = build_check_report(&outcome) else {
+        return Err(outcome.diagnostics);
+    };
+    Ok(query_matrix(&report, query))
+}

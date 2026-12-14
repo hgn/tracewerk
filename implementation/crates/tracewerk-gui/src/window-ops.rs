@@ -115,6 +115,7 @@ impl TracewerkWindow {
             match cmd {
                 AppCommand::OpenWorkspace => self.open_chooser(cx),
                 AppCommand::Find => self.search_focus.focus(window, cx),
+                AppCommand::OpenGlobalJump => self.global_jump_focus.focus(window, cx),
                 AppCommand::NewId => self.draft_title_focus.focus(window, cx),
                 AppCommand::CopyId => self.copy_id(cx),
                 AppCommand::CopyDefinition => self.copy_definition(cx),

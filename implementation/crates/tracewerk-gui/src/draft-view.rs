@@ -55,7 +55,10 @@ impl TracewerkWindow {
         button
     }
 
-    pub(super) fn draft_form_panel(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+    pub(super) fn draft_form_panel(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Stateful<gpui::Div>> {
         let draft = self.model.draft_form()?;
         let theme = self.theme;
         let is_revision = draft.source_file.is_some();
@@ -380,16 +383,54 @@ impl TracewerkWindow {
             lines
         };
 
+        let context_strip = draft.context_id.as_ref().map(|ctx_id| {
+            let title = draft.context_title.as_deref().unwrap_or("");
+            let group = draft.context_group.as_deref().unwrap_or("Uncategorized");
+            let parents = if draft.context_parent_ids.is_empty() {
+                "None".to_string()
+            } else {
+                draft.context_parent_ids.join(", ")
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap(size("space-1"))
+                .p(size("space-2"))
+                .rounded(size("radius-sm"))
+                .border_1()
+                .border_color(color("line", theme))
+                .bg(color("bg-2", theme))
+                .child(
+                    Self::text(TextRole::Ui, format!("Context: {ctx_id} — {title}"))
+                        .text_size(size("caption"))
+                        .font_weight(FontWeight::SEMIBOLD),
+                )
+                .child(Self::caption(
+                    format!("Category: {group}  •  Parent: {parents}"),
+                    theme,
+                ))
+        });
+
         let mut panel = div()
+            .id("new-id-modal")
             .flex()
             .flex_col()
             .gap(size("space-2"))
-            .px(size("space-3"))
-            .py(size("space-2"))
+            .w(size("inspector-width") * 2.0)
+            .max_w_full()
+            .max_h_full()
+            .overflow_y_scroll()
+            .px(size("space-4"))
+            .py(size("space-3"))
             .bg(color("bg-1", theme))
-            .border_b_1()
-            .border_color(color("line", theme))
+            .border_1()
+            .border_color(color("line-strong", theme))
+            .rounded(size("radius-md"))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                cx.stop_propagation();
+            })
             .child(header)
+            .children(context_strip)
             .children(draft.source_file.map(|file| Self::caption(file, theme)))
             .children(self.revision_impact_panel())
             .children(stale_panel)
@@ -423,6 +464,24 @@ impl TracewerkWindow {
             panel = panel.child(banner);
         }
 
-        Some(panel)
+        let backdrop = gpui::Hsla {
+            a: 0.72,
+            ..color("bg-0", theme)
+        };
+        Some(
+            div()
+                .id("new-id-modal-backdrop")
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .p(size("space-4"))
+                .bg(backdrop)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                    cx.stop_propagation();
+                })
+                .child(panel),
+        )
     }
 }

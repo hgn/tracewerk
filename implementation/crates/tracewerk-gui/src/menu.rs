@@ -1,6 +1,6 @@
 //! Headless top menu bar model and command dispatch (`REQ-0113`).
 
-use crate::model::{ArrowDirection, FocusTarget, ViewModel, WorkspaceState};
+use crate::model::{ArrowDirection, FocusTarget, ViewModel, WorkMode, WorkspaceState};
 use crate::tokens::Theme;
 
 /// Top-level menu identifiers in display order.
@@ -49,16 +49,25 @@ pub enum AppCommand {
     CopyDefinition,
     Find,
     Back,
+    OpenMode(WorkMode),
+    OpenGlobalJump,
     ShowKeyboardShortcuts,
     ShowAbout,
 }
 
-/// Global and draft-editor keyboard shortcuts (`REQ-0072`, `REQ-0085`, `REQ-0086`).
+/// Global and draft-editor keyboard shortcuts (`REQ-0072`, `REQ-0085`, `REQ-0086`, `REQ-0128`, `REQ-0129`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shortcut {
     CtrlN,
     CtrlF,
     CtrlR,
+    CtrlK,
+    Ctrl1,
+    Ctrl2,
+    Ctrl3,
+    Ctrl4,
+    Ctrl5,
+    Ctrl6,
     AltLeft,
     CtrlZ,
     CtrlShiftZ,
@@ -314,6 +323,8 @@ impl ViewModel {
                     false
                 }
             }
+            AppCommand::OpenMode(mode) => self.open_work_mode(mode),
+            AppCommand::OpenGlobalJump => self.open_global_jump(),
             AppCommand::ShowKeyboardShortcuts => {
                 self.open_shortcuts_dialog();
                 true
@@ -331,6 +342,13 @@ impl ViewModel {
             Shortcut::CtrlN => self.dispatch(AppCommand::NewId),
             Shortcut::CtrlF => self.dispatch(AppCommand::Find),
             Shortcut::CtrlR => self.dispatch(AppCommand::Reload),
+            Shortcut::CtrlK => self.dispatch(AppCommand::OpenGlobalJump),
+            Shortcut::Ctrl1 => self.dispatch(AppCommand::OpenMode(WorkMode::Specify)),
+            Shortcut::Ctrl2 => self.dispatch(AppCommand::OpenMode(WorkMode::Trace)),
+            Shortcut::Ctrl3 => self.dispatch(AppCommand::OpenMode(WorkMode::Repair)),
+            Shortcut::Ctrl4 => self.dispatch(AppCommand::OpenMode(WorkMode::Change)),
+            Shortcut::Ctrl5 => self.dispatch(AppCommand::OpenMode(WorkMode::Release)),
+            Shortcut::Ctrl6 => self.dispatch(AppCommand::OpenMode(WorkMode::Setup)),
             Shortcut::AltLeft => self.dispatch(AppCommand::Back),
             Shortcut::CtrlZ => self.dispatch(AppCommand::Undo),
             Shortcut::CtrlShiftZ => self.dispatch(AppCommand::Redo),

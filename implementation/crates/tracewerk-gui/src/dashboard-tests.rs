@@ -2,6 +2,7 @@ use super::*;
 
 use serde_json::Value;
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::process::Command;
 
 fn market_bell_manifest() -> PathBuf {

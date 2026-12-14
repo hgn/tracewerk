@@ -209,6 +209,8 @@ impl ViewModel {
             };
             this.history.push((current.clone(), saved));
             this.category_history.push(this.category_browse.clone());
+            this.nav_order
+                .push(crate::model::work_modes::NavOrigin::Selection);
             this.overview_shown = false;
             this.selected_link = None;
             this.focused_graph_node = Some(current);

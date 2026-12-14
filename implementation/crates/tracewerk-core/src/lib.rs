@@ -20,8 +20,19 @@ pub mod impact_report;
 pub use impact_report::ImpactReport;
 pub mod intermediate;
 pub mod manifest;
+pub mod matrix;
+pub use matrix::{
+    DEFAULT_MATRIX_COLUMNS, MatrixCell, MatrixLocation, MatrixOrder, MatrixQuery, MatrixResult,
+    MatrixRow, query_matrix, query_matrix_workspace, render_matrix_csv,
+};
 pub mod model;
 pub use model::LinkRole;
+pub mod overview;
+pub use overview::{
+    OverviewActiveContext, OverviewCoverage, OverviewFindings, OverviewFlow, OverviewFlowBand,
+    OverviewPriorityItem, OverviewQuery, OverviewResult, OverviewTestcaseTotals, ops_code,
+    query_overview, query_overview_workspace,
+};
 pub mod policy;
 pub mod policy_dir;
 pub(crate) mod policy_merge;
@@ -31,10 +42,20 @@ pub use render::{
     DefinitionFields, DefinitionFormat, LINK_ROLES, RenderError, render_definition, render_link,
     validate_definition,
 };
+pub mod repairs;
+pub use repairs::{
+    RepairGroupBy, RepairItem, RepairLocation, RepairsQuery, RepairsResult, query_repairs,
+    query_repairs_workspace,
+};
 pub mod report;
 pub mod report_markdown;
 mod revision;
 pub use revision::{RevisionBase, RevisionWorkspace};
 pub mod tokens;
+pub mod trace;
+pub use trace::{
+    TraceDepth, TraceDirection, TraceEdge, TraceLocation, TraceNode, TraceQuery, TraceResult,
+    query_trace, query_trace_workspace,
+};
 pub mod verdict;
 pub mod walker;

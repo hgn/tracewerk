@@ -96,6 +96,10 @@ impl ViewModel {
 
     /// Handles `Esc`: closes pending discard/close confirmations, Settings, or Help dialogs without discarding any draft or cancelling active progress.
     pub fn handle_escape(&mut self) {
+        if self.global_jump_open() {
+            self.close_global_jump();
+            return;
+        }
         if self.discard_confirmation_pending() {
             self.cancel_discard_draft();
             return;

@@ -3,6 +3,7 @@ use super::*;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 use std::time::SystemTime;
 
 const LABELS: [&str; 8] = [

@@ -76,6 +76,10 @@ pub struct Draft {
     pub(super) workspace_version: Option<RevisionBase>,
     pub(super) revision_source_issue: Option<RevisionSourceIssue>,
     pub(super) reconciliation_required: bool,
+    pub context_id: Option<String>,
+    pub context_title: Option<String>,
+    pub context_group: Option<String>,
+    pub context_parent_ids: Vec<String>,
     undo_stack: Vec<DraftSnapshot>,
     redo_stack: Vec<DraftSnapshot>,
 }
@@ -101,6 +105,10 @@ impl Draft {
             workspace_version: None,
             revision_source_issue: None,
             reconciliation_required: false,
+            context_id: None,
+            context_title: None,
+            context_group: None,
+            context_parent_ids: Vec::new(),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
         }
@@ -205,6 +213,10 @@ pub struct DraftFormView {
     pub workspace_version: Option<RevisionVersionView>,
     pub can_reconcile: bool,
     pub can_copy_plain_text: bool,
+    pub context_id: Option<String>,
+    pub context_title: Option<String>,
+    pub context_group: Option<String>,
+    pub context_parent_ids: Vec<String>,
 }
 
 /// Outcome of requesting to discard the active draft (`REQ-0099`, `REQ-0100`).

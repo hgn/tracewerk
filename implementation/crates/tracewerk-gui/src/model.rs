@@ -3,15 +3,11 @@
 //! Open and Reload both run `analyze`, which replaces the whole state.
 
 use std::collections::{BTreeMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use tracewerk_core::RevisionWorkspace;
 use tracewerk_core::report::CheckReport;
-use tracewerk_core::report::ReportRequirement;
-use tracewerk_core::report::ReportSummary;
-use tracewerk_core::report::ReportViolation;
-use tracewerk_core::report::ReportWarning;
 
 use crate::layout::{DisplayConfig, LayoutMetrics, LayoutMode, SUPPORTED_DISPLAYS, compute_layout};
 pub use crate::tokens::ArtifactKind;
@@ -70,6 +66,9 @@ pub use accessibility::{
     RequirementBadgeState, ViewKind,
 };
 
+#[path = "model-accessors.rs"]
+mod model_accessors;
+
 #[path = "navigation.rs"]
 mod navigation;
 pub use navigation::{ArrowDirection, GraphLayout, GraphNodeBox, GraphRect};
@@ -107,6 +106,13 @@ pub use settings::{DashboardFocus, SettingsViewState};
 mod tree;
 pub use tree::TreeRow;
 
+#[path = "work-modes.rs"]
+mod work_modes;
+pub use work_modes::{GlobalJumpMatch, MainView, OverviewHealthCard, SetupSource, WorkMode};
+
+#[path = "work-mode-queries.rs"]
+mod work_mode_queries;
+
 /// Which UI region or draft input currently holds keyboard focus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FocusTarget {
@@ -127,6 +133,7 @@ pub enum FocusTarget {
 pub struct ViewModel {
     manifest_path: Option<PathBuf>,
     manifest_groups: BTreeMap<String, String>,
+    manifest_sources: Vec<SetupSource>,
     report: Option<CheckReport>,
     revision_workspace: Option<RevisionWorkspace>,
     revision_impact: Option<(u64, String, RevisionImpact)>,
@@ -191,6 +198,12 @@ pub struct ViewModel {
     focused_graph_node: Option<String>,
     layout_mode: LayoutMode,
     cache: cache::AnalysisCache,
+    active_work_mode: Option<WorkMode>,
+    repair_category_filter: Option<String>,
+    global_jump_open: bool,
+    global_jump_query: String,
+    nav_history: Vec<work_modes::NavigationSnapshot>,
+    nav_order: Vec<work_modes::NavOrigin>,
 }
 
 impl Default for ViewModel {
@@ -198,6 +211,7 @@ impl Default for ViewModel {
         Self {
             manifest_path: None,
             manifest_groups: BTreeMap::new(),
+            manifest_sources: Vec::new(),
             report: None,
             revision_workspace: None,
             revision_impact: None,
@@ -261,6 +275,12 @@ impl Default for ViewModel {
             focused_graph_node: None,
             layout_mode: LayoutMode::Wide,
             cache: cache::AnalysisCache::default(),
+            active_work_mode: None,
+            repair_category_filter: None,
+            global_jump_open: false,
+            global_jump_query: String::new(),
+            nav_history: Vec::new(),
+            nav_order: Vec::new(),
         }
     }
 }
@@ -312,6 +332,7 @@ impl ViewModel {
                 };
                 this.history.push((current, saved));
                 this.category_history.push(this.category_browse.clone());
+                this.nav_order.push(work_modes::NavOrigin::Selection);
             }
             this.selected = known.then(|| id.to_string());
             this.focused_graph_node = this.selected.clone();
@@ -383,14 +404,26 @@ impl ViewModel {
     }
 
     pub fn can_back(&self) -> bool {
-        !self.history.is_empty()
+        !self.history.is_empty() || !self.nav_history.is_empty()
     }
 
-    /// Returns to the previous selection and its search text.
+    /// Returns to the previous selection and its search text, or previous mode/overview state.
     pub fn back(&mut self) {
         let dispatch_ms = self.command_dispatch_time();
         let popped = self.with_command_scope(|this| {
+            let origin = this.nav_order.pop();
+            if (matches!(origin, Some(work_modes::NavOrigin::ModeTransition))
+                || (this.history.is_empty() && !this.nav_history.is_empty()))
+                && let Some(snap) = this.nav_history.pop()
+            {
+                this.restore_navigation_snapshot(snap);
+                return true;
+            }
             let Some((id, search)) = this.history.pop() else {
+                if let Some(snap) = this.nav_history.pop() {
+                    this.restore_navigation_snapshot(snap);
+                    return true;
+                }
                 return false;
             };
             if let Some(cat_state) = this.category_history.pop() {
@@ -414,102 +447,6 @@ impl ViewModel {
         if popped {
             self.commit_command_dispatch(TimedCommand::Back, dispatch_ms);
         }
-    }
-
-    pub fn active_category(&self) -> Option<HealthCategory> {
-        self.active_category
-    }
-
-    pub(crate) fn set_active_category(&mut self, category: Option<HealthCategory>) {
-        self.active_category = category;
-    }
-
-    pub(super) fn revision_workspace_clone(&self) -> Option<RevisionWorkspace> {
-        self.revision_workspace.clone()
-    }
-
-    pub fn selected_id(&self) -> Option<&str> {
-        self.selected.as_deref()
-    }
-
-    pub fn selected_graph_link(&self) -> Option<&GraphNode> {
-        self.selected_link.as_ref()
-    }
-
-    pub fn selected_requirement(&self) -> Option<&ReportRequirement> {
-        let id = self.selected.as_deref()?;
-        let ix = self.cache.requirement_index(id)?;
-        self.requirements().get(ix)
-    }
-
-    pub fn manifest_path(&self) -> Option<&Path> {
-        self.manifest_path.as_deref()
-    }
-
-    /// The input error lines. Empty when the workspace was analyzed.
-    pub fn diagnostics(&self) -> &[String] {
-        &self.diagnostics
-    }
-
-    /// All error lines as one text, or `None` when there are none.
-    pub fn error(&self) -> Option<String> {
-        (!self.diagnostics.is_empty()).then(|| self.diagnostics.join("\n"))
-    }
-
-    /// Analyzes the same workspace again, for example after the file was fixed.
-    pub fn retry(&mut self) {
-        if self.manifest_path.is_none() {
-            return;
-        }
-        let dispatch_ms = self.command_dispatch_time();
-        self.with_command_scope(|this| {
-            this.reload();
-        });
-        self.commit_command_dispatch(TimedCommand::Retry, dispatch_ms);
-    }
-
-    pub fn report(&self) -> Option<&CheckReport> {
-        self.report.as_ref()
-    }
-
-    pub fn summary(&self) -> Option<&ReportSummary> {
-        self.report.as_ref().map(|r| &r.summary)
-    }
-
-    pub fn violations(&self) -> &[ReportViolation] {
-        self.report.as_ref().map_or(&[], |r| &r.violations)
-    }
-
-    pub fn warnings(&self) -> &[ReportWarning] {
-        self.report.as_ref().map_or(&[], |r| &r.warnings)
-    }
-
-    pub fn requirements(&self) -> &[ReportRequirement] {
-        self.report.as_ref().map_or(&[], |r| &r.requirements)
-    }
-
-    pub fn covered(&self) -> usize {
-        self.summary().map_or(0, |s| s.covered)
-    }
-
-    pub fn total(&self) -> usize {
-        self.summary().map_or(0, |s| s.total)
-    }
-
-    pub fn metrics(&self) -> CacheMetrics {
-        self.cache.metrics()
-    }
-
-    pub fn reset_metrics(&self) {
-        self.cache.reset_metrics();
-    }
-
-    pub fn hovered_tree_row(&self) -> Option<&str> {
-        self.hovered_tree_row.as_deref()
-    }
-
-    pub fn set_hovered_tree_row(&mut self, id: Option<String>) {
-        self.hovered_tree_row = id;
     }
 }
 

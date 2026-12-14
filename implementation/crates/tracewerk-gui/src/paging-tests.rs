@@ -3,6 +3,7 @@ use super::*;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::process::Command;
 use tempfile::TempDir;
 

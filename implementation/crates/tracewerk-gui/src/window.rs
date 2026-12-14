@@ -27,8 +27,14 @@ mod explorer;
 mod graph;
 #[path = "inspector.rs"]
 mod inspector;
+#[path = "mode-views.rs"]
+mod mode_views;
 #[path = "overview.rs"]
 mod overview;
+#[path = "overview-baseline4.rs"]
+mod overview_baseline4;
+#[path = "overview-drilldown.rs"]
+mod overview_drilldown;
 #[path = "overview-violations.rs"]
 mod overview_violations;
 #[path = "revision-view.rs"]
@@ -45,6 +51,8 @@ mod window_banners;
 mod window_focus;
 #[path = "window-ops.rs"]
 mod window_ops;
+#[path = "window-rail.rs"]
+mod window_rail;
 
 gpui_kit::actions!(
     tracewerk_menu,
@@ -88,6 +96,7 @@ pub struct TracewerkWindow {
     menu_bar: Entity<AppMenuBar>,
     root_focus: FocusHandle,
     search_focus: FocusHandle,
+    global_jump_focus: FocusHandle,
     category_search_focus: FocusHandle,
     draft_title_focus: FocusHandle,
     draft_description_focus: FocusHandle,
@@ -119,6 +128,7 @@ impl TracewerkWindow {
             menu_bar,
             root_focus: cx.focus_handle(),
             search_focus: cx.focus_handle(),
+            global_jump_focus: cx.focus_handle(),
             category_search_focus: cx.focus_handle(),
             draft_title_focus: cx.focus_handle(),
             draft_description_focus: cx.focus_handle(),
@@ -281,7 +291,15 @@ impl Render for TracewerkWindow {
                 this.dispatch_command(AppCommand::ShowAbout, window, cx);
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                let ctrl = event.keystroke.modifiers.control;
                 let shortcut = match event.keystroke.key.as_str() {
+                    "1" if ctrl => Some(Shortcut::Ctrl1),
+                    "2" if ctrl => Some(Shortcut::Ctrl2),
+                    "3" if ctrl => Some(Shortcut::Ctrl3),
+                    "4" if ctrl => Some(Shortcut::Ctrl4),
+                    "5" if ctrl => Some(Shortcut::Ctrl5),
+                    "6" if ctrl => Some(Shortcut::Ctrl6),
+                    "k" if ctrl => Some(Shortcut::CtrlK),
                     "escape" => Some(Shortcut::Esc),
                     "tab" if event.keystroke.modifiers.shift => Some(Shortcut::ShiftTab),
                     "tab" => Some(Shortcut::Tab),
@@ -295,11 +313,16 @@ impl Render for TracewerkWindow {
                 if let Some(shortcut) = shortcut
                     && this.model.handle_shortcut(shortcut)
                 {
-                    this.sync_focus(window, cx);
+                    if shortcut == Shortcut::CtrlK && this.model.global_jump_open() {
+                        this.global_jump_focus.focus(window, cx);
+                    } else {
+                        this.sync_focus(window, cx);
+                    }
                     cx.stop_propagation();
                     cx.notify();
                 }
             }))
+            .relative()
             .flex()
             .flex_col()
             .size_full()
@@ -330,8 +353,15 @@ impl Render for TracewerkWindow {
         }
 
         let graph = match self.model.active_view() {
-            ActiveView::Tree | ActiveView::NewId | ActiveView::Revision => self.graph_panel(cx),
-            ActiveView::NoWorkspace | ActiveView::Dashboard | ActiveView::FailedList => None,
+            ActiveView::Tree | ActiveView::NewId => self.graph_panel(cx),
+            ActiveView::NoWorkspace
+            | ActiveView::Dashboard
+            | ActiveView::FailedList
+            | ActiveView::Revision
+            | ActiveView::Trace
+            | ActiveView::Repair
+            | ActiveView::Release
+            | ActiveView::Setup => None,
         };
         let center = match (
             center_content(
@@ -342,6 +372,11 @@ impl Render for TracewerkWindow {
             graph,
         ) {
             (CenterContent::Overview, _) => self.overview_panel(cx, &metrics),
+            (CenterContent::LayeredTrace, _) => self.trace_mode_panel(cx),
+            (CenterContent::RepairQueue, _) => self.repair_mode_panel(cx),
+            (CenterContent::RevisionAndImpact, _) => self.change_mode_panel(),
+            (CenterContent::CoverageMatrix, _) => self.release_mode_panel(cx),
+            (CenterContent::SourceSetup, _) => self.setup_mode_panel(cx),
             (CenterContent::ExplorerAboveGraph, Some(graph)) => div()
                 .flex()
                 .flex_col()
@@ -379,7 +414,6 @@ impl Render for TracewerkWindow {
                 (self.model.selected_id() == Some(id.as_str()))
                     .then(|| Self::caption(reason.clone(), self.theme).px(size("space-3")))
             }))
-            .children(self.draft_form_panel(cx))
             .children(self.discard_confirmation_banner(cx))
             .children(self.close_confirmation_banner(cx))
             .child(
@@ -387,6 +421,7 @@ impl Render for TracewerkWindow {
                     .flex()
                     .flex_1()
                     .min_h_0()
+                    .child(self.work_mode_rail(cx))
                     .children(
                         should_render_explorer(self.model.active_view(), metrics.panes.explorer)
                             .then(|| self.explorer(cx, &metrics)),
@@ -401,6 +436,8 @@ impl Render for TracewerkWindow {
                     ),
             )
             .child(self.status_bar())
+            .children(self.global_jump_modal(cx))
+            .children(self.draft_form_panel(cx))
     }
 }
 
@@ -447,6 +484,11 @@ enum CenterContent {
     ExplorerAboveGraph,
     GraphOnly,
     EmptyTreePrompt,
+    LayeredTrace,
+    RepairQueue,
+    RevisionAndImpact,
+    CoverageMatrix,
+    SourceSetup,
 }
 
 fn center_content(
@@ -458,14 +500,17 @@ fn center_content(
         ActiveView::NoWorkspace | ActiveView::Dashboard | ActiveView::FailedList => {
             CenterContent::Overview
         }
-        ActiveView::Tree | ActiveView::NewId | ActiveView::Revision => {
-            match (has_separate_explorer, has_graph) {
-                (false, true) => CenterContent::ExplorerAboveGraph,
-                (false, false) => CenterContent::ExplorerOnly,
-                (true, true) => CenterContent::GraphOnly,
-                (true, false) => CenterContent::EmptyTreePrompt,
-            }
-        }
+        ActiveView::Trace => CenterContent::LayeredTrace,
+        ActiveView::Repair => CenterContent::RepairQueue,
+        ActiveView::Revision => CenterContent::RevisionAndImpact,
+        ActiveView::Release => CenterContent::CoverageMatrix,
+        ActiveView::Setup => CenterContent::SourceSetup,
+        ActiveView::Tree | ActiveView::NewId => match (has_separate_explorer, has_graph) {
+            (false, true) => CenterContent::ExplorerAboveGraph,
+            (false, false) => CenterContent::ExplorerOnly,
+            (true, true) => CenterContent::GraphOnly,
+            (true, false) => CenterContent::EmptyTreePrompt,
+        },
     }
 }
 
@@ -504,70 +549,5 @@ fn first_visible_tree_row(scroll: &UniformListScrollHandle, row_count: usize) ->
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use tracewerk_gui::layout::compute_layout;
-
-    #[test]
-    fn compact_layout_keeps_tree_reachable_when_requirement_selected() {
-        let compact = compute_layout(1079.0, 800.0);
-        assert!(!compact.panes.explorer);
-        assert_eq!(
-            center_content(ActiveView::Tree, compact.panes.explorer, true),
-            CenterContent::ExplorerAboveGraph
-        );
-        assert_eq!(
-            center_content(ActiveView::Tree, compact.panes.explorer, false),
-            CenterContent::ExplorerOnly
-        );
-
-        let two_pane = compute_layout(1080.0, 800.0);
-        assert!(two_pane.panes.explorer);
-        assert_eq!(
-            center_content(ActiveView::Tree, two_pane.panes.explorer, true),
-            CenterContent::GraphOnly
-        );
-    }
-
-    #[test]
-    fn explorer_not_rendered_on_dashboard() {
-        for view in [
-            ActiveView::NoWorkspace,
-            ActiveView::Dashboard,
-            ActiveView::FailedList,
-        ] {
-            assert!(!should_render_explorer(view, true));
-            assert!(!should_render_explorer(view, false));
-        }
-        for view in [ActiveView::Tree, ActiveView::NewId, ActiveView::Revision] {
-            assert!(should_render_explorer(view, true));
-            assert!(!should_render_explorer(view, false));
-        }
-    }
-
-    #[test]
-    fn first_visible_tree_row_reads_uniform_list_offset_without_child_bounds() {
-        let handle = UniformListScrollHandle::new();
-        assert_eq!(first_visible_tree_row(&handle, 50), None);
-
-        let width = 300.0;
-        let viewport_h = 200.0;
-        let content_h = 1000.0;
-        let scroll_y = -240.0;
-        let zero = 0.0;
-        {
-            let mut state = handle.0.borrow_mut();
-            state.last_item_size = Some(gpui::ItemSize {
-                item: gpui::size(px(width), px(viewport_h)),
-                contents: gpui::size(px(width), px(content_h)),
-            });
-            state
-                .base_handle
-                .set_offset(gpui::point(px(zero), px(scroll_y)));
-            // GPUI's uniform_list leaves base_handle child_bounds empty, so logical_scroll_top().0 stays 0.
-            assert_eq!(state.base_handle.logical_scroll_top().0, 0);
-        }
-
-        assert_eq!(first_visible_tree_row(&handle, 50), Some(12));
-    }
-}
+#[path = "window-tests.rs"]
+mod tests;
