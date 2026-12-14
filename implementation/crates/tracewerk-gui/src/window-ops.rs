@@ -39,7 +39,11 @@ impl TracewerkWindow {
         .detach();
     }
 
-    fn run_analysis(&mut self, request: WorkspaceAnalysisRequest, cx: &mut Context<Self>) {
+    pub(super) fn run_analysis(
+        &mut self,
+        request: WorkspaceAnalysisRequest,
+        cx: &mut Context<Self>,
+    ) {
         let op_id = request.progress_id();
         self.schedule_progress_refresh(op_id, cx);
         let work = cx.background_executor().spawn(async move { request.run() });

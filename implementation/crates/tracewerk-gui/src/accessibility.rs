@@ -86,7 +86,12 @@ impl ViewModel {
                     enabled: hc.enabled,
                     selected: false,
                     expanded: None,
-                    focused: hc.id == "search" && self.focus() == FocusTarget::Search,
+                    focused: match hc.id {
+                        "open" => self.focus() == FocusTarget::Open,
+                        "reload" => self.focus() == FocusTarget::Reload,
+                        "search" => self.focus() == FocusTarget::Search,
+                        _ => false,
+                    },
                     requirement_state: None,
                     non_color_indicator: if hc.enabled { "enabled" } else { "disabled" }.into(),
                 },

@@ -7,5 +7,6 @@ use tracewerk_gui::model::ViewModel;
 fn main() {
     let launch_start = std::time::Instant::now();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    window::run_with_start(ViewModel::open_from_args(&args), launch_start);
+    let initial_manifest = ViewModel::manifest_path_from_args(&args);
+    window::run_with_start(ViewModel::empty(), initial_manifest, launch_start);
 }

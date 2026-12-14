@@ -1,6 +1,7 @@
 //! Workspace loading, manifest checking, and background analysis on `ViewModel`.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use tracewerk_core::RevisionWorkspace;
 use tracewerk_core::check::check_workspace_with_workers;
@@ -26,6 +27,14 @@ pub struct WorkspaceAnalysisResult {
     path: PathBuf,
     reset_selection: bool,
     outcome: AnalysisOutcome,
+    analysis_duration: Duration,
+}
+
+impl WorkspaceAnalysisResult {
+    /// Returns the elapsed core workspace analysis duration for this result (`REQ-0122`).
+    pub fn analysis_duration(&self) -> Duration {
+        self.analysis_duration
+    }
 }
 
 impl WorkspaceAnalysisRequest {
@@ -36,12 +45,14 @@ impl WorkspaceAnalysisRequest {
 
     /// Runs manifest loading and workspace checking off the UI thread.
     pub fn run(self) -> WorkspaceAnalysisResult {
+        let start = Instant::now();
         let outcome = analyze_path(&self.path);
         WorkspaceAnalysisResult {
             progress_id: self.progress_id,
             path: self.path,
             reset_selection: self.reset_selection,
             outcome,
+            analysis_duration: start.elapsed(),
         }
     }
 
@@ -50,12 +61,14 @@ impl WorkspaceAnalysisRequest {
     where
         F: FnOnce(&Path) -> AnalysisOutcome,
     {
+        let start = Instant::now();
         let outcome = f(&self.path);
         WorkspaceAnalysisResult {
             progress_id: self.progress_id,
             path: self.path,
             reset_selection: self.reset_selection,
             outcome,
+            analysis_duration: start.elapsed(),
         }
     }
 }
@@ -90,13 +103,35 @@ impl ViewModel {
         Self::default()
     }
 
+    /// Extracts the manifest path from CLI arguments (`<path>`, `--manifest <path>`, or `--manifest=<path>`).
+    pub fn manifest_path_from_args(args: &[String]) -> Option<PathBuf> {
+        let mut iter = args.iter();
+        while let Some(arg) = iter.next() {
+            if arg == "--manifest" {
+                return iter.next().map(PathBuf::from);
+            }
+            if let Some(path) = arg.strip_prefix("--manifest=") {
+                return (!path.is_empty()).then(|| PathBuf::from(path));
+            }
+            if !arg.starts_with('-') {
+                return Some(PathBuf::from(arg));
+            }
+        }
+        None
+    }
+
     /// Opens a workspace from the command-line arguments (without the program name).
-    /// No argument gives the empty state. The first argument is a manifest path.
+    /// No argument gives the empty state.
     pub fn open_from_args(args: &[String]) -> Self {
-        match args.first() {
-            Some(path) => Self::open(Path::new(path)),
+        match Self::manifest_path_from_args(args) {
+            Some(path) => Self::open(&path),
             None => Self::empty(),
         }
+    }
+
+    /// Returns the elapsed core analysis duration of the most recent completed analysis.
+    pub fn last_analysis_duration(&self) -> Option<Duration> {
+        self.last_analysis_duration
     }
 
     pub fn needs_chooser(&self) -> bool {
@@ -152,6 +187,7 @@ impl ViewModel {
     pub fn finish_analysis(&mut self, result: WorkspaceAnalysisResult) {
         let succeeded = result.outcome.is_ok();
         if self.is_operation_active(result.progress_id) {
+            self.last_analysis_duration = Some(result.analysis_duration);
             self.cache
                 .with_state(|state| state.metrics.workspace_scans += 1);
             if result.reset_selection {

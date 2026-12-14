@@ -12,7 +12,7 @@ use gpui_kit::component::menu::AppMenuBar;
 
 use tracewerk_core::LinkRole;
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::model::{ActiveView, AppCommand, FocusTarget, MenuItemId, Shortcut, ViewModel};
+use tracewerk_gui::model::{ActiveView, AppCommand, MenuItemId, Shortcut, ViewModel};
 use tracewerk_gui::tokens;
 
 #[path = "bench.rs"]
@@ -39,6 +39,8 @@ mod toolbar;
 mod widgets;
 #[path = "window-banners.rs"]
 mod window_banners;
+#[path = "window-focus.rs"]
+mod window_focus;
 #[path = "window-ops.rs"]
 mod window_ops;
 
@@ -81,6 +83,7 @@ pub struct TracewerkWindow {
     search_focus: FocusHandle,
     draft_title_focus: FocusHandle,
     draft_description_focus: FocusHandle,
+    analysis_focus: window_focus::AnalysisControlFocus,
     tree_scroll: UniformListScrollHandle,
     last_tree_scroll_offset: usize,
     revision_error: Option<(String, String)>,
@@ -90,11 +93,16 @@ pub struct TracewerkWindow {
 }
 
 impl TracewerkWindow {
-    pub fn new(model: ViewModel, launch_start: std::time::Instant, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        model: ViewModel,
+        initial_manifest: Option<std::path::PathBuf>,
+        launch_start: std::time::Instant,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let theme = model.theme();
         Self::sync_app_menus(&model, cx);
         let menu_bar = AppMenuBar::new(cx);
-        Self {
+        let mut window = Self {
             model,
             theme,
             menu_bar,
@@ -102,13 +110,19 @@ impl TracewerkWindow {
             search_focus: cx.focus_handle(),
             draft_title_focus: cx.focus_handle(),
             draft_description_focus: cx.focus_handle(),
+            analysis_focus: window_focus::AnalysisControlFocus::new(cx),
             tree_scroll: UniformListScrollHandle::new(),
             last_tree_scroll_offset: 0,
             revision_error: None,
             bench: bench::BenchState::from_env(launch_start),
             covered_button_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
             covered_results_rendered: std::rc::Rc::new(std::cell::Cell::new(false)),
+        };
+        if let Some(path) = initial_manifest {
+            let request = window.model.begin_open(&path);
+            window.run_analysis(request, cx);
         }
+        window
     }
 
     fn sync_app_menus(model: &ViewModel, cx: &mut App) {
@@ -153,18 +167,6 @@ impl TracewerkWindow {
         GlobalState::global_mut(cx).set_app_menus(owned);
     }
 
-    pub(super) fn sync_focus(&self, window: &mut Window, cx: &mut Context<Self>) {
-        match self.model.focus() {
-            FocusTarget::Search => self.search_focus.focus(window, cx),
-            FocusTarget::DraftTitle => self.draft_title_focus.focus(window, cx),
-            FocusTarget::DraftDescription => self.draft_description_focus.focus(window, cx),
-            FocusTarget::Tree
-            | FocusTarget::Graph
-            | FocusTarget::Inspector
-            | FocusTarget::Dashboard => self.root_focus.focus(window, cx),
-        }
-    }
-
     pub(super) fn sync_tree_scroll_from_handle(&mut self) {
         if self.model.dashboard_shown() {
             return;
@@ -198,6 +200,11 @@ impl TracewerkWindow {
 
 impl Render for TracewerkWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.model.should_record_feedback() {
+            cx.on_next_frame(window, |this, _, _| {
+                let _ = this.model.record_feedback_presented();
+            });
+        }
         self.maybe_drive_bench(window, cx);
         self.theme = self.model.theme();
         let viewport = window.viewport_size();
@@ -385,7 +392,11 @@ impl Render for TracewerkWindow {
     }
 }
 
-pub fn run_with_start(model: ViewModel, launch_start: std::time::Instant) {
+pub fn run_with_start(
+    model: ViewModel,
+    initial_manifest: Option<std::path::PathBuf>,
+    launch_start: std::time::Instant,
+) {
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx: &mut App| {
@@ -410,7 +421,7 @@ pub fn run_with_start(model: ViewModel, launch_start: std::time::Instant) {
                 .expect("embedded fonts load");
             cx.activate(true);
             let opened = gpui_kit::open_window(gpui::WindowOptions::default(), cx, move |_, cx| {
-                cx.new(|cx| TracewerkWindow::new(model, launch_start, cx))
+                cx.new(|cx| TracewerkWindow::new(model, initial_manifest, launch_start, cx))
             });
             cx.spawn(async move |_| opened.await.map(|_| ()))
                 .detach_and_log_err(cx);

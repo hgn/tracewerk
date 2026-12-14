@@ -75,7 +75,8 @@ pub use paging::{DRILLDOWN_PAGE_SIZE, FixReference, PageInfo, ViolationPage};
 #[path = "progress.rs"]
 mod progress;
 pub use progress::{
-    Clock, MonotonicClock, PROGRESS_THRESHOLD, ProgressIndicator, ProgressOperation,
+    Clock, FEEDBACK_LIMIT_MS, FeedbackSample, MonotonicClock, PROGRESS_THRESHOLD,
+    ProgressIndicator, ProgressOperation,
 };
 
 #[path = "revision.rs"]
@@ -103,6 +104,9 @@ pub use tree::TreeRow;
 /// Which UI region or draft input currently holds keyboard focus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FocusTarget {
+    Open,
+    Reload,
+    Retry,
     Dashboard,
     Search,
     #[default]
@@ -162,6 +166,7 @@ pub struct ViewModel {
     pending_copy_payload: Option<String>,
     clock: Arc<dyn Clock + Send + Sync>,
     progress: progress::ProgressTracker,
+    last_analysis_duration: Option<std::time::Duration>,
     task_message: Option<String>,
     exploring_tree: bool,
     active_task: Option<DashboardTask>,
@@ -221,6 +226,7 @@ impl Default for ViewModel {
             pending_copy_payload: None,
             clock: Arc::new(MonotonicClock::new()),
             progress: progress::ProgressTracker::default(),
+            last_analysis_duration: None,
             task_message: None,
             exploring_tree: false,
             active_task: None,

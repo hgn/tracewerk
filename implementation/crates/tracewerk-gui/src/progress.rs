@@ -3,10 +3,13 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::model::{DashboardTask, ViewModel};
+use crate::model::{DashboardTask, RevisionImpact, ViewModel};
 
 /// Operations only show a progress indicator once they run longer than 100 ms.
 pub const PROGRESS_THRESHOLD: Duration = Duration::from_millis(100);
+
+/// First-frame feedback limit from `REQ-0088` (strictly less than 400 ms).
+pub const FEEDBACK_LIMIT_MS: u64 = 400;
 
 /// Monotonic clock abstraction for deterministic headless testing.
 pub trait Clock: std::fmt::Debug {
@@ -70,6 +73,15 @@ pub struct ProgressIndicator {
     pub animated: bool,
 }
 
+/// First presented feedback frame timing for a dispatched command (`REQ-0088`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FeedbackSample {
+    pub operation: ProgressOperation,
+    pub dispatch_ms: u64,
+    pub presented_ms: u64,
+    pub feedback_ms: u64,
+}
+
 #[derive(Debug, Clone, Copy)]
 struct ActiveOperation {
     id: u64,
@@ -77,10 +89,20 @@ struct ActiveOperation {
     started_ms: u64,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct PendingFeedback {
+    id: u64,
+    operation: ProgressOperation,
+    started_ms: u64,
+    completed: bool,
+}
+
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ProgressTracker {
     next_id: u64,
     active: Option<ActiveOperation>,
+    pending_feedback: Option<PendingFeedback>,
+    feedback_samples: Vec<FeedbackSample>,
 }
 
 impl ProgressTracker {
@@ -92,12 +114,60 @@ impl ProgressTracker {
             operation,
             started_ms,
         });
+        self.pending_feedback = Some(PendingFeedback {
+            id,
+            operation,
+            started_ms,
+            completed: false,
+        });
         id
+    }
+
+    pub(crate) fn active_operation(&self) -> Option<ProgressOperation> {
+        self.active.map(|op| op.operation)
+    }
+
+    pub(crate) fn should_record_presented(&self, visible_feedback: bool) -> bool {
+        self.pending_feedback
+            .is_some_and(|pending| pending.completed || visible_feedback)
+    }
+
+    pub(crate) fn record_presented(
+        &mut self,
+        now_ms: u64,
+        visible_feedback: bool,
+    ) -> Option<FeedbackSample> {
+        let pending = self.pending_feedback?;
+        if !pending.completed && !visible_feedback {
+            return None;
+        }
+        self.pending_feedback = None;
+        let sample = FeedbackSample {
+            operation: pending.operation,
+            dispatch_ms: pending.started_ms,
+            presented_ms: now_ms,
+            feedback_ms: now_ms.saturating_sub(pending.started_ms),
+        };
+        self.feedback_samples.push(sample);
+        Some(sample)
+    }
+
+    pub(crate) fn last_feedback_sample(&self) -> Option<FeedbackSample> {
+        self.feedback_samples.last().copied()
+    }
+
+    pub(crate) fn feedback_samples(&self) -> &[FeedbackSample] {
+        &self.feedback_samples
     }
 
     pub(crate) fn clear(&mut self, id: u64) {
         if self.active.is_some_and(|op| op.id == id) {
             self.active = None;
+        }
+        if let Some(pending) = self.pending_feedback.as_mut()
+            && pending.id == id
+        {
+            pending.completed = true;
         }
     }
 
@@ -151,5 +221,39 @@ impl ViewModel {
     pub fn progress(&self) -> Option<ProgressIndicator> {
         self.progress
             .indicator(self.clock.now_millis(), self.effective_reduced_motion())
+    }
+
+    fn has_visible_feedback(&self, now_ms: u64) -> bool {
+        let progress_visible = self
+            .progress
+            .indicator(now_ms, self.effective_reduced_motion())
+            .is_some();
+        let impact_loading = self.progress.active_operation() == Some(ProgressOperation::Impact)
+            && matches!(self.revision_impact(), Some(RevisionImpact::Loading));
+        progress_visible || impact_loading
+    }
+
+    /// True when the current frame displays command feedback (progress or completion) (`REQ-0088`).
+    pub fn should_record_feedback(&self) -> bool {
+        let now_ms = self.clock.now_millis();
+        self.progress
+            .should_record_presented(self.has_visible_feedback(now_ms))
+    }
+
+    /// Records the first presented feedback frame for the active or just-completed operation (`REQ-0088`).
+    pub fn record_feedback_presented(&mut self) -> Option<FeedbackSample> {
+        let now_ms = self.clock.now_millis();
+        let visible = self.has_visible_feedback(now_ms);
+        self.progress.record_presented(now_ms, visible)
+    }
+
+    /// Returns the most recent first-frame feedback timing sample.
+    pub fn last_feedback_sample(&self) -> Option<FeedbackSample> {
+        self.progress.last_feedback_sample()
+    }
+
+    /// Returns all recorded first-frame feedback timing samples.
+    pub fn feedback_samples(&self) -> &[FeedbackSample] {
+        self.progress.feedback_samples()
     }
 }
