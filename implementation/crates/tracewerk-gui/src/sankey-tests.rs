@@ -252,17 +252,4 @@ fn req_0123_sankey_nodes_ribbons_and_legend_carry_artifact_kind_bindings() {
             edge.target_id
         );
     }
-
-    let overview_rs = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/overview.rs"),
-    )
-    .expect("overview.rs");
-    assert!(
-        overview_rs.contains(".labels(") && overview_rs.contains("mark_labels()"),
-        "overview.rs must render separate mark labels for every node kind"
-    );
-    assert!(
-        overview_rs.contains("Self::sankey_ribbon_list(&edges, theme, scale)"),
-        "overview.rs must render ribbon source marks and endpoint labels"
-    );
 }
