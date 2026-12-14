@@ -4,14 +4,14 @@
 # Timeouts and model independence rules live in roles.toml.
 
 [profiles.balanced-claude-openai]
-specifier = "anthropic:claude-opus-5-5@high/claude"
-spec-auditor = "openai:gpt-6.2-astra@high/codex"
-ticket-slicer = "openai:gpt-6.2-sol@high/codex"
-planner = "openai:gpt-6.2-sol@high/codex"
+specifier = "anthropic:claude-opus-5-5@medium/claude"
+spec-auditor = "openai:gpt-6.2-astra@medium/codex"
+ticket-slicer = "openai:gpt-6.2-sol@medium/codex"
+planner = "openai:gpt-6.2-sol@medium/codex"
 implementer = "anthropic:claude-sonnet-5-5@high/claude"
 reviewer = "openai:gpt-6.2-sol@medium/codex"
-component-test-author = "openai:gpt-6.2-sol@high/codex"
-holdout-test-author = "openai:gpt-6.2-astra@high/codex"
+component-test-author = "openai:gpt-6.2-sol@medium/codex"
+holdout-test-author = "openai:gpt-6.2-astra@medium/codex"
 defect-analyst = "openai:gpt-6.2-astra@medium/codex"
 role-auditor = "openai:gpt-6.2-astra@medium/codex"
 exploratory-qa = "openai:gpt-6.2-astra@medium/codex"
