@@ -68,20 +68,26 @@ impl TracewerkWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let op_id = self.model.begin_start_task(task);
+        let request = self.model.prepare_start_task(task);
+        let op_id = request.progress_id();
         self.schedule_progress_refresh(op_id, cx);
         cx.notify();
-        cx.on_next_frame(window, move |this, window, cx| {
-            if matches!(
-                this.model.finish_start_task(op_id, task),
-                TaskStartOutcome::Opened(_)
-            ) {
-                this.sync_focus(window, cx);
-            }
-            Self::sync_app_menus(&this.model, cx);
-            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-            cx.notify();
-        });
+        let work = cx.background_executor().spawn(async move { request.run() });
+        cx.spawn_in(window, async move |this, cx| {
+            let result = work.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if matches!(
+                    this.model.apply_start_task(result),
+                    TaskStartOutcome::Opened(_)
+                ) {
+                    this.sync_focus(window, cx);
+                }
+                Self::sync_app_menus(&this.model, cx);
+                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     pub(super) fn dispatch_command(

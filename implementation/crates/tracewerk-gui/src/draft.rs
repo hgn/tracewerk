@@ -278,6 +278,12 @@ impl ViewModel {
         self.active_draft.and_then(|idx| self.drafts.get(idx))
     }
 
+    /// Deactivates the current draft in the view while preserving all drafts and their edits.
+    pub(super) fn deactivate_active_draft(&mut self) {
+        self.active_draft = None;
+        self.sync_legacy_draft_flags();
+    }
+
     /// Last ID generation error message, if generation failed.
     pub fn id_generation_error(&self) -> Option<&str> {
         self.id_generation_error.as_deref()

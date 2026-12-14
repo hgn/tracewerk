@@ -140,6 +140,23 @@ impl RevisionImpactRequest {
 }
 
 impl ViewModel {
+    pub(super) fn push_revision_draft(&mut self, base: RevisionBase, supported: bool) {
+        let mut draft = Draft::from_revision(base);
+        if !supported {
+            draft.revision_source_issue = Some(RevisionSourceIssue::Unsupported);
+        }
+        self.drafts.push(draft);
+        self.active_draft = Some(self.drafts.len() - 1);
+    }
+
+    pub(super) fn activate_revision_view(&mut self) -> Result<&Draft, String> {
+        self.overview_shown = false;
+        self.set_focus(FocusTarget::DraftTitle);
+        self.sync_legacy_draft_flags();
+        self.active_draft()
+            .ok_or_else(|| "No active revision".to_string())
+    }
+
     /// Opens the selected workspace requirement in a session-only revision (REQ-0073).
     pub fn revise_selected(&mut self) -> Result<&Draft, String> {
         let id = self
@@ -153,18 +170,10 @@ impl ViewModel {
                 .as_ref()
                 .ok_or("No workspace loaded")?;
             let base = workspace.prepare_revision(&id)?;
-            let mut draft = Draft::from_revision(base);
-            if !workspace.is_supported_source(&id) {
-                draft.revision_source_issue = Some(RevisionSourceIssue::Unsupported);
-            }
-            self.drafts.push(draft);
-            self.active_draft = Some(self.drafts.len() - 1);
+            let supported = workspace.is_supported_source(&id);
+            self.push_revision_draft(base, supported);
         }
-        self.overview_shown = false;
-        self.set_focus(FocusTarget::DraftTitle);
-        self.sync_legacy_draft_flags();
-        self.active_draft()
-            .ok_or_else(|| "No active revision".to_string())
+        self.activate_revision_view()
     }
 
     pub(super) fn deactivate_revision(&mut self) {

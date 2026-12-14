@@ -177,9 +177,17 @@ fn req_0087_slow_reload_shows_progress_within_150ms_stays_responsive_and_clears(
     let mut model = ViewModel::open(&manifest);
     let clock = Arc::new(FakeClock::new());
     model.set_clock(clock.clone());
+    model.set_search("OPS");
+    assert_eq!(model.search(), "OPS");
 
     let request = model.begin_reload().expect("reload request");
     assert_eq!(model.progress(), None);
+
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        release_rx.recv().expect("500 ms test delay signal");
+        request.run()
+    });
 
     clock.advance(Duration::from_millis(100));
     assert_eq!(
@@ -202,14 +210,21 @@ fn req_0087_slow_reload_shows_progress_within_150ms_stays_responsive_and_clears(
         "Tab must stay responsive while progress is shown"
     );
 
+    assert_eq!(model.search(), "OPS");
     assert!(model.handle_shortcut(Shortcut::Esc));
+    assert_eq!(
+        model.search(),
+        "",
+        "Esc must produce an observable effect (clearing search) while Reload is in flight"
+    );
     assert!(
         model.progress().is_some(),
         "Esc must remain responsive without cancelling active progress"
     );
 
-    let result = request.run();
     clock.advance(Duration::from_millis(380)); // 500 ms total
+    release_tx.send(()).expect("release slow reload");
+    let result = worker.join().expect("reload worker finished");
     model.finish_analysis(result);
     assert_eq!(model.progress(), None);
     assert!(model.report().is_some());
@@ -429,5 +444,109 @@ fn req_0087_impact_progress_shows_after_100ms_stays_responsive_and_clears_on_fin
     assert_eq!(
         model.revision_impact(),
         Some(&RevisionImpact::Failed("impact failed".to_string()))
+    );
+}
+
+/// REQ-0082: Returning to Dashboard preserves active draft edits and lets each task switch views in one action.
+#[test]
+fn req_0082_dashboard_navigation_preserves_draft_and_switches_views() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+
+    assert_eq!(
+        model.start_task(DashboardTask::PrepareRequirement),
+        TaskStartOutcome::Opened(ActiveView::NewId)
+    );
+    assert_eq!(model.active_view(), ActiveView::NewId);
+    model.set_draft_title("Preserved draft title");
+    let draft_id = model.active_draft().expect("active draft").id.clone();
+
+    model.show_dashboard();
+    assert_eq!(model.active_view(), ActiveView::Dashboard);
+    assert!(model.has_dirty_draft());
+    assert_eq!(model.drafts().len(), 1);
+    assert_eq!(model.drafts()[0].id, draft_id);
+    assert_eq!(model.drafts()[0].title, "Preserved draft title");
+
+    assert_eq!(
+        model.start_task(DashboardTask::ReviewFailedRequirements),
+        TaskStartOutcome::Opened(ActiveView::FailedList)
+    );
+    assert_eq!(model.active_view(), ActiveView::FailedList);
+    assert_eq!(model.drafts()[0].title, "Preserved draft title");
+
+    assert_eq!(
+        model.start_task(DashboardTask::ExploreRequirements),
+        TaskStartOutcome::Opened(ActiveView::Tree)
+    );
+    assert_eq!(model.active_view(), ActiveView::Tree);
+    assert_eq!(model.drafts()[0].title, "Preserved draft title");
+}
+
+/// REQ-0087: Background task start runs off-thread, shows progress after 100 ms, stays responsive, and respects superseding.
+#[test]
+fn req_0087_background_start_task_runs_off_thread_shows_progress_and_handles_superseding() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    let clock = Arc::new(FakeClock::new());
+    model.set_clock(clock.clone());
+
+    let target_id = model
+        .requirements()
+        .first()
+        .expect("northline has requirements")
+        .id
+        .clone();
+    model.select(&target_id);
+    model.set_search("OPS");
+
+    let request = model.prepare_start_task(DashboardTask::ReviseRequirement);
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        release_rx.recv().expect("500 ms task delay signal");
+        request.run()
+    });
+
+    clock.advance(Duration::from_millis(120));
+    assert_eq!(
+        model.progress().map(|p| (p.operation, p.label)),
+        Some((
+            ProgressOperation::StartTask(DashboardTask::ReviseRequirement),
+            "Revise a requirement"
+        ))
+    );
+
+    let focus_before_tab = model.focus();
+    assert!(model.handle_shortcut(Shortcut::Tab));
+    assert_ne!(model.focus(), focus_before_tab);
+    assert!(model.handle_shortcut(Shortcut::Esc));
+    assert_eq!(model.search(), "");
+    assert!(model.progress().is_some());
+
+    clock.advance(Duration::from_millis(380));
+    release_tx.send(()).expect("release revise task");
+    let result = worker.join().expect("revise task worker");
+    assert_eq!(
+        model.apply_start_task(result),
+        TaskStartOutcome::Opened(ActiveView::Revision)
+    );
+    assert_eq!(model.active_view(), ActiveView::Revision);
+    assert_eq!(model.progress(), None);
+
+    // Superseded background task start mutates no state and preserves newer progress.
+    let _ = model.request_discard_draft();
+    model.show_dashboard();
+    let stale_req = model.prepare_start_task(DashboardTask::PrepareRequirement);
+    let _reload_req = model.begin_reload().expect("reload request");
+    clock.advance(Duration::from_millis(120));
+    let stale_result = stale_req.run();
+    assert_eq!(
+        model.apply_start_task(stale_result),
+        TaskStartOutcome::Superseded
+    );
+    assert!(model.drafts().is_empty());
+    assert_eq!(
+        model.progress().map(|p| (p.operation, p.label)),
+        Some((ProgressOperation::Reload, "Reload"))
     );
 }
