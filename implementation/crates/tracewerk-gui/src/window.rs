@@ -541,9 +541,11 @@ pub fn run_with_start(
                 )
                 .expect("embedded fonts load");
             cx.activate(true);
-            let mut options = gpui::WindowOptions::default();
-            options.app_id = Some(icons::APP_ID.to_string());
-            options.icon = window_app_icon();
+            let options = gpui::WindowOptions {
+                app_id: Some(icons::APP_ID.to_string()),
+                icon: window_app_icon(),
+                ..Default::default()
+            };
             let opened = gpui_kit::open_window(options, cx, move |_, cx| {
                 cx.new(|cx| TracewerkWindow::new(model, initial_manifest, launch_start, cx))
             });
@@ -565,7 +567,7 @@ fn window_app_icon() -> Option<std::sync::Arc<image::RgbaImage>> {
         return None;
     }
     let mut rgba = Vec::with_capacity(bgra.len());
-    for px in bgra.chunks_exact(4) {
+    for px in bgra.as_chunks::<4>().0 {
         rgba.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
     }
     image::RgbaImage::from_raw(width, height, rgba).map(std::sync::Arc::new)
