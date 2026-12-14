@@ -14,6 +14,7 @@ use tracewerk_core::report::ReportViolation;
 use tracewerk_core::report::ReportWarning;
 
 use crate::layout::{DisplayConfig, LayoutMetrics, LayoutMode, SUPPORTED_DISPLAYS, compute_layout};
+pub use crate::tokens::ArtifactKind;
 use crate::tokens::Theme;
 
 #[path = "analysis.rs"]
@@ -527,3 +528,7 @@ mod cache_tests;
 #[cfg(test)]
 #[path = "paging-tests.rs"]
 mod paging_tests;
+
+#[cfg(test)]
+#[path = "artifact-kind-tests.rs"]
+mod artifact_kind_tests;

@@ -4,6 +4,7 @@ use tracewerk_core::report::ReportRequirement;
 
 use crate::model::paging::{DRILLDOWN_PAGE_SIZE, page_bounds};
 use crate::model::{ActiveView, DashboardTask, PageInfo, TaskEntry, ViewModel};
+use crate::tokens::ArtifactKind;
 
 /// The 8 health categories shown on the workspace dashboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -85,6 +86,7 @@ pub struct CategoryEntry {
     pub category: HealthCategory,
     pub label: &'static str,
     pub count: usize,
+    pub artifact_kind: ArtifactKind,
 }
 
 /// Workspace health summary shown on the dashboard.
@@ -115,6 +117,7 @@ pub struct CategoryItem {
     pub title: String,
     pub covered: bool,
     pub verification_state: String,
+    pub artifact_kind: ArtifactKind,
 }
 
 /// The drilldown list for a selected dashboard health category.
@@ -174,6 +177,7 @@ impl ViewModel {
                     category,
                     label: category.label(),
                     count,
+                    artifact_kind: ArtifactKind::Req,
                 }
             })
             .collect();
@@ -250,6 +254,9 @@ impl ViewModel {
                 title: r.title.clone(),
                 covered: r.covered,
                 verification_state: r.verification_state.label().to_string(),
+                artifact_kind: ArtifactKind::from_requirement_kind_attr(
+                    r.attributes.get("kind").map(String::as_str),
+                ),
             })
             .collect();
         self.cache

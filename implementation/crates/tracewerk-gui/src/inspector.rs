@@ -68,6 +68,7 @@ impl TracewerkWindow {
                     .flex()
                     .flex_wrap()
                     .gap(size("space-2"))
+                    .child(Self::kind_chip(info.artifact_kind, "bg-1", theme))
                     .children(
                         info.draft_label
                             .map(|label| Self::badge(label, "ink-muted", "bg-3", theme)),
@@ -96,7 +97,15 @@ impl TracewerkWindow {
                 div()
                     .flex()
                     .flex_col()
-                    .child(Self::caption(loc.kind, theme))
+                    .gap(size("space-1"))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(size("space-2"))
+                            .child(Self::kind_chip(loc.artifact_kind, "bg-1", theme))
+                            .child(Self::caption(loc.kind, theme)),
+                    )
                     .child(
                         Self::text(TextRole::Path, format!("{}:{}", loc.file, loc.line))
                             .text_size(size("id")),
@@ -113,6 +122,7 @@ impl TracewerkWindow {
                     .flex()
                     .items_start()
                     .gap(size("space-2"))
+                    .child(Self::kind_chip(test.artifact_kind, "bg-1", theme))
                     .child(Self::state_badge(&test.outcome, theme))
                     .child(
                         div()

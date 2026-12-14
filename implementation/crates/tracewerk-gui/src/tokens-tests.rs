@@ -389,3 +389,116 @@ fn req_0106_font_weights_equal_400_and_600_in_both_themes() {
         }
     }
 }
+
+#[test]
+fn req_0123_artifact_kind_tokens_match_baseline3_and_are_distinct_in_both_themes() {
+    let ext = read_json("specs/design/baseline-3/tokens.json");
+    let kinds = ext["artifactKinds"]
+        .as_object()
+        .expect("artifactKinds object");
+    assert_eq!(kinds.len(), ArtifactKind::ALL.len());
+
+    for theme in Theme::ALL {
+        let mut seen = BTreeSet::new();
+        for &kind in ArtifactKind::ALL {
+            let entry = kinds
+                .get(kind.key())
+                .unwrap_or_else(|| panic!("missing artifactKinds entry for {}", kind.key()));
+            let expected = parse_hex(entry[theme.key()].as_str().expect("theme hex"));
+            let actual = artifact_kind_color_value(kind, theme);
+            assert_eq!(
+                actual,
+                expected,
+                "{:?} {} color mismatch",
+                kind,
+                theme.key()
+            );
+            assert!(
+                seen.insert(actual),
+                "duplicate {} color {actual:#08x} for {:?}",
+                theme.key(),
+                kind
+            );
+        }
+    }
+}
+
+#[test]
+fn req_0123_artifact_kind_non_color_cues_are_distinct_and_use_lucide_icons() {
+    let mut labels = BTreeSet::new();
+    let mut descriptions = BTreeSet::new();
+    let mut icon_ids = BTreeSet::new();
+    let mut accessible_names = BTreeSet::new();
+
+    for &kind in ArtifactKind::ALL {
+        let label = kind.label();
+        let desc = kind.description();
+        assert!(!label.is_empty(), "{kind:?} empty label");
+        assert!(!desc.is_empty(), "{kind:?} empty description");
+        assert!(labels.insert(label), "duplicate label {label}");
+        assert!(descriptions.insert(desc), "duplicate description {desc}");
+
+        let icon = crate::icons::artifact_kind_icon(kind);
+        assert_eq!(icon.family, crate::icons::ICON_FAMILY);
+        assert!(
+            icon_ids.insert(icon.lucide_id),
+            "duplicate lucide_id {}",
+            icon.lucide_id
+        );
+        assert!(
+            accessible_names.insert(icon.accessible_name),
+            "duplicate accessible_name {}",
+            icon.accessible_name
+        );
+    }
+}
+
+#[test]
+fn req_0123_req_0089_artifact_kind_text_mark_and_ribbon_contrast_zero_failures() {
+    let ext = read_json("specs/design/baseline-3/tokens.json");
+    let surfaces = ext["surfaces"].as_array().expect("surfaces array");
+    let mut failures = Vec::new();
+
+    for theme in Theme::ALL {
+        let bg_1 = color_value("bg-1", theme).expect("bg-1");
+        for &kind in ArtifactKind::ALL {
+            let fg = artifact_kind_color_value(kind, theme);
+            for surface in surfaces {
+                let surface_name = surface.as_str().expect("surface name");
+                let bg = color_value(surface_name, theme).expect("surface color");
+                let ratio = contrast_ratio(fg, bg);
+                if ratio < 4.5 {
+                    failures.push(format!(
+                        "{} {:?} text on {}: {ratio:.2}:1 < 4.5:1",
+                        theme.key(),
+                        kind,
+                        surface_name
+                    ));
+                }
+                if ratio < 3.0 {
+                    failures.push(format!(
+                        "{} {:?} mark on {}: {ratio:.2}:1 < 3.0:1",
+                        theme.key(),
+                        kind,
+                        surface_name
+                    ));
+                }
+            }
+            let composited = alpha_composite(fg, bg_1, SANKEY_RIBBON_OPACITY);
+            let ribbon_ratio = contrast_ratio(composited, bg_1);
+            if ribbon_ratio < 3.0 {
+                failures.push(format!(
+                    "{} {:?} ribbon over bg-1: {ribbon_ratio:.2}:1 < 3.0:1",
+                    theme.key(),
+                    kind
+                ));
+            }
+        }
+    }
+
+    assert!(
+        failures.is_empty(),
+        "REQ-0089/REQ-0123 contrast failures:\n{}",
+        failures.join("\n")
+    );
+}

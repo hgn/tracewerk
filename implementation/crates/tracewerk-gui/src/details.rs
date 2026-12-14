@@ -1,6 +1,7 @@
 //! Derived detail views for the selected requirement and coverage overview.
 
 use crate::model::{DRAFT_LABEL, ViewModel};
+use crate::tokens::ArtifactKind;
 
 /// The kind of one node in the neighbor graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -15,6 +16,7 @@ pub enum GraphNodeKind {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct GraphNode {
     pub kind: GraphNodeKind,
+    pub artifact_kind: ArtifactKind,
     pub id: String,
     pub label: String,
 }
@@ -31,6 +33,7 @@ pub struct NeighborGraph {
 pub struct InspectorLocation {
     /// `definition`, `architecture`, `implementation` or `verification`.
     pub kind: &'static str,
+    pub artifact_kind: ArtifactKind,
     pub file: String,
     pub line: u32,
 }
@@ -38,6 +41,7 @@ pub struct InspectorLocation {
 /// One linked test case in the inspector.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InspectorTest {
+    pub artifact_kind: ArtifactKind,
     pub classname: String,
     pub name: String,
     pub outcome: String,
@@ -53,6 +57,7 @@ pub struct Inspector {
     pub verification_state: String,
     pub is_draft: bool,
     pub draft_label: Option<&'static str>,
+    pub artifact_kind: ArtifactKind,
     pub locations: Vec<InspectorLocation>,
     pub tests: Vec<InspectorTest>,
 }
@@ -112,8 +117,12 @@ impl ViewModel {
     /// The neighbor graph of the selection. Its center is the selection.
     pub fn graph(&self) -> Option<NeighborGraph> {
         let req = self.selected_requirement()?;
+        let req_kind = ArtifactKind::from_requirement_kind_attr(
+            req.attributes.get("kind").map(String::as_str),
+        );
         let mut nodes = vec![GraphNode {
             kind: GraphNodeKind::Requirement,
+            artifact_kind: req_kind,
             id: req.id.clone(),
             label: req.title.clone(),
         }];
@@ -124,22 +133,26 @@ impl ViewModel {
             {
                 nodes.push(GraphNode {
                     kind: GraphNodeKind::Requirement,
+                    artifact_kind: ArtifactKind::from_requirement_kind_attr(
+                        n.attributes.get("kind").map(String::as_str),
+                    ),
                     id: n.id.clone(),
                     label: n.title.clone(),
                 });
             }
         }
         let links = [
-            (GraphNodeKind::Arch, &req.arch_links),
-            (GraphNodeKind::Impl, &req.impl_links),
-            (GraphNodeKind::Ver, &req.ver_static_links),
+            (GraphNodeKind::Arch, ArtifactKind::Arch, &req.arch_links),
+            (GraphNodeKind::Impl, ArtifactKind::Impl, &req.impl_links),
+            (GraphNodeKind::Ver, ArtifactKind::Ver, &req.ver_static_links),
         ];
-        for (kind, list) in links {
+        for (kind, artifact_kind, list) in links {
             for l in list {
                 let id = format!("{}:{}", l.file, l.line);
                 if !nodes.iter().any(|g| g.kind == kind && g.id == id) {
                     nodes.push(GraphNode {
                         kind,
+                        artifact_kind,
                         label: id.clone(),
                         id,
                     });
@@ -157,18 +170,24 @@ impl ViewModel {
     /// The inspector values of the selected requirement, linked graph node, or active draft.
     pub fn inspector(&self) -> Option<Inspector> {
         if let Some(req) = self.selected_requirement() {
+            let req_kind = ArtifactKind::from_requirement_kind_attr(
+                req.attributes.get("kind").map(String::as_str),
+            );
             if let Some(link) = self.selected_graph_link() {
-                let (kind_label, links) = match link.kind {
-                    GraphNodeKind::Arch => ("architecture", &req.arch_links),
-                    GraphNodeKind::Impl => ("implementation", &req.impl_links),
-                    GraphNodeKind::Ver => ("verification", &req.ver_static_links),
-                    GraphNodeKind::Requirement => ("definition", &req.arch_links),
+                let (kind_label, link_artifact_kind, links) = match link.kind {
+                    GraphNodeKind::Arch => ("architecture", ArtifactKind::Arch, &req.arch_links),
+                    GraphNodeKind::Impl => ("implementation", ArtifactKind::Impl, &req.impl_links),
+                    GraphNodeKind::Ver => {
+                        ("verification", ArtifactKind::Ver, &req.ver_static_links)
+                    }
+                    GraphNodeKind::Requirement => ("definition", req_kind, &req.arch_links),
                 };
                 let locations = links
                     .iter()
                     .filter(|l| format!("{}:{}", l.file, l.line) == link.id)
                     .map(|l| InspectorLocation {
                         kind: kind_label,
+                        artifact_kind: link_artifact_kind,
                         file: l.file.clone(),
                         line: l.line,
                     })
@@ -177,6 +196,7 @@ impl ViewModel {
                     req.ver_tests
                         .iter()
                         .map(|t| InspectorTest {
+                            artifact_kind: ArtifactKind::Testcase,
                             classname: t.classname.clone(),
                             name: t.name.clone(),
                             outcome: t.outcome.to_string(),
@@ -195,23 +215,26 @@ impl ViewModel {
                     verification_state: req.verification_state.label().to_string(),
                     is_draft: false,
                     draft_label: None,
+                    artifact_kind: link_artifact_kind,
                     locations,
                     tests,
                 });
             }
             let mut locations = vec![InspectorLocation {
                 kind: "definition",
+                artifact_kind: req_kind,
                 file: req.file.clone(),
                 line: req.line,
             }];
             let links = [
-                ("architecture", &req.arch_links),
-                ("implementation", &req.impl_links),
-                ("verification", &req.ver_static_links),
+                ("architecture", ArtifactKind::Arch, &req.arch_links),
+                ("implementation", ArtifactKind::Impl, &req.impl_links),
+                ("verification", ArtifactKind::Ver, &req.ver_static_links),
             ];
-            for (kind, list) in links {
+            for (kind, artifact_kind, list) in links {
                 locations.extend(list.iter().map(|l| InspectorLocation {
                     kind,
+                    artifact_kind,
                     file: l.file.clone(),
                     line: l.line,
                 }));
@@ -229,11 +252,13 @@ impl ViewModel {
                     .active_draft()
                     .filter(|draft| draft.id == req.id)
                     .map(|_| DRAFT_LABEL),
+                artifact_kind: req_kind,
                 locations,
                 tests: req
                     .ver_tests
                     .iter()
                     .map(|t| InspectorTest {
+                        artifact_kind: ArtifactKind::Testcase,
                         classname: t.classname.clone(),
                         name: t.name.clone(),
                         outcome: t.outcome.to_string(),
@@ -253,6 +278,7 @@ impl ViewModel {
             verification_state: DRAFT_LABEL.to_lowercase(),
             is_draft: true,
             draft_label: Some(DRAFT_LABEL),
+            artifact_kind: ArtifactKind::Draft,
             locations: Vec::new(),
             tests: Vec::new(),
         })

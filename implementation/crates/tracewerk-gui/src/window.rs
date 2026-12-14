@@ -71,6 +71,11 @@ fn color(name: &str, theme: tokens::Theme) -> Hsla {
     rgb(hex).into()
 }
 
+fn kind_color(kind: tokens::ArtifactKind, theme: tokens::Theme) -> Hsla {
+    let hex = tokens::artifact_kind_color_value(kind, theme);
+    rgb(hex).into()
+}
+
 fn size(name: &str) -> gpui::Pixels {
     px(tokens::length(name).expect("token exists"))
 }

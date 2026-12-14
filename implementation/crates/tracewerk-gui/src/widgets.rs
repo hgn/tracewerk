@@ -1,8 +1,8 @@
 use gpui::{FontWeight, SharedString, div, prelude::*};
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::tokens::Theme;
+use tracewerk_gui::tokens::{ArtifactKind, Theme};
 
-use super::{TracewerkWindow, color, size};
+use super::{TracewerkWindow, color, kind_color, size};
 
 impl TracewerkWindow {
     pub(super) fn text(role: TextRole, text: impl Into<SharedString>) -> gpui::Div {
@@ -53,6 +53,43 @@ impl TracewerkWindow {
     pub(super) fn state_badge(label: &str, theme: Theme) -> gpui::Div {
         let (fg, bg) = Self::tone(label);
         Self::badge(label.to_string(), fg, bg, theme)
+    }
+
+    pub(super) fn kind_chip(kind: ArtifactKind, bg: &str, theme: Theme) -> gpui::Div {
+        let fg = kind_color(kind, theme);
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(size("space-1"))
+            .px(size("space-2"))
+            .py(size("space-1"))
+            .rounded(size("radius-sm"))
+            .border_1()
+            .border_color(fg)
+            .bg(color(bg, theme))
+            .child(
+                div()
+                    .flex_none()
+                    .w(size("space-2"))
+                    .h(size("space-2"))
+                    .rounded(size("radius-sm"))
+                    .bg(fg),
+            )
+            .child(
+                Self::text(TextRole::Ui, kind.label())
+                    .text_size(size("caption"))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(fg),
+            )
+    }
+
+    pub(super) fn kind_legend(kinds: &[ArtifactKind], theme: Theme) -> gpui::Div {
+        let mut row = div().flex().flex_wrap().items_center().gap(size("space-2"));
+        for &kind in kinds {
+            row = row.child(Self::kind_chip(kind, "bg-1", theme));
+        }
+        row
     }
 
     /// A panel heading: title on the left, optional note on the right.
