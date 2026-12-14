@@ -39,6 +39,8 @@ mod overview_baseline4;
 mod overview_drilldown;
 #[path = "overview-violations.rs"]
 mod overview_violations;
+#[path = "repair-view.rs"]
+mod repair_view;
 #[path = "revision-view.rs"]
 mod revision_view;
 #[path = "settings-view.rs"]
@@ -549,8 +551,14 @@ pub fn run_with_start(
             if let Some(titlebar) = options.titlebar.as_mut() {
                 titlebar.title = Some("Tracewerk".into());
             }
-            let opened = gpui_kit::open_window(options, cx, move |_, cx| {
-                cx.new(|cx| TracewerkWindow::new(model, initial_manifest, launch_start, cx))
+            let opened = gpui_kit::open_window(options, cx, move |window, cx| {
+                let view =
+                    cx.new(|cx| TracewerkWindow::new(model, initial_manifest, launch_start, cx));
+                // Without an initial focus, key bindings such as Ctrl+1..6 do not fire until
+                // the user clicks into the window.
+                let root_focus = view.read(cx).root_focus.clone();
+                root_focus.focus(window, cx);
+                view
             });
             cx.spawn(async move |_| opened.await.map(|_| ()))
                 .detach_and_log_err(cx);
