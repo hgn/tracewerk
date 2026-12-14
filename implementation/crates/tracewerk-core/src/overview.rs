@@ -203,7 +203,12 @@ pub fn query_overview(
 
     let mut by_code: BTreeMap<String, usize> = BTreeMap::new();
     let mut violation_targets: BTreeSet<&str> = BTreeSet::new();
+    let mut structural_violations = 0usize;
     for v in &report.violations {
+        if v.code == crate::error::E_TEST_FAILED {
+            continue;
+        }
+        structural_violations += 1;
         *by_code.entry(v.code.clone()).or_insert(0) += 1;
         if let Some(target_id) = v.target_id.as_deref() {
             violation_targets.insert(target_id);
@@ -213,51 +218,55 @@ pub fn query_overview(
         *by_code.entry(w.code.clone()).or_insert(0) += 1;
     }
     let findings = OverviewFindings {
-        violations: report.violations.len(),
+        violations: structural_violations,
         warnings: report.warnings.len(),
-        total: report.violations.len() + report.warnings.len(),
+        total: structural_violations + report.warnings.len(),
         by_code,
     };
 
-    let mut verified_count = 0usize;
-    let mut verified_sample: Option<String> = None;
-    let mut transitive_count = 0usize;
-    let mut transitive_sample: Option<String> = None;
-    let mut gaps_count = 0usize;
-    let mut gaps_sample: Option<String> = None;
-    let mut excluded_count = 0usize;
-    let mut excluded_sample: Option<String> = None;
+    let first_req_sample = report.requirements.first().map(|r| r.id.clone());
+    let mut arch_impl_count = 0usize;
+    let mut arch_impl_sample: Option<String> = None;
+    let mut ver_link_count = 0usize;
+    let mut ver_link_sample: Option<String> = None;
+    let mut passed_sample: Option<String> = None;
+    let mut skipped_sample: Option<String> = None;
+    let mut failed_sample: Option<String> = None;
 
     let mut priority_queue = Vec::new();
     for req in &report.requirements {
-        match req.verification_state {
-            VerificationState::Verified => {
-                verified_count += 1;
-                if verified_sample.is_none() {
-                    verified_sample = Some(req.id.clone());
-                }
+        if !req.arch_links.is_empty() || !req.impl_links.is_empty() {
+            arch_impl_count += 1;
+            if arch_impl_sample.is_none() {
+                arch_impl_sample = Some(req.id.clone());
             }
-            VerificationState::Transitive => {
-                transitive_count += 1;
-                if transitive_sample.is_none() {
-                    transitive_sample = Some(req.id.clone());
-                }
+        }
+        if !req.ver_static_links.is_empty() {
+            ver_link_count += 1;
+            if ver_link_sample.is_none() {
+                ver_link_sample = Some(req.id.clone());
             }
-            VerificationState::Failed
-            | VerificationState::Skipped
-            | VerificationState::StaticOnly
-            | VerificationState::Unverified => {
-                gaps_count += 1;
-                if gaps_sample.is_none() {
-                    gaps_sample = Some(req.id.clone());
-                }
-            }
-            VerificationState::Waived | VerificationState::Deprecated => {
-                excluded_count += 1;
-                if excluded_sample.is_none() {
-                    excluded_sample = Some(req.id.clone());
-                }
-            }
+        }
+        if passed_sample.is_none()
+            && (req.verification_state == VerificationState::Verified
+                || req.ver_tests.iter().any(|tc| tc.outcome == "passed"))
+        {
+            passed_sample = Some(req.id.clone());
+        }
+        if skipped_sample.is_none()
+            && (req.verification_state == VerificationState::Skipped
+                || req.ver_tests.iter().any(|tc| tc.outcome == "skipped"))
+        {
+            skipped_sample = Some(req.id.clone());
+        }
+        if failed_sample.is_none()
+            && (req.verification_state == VerificationState::Failed
+                || req
+                    .ver_tests
+                    .iter()
+                    .any(|tc| tc.outcome != "passed" && tc.outcome != "skipped"))
+        {
+            failed_sample = Some(req.id.clone());
         }
 
         if let Some((severity_rank, reason)) = priority_reason(req, &violation_targets) {
@@ -287,36 +296,52 @@ pub fn query_overview(
         total_requirements: report.summary.total,
         bands: vec![
             OverviewFlowBand {
-                key: "verified".to_string(),
-                label: "Verified".to_string(),
-                count: verified_count,
+                key: "requirements".to_string(),
+                label: "Requirements".to_string(),
+                count: report.summary.total,
+                target_mode: "specify".to_string(),
+                health_filter: None,
+                sample_id: first_req_sample,
+            },
+            OverviewFlowBand {
+                key: "arch_impl_links".to_string(),
+                label: "ARCH & IMPL Links".to_string(),
+                count: arch_impl_count,
+                target_mode: "trace".to_string(),
+                health_filter: None,
+                sample_id: arch_impl_sample,
+            },
+            OverviewFlowBand {
+                key: "ver_links".to_string(),
+                label: "Verification Links".to_string(),
+                count: ver_link_count,
+                target_mode: "trace".to_string(),
+                health_filter: None,
+                sample_id: ver_link_sample,
+            },
+            OverviewFlowBand {
+                key: "junit_passed".to_string(),
+                label: "Passed JUnit".to_string(),
+                count: testcases.passed,
                 target_mode: "specify".to_string(),
                 health_filter: Some("verified".to_string()),
-                sample_id: verified_sample,
+                sample_id: passed_sample,
             },
             OverviewFlowBand {
-                key: "transitive".to_string(),
-                label: "Transitive".to_string(),
-                count: transitive_count,
-                target_mode: "trace".to_string(),
-                health_filter: Some("transitive".to_string()),
-                sample_id: transitive_sample,
-            },
-            OverviewFlowBand {
-                key: "gaps".to_string(),
-                label: "Gaps".to_string(),
-                count: gaps_count,
+                key: "junit_skipped".to_string(),
+                label: "Skipped JUnit".to_string(),
+                count: testcases.skipped,
                 target_mode: "repair".to_string(),
-                health_filter: Some("unverified".to_string()),
-                sample_id: gaps_sample,
+                health_filter: Some("skipped".to_string()),
+                sample_id: skipped_sample,
             },
             OverviewFlowBand {
-                key: "excluded".to_string(),
-                label: "Waived & Deprecated".to_string(),
-                count: excluded_count,
-                target_mode: "specify".to_string(),
-                health_filter: Some("waived".to_string()),
-                sample_id: excluded_sample,
+                key: "junit_failed".to_string(),
+                label: "Failed JUnit".to_string(),
+                count: testcases.failed,
+                target_mode: "repair".to_string(),
+                health_filter: Some("failed".to_string()),
+                sample_id: failed_sample,
             },
         ],
     };

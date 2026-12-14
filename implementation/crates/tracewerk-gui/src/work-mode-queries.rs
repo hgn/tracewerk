@@ -20,7 +20,7 @@ use tracewerk_core::query_repairs;
 use tracewerk_core::query_trace;
 use tracewerk_core::report::ReportRequirement;
 
-use super::work_modes::{GlobalJumpMatch, OverviewHealthCard, WorkMode};
+use super::work_modes::{GlobalJumpMatch, OverviewHealthCard, SetupSource, WorkMode};
 use crate::model::{ViewModel, WorkspaceState};
 
 impl ViewModel {
@@ -51,7 +51,7 @@ impl ViewModel {
             OverviewHealthCard::Coverage => {
                 self.active_work_mode = Some(WorkMode::Specify);
                 if overview.coverage.uncovered > 0 {
-                    self.set_category_health_filter(Some("unverified"));
+                    self.set_category_health_filter(Some("uncovered"));
                 } else {
                     self.set_category_health_filter(None);
                 }
@@ -124,7 +124,14 @@ impl ViewModel {
         let mode = WorkMode::from_key(&band.target_mode).unwrap_or(WorkMode::Trace);
         self.push_navigation_snapshot();
         self.active_work_mode = Some(mode);
-        self.repair_category_filter = None;
+        self.repair_category_filter = if mode == WorkMode::Repair {
+            band.health_filter
+                .as_deref()
+                .filter(|f| *f == "failed" || *f == "skipped" || *f == "structural_finding")
+                .map(str::to_string)
+        } else {
+            None
+        };
         self.overview_shown = false;
         self.active_category = None;
         self.violations_open = false;
@@ -351,5 +358,10 @@ impl ViewModel {
             self.manifest_groups.len(),
             self.diagnostics.clone(),
         )
+    }
+
+    /// Returns the configured manifest sources and their include/exclude rules for the Setup view.
+    pub fn setup_sources(&self) -> &[SetupSource] {
+        &self.manifest_sources
     }
 }

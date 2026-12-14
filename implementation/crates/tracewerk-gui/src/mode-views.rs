@@ -308,6 +308,7 @@ impl TracewerkWindow {
     pub(super) fn setup_mode_panel(&self, cx: &mut Context<Self>) -> gpui::Div {
         let theme = self.theme;
         let (manifest_path, group_count, diagnostics) = self.model.setup_summary();
+        let sources = self.model.setup_sources();
         let mut body = div()
             .flex()
             .flex_col()
@@ -323,7 +324,27 @@ impl TracewerkWindow {
             .child(Self::caption(
                 format!("Configured category descriptions: {group_count}"),
                 theme,
-            ))
+            ));
+        if sources.is_empty() {
+            body = body.child(Self::caption("No configured sources.", theme));
+        } else {
+            for src in sources {
+                let include_text = if src.include.is_empty() {
+                    "*".to_string()
+                } else {
+                    src.include.join(", ")
+                };
+                let mut detail = format!(
+                    "{} ({})  root: {}  include: {}",
+                    src.name, src.kind, src.root, include_text
+                );
+                if !src.exclude.is_empty() {
+                    detail.push_str(&format!("  exclude: {}", src.exclude.join(", ")));
+                }
+                body = body.child(Self::text(TextRole::Path, detail).text_size(size("id")));
+            }
+        }
+        body = body
             .child(
                 div()
                     .flex()

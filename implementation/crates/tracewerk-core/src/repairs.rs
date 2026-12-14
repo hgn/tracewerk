@@ -102,6 +102,9 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
     let mut items: Vec<RepairItem> = Vec::new();
 
     for v in &report.violations {
+        if v.code == crate::error::E_TEST_FAILED {
+            continue;
+        }
         let target_req = v.target_id.as_deref().and_then(|id| by_id.get(id).copied());
         let mut locations = Vec::new();
         if !v.file.is_empty() {

@@ -210,6 +210,16 @@ fn matches_search(req: &ReportRequirement, query_lower: &str) -> bool {
         || requirement_group(req).is_some_and(|g| g.to_lowercase().contains(query_lower))
 }
 
+fn matches_health_filter(req: &ReportRequirement, filter: &str) -> bool {
+    if filter.eq_ignore_ascii_case("uncovered") {
+        !req.covered && req.status != "deprecated"
+    } else if filter.eq_ignore_ascii_case("covered") {
+        req.covered
+    } else {
+        req.verification_state.label().eq_ignore_ascii_case(filter)
+    }
+}
+
 pub fn query_categories(
     report: &CheckReport,
     groups: &BTreeMap<String, String>,
@@ -247,8 +257,7 @@ pub fn query_categories(
         .filter(|req| {
             group_filter.is_none_or(|g| matches_group(req, g, query.descendants))
                 && matches_search(req, &search_lower)
-                && health_filter
-                    .is_none_or(|h| req.verification_state.label().eq_ignore_ascii_case(h))
+                && health_filter.is_none_or(|h| matches_health_filter(req, h))
                 && kind_filter.is_none_or(|k| requirement_kind(req).eq_ignore_ascii_case(k))
         })
         .collect();

@@ -11,12 +11,13 @@ use tracewerk_core::report::CheckReport;
 use tracewerk_core::report::build_check_report;
 
 use crate::model::progress::ProgressOperation;
-use crate::model::{TimedCommand, ViewModel};
+use crate::model::{SetupSource, TimedCommand, ViewModel};
 
 type AnalysisOutcome = Result<
     (
         CheckReport,
         BTreeMap<String, String>,
+        Vec<SetupSource>,
         Option<RevisionWorkspace>,
     ),
     Vec<String>,
@@ -90,11 +91,25 @@ fn analyze_path(path: &Path) -> AnalysisOutcome {
         .unwrap_or(Path::new("."));
     let outcome = check_workspace_with_workers(root, &manifest, Some(0));
     match build_check_report(&outcome) {
-        Some(report) => Ok((
-            report,
-            manifest.groups.clone(),
-            RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest),
-        )),
+        Some(report) => {
+            let sources = manifest
+                .sources
+                .iter()
+                .map(|src| SetupSource {
+                    name: src.name.clone(),
+                    kind: src.kind.as_str().to_string(),
+                    root: src.root.clone(),
+                    include: src.include.clone(),
+                    exclude: src.exclude.clone(),
+                })
+                .collect();
+            Ok((
+                report,
+                manifest.groups.clone(),
+                sources,
+                RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest),
+            ))
+        }
         None => {
             let mut diagnostics: Vec<String> =
                 outcome.diagnostics.iter().map(|d| d.to_string()).collect();
@@ -271,14 +286,16 @@ impl ViewModel {
         self.manifest_path = Some(path.to_path_buf());
         self.report = None;
         self.manifest_groups.clear();
+        self.manifest_sources.clear();
         self.revision_workspace = None;
         self.revision_impact = None;
         self.dismiss_copy_error();
         self.diagnostics.clear();
         match outcome {
-            Ok((report, groups, revision_workspace)) => {
+            Ok((report, groups, sources, revision_workspace)) => {
                 self.report = Some(report);
                 self.manifest_groups = groups;
+                self.manifest_sources = sources;
                 self.revision_workspace = revision_workspace;
                 self.refresh_revision_states();
             }

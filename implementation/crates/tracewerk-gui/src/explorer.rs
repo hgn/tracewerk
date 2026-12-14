@@ -322,6 +322,7 @@ impl TracewerkWindow {
 
         let health_chips = [
             ("All", None),
+            ("Uncovered", Some("uncovered")),
             ("Verified", Some("verified")),
             ("Failed", Some("failed")),
             ("Skipped", Some("skipped")),

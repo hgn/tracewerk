@@ -118,6 +118,16 @@ pub enum OverviewHealthCard {
     StructuralFindings,
 }
 
+/// One configured source entry shown in the Setup & Recover view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetupSource {
+    pub name: String,
+    pub kind: String,
+    pub root: String,
+    pub include: Vec<String>,
+    pub exclude: Vec<String>,
+}
+
 /// One search result in the Ctrl+K global jump palette.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GlobalJumpMatch {

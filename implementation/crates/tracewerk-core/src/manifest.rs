@@ -24,6 +24,17 @@ pub enum SourceKind {
     Junit,
 }
 
+impl SourceKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Markdown => "markdown",
+            Self::Yaml => "yaml",
+            Self::Text => "text",
+            Self::Junit => "junit",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct SourceRoot {
     pub name: String,

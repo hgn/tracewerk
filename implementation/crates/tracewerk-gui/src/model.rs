@@ -108,7 +108,7 @@ pub use tree::TreeRow;
 
 #[path = "work-modes.rs"]
 mod work_modes;
-pub use work_modes::{GlobalJumpMatch, MainView, OverviewHealthCard, WorkMode};
+pub use work_modes::{GlobalJumpMatch, MainView, OverviewHealthCard, SetupSource, WorkMode};
 
 #[path = "work-mode-queries.rs"]
 mod work_mode_queries;
@@ -133,6 +133,7 @@ pub enum FocusTarget {
 pub struct ViewModel {
     manifest_path: Option<PathBuf>,
     manifest_groups: BTreeMap<String, String>,
+    manifest_sources: Vec<SetupSource>,
     report: Option<CheckReport>,
     revision_workspace: Option<RevisionWorkspace>,
     revision_impact: Option<(u64, String, RevisionImpact)>,
@@ -210,6 +211,7 @@ impl Default for ViewModel {
         Self {
             manifest_path: None,
             manifest_groups: BTreeMap::new(),
+            manifest_sources: Vec::new(),
             report: None,
             revision_workspace: None,
             revision_impact: None,

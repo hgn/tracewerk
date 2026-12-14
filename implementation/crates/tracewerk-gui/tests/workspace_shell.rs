@@ -241,11 +241,23 @@ fn req_0129_req_0141_health_cards_and_flow_bands_open_exact_core_scoped_results(
     let mut model = ViewModel::open(&northline_manifest());
     let ov = model.workspace_overview().expect("overview");
 
-    // 1. Coverage card -> Specify mode with unverified filter and uncovered selection
+    // 1. Coverage card -> Specify mode with uncovered filter and selected uncovered requirement in scope
     assert!(model.open_overview_health_card(OverviewHealthCard::Coverage));
     assert_eq!(model.active_work_mode(), Some(WorkMode::Specify));
-    assert_eq!(model.category_health_filter(), Some("unverified"));
-    assert!(model.selected_id().is_some());
+    assert_eq!(model.category_health_filter(), Some("uncovered"));
+    let selected_uncovered = model
+        .selected_id()
+        .expect("uncovered selection")
+        .to_string();
+    let uncovered_view = model.category_view();
+    assert_eq!(uncovered_view.total_rows, ov.coverage.uncovered);
+    assert!(
+        uncovered_view
+            .rows
+            .iter()
+            .any(|row| row.id == selected_uncovered),
+        "selected uncovered requirement must appear inside the scoped category table"
+    );
     model.back();
 
     // 2. FailedTests card -> Repair mode with "failed" category scoped in core
@@ -291,7 +303,8 @@ fn req_0129_req_0141_health_cards_and_flow_bands_open_exact_core_scoped_results(
     );
     model.back();
 
-    // 5. All four flow bands -> matching target mode, health filter, and sample ID
+    // 5. All six flow bands -> matching target mode, health/repair filter, and sample ID
+    assert_eq!(ov.flow.bands.len(), 6);
     for band in &ov.flow.bands {
         assert!(model.open_overview_flow_band(&band.key));
         let expected_mode = WorkMode::from_key(&band.target_mode).expect("valid target mode");
@@ -300,6 +313,13 @@ fn req_0129_req_0141_health_cards_and_flow_bands_open_exact_core_scoped_results(
             model.category_health_filter(),
             band.health_filter.as_deref()
         );
+        if band.key == "junit_failed" {
+            assert_eq!(model.repair_category_filter(), Some("failed"));
+            let failed_band_repairs = model
+                .repair_queue(None, tracewerk_core::RepairGroupBy::CauseCategory)
+                .expect("failed band repairs");
+            assert_eq!(failed_band_repairs.total_items, ov.testcases.failed);
+        }
         if let Some(sample) = &band.sample_id {
             assert_eq!(model.selected_id(), Some(sample.as_str()));
         }
@@ -328,4 +348,22 @@ fn req_0128_status_scope_label_tracks_mode_and_scope_across_navigation_and_back(
 
     model.click_app_logo();
     assert!(model.status_scope_label().contains("Dashboard"));
+}
+
+#[test]
+fn req_0128_setup_view_exposes_configured_sources_and_include_rules() {
+    let mut model = ViewModel::open(&northline_manifest());
+    assert!(model.handle_shortcut(Shortcut::Ctrl6));
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Setup));
+
+    let sources = model.setup_sources();
+    assert!(!sources.is_empty());
+    let junit = sources
+        .iter()
+        .find(|s| s.kind == "junit")
+        .expect("northline configures a junit source");
+    assert!(
+        junit.include.iter().any(|inc| inc == "results.xml"),
+        "junit source must expose its results.xml include rule"
+    );
 }

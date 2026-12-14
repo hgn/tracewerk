@@ -71,19 +71,53 @@ fn req_0129_req_0141_overview_matches_core_analysis_on_northline_and_market_bell
             passed.len() + failed.len() + skipped.len()
         );
 
-        // Structural findings match violations + warnings
-        assert_eq!(overview_a.findings.violations, report.violations.len());
+        // Structural findings exclude E_TEST_FAILED testcase failures + include warnings
+        let expected_structural = report
+            .violations
+            .iter()
+            .filter(|v| v.code != tracewerk_core::error::E_TEST_FAILED)
+            .count();
+        assert_eq!(overview_a.findings.violations, expected_structural);
         assert_eq!(overview_a.findings.warnings, report.warnings.len());
         assert_eq!(
             overview_a.findings.total,
-            report.violations.len() + report.warnings.len()
+            expected_structural + report.warnings.len()
+        );
+        assert!(
+            !overview_a
+                .findings
+                .by_code
+                .contains_key(tracewerk_core::error::E_TEST_FAILED)
         );
 
-        // 4-group flow bands sum to total requirements
-        assert_eq!(overview_a.flow.bands.len(), 4);
-        let flow_sum: usize = overview_a.flow.bands.iter().map(|b| b.count).sum();
-        assert_eq!(flow_sum, report.summary.total);
+        // 6-band flow covers requirements, ARCH/IMPL links, VER links, and JUnit outcomes
+        assert_eq!(overview_a.flow.bands.len(), 6);
         assert_eq!(overview_a.flow.total_requirements, report.summary.total);
+        let band_count = |key: &str| {
+            overview_a
+                .flow
+                .bands
+                .iter()
+                .find(|b| b.key == key)
+                .map(|b| b.count)
+                .unwrap_or_else(|| panic!("missing flow band {key}"))
+        };
+        let expected_arch_impl = report
+            .requirements
+            .iter()
+            .filter(|r| !r.arch_links.is_empty() || !r.impl_links.is_empty())
+            .count();
+        let expected_ver_links = report
+            .requirements
+            .iter()
+            .filter(|r| !r.ver_static_links.is_empty())
+            .count();
+        assert_eq!(band_count("requirements"), report.summary.total);
+        assert_eq!(band_count("arch_impl_links"), expected_arch_impl);
+        assert_eq!(band_count("ver_links"), expected_ver_links);
+        assert_eq!(band_count("junit_passed"), passed.len());
+        assert_eq!(band_count("junit_skipped"), skipped.len());
+        assert_eq!(band_count("junit_failed"), failed.len());
 
         // Active context is populated when requirements exist
         assert!(overview_a.active_context.is_some());
