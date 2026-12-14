@@ -427,6 +427,7 @@ impl Render for TracewerkWindow {
             | ActiveView::Setup => None,
         };
         let specify_by_category = background_view == ActiveView::Tree
+            && metrics.panes.explorer
             && self.model.has_categories()
             && self.model.browse_mode() == BrowseMode::Categories;
         let center = if specify_by_category {

@@ -18,8 +18,8 @@ fn health_split(states: &std::collections::BTreeMap<String, usize>) -> [usize; 4
     let mut out = [0; 4];
     for (state, n) in states {
         let slot = match state.as_str() {
-            "verified" | "transitive" | "static_only" => 0,
-            "skipped" | "unverified" => 1,
+            "verified" => 0,
+            "skipped" | "unverified" | "static_only" => 1,
             "failed" => 2,
             _ => 3,
         };
@@ -494,7 +494,10 @@ impl TracewerkWindow {
                                     )
                                     .child(
                                         Self::caption_at(
-                                            format!("◐ {} Skipped or open", split[1]),
+                                            format!(
+                                                "◐ {} Skipped, static only or unverified",
+                                                split[1]
+                                            ),
                                             theme,
                                             scale,
                                         )
@@ -773,6 +776,7 @@ impl TracewerkWindow {
             };
             let select_id = row.id.clone();
             let trace_id = row.id.clone();
+            let fix = tone == "uncovered";
             let kind = if row.kind.eq_ignore_ascii_case("hlr") {
                 ArtifactKind::Hlr
             } else {
@@ -879,7 +883,11 @@ impl TracewerkWindow {
                                 })
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.model.select(&trace_id);
-                                    this.model.open_work_mode(WorkMode::Trace);
+                                    this.model.open_work_mode(if fix {
+                                        WorkMode::Repair
+                                    } else {
+                                        WorkMode::Trace
+                                    });
                                     cx.stop_propagation();
                                     cx.notify();
                                 }))

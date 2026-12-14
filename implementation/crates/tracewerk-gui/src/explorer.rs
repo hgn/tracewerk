@@ -6,7 +6,7 @@ use tracewerk_core::CategoryBranch;
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::icons::IconName;
 use tracewerk_gui::layout::{self, LayoutMetrics};
-use tracewerk_gui::model::BrowseMode;
+use tracewerk_gui::model::{ActiveView, BrowseMode};
 use tracewerk_gui::tokens::Theme;
 
 use super::{TracewerkWindow, color, line_height_for, size, size_for};
@@ -629,7 +629,11 @@ impl TracewerkWindow {
 
     pub(super) fn explorer(&self, cx: &mut Context<Self>, metrics: &LayoutMetrics) -> gpui::Div {
         let theme = self.theme;
-        if self.model.has_categories() && self.model.browse_mode() == BrowseMode::Categories {
+        if self.model.workspace_view() == ActiveView::Tree
+            && metrics.panes.explorer
+            && self.model.has_categories()
+            && self.model.browse_mode() == BrowseMode::Categories
+        {
             return self.specify_category_tree(cx);
         }
         let has_categories = self.model.has_categories();
