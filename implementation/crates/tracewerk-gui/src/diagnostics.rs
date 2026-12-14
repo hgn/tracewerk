@@ -3,6 +3,7 @@
 use gpui::{Context, FontWeight, div, prelude::*};
 
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::model::FocusTarget;
 
 use super::{TracewerkWindow, color, size};
 
@@ -29,7 +30,7 @@ impl TracewerkWindow {
             )
             .child(
                 Self::toolbar_button("retry", "Retry", true, true, theme)
-                    .track_focus(&self.retry_focus)
+                    .track_focus(self.focus_handle_for(FocusTarget::Retry))
                     .focus(move |s| s.border_color(color("focus", theme)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.start_retry(cx);

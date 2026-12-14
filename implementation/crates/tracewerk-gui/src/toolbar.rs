@@ -169,7 +169,7 @@ impl TracewerkWindow {
         }
         let can_reload = self.model.can_reload();
         let mut reload = Self::toolbar_button("reload", "Reload", false, can_reload, theme)
-            .track_focus(&self.reload_focus)
+            .track_focus(self.focus_handle_for(FocusTarget::Reload))
             .focus(move |s| s.border_color(color("focus", theme)));
         if can_reload {
             reload = reload.on_click(cx.listener(|this, _, window, cx| {
@@ -199,7 +199,7 @@ impl TracewerkWindow {
                     self.model.can_open(),
                     theme,
                 )
-                .track_focus(&self.open_focus)
+                .track_focus(self.focus_handle_for(FocusTarget::Open))
                 .focus(move |s| s.border_color(color("focus", theme)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if this.model.dispatch(AppCommand::OpenWorkspace) {
@@ -210,7 +210,7 @@ impl TracewerkWindow {
             .child(back)
             .child(
                 Self::toolbar_button("dashboard", "Dashboard", false, true, theme)
-                    .track_focus(&self.dashboard_focus)
+                    .track_focus(self.focus_handle_for(FocusTarget::Dashboard))
                     .focus(move |s| s.border_color(color("focus", theme)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.sync_tree_scroll_from_handle();
