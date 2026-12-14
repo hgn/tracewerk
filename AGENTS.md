@@ -75,7 +75,8 @@ On any contradiction: **stop immediately** (`HALT`) and open a `clarification` i
 
 <!-- leitwerk:project-begin -->
 ## Operator Directive (Phase `pilot`)
-- All roles: the goal is a working feature for the normal user flow. Corner cases come later.
+- All roles: the goal is a working feature for the normal user flow. Corner cases and timing
+  budgets come later: no performance measurements now, basic functional checks only.
 - Implementers: fix shallow. Make the reported normal case work with the smallest change.
 - Reviewers: nested workspaces, odd path layouts and contrived command mixes are never a
   blocker, only `minor` for the `deferred` follow-up. Do not raise new corner cases after a fix.

@@ -1,0 +1,488 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <style>
+      .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .label-uc { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; fill: #4b5c73; }
+      .body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; font-weight: 400; fill: #0e1a2b; }
+      .body-strong { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; font-weight: 600; fill: #0e1a2b; }
+      .caption { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; font-weight: 400; fill: #4b5c73; }
+      .title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 15px; font-weight: 600; fill: #0e1a2b; }
+      .headline { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 19px; font-weight: 600; fill: #0e1a2b; letter-spacing: -0.01em; }
+      .rail-lbl { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10.5px; font-weight: 500; fill: #4b5c73; text-anchor: middle; }
+      .rail-lbl-active { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10.5px; font-weight: 600; fill: #0067b5; text-anchor: middle; }
+    </style>
+  </defs>
+
+  <!-- Canvas bg-0 -->
+  <rect x="0" y="0" width="1920" height="1080" fill="#f4f6fa"/>
+
+  <!-- ==================== TOP BAR ==================== -->
+  <rect x="0" y="0" width="1920" height="48" fill="#ffffff"/>
+  <line x1="0" y1="48" x2="1920" y2="48" stroke="#dbe2eb" stroke-width="1"/>
+
+  <g transform="translate(18, 12)">
+    <rect x="0" y="0" width="24" height="24" rx="5" fill="#0067b5"/>
+    <path d="M6 8h12M12 8v9M8 17h8" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="17.5" cy="15.5" r="2" fill="#63d9af"/>
+    <text x="34" y="17" class="sans" font-size="14.5" font-weight="700" fill="#0e1a2b">Tracewerk</text>
+  </g>
+  <line x1="142" y1="12" x2="142" y2="36" stroke="#dbe2eb" stroke-width="1"/>
+
+  <g transform="translate(156, 9)">
+    <rect x="0" y="0" width="248" height="30" rx="6" fill="#eef2f7" stroke="#dbe2eb" stroke-width="1"/>
+    <circle cx="14" cy="15" r="4" fill="#0a7a55"/>
+    <text x="26" y="19" class="body-strong">northline</text>
+    <text x="92" y="19" class="mono" font-size="11.5" fill="#4b5c73">tracewerk.toml</text>
+    <path d="M230 13l4 4 4-4" fill="none" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+
+  <g transform="translate(418, 11)">
+    <rect x="0" y="0" width="166" height="26" rx="13" fill="#dbecfa" stroke="#b3d4f0" stroke-width="1"/>
+    <circle cx="14" cy="13" r="3.5" fill="#0067b5"/>
+    <text x="25" y="17" class="sans" font-size="12" font-weight="600" fill="#0067b5">Focus: Verify &amp; Repair</text>
+  </g>
+
+  <g transform="translate(690, 9)">
+    <rect x="0" y="0" width="490" height="30" rx="6" fill="#f4f6fa" stroke="#7d8ea6" stroke-width="1"/>
+    <circle cx="16" cy="14" r="5" fill="none" stroke="#4b5c73" stroke-width="1.5"/>
+    <line x1="20" y1="18" x2="23.5" y2="21.5" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="34" y="19" class="sans" font-size="12.5" fill="#6e7e93">Jump by Tracewerk ID, OPS code, category, or title...</text>
+    <rect x="436" y="5" width="46" height="20" rx="4" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="459" y="19" class="mono" font-size="11" fill="#4b5c73" text-anchor="middle">Ctrl+K</text>
+  </g>
+
+  <g transform="translate(1416, 9)">
+    <rect x="0" y="0" width="66" height="30" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <path d="M17 15h-7m0 0l3.5-3.5M10 15l3.5 3.5" fill="none" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="27" y="19" class="body" fill="#4b5c73">Back</text>
+    <rect x="76" y="0" width="126" height="30" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+    <path d="M94 11.5a4.5 4.5 0 1 0 1.2 4.8M94 11.5h-3m3 0v-3" fill="none" stroke="#0e1a2b" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="106" y="19" class="body-strong">Reload</text>
+    <text x="157" y="19" class="mono" font-size="11" fill="#6e7e93">Ctrl+R</text>
+    <rect x="212" y="0" width="132" height="30" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1.2"/>
+    <path d="M227 15h8M231 11v8" stroke="#0067b5" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="242" y="19" class="sans" font-size="13" font-weight="600" fill="#0067b5">New ID</text>
+    <text x="297" y="19" class="mono" font-size="11" fill="#4b5c73">Ctrl+N</text>
+    <rect x="354" y="0" width="84" height="30" rx="6" fill="#eef2f7" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="370" y="19" class="body-strong">Modes</text>
+    <path d="M420 13l4 4 4-4" fill="none" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="448" y="0" width="38" height="30" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <circle cx="460" cy="15" r="1.5" fill="#4b5c73"/>
+    <circle cx="467" cy="15" r="1.5" fill="#4b5c73"/>
+    <circle cx="474" cy="15" r="1.5" fill="#4b5c73"/>
+  </g>
+
+  <!-- ==================== LEFT MODE RAIL (Mode 3: Repair ACTIVE) ==================== -->
+  <rect x="0" y="48" width="84" height="1004" fill="#ffffff"/>
+  <line x1="84" y1="48" x2="84" y2="1052" stroke="#dbe2eb" stroke-width="1"/>
+  <text x="42" y="72" class="label-uc" font-size="9.5" text-anchor="middle">MODES</text>
+
+  <g transform="translate(8, 84)">
+    <path d="M25 18h6l2 2h10v13H25V18z" fill="none" stroke="#4b5c73" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M29 25h10M29 29h6" stroke="#4b5c73" stroke-width="1.4" stroke-linecap="round"/>
+    <text x="34" y="47" class="rail-lbl">Specify</text>
+    <text x="34" y="58" class="mono" font-size="9" fill="#6e7e93" text-anchor="middle">Ctrl+1</text>
+  </g>
+  <g transform="translate(8, 154)">
+    <rect x="23" y="17" width="6" height="6" rx="1.5" fill="none" stroke="#4b5c73" stroke-width="1.5"/>
+    <rect x="39" y="15" width="6" height="6" rx="1.5" fill="none" stroke="#4b5c73" stroke-width="1.5"/>
+    <rect x="39" y="25" width="6" height="6" rx="1.5" fill="none" stroke="#4b5c73" stroke-width="1.5"/>
+    <path d="M29 20h5v-2h5M34 20v8h5" fill="none" stroke="#4b5c73" stroke-width="1.4" stroke-linecap="round"/>
+    <text x="34" y="47" class="rail-lbl">Trace</text>
+    <text x="34" y="58" class="mono" font-size="9" fill="#6e7e93" text-anchor="middle">Ctrl+2</text>
+  </g>
+  <!-- Active Mode 3: Repair -->
+  <g transform="translate(0, 224)">
+    <rect x="0" y="6" width="3.5" height="50" rx="1.5" fill="#0067b5"/>
+    <rect x="8" y="0" width="68" height="62" rx="6" fill="#dbecfa"/>
+    <circle cx="42" cy="24" r="8" fill="none" stroke="#0067b5" stroke-width="1.6"/>
+    <path d="M42 20v4.5M42 27.5v.5" stroke="#0067b5" stroke-width="1.7" stroke-linecap="round"/>
+    <rect x="49" y="6" width="24" height="15" rx="7.5" fill="#b8321f"/>
+    <text x="61" y="17" class="sans" font-size="9.5" font-weight="600" fill="#ffffff" text-anchor="middle">50</text>
+    <text x="42" y="47" class="rail-lbl-active">Repair</text>
+    <text x="42" y="58" class="mono" font-size="9" fill="#0067b5" text-anchor="middle">Ctrl+3</text>
+  </g>
+  <g transform="translate(8, 294)">
+    <path d="M27 17v14M27 21c3 0 5-3 8-3h4M36 15l3 3-3 3M27 27c3 0 5 3 8 3h4" fill="none" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="34" y="47" class="rail-lbl">Change</text>
+    <text x="34" y="58" class="mono" font-size="9" fill="#6e7e93" text-anchor="middle">Ctrl+4</text>
+  </g>
+  <g transform="translate(8, 364)">
+    <rect x="25" y="16" width="18" height="16" rx="2" fill="none" stroke="#4b5c73" stroke-width="1.5"/>
+    <line x1="25" y1="21.5" x2="43" y2="21.5" stroke="#4b5c73" stroke-width="1.3"/>
+    <line x1="25" y1="27" x2="43" y2="27" stroke="#4b5c73" stroke-width="1.3"/>
+    <line x1="31" y1="16" x2="31" y2="32" stroke="#4b5c73" stroke-width="1.3"/>
+    <line x1="37" y1="16" x2="37" y2="32" stroke="#4b5c73" stroke-width="1.3"/>
+    <text x="34" y="47" class="rail-lbl">Release</text>
+    <text x="34" y="58" class="mono" font-size="9" fill="#6e7e93" text-anchor="middle">Ctrl+5</text>
+  </g>
+  <g transform="translate(8, 434)">
+    <line x1="25" y1="19" x2="43" y2="19" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="31" cy="19" r="2.3" fill="#ffffff" stroke="#4b5c73" stroke-width="1.5"/>
+    <line x1="25" y1="25" x2="43" y2="25" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="38" cy="25" r="2.3" fill="#ffffff" stroke="#4b5c73" stroke-width="1.5"/>
+    <line x1="25" y1="31" x2="43" y2="31" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="29" cy="31" r="2.3" fill="#ffffff" stroke="#4b5c73" stroke-width="1.5"/>
+    <text x="34" y="47" class="rail-lbl">Setup</text>
+    <text x="34" y="58" class="mono" font-size="9" fill="#6e7e93" text-anchor="middle">Ctrl+6</text>
+  </g>
+
+  <!-- ==================== REPAIR QUEUE HEADER & PROGRESS BAR (y=49..112) ==================== -->
+  <rect x="85" y="49" width="1835" height="62" fill="#ffffff"/>
+  <line x1="85" y1="111" x2="1920" y2="111" stroke="#dbe2eb" stroke-width="1"/>
+
+  <!-- Left: Queue Title + Filter Chips -->
+  <g transform="translate(104, 64)">
+    <text x="0" y="17" class="title">Actionable Violations &amp; Test Failures</text>
+
+    <!-- Group by control -->
+    <g transform="translate(292, -3)">
+      <rect x="0" y="0" width="224" height="28" rx="6" fill="#eef2f7" stroke="#dbe2eb" stroke-width="1"/>
+      <text x="10" y="18" class="caption">Group:</text>
+      <rect x="54" y="2" width="100" height="24" rx="4" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+      <text x="104" y="18" class="body-strong" font-size="12" text-anchor="middle">Cause + Cat.</text>
+      <text x="188" y="18" class="caption" text-anchor="middle">Source</text>
+    </g>
+
+    <!-- Filter Chips -->
+    <g transform="translate(534, -3)">
+      <rect x="0" y="0" width="136" height="28" rx="14" fill="#fbe3df" stroke="#b8321f" stroke-width="1"/>
+      <text x="68" y="18" class="sans" font-size="12" font-weight="600" fill="#b8321f" text-anchor="middle">✕ Failed tests · 50</text>
+
+      <rect x="146" y="0" width="138" height="28" rx="14" fill="#f4f6fa" stroke="#dbe2eb" stroke-width="1"/>
+      <text x="215" y="18" class="caption" text-anchor="middle">✕ Broken refs · 8</text>
+
+      <rect x="294" y="0" width="128" height="28" rx="14" fill="#f4f6fa" stroke="#dbe2eb" stroke-width="1"/>
+      <text x="358" y="18" class="caption" text-anchor="middle">◐ Skipped · 100</text>
+
+      <rect x="432" y="0" width="124" height="28" rx="14" fill="#f4f6fa" stroke="#dbe2eb" stroke-width="1"/>
+      <text x="494" y="18" class="caption" text-anchor="middle">Duplicates · 4</text>
+    </g>
+  </g>
+
+  <!-- Right: Repair Queue Progress & Next Item to Fix -->
+  <g transform="translate(1396, 61)">
+    <!-- Progress counter & bar -->
+    <text x="0" y="13" class="body-strong">Repair progress: 3 of 14</text>
+    <text x="172" y="13" class="sans" font-size="11.5" font-weight="600" fill="#0a7a55">2 cleared</text>
+    <rect x="0" y="22" width="224" height="7" rx="3.5" fill="#eef2f7"/>
+    <rect x="0" y="22" width="48" height="7" rx="3.5" fill="#0a7a55"/>
+    <rect x="48" y="22" width="16" height="7" rx="2" fill="#0067b5"/>
+
+    <!-- Prev / Next Item to Fix -->
+    <rect x="244" y="2" width="34" height="32" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+    <text x="261" y="22" class="body-strong" text-anchor="middle">‹</text>
+
+    <rect x="286" y="2" width="218" height="32" rx="6" fill="#eef2f7" stroke="#0067b5" stroke-width="1.2"/>
+    <text x="395" y="22" class="sans" font-size="12.5" font-weight="600" fill="#0067b5" text-anchor="middle">Next item to fix (4 of 14) →</text>
+  </g>
+
+  <!-- ==================== LEFT PANE: GROUPED VIOLATIONS LIST (x=104, w=618, h=912) ==================== -->
+  <g transform="translate(104, 126)">
+    <rect x="0" y="0" width="618" height="910" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+
+    <!-- Filter bar inside list -->
+    <rect x="12" y="12" width="594" height="30" rx="6" fill="#f4f6fa" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="26" y="31" class="caption" fill="#6e7e93">Filter violations by ID, requirement title, category, or file...</text>
+    <line x1="0" y1="54" x2="618" y2="54" stroke="#dbe2eb" stroke-width="1"/>
+
+    <!-- GROUP 1: Failed Verification Tests -->
+    <rect x="1" y="55" width="616" height="34" fill="#fbe3df" fill-opacity="0.55"/>
+    <text x="16" y="76" class="sans" font-size="12" font-weight="600" fill="#b8321f">▾  Failed verification tests (50)</text>
+    <text x="602" y="76" class="caption" text-anchor="end">Cause: JUnit assertion failure</text>
+    <line x1="0" y1="89" x2="618" y2="89" stroke="#dbe2eb" stroke-width="1"/>
+
+    <!-- Cleared Item (resolved since reload) -->
+    <g transform="translate(0, 89)">
+      <rect x="1" y="0" width="616" height="58" fill="#dcf3e9" fill-opacity="0.35"/>
+      <text x="16" y="24" class="sans" font-size="12" font-weight="600" fill="#0a7a55">✓ Cleared · TW_VER_1C80317FA3B1799D</text>
+      <text x="602" y="24" class="caption" fill="#0a7a55" text-anchor="end">Passed after reload</text>
+      <text x="16" y="44" class="caption">Record pallet delivery at the west warehouse (OPS-000001)</text>
+      <line x1="0" y1="58" x2="618" y2="58" stroke="#dbe2eb" stroke-width="1"/>
+    </g>
+
+    <!-- SELECTED ITEM (Item 3 of 14: 6E6981A35D3D9E56) -->
+    <g transform="translate(0, 147)">
+      <rect x="1" y="0" width="616" height="92" fill="#dbecfa"/>
+      <rect x="1" y="0" width="4" height="92" fill="#0067b5"/>
+      <rect x="16" y="12" width="38" height="18" rx="4" fill="#e6f5f0" stroke="#00644e" stroke-width="0.8"/>
+      <text x="35" y="25" class="mono" font-size="10.5" font-weight="600" fill="#00644e" text-anchor="middle">VER</text>
+      <text x="62" y="25" class="mono" font-size="12" font-weight="600" fill="#0e1a2b">TW_VER_6E6981A35D3D9E56</text>
+      <rect x="534" y="11" width="68" height="20" rx="10" fill="#fbe3df"/>
+      <text x="568" y="25" class="sans" font-size="11" font-weight="600" fill="#b8321f" text-anchor="middle">✕ Failed</text>
+
+      <text x="16" y="50" class="body-strong">Record pallet delivery at the river terminal (OPS-000100)</text>
+      <text x="16" y="70" class="caption" fill="#0e1a2b">Missed dispatch window · <tspan class="mono" font-size="11" fill="#0067b5">results.xml:106</tspan></text>
+      <rect x="408" y="58" width="194" height="20" rx="4" fill="#ffffff" stroke="#c7dcf4" stroke-width="1"/>
+      <text x="505" y="72" class="mono" font-size="10" fill="#4b5c73" text-anchor="middle">records:delivery:river-terminal</text>
+      <line x1="0" y1="92" x2="618" y2="92" stroke="#c7dcf4" stroke-width="1"/>
+    </g>
+
+    <!-- Item 4 -->
+    <g transform="translate(0, 239)">
+      <rect x="16" y="12" width="38" height="18" rx="4" fill="#e6f5f0"/>
+      <text x="35" y="25" class="mono" font-size="10.5" font-weight="600" fill="#00644e" text-anchor="middle">VER</text>
+      <text x="62" y="25" class="mono" font-size="12" fill="#0e1a2b">TW_VER_32FA2DE8CE7AE7F6</text>
+      <rect x="534" y="11" width="68" height="20" rx="10" fill="#fbe3df"/>
+      <text x="568" y="25" class="sans" font-size="11" font-weight="600" fill="#b8321f" text-anchor="middle">✕ Failed</text>
+      <text x="16" y="48" class="body-strong">Schedule order dispatch at the river terminal (OPS-000200)</text>
+      <text x="16" y="68" class="caption">Missed dispatch window · <tspan class="mono" font-size="11" fill="#4b5c73">results.xml:212</tspan></text>
+      <rect x="394" y="56" width="208" height="20" rx="4" fill="#f4f6fa"/>
+      <text x="498" y="70" class="mono" font-size="10" fill="#4b5c73" text-anchor="middle">scheduling:dispatch:river-terminal</text>
+      <line x1="0" y1="86" x2="618" y2="86" stroke="#dbe2eb" stroke-width="1"/>
+    </g>
+
+    <!-- Item 5 -->
+    <g transform="translate(0, 325)">
+      <rect x="16" y="12" width="38" height="18" rx="4" fill="#e6f5f0"/>
+      <text x="35" y="25" class="mono" font-size="10.5" font-weight="600" fill="#00644e" text-anchor="middle">VER</text>
+      <text x="62" y="25" class="mono" font-size="12" fill="#0e1a2b">TW_VER_8A41C90E11B2F4D0</text>
+      <rect x="534" y="11" width="68" height="20" rx="10" fill="#fbe3df"/>
+      <text x="568" y="25" class="sans" font-size="11" font-weight="600" fill="#b8321f" text-anchor="middle">✕ Failed</text>
+      <text x="16" y="48" class="body-strong">Confirm order dispatch at the west warehouse (OPS-000300)</text>
+      <text x="16" y="68" class="caption">Missed dispatch window · <tspan class="mono" font-size="11" fill="#4b5c73">results.xml:318</tspan></text>
+      <rect x="392" y="56" width="210" height="20" rx="4" fill="#f4f6fa"/>
+      <text x="497" y="70" class="mono" font-size="10" fill="#4b5c73" text-anchor="middle">operations:dispatch:west-warehouse</text>
+      <line x1="0" y1="86" x2="618" y2="86" stroke="#dbe2eb" stroke-width="1"/>
+    </g>
+
+    <!-- Show more failed pill -->
+    <rect x="1" y="411" width="616" height="32" fill="#f4f6fa"/>
+    <text x="309" y="431" class="sans" font-size="12" font-weight="600" fill="#0067b5" text-anchor="middle">Show 46 more failed tests in this group ▾</text>
+    <line x1="0" y1="443" x2="618" y2="443" stroke="#dbe2eb" stroke-width="1"/>
+
+    <!-- GROUP 2: Unresolved References -->
+    <rect x="1" y="444" width="616" height="34" fill="#eef2f7"/>
+    <text x="16" y="465" class="sans" font-size="12" font-weight="600" fill="#0e1a2b">▾  Unresolved references (8)</text>
+    <text x="602" y="465" class="caption" text-anchor="end">Cause: Missing definition / manifest</text>
+    <line x1="0" y1="478" x2="618" y2="478" stroke="#dbe2eb" stroke-width="1"/>
+
+    <g transform="translate(0, 478)">
+      <rect x="16" y="12" width="38" height="18" rx="4" fill="#ebf2fb"/>
+      <text x="35" y="25" class="mono" font-size="10.5" font-weight="600" fill="#134f90" text-anchor="middle">REF</text>
+      <text x="62" y="25" class="mono" font-size="12" fill="#0e1a2b">TW:REF:9F44B01C77E2019A</text>
+      <rect x="514" y="11" width="88" height="20" rx="10" fill="#fbe3df"/>
+      <text x="558" y="25" class="sans" font-size="11" font-weight="600" fill="#b8321f" text-anchor="middle">✕ Unresolved</text>
+      <text x="16" y="48" class="body">Referenced parent ID not found in configured sources</text>
+      <text x="16" y="68" class="mono" font-size="11" fill="#215c70">links.txt:4102</text>
+      <rect x="394" y="56" width="208" height="20" rx="4" fill="#f4f6fa"/>
+      <text x="498" y="70" class="mono" font-size="10" fill="#4b5c73" text-anchor="middle">scheduling:dispatch:west-warehouse</text>
+      <line x1="0" y1="86" x2="618" y2="86" stroke="#dbe2eb" stroke-width="1"/>
+    </g>
+
+    <g transform="translate(0, 564)">
+      <rect x="16" y="12" width="44" height="18" rx="4" fill="#fbf0e6"/>
+      <text x="38" y="25" class="mono" font-size="10.5" font-weight="600" fill="#874300" text-anchor="middle">IMPL</text>
+      <text x="68" y="25" class="mono" font-size="12" fill="#0e1a2b">TW:IMPL:44C8A19D02E7B311</text>
+      <rect x="514" y="11" width="88" height="20" rx="10" fill="#fbe3df"/>
+      <text x="558" y="25" class="sans" font-size="11" font-weight="600" fill="#b8321f" text-anchor="middle">✕ Unresolved</text>
+      <text x="16" y="48" class="body">Implementation link points to deleted or renamed ID</text>
+      <text x="16" y="68" class="mono" font-size="11" fill="#215c70">links.txt:4219</text>
+      <rect x="418" y="56" width="184" height="20" rx="4" fill="#f4f6fa"/>
+      <text x="510" y="70" class="mono" font-size="10" fill="#4b5c73" text-anchor="middle">operations:pickup:north-depot</text>
+      <line x1="0" y1="86" x2="618" y2="86" stroke="#dbe2eb" stroke-width="1"/>
+    </g>
+
+    <!-- GROUP 3: Collapsed Skipped -->
+    <g transform="translate(0, 650)">
+      <rect x="1" y="0" width="616" height="44" fill="#fbefd6" fill-opacity="0.45"/>
+      <text x="16" y="27" class="body-strong" fill="#8f5a00">▸  ◐ Skipped verification tests (100)</text>
+      <text x="602" y="27" class="caption" text-anchor="end">Depot check postponed</text>
+      <line x1="0" y1="44" x2="618" y2="44" stroke="#dbe2eb" stroke-width="1"/>
+    </g>
+
+    <!-- GROUP 4: Collapsed Duplicates -->
+    <g transform="translate(0, 694)">
+      <rect x="1" y="0" width="616" height="44" fill="#ffffff"/>
+      <text x="16" y="27" class="body-strong">▸  ✕ Duplicate ID definitions (4)</text>
+      <text x="602" y="27" class="caption" text-anchor="end">Conflicting TW:DEF entries</text>
+      <line x1="0" y1="44" x2="618" y2="44" stroke="#dbe2eb" stroke-width="1"/>
+    </g>
+
+    <!-- GROUP 5: Collapsed Missing VER -->
+    <g transform="translate(0, 738)">
+      <rect x="1" y="0" width="616" height="44" fill="#ffffff"/>
+      <text x="16" y="27" class="body-strong">▸  ◐ Implemented without VER link (2)</text>
+      <text x="602" y="27" class="caption" text-anchor="end">Copy TW:VER link to add</text>
+      <line x1="0" y1="44" x2="618" y2="44" stroke="#dbe2eb" stroke-width="1"/>
+    </g>
+
+    <!-- List Footer -->
+    <line x1="0" y1="866" x2="618" y2="866" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="16" y="892" class="caption">Queue filters &amp; scroll stay pinned across editor handoff and Reload.</text>
+    <text x="602" y="892" class="mono" font-size="11" fill="#4b5c73" text-anchor="end">1–25 of 164</text>
+  </g>
+
+  <!-- ==================== RIGHT PANE: EXPANDED ACTIONABLE REPAIR CARD (x=740, w=1160, h=910) ==================== -->
+  <g transform="translate(740, 126)">
+    <rect x="0" y="0" width="1160" height="910" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+
+    <!-- Top Severity Banner / Header -->
+    <rect x="1" y="1" width="1158" height="104" rx="7" fill="#fdf6f5"/>
+    <rect x="1" y="1" width="1158" height="4" rx="2" fill="#b8321f"/>
+
+    <!-- Chips row -->
+    <g transform="translate(24, 18)">
+      <rect x="0" y="0" width="122" height="22" rx="11" fill="#fbe3df" stroke="#b8321f" stroke-width="0.8"/>
+      <text x="61" y="15" class="sans" font-size="11.5" font-weight="600" fill="#b8321f" text-anchor="middle">✕ Failed verification</text>
+
+      <rect x="132" y="0" width="96" height="22" rx="4" fill="#f2f5ea" stroke="#546321" stroke-width="0.8"/>
+      <text x="180" y="15" class="mono" font-size="11" font-weight="600" fill="#546321" text-anchor="middle">junit-report</text>
+
+      <rect x="238" y="0" width="218" height="22" rx="4" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+      <text x="347" y="15" class="mono" font-size="11" fill="#4b5c73" text-anchor="middle">records:delivery:river-terminal</text>
+
+      <text x="1112" y="15" class="mono" font-size="11.5" fill="#4b5c73" text-anchor="end">Item 3 of 14 · Code: E_VER_FAILED</text>
+    </g>
+
+    <!-- Plain-Language Cause Headline -->
+    <text x="24" y="68" class="headline">The test <tspan class="mono" font-size="18" fill="#b8321f">TW_VER_6E6981A35D3D9E56</tspan> failed in the last run</text>
+    <text x="24" y="92" class="caption">Reported in generated CI output <tspan class="mono" font-size="11.5" fill="#0e1a2b">results.xml:106</tspan> · suite <tspan class="mono" font-size="11.5" fill="#0e1a2b">distribution</tspan> · CI Run #4821 (18 minutes ago)</text>
+    <line x1="0" y1="105" x2="1160" y2="105" stroke="#dbe2eb" stroke-width="1"/>
+
+    <!-- SECTION 1: What This Means for the Requirement -->
+    <g transform="translate(24, 124)">
+      <text x="0" y="12" class="label-uc">WHAT THIS MEANS FOR THE REQUIREMENT</text>
+      <rect x="0" y="22" width="1112" height="122" rx="6" fill="#f4f6fa" stroke="#dbe2eb" stroke-width="1"/>
+
+      <!-- Requirement identity row -->
+      <rect x="16" y="36" width="38" height="20" rx="4" fill="#ebf2fb" stroke="#134f90" stroke-width="0.8"/>
+      <text x="35" y="50" class="mono" font-size="11" font-weight="600" fill="#134f90" text-anchor="middle">REQ</text>
+      <text x="64" y="51" class="title">Record pallet delivery at the river terminal (OPS-000100)</text>
+      <text x="516" y="51" class="mono" font-size="12" fill="#4b5c73">6E6981A35D3D9E56</text>
+      <text x="1096" y="51" class="sans" font-size="12.5" font-weight="600" fill="#0067b5" text-anchor="end">Inspect in Layered Trace →</text>
+
+      <!-- Impact prose -->
+      <text x="16" y="78" class="body">This requirement is currently <tspan font-weight="600" fill="#b8321f">Unverified</tspan>. Transitive release coverage for parent <tspan class="mono" font-size="12" fill="#0e1a2b">50C187FCCE177B4E</tspan> and</text>
+      <text x="16" y="96" class="body">5 downstream child requirements remains blocked until this test passes and results are reloaded.</text>
+
+      <!-- Raw failure excerpt box -->
+      <rect x="16" y="108" width="1080" height="26" rx="4" fill="#fbe3df" stroke="#efc2bb" stroke-width="1"/>
+      <text x="26" y="125" class="mono" font-size="12" fill="#b8321f">Failure message: "Shipment missed the dispatch window"  (distribution::TW_VER_6E6981A35D3D9E56)</text>
+    </g>
+
+    <!-- SECTION 2: Step-by-Step Fix Hint -->
+    <g transform="translate(24, 286)">
+      <text x="0" y="12" class="label-uc">STEP-BY-STEP FIX HINT</text>
+      <rect x="0" y="22" width="1112" height="168" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+
+      <!-- Step 1 -->
+      <circle cx="26" cy="48" r="11" fill="#dbecfa"/>
+      <text x="26" y="52" class="sans" font-size="11.5" font-weight="600" fill="#0067b5" text-anchor="middle">1</text>
+      <text x="48" y="52" class="body"><tspan font-weight="600">Diagnose the dispatch window cutoff:</tspan> open the test source (<tspan class="mono" font-size="12" fill="#0067b5">tests/distribution_test.rs:142</tspan>) and implementation (<tspan class="mono" font-size="12" fill="#0067b5">src/dispatch/river_terminal.rs:218</tspan>).</text>
+
+      <!-- Step 2 -->
+      <circle cx="26" cy="84" r="11" fill="#dbecfa"/>
+      <text x="26" y="88" class="sans" font-size="11.5" font-weight="600" fill="#0067b5" text-anchor="middle">2</text>
+      <text x="48" y="88" class="body"><tspan font-weight="600">Verify requirement intent:</tspan> confirm whether the 10-minute grace buffer in <tspan class="mono" font-size="12" fill="#0e1a2b">OPS-000100</tspan> (<tspan class="mono" font-size="12" fill="#0067b5">requirements.md:293</tspan>) or the cutoff clock changed.</text>
+
+      <!-- Step 3 -->
+      <circle cx="26" cy="120" r="11" fill="#dbecfa"/>
+      <text x="26" y="124" class="sans" font-size="11.5" font-weight="600" fill="#0067b5" text-anchor="middle">3</text>
+      <text x="48" y="124" class="body"><tspan font-weight="600">Re-run the test to regenerate JUnit XML:</tspan> run <tspan class="mono" font-size="12" fill="#0e1a2b">cargo test distribution::TW_VER_6E6981A35D3D9E56</tspan> (do not edit <tspan class="mono" font-size="12">results.xml</tspan> directly).</text>
+
+      <!-- Step 4 -->
+      <circle cx="26" cy="156" r="11" fill="#dcf3e9"/>
+      <text x="26" y="160" class="sans" font-size="11.5" font-weight="600" fill="#0a7a55" text-anchor="middle">4</text>
+      <text x="48" y="160" class="body"><tspan font-weight="600">Reload in Tracewerk (Ctrl+R):</tspan> resolved failures clear automatically and the repair queue advances to item 4 of 14.</text>
+    </g>
+
+    <!-- SECTION 3: Where to Fix (Clickable Source Locations: Editable vs Generated Evidence) -->
+    <g transform="translate(24, 492)">
+      <text x="0" y="12" class="label-uc">WHERE TO FIX · CLICKABLE LOCATIONS (EDITABLE SOURCE VS GENERATED EVIDENCE)</text>
+      <rect x="0" y="22" width="1112" height="278" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+
+      <!-- Row 1: Test Source (Primary Editable) -->
+      <rect x="1" y="23" width="1110" height="68" rx="5" fill="#dbecfa" fill-opacity="0.35"/>
+      <rect x="16" y="37" width="70" height="20" rx="4" fill="#ebf4ec" stroke="#346238" stroke-width="0.8"/>
+      <text x="51" y="51" class="mono" font-size="10.5" font-weight="600" fill="#346238" text-anchor="middle">testcase</text>
+      <text x="98" y="51" class="mono" font-size="13" font-weight="600" fill="#0067b5">tests/distribution_test.rs:142</text>
+      <rect x="352" y="37" width="144" height="20" rx="10" fill="#dcf3e9"/>
+      <text x="424" y="51" class="sans" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">● Editable test source</text>
+      <text x="98" y="74" class="caption">Test function <tspan class="mono" font-size="11.5">TW_VER_6E6981A35D3D9E56</tspan> · mapped from static token in <tspan class="mono" font-size="11.5">links.txt:100</tspan></text>
+      <!-- Actions -->
+      <rect x="842" y="40" width="136" height="32" rx="6" fill="#0067b5"/>
+      <text x="910" y="60" class="sans" font-size="12.5" font-weight="600" fill="#ffffff" text-anchor="middle">Open in editor</text>
+      <rect x="988" y="40" width="108" height="32" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+      <text x="1042" y="60" class="body-strong" font-size="12.5" text-anchor="middle">Copy path</text>
+      <line x1="0" y1="91" x2="1112" y2="91" stroke="#dbe2eb" stroke-width="1"/>
+
+      <!-- Row 2: Implementation Source (Editable) -->
+      <g transform="translate(0, 91)">
+        <rect x="16" y="14" width="70" height="20" rx="4" fill="#fbf0e6" stroke="#874300" stroke-width="0.8"/>
+        <text x="51" y="28" class="mono" font-size="10.5" font-weight="600" fill="#874300" text-anchor="middle">IMPL</text>
+        <text x="98" y="28" class="mono" font-size="13" font-weight="600" fill="#0067b5">src/dispatch/river_terminal.rs:218</text>
+        <rect x="380" y="14" width="116" height="20" rx="10" fill="#eef2f7"/>
+        <text x="438" y="28" class="caption" font-weight="600" text-anchor="middle">Editable code</text>
+        <text x="98" y="50" class="caption">Function <tspan class="mono" font-size="11.5">record_pallet_delivery()</tspan> · linked via <tspan class="mono" font-size="11.5">links.txt:100</tspan></text>
+        <rect x="842" y="17" width="136" height="32" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+        <text x="910" y="37" class="body-strong" font-size="12.5" text-anchor="middle">Open in editor</text>
+        <rect x="988" y="17" width="108" height="32" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+        <text x="1042" y="37" class="body" font-size="12.5" text-anchor="middle">Copy path</text>
+        <line x1="0" y1="68" x2="1112" y2="68" stroke="#dbe2eb" stroke-width="1"/>
+      </g>
+
+      <!-- Row 3: Requirement Definition (Editable) -->
+      <g transform="translate(0, 159)">
+        <rect x="16" y="14" width="70" height="20" rx="4" fill="#ebf2fb" stroke="#134f90" stroke-width="0.8"/>
+        <text x="51" y="28" class="mono" font-size="10.5" font-weight="600" fill="#134f90" text-anchor="middle">REQ</text>
+        <text x="98" y="28" class="mono" font-size="13" font-weight="600" fill="#0067b5">requirements.md:293</text>
+        <rect x="278" y="14" width="124" height="20" rx="10" fill="#eef2f7"/>
+        <text x="340" y="28" class="caption" font-weight="600" text-anchor="middle">Editable spec</text>
+        <text x="98" y="50" class="caption">Definition <tspan class="mono" font-size="11.5">TW:DEF:6E6981A35D3D9E56</tspan> · Record pallet delivery at the river terminal (OPS-000100)</text>
+        <rect x="842" y="17" width="136" height="32" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+        <text x="910" y="37" class="body-strong" font-size="12.5" text-anchor="middle">Open in editor</text>
+        <rect x="988" y="17" width="108" height="32" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+        <text x="1042" y="37" class="body" font-size="12.5" text-anchor="middle">Copy path</text>
+        <line x1="0" y1="68" x2="1112" y2="68" stroke="#dbe2eb" stroke-width="1"/>
+      </g>
+
+      <!-- Row 4: Generated CI Evidence (Read-only warning!) -->
+      <g transform="translate(0, 227)">
+        <rect x="1" y="0" width="1110" height="72" rx="5" fill="#fbefd6" fill-opacity="0.32"/>
+        <rect x="16" y="14" width="70" height="20" rx="4" fill="#f2f5ea" stroke="#546321" stroke-width="0.8"/>
+        <text x="51" y="28" class="mono" font-size="10.5" font-weight="600" fill="#546321" text-anchor="middle">JUnit</text>
+        <text x="98" y="28" class="mono" font-size="13" font-weight="600" fill="#0067b5">results.xml:106</text>
+        <rect x="234" y="14" width="232" height="20" rx="10" fill="#fbefd6" stroke="#8f5a00" stroke-width="0.8"/>
+        <text x="350" y="28" class="sans" font-size="11" font-weight="600" fill="#8f5a00" text-anchor="middle">◐ Generated CI report — do not edit</text>
+        <text x="98" y="52" class="caption">Overwritten on each test run · open to inspect stack trace or CI artifact metadata.</text>
+        <rect x="842" y="18" width="136" height="32" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+        <text x="910" y="38" class="body-strong" font-size="12.5" text-anchor="middle">Open CI report</text>
+        <rect x="988" y="18" width="108" height="32" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+        <text x="1042" y="38" class="body" font-size="12.5" text-anchor="middle">Copy path</text>
+      </g>
+    </g>
+
+    <!-- Collapsible Raw Diagnostic Accordion -->
+    <g transform="translate(24, 804)">
+      <rect x="0" y="0" width="1112" height="34" rx="6" fill="#f4f6fa" stroke="#dbe2eb" stroke-width="1"/>
+      <text x="14" y="21" class="caption" font-weight="600">▸ Raw diagnostic details</text>
+      <text x="190" y="21" class="mono" font-size="11.5" fill="#6e7e93">E_VER_FAILED · source=junit · results.xml:106 · testcase=TW_VER_6E6981A35D3D9E56</text>
+    </g>
+
+    <!-- Sticky Action Footer inside Detail Pane -->
+    <line x1="0" y1="854" x2="1160" y2="854" stroke="#dbe2eb" stroke-width="1"/>
+    <g transform="translate(24, 866)">
+      <rect x="0" y="0" width="154" height="32" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+      <text x="77" y="20" class="body" fill="#4b5c73" text-anchor="middle">← Previous (2 of 14)</text>
+
+      <text x="178" y="20" class="caption">Editor command: <tspan class="mono" font-size="11.5" fill="#0e1a2b">code --goto {file}:{line}</tspan></text>
+
+      <rect x="706" y="0" width="176" height="32" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+      <text x="794" y="20" class="body-strong" text-anchor="middle">Reload &amp; Recheck (Ctrl+R)</text>
+
+      <rect x="894" y="0" width="218" height="32" rx="6" fill="#eef2f7" stroke="#0067b5" stroke-width="1.2"/>
+      <text x="1003" y="20" class="sans" font-size="12.5" font-weight="600" fill="#0067b5" text-anchor="middle">Next item to fix (4 of 14) →</text>
+    </g>
+  </g>
+
+  <!-- ==================== STATUS BAR ==================== -->
+  <rect x="0" y="1052" width="1920" height="28" fill="#ffffff"/>
+  <line x1="0" y1="1052" x2="1920" y2="1052" stroke="#dbe2eb" stroke-width="1"/>
+  <circle cx="20" cy="1066" r="4" fill="#0a7a55"/>
+  <text x="32" y="1070" class="mono" font-size="11.5" fill="#4b5c73">/srv/northline/tracewerk.toml</text>
+  <text x="260" y="1070" class="caption">· Repair queue: item 3 of 14 · 2 cleared since reload · Read-only GUI</text>
+  <text x="1902" y="1070" class="caption" text-anchor="end">5,000 reqs · 50 failed · 100 skipped · 14 violations · Synced 08:47:12</text>
+</svg>

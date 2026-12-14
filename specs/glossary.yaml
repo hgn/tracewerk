@@ -295,3 +295,39 @@ terms:
       an architecture decision record. File kinds include source file, manifest, policy file,
       intermediate file and JUnit report. A testcase and a draft also have their own kind.
     forbidden_aliases: []
+
+  - term: work mode
+    definition: "One of six desktop views chosen by the activity rail or a mode shortcut."
+    forbidden_aliases: []
+
+  - term: category path
+    definition: "Colon-separated group attribute on a requirement. Each segment names a branch."
+    forbidden_aliases: []
+
+  - term: Uncategorized
+    definition: "Branch for requirements without a category path in a grouped workspace."
+    forbidden_aliases: []
+
+  - term: trace depth
+    definition: "Maximum number of recorded edges followed from the selected requirement."
+    forbidden_aliases: []
+
+  - term: repair queue
+    definition: "Filtered list of findings with causes, fix steps and source locations."
+    forbidden_aliases: []
+
+  - term: generated evidence
+    definition: "Output of a tool, such as a JUnit report, that the user opens for inspection."
+    forbidden_aliases: []
+
+  - term: editable source
+    definition: "Workspace file and line where a user can change a definition, link, code or test."
+    forbidden_aliases: []
+
+  - term: coverage matrix
+    definition: "Table of requirements with separate architecture, implementation, static verification and JUnit evidence cells."
+    forbidden_aliases: []
+
+  - term: last change
+    definition: "Source-supplied revision label for a requirement or linked artifact."
+    forbidden_aliases: []

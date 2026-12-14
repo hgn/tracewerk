@@ -1,0 +1,652 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <style>
+      .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .label-uc { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; fill: #4b5c73; }
+      .body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; font-weight: 400; fill: #0e1a2b; }
+      .body-strong { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; font-weight: 600; fill: #0e1a2b; }
+      .caption { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; font-weight: 400; fill: #4b5c73; }
+      .title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 14.5px; font-weight: 600; fill: #0e1a2b; }
+      .rail-lbl { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10.5px; font-weight: 500; fill: #4b5c73; text-anchor: middle; }
+      .rail-lbl-active { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10.5px; font-weight: 600; fill: #0067b5; text-anchor: middle; }
+    </style>
+    <filter id="shadow-popup" x="-10%" y="-10%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#0e1a2b" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+
+  <!-- Canvas bg-0 -->
+  <rect x="0" y="0" width="1920" height="1080" fill="#f4f6fa"/>
+
+  <!-- ==================== TOP BAR (h=48) ==================== -->
+  <rect x="0" y="0" width="1920" height="48" fill="#ffffff"/>
+  <line x1="0" y1="48" x2="1920" y2="48" stroke="#dbe2eb" stroke-width="1"/>
+
+  <g transform="translate(18, 12)">
+    <rect x="0" y="0" width="24" height="24" rx="5" fill="#0067b5"/>
+    <path d="M6 8h12M12 8v9M8 17h8" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="17.5" cy="15.5" r="2" fill="#63d9af"/>
+    <text x="34" y="17" class="sans" font-size="14.5" font-weight="700" fill="#0e1a2b">Tracewerk</text>
+  </g>
+  <line x1="142" y1="12" x2="142" y2="36" stroke="#dbe2eb" stroke-width="1"/>
+
+  <g transform="translate(156, 9)">
+    <rect x="0" y="0" width="248" height="30" rx="6" fill="#eef2f7" stroke="#dbe2eb" stroke-width="1"/>
+    <circle cx="14" cy="15" r="4" fill="#0a7a55"/>
+    <text x="26" y="19" class="body-strong">northline</text>
+    <text x="92" y="19" class="mono" font-size="11.5" fill="#4b5c73">tracewerk.toml</text>
+    <path d="M230 13l4 4 4-4" fill="none" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+
+  <g transform="translate(418, 11)">
+    <rect x="0" y="0" width="154" height="26" rx="13" fill="#dbecfa" stroke="#b3d4f0" stroke-width="1"/>
+    <circle cx="14" cy="13" r="3.5" fill="#0067b5"/>
+    <text x="25" y="17" class="sans" font-size="12" font-weight="600" fill="#0067b5">Focus: Trace &amp; Link</text>
+  </g>
+
+  <g transform="translate(690, 9)">
+    <rect x="0" y="0" width="490" height="30" rx="6" fill="#f4f6fa" stroke="#7d8ea6" stroke-width="1"/>
+    <circle cx="16" cy="14" r="5" fill="none" stroke="#4b5c73" stroke-width="1.5"/>
+    <line x1="20" y1="18" x2="23.5" y2="21.5" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="34" y="19" class="sans" font-size="12.5" fill="#6e7e93">Jump by Tracewerk ID, OPS code, category, or title...</text>
+    <rect x="436" y="5" width="46" height="20" rx="4" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="459" y="19" class="mono" font-size="11" fill="#4b5c73" text-anchor="middle">Ctrl+K</text>
+  </g>
+
+  <g transform="translate(1416, 9)">
+    <rect x="0" y="0" width="66" height="30" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <path d="M17 15h-7m0 0l3.5-3.5M10 15l3.5 3.5" fill="none" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="27" y="19" class="body" fill="#4b5c73">Back</text>
+    <rect x="76" y="0" width="126" height="30" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+    <path d="M94 11.5a4.5 4.5 0 1 0 1.2 4.8M94 11.5h-3m3 0v-3" fill="none" stroke="#0e1a2b" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="106" y="19" class="body-strong">Reload</text>
+    <text x="157" y="19" class="mono" font-size="11" fill="#6e7e93">Ctrl+R</text>
+    <rect x="212" y="0" width="132" height="30" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1.2"/>
+    <path d="M227 15h8M231 11v8" stroke="#0067b5" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="242" y="19" class="sans" font-size="13" font-weight="600" fill="#0067b5">New ID</text>
+    <text x="297" y="19" class="mono" font-size="11" fill="#4b5c73">Ctrl+N</text>
+    <rect x="354" y="0" width="84" height="30" rx="6" fill="#eef2f7" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="370" y="19" class="body-strong">Modes</text>
+    <path d="M420 13l4 4 4-4" fill="none" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="448" y="0" width="38" height="30" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <circle cx="460" cy="15" r="1.5" fill="#4b5c73"/>
+    <circle cx="467" cy="15" r="1.5" fill="#4b5c73"/>
+    <circle cx="474" cy="15" r="1.5" fill="#4b5c73"/>
+  </g>
+
+  <!-- ==================== LEFT MODE RAIL (Mode 2: Trace ACTIVE) ==================== -->
+  <rect x="0" y="48" width="84" height="1004" fill="#ffffff"/>
+  <line x1="84" y1="48" x2="84" y2="1052" stroke="#dbe2eb" stroke-width="1"/>
+  <text x="42" y="72" class="label-uc" font-size="9.5" text-anchor="middle">MODES</text>
+
+  <!-- 1: Specify -->
+  <g transform="translate(8, 84)">
+    <path d="M25 18h6l2 2h10v13H25V18z" fill="none" stroke="#4b5c73" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M29 25h10M29 29h6" stroke="#4b5c73" stroke-width="1.4" stroke-linecap="round"/>
+    <text x="34" y="47" class="rail-lbl">Specify</text>
+    <text x="34" y="58" class="mono" font-size="9" fill="#6e7e93" text-anchor="middle">Ctrl+1</text>
+  </g>
+
+  <!-- 2: Trace (ACTIVE) -->
+  <g transform="translate(0, 154)">
+    <rect x="0" y="6" width="3.5" height="50" rx="1.5" fill="#0067b5"/>
+    <rect x="8" y="0" width="68" height="62" rx="6" fill="#dbecfa"/>
+    <rect x="31" y="17" width="6" height="6" rx="1.5" fill="none" stroke="#0067b5" stroke-width="1.6"/>
+    <rect x="47" y="15" width="6" height="6" rx="1.5" fill="none" stroke="#0067b5" stroke-width="1.6"/>
+    <rect x="47" y="25" width="6" height="6" rx="1.5" fill="none" stroke="#0067b5" stroke-width="1.6"/>
+    <path d="M37 20h5v-2h5M42 20v8h5" fill="none" stroke="#0067b5" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="42" y="47" class="rail-lbl-active">Trace</text>
+    <text x="42" y="58" class="mono" font-size="9" fill="#0067b5" text-anchor="middle">Ctrl+2</text>
+  </g>
+
+  <!-- 3: Repair -->
+  <g transform="translate(8, 224)">
+    <circle cx="34" cy="24" r="8" fill="none" stroke="#4b5c73" stroke-width="1.5"/>
+    <path d="M34 20v4.5M34 27.5v.5" stroke="#4b5c73" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="41" y="6" width="24" height="15" rx="7.5" fill="#b8321f"/>
+    <text x="53" y="17" class="sans" font-size="9.5" font-weight="600" fill="#ffffff" text-anchor="middle">50</text>
+    <text x="34" y="47" class="rail-lbl">Repair</text>
+    <text x="34" y="58" class="mono" font-size="9" fill="#6e7e93" text-anchor="middle">Ctrl+3</text>
+  </g>
+
+  <!-- 4: Change -->
+  <g transform="translate(8, 294)">
+    <path d="M27 17v14M27 21c3 0 5-3 8-3h4M36 15l3 3-3 3M27 27c3 0 5 3 8 3h4" fill="none" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="34" y="47" class="rail-lbl">Change</text>
+    <text x="34" y="58" class="mono" font-size="9" fill="#6e7e93" text-anchor="middle">Ctrl+4</text>
+  </g>
+
+  <!-- 5: Release -->
+  <g transform="translate(8, 364)">
+    <rect x="25" y="16" width="18" height="16" rx="2" fill="none" stroke="#4b5c73" stroke-width="1.5"/>
+    <line x1="25" y1="21.5" x2="43" y2="21.5" stroke="#4b5c73" stroke-width="1.3"/>
+    <line x1="25" y1="27" x2="43" y2="27" stroke="#4b5c73" stroke-width="1.3"/>
+    <line x1="31" y1="16" x2="31" y2="32" stroke="#4b5c73" stroke-width="1.3"/>
+    <line x1="37" y1="16" x2="37" y2="32" stroke="#4b5c73" stroke-width="1.3"/>
+    <text x="34" y="47" class="rail-lbl">Release</text>
+    <text x="34" y="58" class="mono" font-size="9" fill="#6e7e93" text-anchor="middle">Ctrl+5</text>
+  </g>
+
+  <!-- 6: Setup -->
+  <g transform="translate(8, 434)">
+    <line x1="25" y1="19" x2="43" y2="19" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="31" cy="19" r="2.3" fill="#ffffff" stroke="#4b5c73" stroke-width="1.5"/>
+    <line x1="25" y1="25" x2="43" y2="25" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="38" cy="25" r="2.3" fill="#ffffff" stroke="#4b5c73" stroke-width="1.5"/>
+    <line x1="25" y1="31" x2="43" y2="31" stroke="#4b5c73" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="29" cy="31" r="2.3" fill="#ffffff" stroke="#4b5c73" stroke-width="1.5"/>
+    <text x="34" y="47" class="rail-lbl">Setup</text>
+    <text x="34" y="58" class="mono" font-size="9" fill="#6e7e93" text-anchor="middle">Ctrl+6</text>
+  </g>
+
+  <!-- ==================== BREADCRUMBS & TRACE CONTROLS BAR (y=48..100) ==================== -->
+  <rect x="85" y="49" width="1835" height="52" fill="#ffffff"/>
+  <line x1="85" y1="101" x2="1920" y2="101" stroke="#dbe2eb" stroke-width="1"/>
+
+  <!-- Path Breadcrumbs -->
+  <g transform="translate(104, 65)">
+    <text x="0" y="14" class="label-uc">TRACE PATH:</text>
+    <!-- HLR crumb -->
+    <g transform="translate(92, -3)">
+      <rect x="0" y="0" width="198" height="26" rx="5" fill="#f3effa" stroke="#d9ccf0" stroke-width="1"/>
+      <circle cx="12" cy="13" r="3.5" fill="#54358a"/>
+      <text x="22" y="17" class="sans" font-size="12" font-weight="600" fill="#54358a">HLR-0041 River Terminal</text>
+    </g>
+    <text x="301" y="15" class="caption" font-size="14">›</text>
+    <!-- Parent REQ crumb -->
+    <g transform="translate(316, -3)">
+      <rect x="0" y="0" width="212" height="26" rx="5" fill="#ebf2fb" stroke="#c7dcf4" stroke-width="1"/>
+      <circle cx="12" cy="13" r="3.5" fill="#134f90"/>
+      <text x="22" y="17" class="sans" font-size="12" font-weight="600" fill="#134f90">OPS-000602 Track pickup</text>
+    </g>
+    <text x="539" y="15" class="caption" font-size="14">›</text>
+    <!-- Active Selected REQ crumb -->
+    <g transform="translate(554, -3)">
+      <rect x="0" y="0" width="388" height="26" rx="5" fill="#dbecfa" stroke="#0067b5" stroke-width="1.2"/>
+      <circle cx="12" cy="13" r="3.5" fill="#0067b5"/>
+      <text x="22" y="17" class="sans" font-size="12" font-weight="600" fill="#0e1a2b">OPS-003013 Schedule order dispatch</text>
+      <text x="248" y="17" class="mono" font-size="11" fill="#0067b5">002072C6FE034A0E</text>
+    </g>
+  </g>
+
+  <!-- Right Trace Toolbar Controls -->
+  <g transform="translate(1214, 61)">
+    <!-- Depth segmented -->
+    <rect x="0" y="0" width="192" height="28" rx="6" fill="#eef2f7" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="12" y="18" class="caption">Depth:</text>
+    <rect x="56" y="2" width="44" height="24" rx="4" fill="transparent"/>
+    <text x="78" y="18" class="caption" text-anchor="middle">1 hop</text>
+    <rect x="102" y="2" width="48" height="24" rx="4" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="126" y="18" class="body-strong" font-size="12" text-anchor="middle">2 hops</text>
+    <text x="170" y="18" class="caption" text-anchor="middle">All</text>
+
+    <!-- Direction pill -->
+    <rect x="204" y="0" width="192" height="28" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+    <text x="300" y="18" class="body" font-size="12" text-anchor="middle">⇄ Upstream + Downstream</text>
+
+    <!-- Switch to Matrix -->
+    <rect x="408" y="0" width="144" height="28" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+    <text x="480" y="18" class="body-strong" font-size="12" text-anchor="middle">Open as Matrix →</text>
+
+    <!-- Copy Link -->
+    <rect x="564" y="0" width="122" height="28" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+    <text x="625" y="18" class="body-strong" font-size="12" text-anchor="middle">Copy Link ▾</text>
+  </g>
+
+  <!-- ==================== FIVE LAYERED LANES (HLR/Parent -> REQ -> ARCH -> IMPL -> VER) ==================== -->
+  <!-- Lane columns: w=322 each, gutter=46px. X starts: 104, 472, 840, 1208, 1576 -->
+
+  <!-- Lane 1 Background: HLR / Parent -->
+  <g transform="translate(104, 114)">
+    <rect x="0" y="0" width="322" height="872" rx="8" fill="#ffffff" fill-opacity="0.72" stroke="#dbe2eb" stroke-width="1"/>
+    <rect x="0" y="0" width="322" height="3.5" rx="2" fill="#54358a"/>
+    <rect x="12" y="12" width="42" height="20" rx="4" fill="#f3effa" stroke="#54358a" stroke-width="0.8"/>
+    <text x="33" y="26" class="mono" font-size="11" font-weight="600" fill="#54358a" text-anchor="middle">HLR</text>
+    <text x="64" y="26" class="body-strong">Upstream / Parent</text>
+    <text x="308" y="26" class="caption" text-anchor="end">2 shown</text>
+    <line x1="0" y1="42" x2="322" y2="42" stroke="#dbe2eb" stroke-width="1"/>
+  </g>
+
+  <!-- Lane 2 Background: REQ -->
+  <g transform="translate(472, 114)">
+    <rect x="0" y="0" width="322" height="872" rx="8" fill="#ffffff" fill-opacity="0.88" stroke="#c7dcf4" stroke-width="1"/>
+    <rect x="0" y="0" width="322" height="3.5" rx="2" fill="#134f90"/>
+    <rect x="12" y="12" width="42" height="20" rx="4" fill="#ebf2fb" stroke="#134f90" stroke-width="0.8"/>
+    <text x="33" y="26" class="mono" font-size="11" font-weight="600" fill="#134f90" text-anchor="middle">REQ</text>
+    <text x="64" y="26" class="body-strong">Requirements (Focus)</text>
+    <text x="308" y="26" class="caption" text-anchor="end">3 of 6</text>
+    <line x1="0" y1="42" x2="322" y2="42" stroke="#dbe2eb" stroke-width="1"/>
+  </g>
+
+  <!-- Lane 3 Background: ARCH -->
+  <g transform="translate(840, 114)">
+    <rect x="0" y="0" width="322" height="872" rx="8" fill="#ffffff" fill-opacity="0.72" stroke="#dbe2eb" stroke-width="1"/>
+    <rect x="0" y="0" width="322" height="3.5" rx="2" fill="#00616e"/>
+    <rect x="12" y="12" width="48" height="20" rx="4" fill="#e6f4f6" stroke="#00616e" stroke-width="0.8"/>
+    <text x="36" y="26" class="mono" font-size="11" font-weight="600" fill="#00616e" text-anchor="middle">ARCH</text>
+    <text x="70" y="26" class="body-strong">Architecture &amp; ADR</text>
+    <text x="308" y="26" class="caption" text-anchor="end">2 linked</text>
+    <line x1="0" y1="42" x2="322" y2="42" stroke="#dbe2eb" stroke-width="1"/>
+  </g>
+
+  <!-- Lane 4 Background: IMPL -->
+  <g transform="translate(1208, 114)">
+    <rect x="0" y="0" width="322" height="872" rx="8" fill="#ffffff" fill-opacity="0.72" stroke="#dbe2eb" stroke-width="1"/>
+    <rect x="0" y="0" width="322" height="3.5" rx="2" fill="#874300"/>
+    <rect x="12" y="12" width="48" height="20" rx="4" fill="#fbf0e6" stroke="#874300" stroke-width="0.8"/>
+    <text x="36" y="26" class="mono" font-size="11" font-weight="600" fill="#874300" text-anchor="middle">IMPL</text>
+    <text x="70" y="26" class="body-strong">Implementation</text>
+    <text x="308" y="26" class="caption" text-anchor="end">2 linked</text>
+    <line x1="0" y1="42" x2="322" y2="42" stroke="#dbe2eb" stroke-width="1"/>
+  </g>
+
+  <!-- Lane 5 Background: VER -->
+  <g transform="translate(1576, 114)">
+    <rect x="0" y="0" width="322" height="872" rx="8" fill="#ffffff" fill-opacity="0.72" stroke="#dbe2eb" stroke-width="1"/>
+    <rect x="0" y="0" width="322" height="3.5" rx="2" fill="#00644e"/>
+    <rect x="12" y="12" width="42" height="20" rx="4" fill="#e6f5f0" stroke="#00644e" stroke-width="0.8"/>
+    <text x="33" y="26" class="mono" font-size="11" font-weight="600" fill="#00644e" text-anchor="middle">VER</text>
+    <text x="64" y="26" class="body-strong">Verification &amp; JUnit</text>
+    <text x="308" y="26" class="caption" text-anchor="end">3 runs</text>
+    <line x1="0" y1="42" x2="322" y2="42" stroke="#dbe2eb" stroke-width="1"/>
+  </g>
+
+  <!-- ==================== SUBTLE CONNECTOR LINES (behind cards or cleanly touching card edges) ==================== -->
+  <!-- Card right edges: L1=414, L2=782, L3=1150, L4=1518 | Card left edges: L2=484, L3=852, L4=1220, L5=1588 -->
+  <g>
+    <!-- Rest 1px connectors -->
+    <!-- HLR 1A (y=252) -> Parent 1B (internal vertical down-step on left margin of L1) -->
+    <path d="M 265 340 L 265 384" fill="none" stroke="#7d8ea6" stroke-width="1.2"/>
+    <circle cx="265" cy="340" r="3" fill="#54358a"/>
+    <circle cx="265" cy="384" r="3" fill="#134f90"/>
+    <rect x="247" y="352" width="36" height="16" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="265" y="364" class="mono" font-size="9.5" fill="#4b5c73" text-anchor="middle">REF</text>
+
+    <!-- Parent 1B (414, 442) -> Sibling 2A (484, 255) -->
+    <path d="M 414 442 C 449 442, 449 255, 484 255" fill="none" stroke="#7d8ea6" stroke-width="1" stroke-opacity="0.7"/>
+    <circle cx="484" cy="255" r="2.5" fill="#7d8ea6"/>
+
+    <!-- Parent 1B (414, 502) -> Card 2C (484, 678) -->
+    <path d="M 414 502 C 449 502, 449 678, 484 678" fill="none" stroke="#7d8ea6" stroke-width="1" stroke-opacity="0.7"/>
+    <circle cx="484" cy="678" r="2.5" fill="#7d8ea6"/>
+
+    <!-- Card 2C (782, 682) -> Suspect ADR 3B (852, 682) (DASHED SUSPECT LINK) -->
+    <path d="M 782 682 C 817 682, 817 682, 852 682" fill="none" stroke="#5e45c4" stroke-width="1.4" stroke-dasharray="4 3"/>
+    <circle cx="782" cy="682" r="3" fill="#5e45c4"/>
+    <circle cx="852" cy="682" r="3" fill="#5e45c4"/>
+
+    <!-- Card 3B (1150, 682) -> IMPL 4B (1220, 682) -->
+    <path d="M 1150 682 C 1185 682, 1185 682, 1220 682" fill="none" stroke="#7d8ea6" stroke-width="1" stroke-opacity="0.75"/>
+    <circle cx="1150" cy="682" r="2.5" fill="#7d8ea6"/>
+    <circle cx="1220" cy="682" r="2.5" fill="#7d8ea6"/>
+
+    <!-- IMPL 4B (1518, 682) -> VER 5B Failed (1588, 682) -->
+    <path d="M 1518 682 C 1553 682, 1553 682, 1588 682" fill="none" stroke="#b8321f" stroke-width="1.2" stroke-opacity="0.8"/>
+    <circle cx="1518" cy="682" r="2.5" fill="#b8321f"/>
+    <circle cx="1588" cy="682" r="2.5" fill="#b8321f"/>
+
+    <!-- IMPL 4B (1518, 722) -> VER 5C Skipped (1588, 862) -->
+    <path d="M 1518 722 C 1553 722, 1553 862, 1588 862" fill="none" stroke="#7d8ea6" stroke-width="1" stroke-opacity="0.65"/>
+    <circle cx="1588" cy="862" r="2.5" fill="#8f5a00"/>
+
+    <!-- ACTIVE PATH CONNECTORS (1.75px accent #0067b5 with tiny role pills) -->
+    <!-- Parent 1B (414, 472) -> Selected REQ 2B (484, 472) -->
+    <path d="M 414 472 C 449 472, 449 472, 484 472" fill="none" stroke="#0067b5" stroke-width="1.8"/>
+    <circle cx="414" cy="472" r="3.5" fill="#0067b5"/>
+    <circle cx="484" cy="472" r="3.5" fill="#0067b5"/>
+    <rect x="431" y="454" width="36" height="16" rx="8" fill="#dbecfa" stroke="#0067b5" stroke-width="0.9"/>
+    <text x="449" y="465.5" class="mono" font-size="9.5" font-weight="600" fill="#0067b5" text-anchor="middle">REF</text>
+
+    <!-- Selected REQ 2B (782, 472) -> ARCH 3A (852, 472) -->
+    <path d="M 782 472 C 817 472, 817 472, 852 472" fill="none" stroke="#0067b5" stroke-width="1.8"/>
+    <circle cx="782" cy="472" r="3.5" fill="#0067b5"/>
+    <circle cx="852" cy="472" r="3.5" fill="#0067b5"/>
+    <rect x="796" y="454" width="42" height="16" rx="8" fill="#dbecfa" stroke="#0067b5" stroke-width="0.9"/>
+    <text x="817" y="465.5" class="mono" font-size="9.5" font-weight="600" fill="#0067b5" text-anchor="middle">ARCH</text>
+
+    <!-- ARCH 3A (1150, 472) -> IMPL 4A (1220, 472) -->
+    <path d="M 1150 472 C 1185 472, 1185 472, 1220 472" fill="none" stroke="#0067b5" stroke-width="1.8"/>
+    <circle cx="1150" cy="472" r="3.5" fill="#0067b5"/>
+    <circle cx="1220" cy="472" r="3.5" fill="#0067b5"/>
+    <rect x="1164" y="454" width="42" height="16" rx="8" fill="#dbecfa" stroke="#0067b5" stroke-width="0.9"/>
+    <text x="1185" y="465.5" class="mono" font-size="9.5" font-weight="600" fill="#0067b5" text-anchor="middle">IMPL</text>
+
+    <!-- IMPL 4A (1518, 472) -> VER 5A (1588, 472) -->
+    <path d="M 1518 472 C 1553 472, 1553 472, 1588 472" fill="none" stroke="#0067b5" stroke-width="1.8"/>
+    <circle cx="1518" cy="472" r="3.5" fill="#0067b5"/>
+    <circle cx="1588" cy="472" r="3.5" fill="#0067b5"/>
+    <rect x="1535" y="454" width="36" height="16" rx="8" fill="#dbecfa" stroke="#0067b5" stroke-width="0.9"/>
+    <text x="1553" y="465.5" class="mono" font-size="9.5" font-weight="600" fill="#0067b5" text-anchor="middle">VER</text>
+  </g>
+
+  <!-- ==================== LANE 1 CARDS (x=116, w=298) ==================== -->
+  <!-- Card 1A: HLR -->
+  <g transform="translate(116, 172)">
+    <rect x="0" y="0" width="298" height="168" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="168" rx="2" fill="#54358a"/>
+    <rect x="14" y="12" width="38" height="18" rx="4" fill="#f3effa"/>
+    <text x="33" y="25" class="mono" font-size="10.5" font-weight="600" fill="#54358a" text-anchor="middle">HLR</text>
+    <text x="60" y="25" class="mono" font-size="11" fill="#4b5c73">3F4B1A70C074718E</text>
+    <rect x="206" y="11" width="80" height="20" rx="10" fill="#dcf3e9"/>
+    <text x="246" y="24.5" class="sans" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">● Covered</text>
+
+    <text x="14" y="52" class="body-strong">River terminal dispatch SLA</text>
+    <text x="14" y="68" class="body-strong">(HLR-0041)</text>
+    <text x="14" y="90" class="caption">Outbound dispatches at river terminals</text>
+    <text x="14" y="106" class="caption">must lock manifests prior to barge cutoff.</text>
+
+    <line x1="14" y1="122" x2="284" y2="122" stroke="#eef2f7" stroke-width="1"/>
+    <text x="14" y="140" class="mono" font-size="11" fill="#215c70">requirements.md:102</text>
+    <text x="14" y="156" class="caption" font-size="11">@a.bauer · updated 4d ago</text>
+  </g>
+
+  <!-- Card 1B: Direct Parent REQ (Active path) -->
+  <g transform="translate(116, 384)">
+    <rect x="0" y="0" width="298" height="176" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1.2"/>
+    <rect x="0" y="0" width="4" height="176" rx="2" fill="#134f90"/>
+    <rect x="14" y="12" width="54" height="18" rx="4" fill="#ebf2fb"/>
+    <text x="41" y="25" class="mono" font-size="10.5" font-weight="600" fill="#134f90" text-anchor="middle">PARENT</text>
+    <text x="74" y="25" class="mono" font-size="11" fill="#4b5c73">E53F9644B39E4DF2</text>
+    <rect x="206" y="11" width="80" height="20" rx="10" fill="#dcf3e9"/>
+    <text x="246" y="24.5" class="sans" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">● Verified</text>
+
+    <text x="14" y="52" class="body-strong">Track parcel pickup at the north</text>
+    <text x="14" y="68" class="body-strong">depot (OPS-000602)</text>
+    <text x="14" y="90" class="caption">Direct parent obligation refined by</text>
+    <text x="14" y="106" class="caption">6 downstream dispatch requirements.</text>
+
+    <line x1="14" y1="126" x2="284" y2="126" stroke="#eef2f7" stroke-width="1"/>
+    <text x="14" y="144" class="mono" font-size="11" fill="#215c70">requirements.md:1799</text>
+    <text x="14" y="162" class="caption" font-size="11">@m.kraus · updated 6h ago</text>
+  </g>
+
+  <!-- Expand upstream pill -->
+  <g transform="translate(116, 578)">
+    <rect x="0" y="0" width="298" height="32" rx="6" fill="#eef2f7" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="149" y="20" class="caption" font-weight="600" text-anchor="middle">+ 2 more upstream references (expand)</text>
+  </g>
+
+  <!-- ==================== LANE 2 CARDS (x=484, w=298) ==================== -->
+  <!-- Card 2A: Sibling REQ -->
+  <g transform="translate(484, 172)">
+    <rect x="0" y="0" width="298" height="168" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="168" rx="2" fill="#134f90"/>
+    <rect x="14" y="12" width="38" height="18" rx="4" fill="#ebf2fb"/>
+    <text x="33" y="25" class="mono" font-size="10.5" font-weight="600" fill="#134f90" text-anchor="middle">REQ</text>
+    <text x="60" y="25" class="mono" font-size="11" fill="#4b5c73">A1919E127E1B5EDF</text>
+    <rect x="206" y="11" width="80" height="20" rx="10" fill="#dcf3e9"/>
+    <text x="246" y="24.5" class="sans" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">● Verified</text>
+
+    <text x="14" y="52" class="body-strong">Confirm pallet delivery at the</text>
+    <text x="14" y="68" class="body-strong">airport hub (OPS-003014)</text>
+    <text x="14" y="90" class="caption">Sibling under OPS-000602 confirming</text>
+    <text x="14" y="106" class="caption">ramp custody transfer at airport hub.</text>
+
+    <line x1="14" y1="122" x2="284" y2="122" stroke="#eef2f7" stroke-width="1"/>
+    <text x="14" y="140" class="mono" font-size="11" fill="#215c70">requirements.md:9035</text>
+    <text x="14" y="156" class="caption" font-size="11">@s.lindner · updated 1d ago</text>
+  </g>
+
+  <!-- Card 2B: SELECTED REQ (OPS-003013) -->
+  <g transform="translate(484, 376)">
+    <rect x="0" y="0" width="298" height="192" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="2"/>
+    <rect x="1" y="1" width="296" height="36" rx="5" fill="#dbecfa"/>
+    <rect x="0" y="0" width="5" height="192" rx="2" fill="#0067b5"/>
+    <rect x="14" y="10" width="38" height="18" rx="4" fill="#134f90"/>
+    <text x="33" y="23" class="mono" font-size="10.5" font-weight="600" fill="#ffffff" text-anchor="middle">REQ</text>
+    <text x="60" y="23" class="mono" font-size="11" font-weight="600" fill="#0e1a2b">002072C6FE034A0E</text>
+    <rect x="206" y="9" width="80" height="20" rx="10" fill="#dcf3e9"/>
+    <text x="246" y="22.5" class="sans" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">● Verified</text>
+
+    <text x="14" y="58" class="title">Schedule order dispatch at the</text>
+    <text x="14" y="76" class="title">river terminal (OPS-003013)</text>
+    <text x="14" y="98" class="caption">Assign dock slot, barge cutoff window,</text>
+    <text x="14" y="114" class="caption">and carrier manifest before dispatch.</text>
+
+    <line x1="14" y1="130" x2="284" y2="130" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="14" y="148" class="mono" font-size="11" fill="#0067b5">requirements.md:9032</text>
+    <text x="14" y="164" class="mono" font-size="10.5" fill="#4b5c73">scheduling:dispatch:river-terminal</text>
+    <text x="14" y="180" class="caption" font-size="11">@m.kraus · updated 2h ago · Selected</text>
+  </g>
+
+  <!-- Card 2C: Related REQ with failed test -->
+  <g transform="translate(484, 594)">
+    <rect x="0" y="0" width="298" height="176" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="176" rx="2" fill="#134f90"/>
+    <rect x="14" y="12" width="38" height="18" rx="4" fill="#ebf2fb"/>
+    <text x="33" y="25" class="mono" font-size="10.5" font-weight="600" fill="#134f90" text-anchor="middle">REQ</text>
+    <text x="60" y="25" class="mono" font-size="11" fill="#4b5c73">6E6981A35D3D9E56</text>
+    <rect x="212" y="11" width="74" height="20" rx="10" fill="#fbe3df"/>
+    <text x="249" y="24.5" class="sans" font-size="11" font-weight="600" fill="#b8321f" text-anchor="middle">✕ Failed</text>
+
+    <text x="14" y="52" class="body-strong">Record pallet delivery at the</text>
+    <text x="14" y="68" class="body-strong">river terminal (OPS-000100)</text>
+    <text x="14" y="90" class="caption">Log delivered pallet manifest against</text>
+    <text x="14" y="106" class="caption">scheduled river terminal dispatch slot.</text>
+
+    <line x1="14" y1="126" x2="284" y2="126" stroke="#eef2f7" stroke-width="1"/>
+    <text x="14" y="144" class="mono" font-size="11" fill="#215c70">requirements.md:293</text>
+    <text x="14" y="162" class="caption" font-size="11">@k.weber · updated 40m ago</text>
+  </g>
+
+  <!-- Expand siblings pill -->
+  <g transform="translate(484, 788)">
+    <rect x="0" y="0" width="298" height="32" rx="6" fill="#eef2f7" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="149" y="20" class="caption" font-weight="600" text-anchor="middle">+ 3 hidden sibling REQs under OPS-000602</text>
+  </g>
+
+  <!-- ==================== LANE 3 CARDS: ARCH (x=852, w=298) ==================== -->
+  <!-- Card 3A: ARCH Active Path -->
+  <g transform="translate(852, 384)">
+    <rect x="0" y="0" width="298" height="176" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1.2"/>
+    <rect x="0" y="0" width="4" height="176" rx="2" fill="#00616e"/>
+    <rect x="14" y="12" width="44" height="18" rx="4" fill="#e6f4f6"/>
+    <text x="36" y="25" class="mono" font-size="10.5" font-weight="600" fill="#00616e" text-anchor="middle">ARCH</text>
+    <text x="64" y="25" class="mono" font-size="11" fill="#4b5c73">TW:ARCH:002072C6...</text>
+    <rect x="214" y="11" width="72" height="20" rx="10" fill="#dcf3e9"/>
+    <text x="250" y="24.5" class="sans" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">● Linked</text>
+
+    <text x="14" y="52" class="body-strong">River Terminal Dispatch</text>
+    <text x="14" y="68" class="body-strong">Scheduler Component</text>
+    <text x="14" y="90" class="caption">Time-slotted FIFO queue enforcing</text>
+    <text x="14" y="106" class="caption">barge cutoff prior to manifest lock.</text>
+
+    <line x1="14" y1="126" x2="284" y2="126" stroke="#eef2f7" stroke-width="1"/>
+    <text x="14" y="144" class="mono" font-size="11" fill="#215c70">links.txt:3013 · arch/dispatch.md:48</text>
+    <text x="14" y="162" class="caption" font-size="11">@j.hoffmann · updated 3d ago</text>
+  </g>
+
+  <!-- Card 3B: ADR Suspect -->
+  <g transform="translate(852, 594)">
+    <rect x="0" y="0" width="298" height="176" rx="6" fill="#ffffff" stroke="#5e45c4" stroke-width="1.2" stroke-dasharray="5 3"/>
+    <rect x="0" y="0" width="4" height="176" rx="2" fill="#8a356d"/>
+    <rect x="14" y="12" width="38" height="18" rx="4" fill="#f8edf4"/>
+    <text x="33" y="25" class="mono" font-size="10.5" font-weight="600" fill="#8a356d" text-anchor="middle">ADR</text>
+    <text x="60" y="25" class="mono" font-size="11" fill="#4b5c73">TW:ARCH:6E6981A3...</text>
+    <rect x="206" y="11" width="80" height="20" rx="10" fill="#ece6fd"/>
+    <text x="246" y="24.5" class="sans" font-size="11" font-weight="600" fill="#5e45c4" text-anchor="middle">△ Suspect</text>
+
+    <text x="14" y="52" class="body-strong">ADR-019: Dispatch cutoff grace</text>
+    <text x="14" y="68" class="body-strong">buffer policy</text>
+    <text x="14" y="90" class="caption">Defines 10-min grace window; review</text>
+    <text x="14" y="106" class="caption">needed after upstream wording edit.</text>
+
+    <line x1="14" y1="126" x2="284" y2="126" stroke="#eef2f7" stroke-width="1"/>
+    <text x="14" y="144" class="mono" font-size="11" fill="#215c70">links.txt:100 · adr/019-cutoff.md:12</text>
+    <text x="14" y="162" class="caption" font-size="11">@j.hoffmann · updated 12d ago</text>
+  </g>
+
+  <!-- ==================== LANE 4 CARDS: IMPL (x=1220, w=298) ==================== -->
+  <!-- Card 4A: IMPL Active & HOVERED (triggering hover card above) -->
+  <g transform="translate(1220, 384)">
+    <rect x="0" y="0" width="298" height="176" rx="6" fill="#eef2f7" stroke="#0067b5" stroke-width="1.8"/>
+    <rect x="0" y="0" width="4" height="176" rx="2" fill="#874300"/>
+    <rect x="14" y="12" width="44" height="18" rx="4" fill="#fbf0e6"/>
+    <text x="36" y="25" class="mono" font-size="10.5" font-weight="600" fill="#874300" text-anchor="middle">IMPL</text>
+    <text x="64" y="25" class="mono" font-size="11" fill="#4b5c73">TW:IMPL:002072C6...</text>
+    <rect x="200" y="11" width="86" height="20" rx="10" fill="#dcf3e9"/>
+    <text x="243" y="24.5" class="sans" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">● Linked</text>
+
+    <text x="14" y="52" class="mono" font-size="13" font-weight="600" fill="#0e1a2b">schedule_river_dispatch()</text>
+    <text x="14" y="72" class="caption">Computes dock slot assignment and</text>
+    <text x="14" y="88" class="caption">rejects orders past barge cutoff.</text>
+
+    <line x1="14" y1="112" x2="284" y2="112" stroke="#dbe2eb" stroke-width="1"/>
+    <text x="14" y="132" class="mono" font-size="11" fill="#0067b5">src/dispatch/river_queue.rs:142</text>
+    <text x="14" y="148" class="mono" font-size="10.5" fill="#4b5c73">token via links.txt:3013</text>
+    <text x="14" y="164" class="caption" font-size="11">@m.kraus · commit 8f31c2a · 2h ago</text>
+  </g>
+
+  <!-- Card 4B: IMPL -->
+  <g transform="translate(1220, 594)">
+    <rect x="0" y="0" width="298" height="176" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="176" rx="2" fill="#874300"/>
+    <rect x="14" y="12" width="44" height="18" rx="4" fill="#fbf0e6"/>
+    <text x="36" y="25" class="mono" font-size="10.5" font-weight="600" fill="#874300" text-anchor="middle">IMPL</text>
+    <text x="64" y="25" class="mono" font-size="11" fill="#4b5c73">TW:IMPL:6E6981A3...</text>
+    <rect x="190" y="11" width="96" height="20" rx="10" fill="#fbefd6"/>
+    <text x="238" y="24.5" class="sans" font-size="11" font-weight="600" fill="#8f5a00" text-anchor="middle">◐ Check code</text>
+
+    <text x="14" y="52" class="mono" font-size="13" font-weight="600" fill="#0e1a2b">record_pallet_delivery()</text>
+    <text x="14" y="72" class="caption">Persists signed receipt timestamp;</text>
+    <text x="14" y="88" class="caption">failing cutoff window check in CI.</text>
+
+    <line x1="14" y1="112" x2="284" y2="112" stroke="#eef2f7" stroke-width="1"/>
+    <text x="14" y="132" class="mono" font-size="11" fill="#215c70">src/dispatch/river_terminal.rs:218</text>
+    <text x="14" y="148" class="mono" font-size="10.5" fill="#4b5c73">token via links.txt:100</text>
+    <text x="14" y="164" class="caption" font-size="11">@k.weber · commit 4a19e0b · 40m ago</text>
+  </g>
+
+  <!-- ==================== LANE 5 CARDS: VER (x=1588, w=298) ==================== -->
+  <!-- Card 5A: VER Passed -->
+  <g transform="translate(1588, 384)">
+    <rect x="0" y="0" width="298" height="176" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1.2"/>
+    <rect x="0" y="0" width="4" height="176" rx="2" fill="#00644e"/>
+    <rect x="14" y="12" width="38" height="18" rx="4" fill="#e6f5f0"/>
+    <text x="33" y="25" class="mono" font-size="10.5" font-weight="600" fill="#00644e" text-anchor="middle">VER</text>
+    <text x="58" y="25" class="mono" font-size="11" fill="#546321">JUnit · 42ms</text>
+    <rect x="206" y="11" width="80" height="20" rx="10" fill="#dcf3e9"/>
+    <text x="246" y="24.5" class="sans" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">● Passed</text>
+
+    <text x="14" y="52" class="mono" font-size="12" font-weight="600" fill="#0e1a2b">TW_VER_002072C6FE034A0E</text>
+    <text x="14" y="72" class="caption">Suite: distribution · Verifies barge</text>
+    <text x="14" y="88" class="caption">cutoff rejection and manifest locking.</text>
+
+    <line x1="14" y1="112" x2="284" y2="112" stroke="#eef2f7" stroke-width="1"/>
+    <text x="14" y="132" class="mono" font-size="11" fill="#215c70">results.xml:3019 · links.txt:3013</text>
+    <text x="14" y="148" class="mono" font-size="10.5" fill="#346238">tests/dispatch_river_test.rs:88</text>
+    <text x="14" y="164" class="caption" font-size="11">CI Run #4821 · 18m ago</text>
+  </g>
+
+  <!-- Card 5B: VER Failed (results.xml:106) -->
+  <g transform="translate(1588, 594)">
+    <rect x="0" y="0" width="298" height="176" rx="6" fill="#ffffff" stroke="#b8321f" stroke-width="1.2"/>
+    <rect x="0" y="0" width="4" height="176" rx="2" fill="#b8321f"/>
+    <rect x="14" y="12" width="38" height="18" rx="4" fill="#e6f5f0"/>
+    <text x="33" y="25" class="mono" font-size="10.5" font-weight="600" fill="#00644e" text-anchor="middle">VER</text>
+    <text x="58" y="25" class="mono" font-size="11" fill="#546321">JUnit · fail</text>
+    <rect x="212" y="11" width="74" height="20" rx="10" fill="#fbe3df"/>
+    <text x="249" y="24.5" class="sans" font-size="11" font-weight="600" fill="#b8321f" text-anchor="middle">✕ Failed</text>
+
+    <text x="14" y="52" class="mono" font-size="12" font-weight="600" fill="#0e1a2b">TW_VER_6E6981A35D3D9E56</text>
+    <text x="14" y="72" class="caption" fill="#b8321f">"Shipment missed the dispatch window"</text>
+    <text x="14" y="88" class="caption">Suite: distribution (generated report)</text>
+
+    <line x1="14" y1="112" x2="284" y2="112" stroke="#eef2f7" stroke-width="1"/>
+    <text x="14" y="132" class="mono" font-size="11" fill="#b8321f">results.xml:106 (CI evidence)</text>
+    <text x="14" y="148" class="mono" font-size="10.5" fill="#346238">tests/distribution_test.rs:142</text>
+    <text x="14" y="164" class="caption" font-size="11">CI Run #4821 · 18m ago</text>
+  </g>
+
+  <!-- Card 5C: VER Skipped -->
+  <g transform="translate(1588, 792)">
+    <rect x="0" y="0" width="298" height="142" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <rect x="0" y="0" width="4" height="142" rx="2" fill="#8f5a00"/>
+    <rect x="14" y="12" width="38" height="18" rx="4" fill="#e6f5f0"/>
+    <text x="33" y="25" class="mono" font-size="10.5" font-weight="600" fill="#00644e" text-anchor="middle">VER</text>
+    <rect x="206" y="11" width="80" height="20" rx="10" fill="#fbefd6"/>
+    <text x="246" y="24.5" class="sans" font-size="11" font-weight="600" fill="#8f5a00" text-anchor="middle">◐ Skipped</text>
+
+    <text x="14" y="50" class="mono" font-size="12" font-weight="600" fill="#0e1a2b">TW_VER_E645F129629C2AE3</text>
+    <text x="14" y="70" class="caption">"Depot check postponed"</text>
+    <line x1="14" y1="86" x2="284" y2="86" stroke="#eef2f7" stroke-width="1"/>
+    <text x="14" y="106" class="mono" font-size="11" fill="#215c70">results.xml:100 · links.txt:98</text>
+    <text x="14" y="124" class="caption" font-size="11">CI Run #4821 · 18m ago</text>
+  </g>
+
+  <!-- ==================== FLOATING HOVER CARD EXAMPLE (anchored above Card 4A IMPL) ==================== -->
+  <g transform="translate(1126, 152)" filter="url(#shadow-popup)">
+    <!-- Pointer caret pointing down to Card 4A at x=1368 (local x=242) -->
+    <path d="M 232 216 L 242 228 L 252 216 Z" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+    <rect x="0" y="0" width="484" height="216" rx="10" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+    <!-- Cover caret seam -->
+    <line x1="233" y1="216" x2="251" y2="216" stroke="#ffffff" stroke-width="2"/>
+
+    <!-- Hover Card Header -->
+    <rect x="1" y="1" width="482" height="40" rx="9" fill="#f4f6fa"/>
+    <rect x="14" y="11" width="44" height="20" rx="4" fill="#fbf0e6" stroke="#874300" stroke-width="0.8"/>
+    <text x="36" y="25" class="mono" font-size="11" font-weight="600" fill="#874300" text-anchor="middle">IMPL</text>
+    <text x="68" y="25" class="body-strong">Hover Preview · schedule_river_dispatch()</text>
+    <rect x="374" y="11" width="96" height="20" rx="10" fill="#dcf3e9"/>
+    <text x="422" y="24.5" class="sans" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">● Verified path</text>
+    <line x1="0" y1="41" x2="484" y2="41" stroke="#dbe2eb" stroke-width="1"/>
+
+    <!-- Hover Card Full Details -->
+    <text x="16" y="64" class="mono" font-size="12" fill="#0e1a2b">Token: TW:IMPL:002072C6FE034A0E</text>
+    <text x="16" y="84" class="body" font-size="12.5">Computes dock slot assignment for river terminal dispatches and rejects</text>
+    <text x="16" y="101" class="body" font-size="12.5">manifests submitted after the barge departure cutoff threshold.</text>
+
+    <!-- Key-Value Metadata -->
+    <text x="16" y="124" class="caption">Editable source:</text>
+    <text x="114" y="124" class="mono" font-size="11.5" fill="#0067b5">src/dispatch/river_queue.rs:142</text>
+    <text x="352" y="124" class="mono" font-size="11" fill="#4b5c73">(links.txt:3013)</text>
+
+    <text x="16" y="144" class="caption">Last change:</text>
+    <text x="114" y="144" class="caption" fill="#0e1a2b">@m.kraus · commit 8f31c2a · 2h ago · 1 VER (Pass)</text>
+
+    <line x1="16" y1="158" x2="468" y2="158" stroke="#eef2f7" stroke-width="1"/>
+
+    <!-- Hover Card Actions -->
+    <g transform="translate(16, 170)">
+      <rect x="0" y="0" width="118" height="32" rx="6" fill="#0067b5"/>
+      <text x="59" y="20" class="sans" font-size="12.5" font-weight="600" fill="#ffffff" text-anchor="middle">Open source</text>
+
+      <rect x="128" y="0" width="90" height="32" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+      <text x="173" y="20" class="body-strong" font-size="12.5" text-anchor="middle">Copy ID</text>
+
+      <rect x="228" y="0" width="112" height="32" rx="6" fill="#ffffff" stroke="#7d8ea6" stroke-width="1"/>
+      <text x="284" y="20" class="body-strong" font-size="12.5" text-anchor="middle">Show impact</text>
+
+      <rect x="350" y="0" width="102" height="32" rx="6" fill="#eef2f7" stroke="#dbe2eb" stroke-width="1"/>
+      <text x="401" y="20" class="body" font-size="12" text-anchor="middle">Pin inspector</text>
+    </g>
+  </g>
+
+  <!-- ==================== BOTTOM LEGEND & KEYBOARD BAR (y=998..1042) ==================== -->
+  <g transform="translate(104, 998)">
+    <rect x="0" y="0" width="1794" height="40" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+    <line x1="18" y1="20" x2="42" y2="20" stroke="#0067b5" stroke-width="2"/>
+    <text x="50" y="24" class="caption">Active path</text>
+
+    <line x1="138" y1="20" x2="162" y2="20" stroke="#7d8ea6" stroke-width="1.2"/>
+    <text x="170" y="24" class="caption">Linked neighbor</text>
+
+    <line x1="286" y1="20" x2="310" y2="20" stroke="#5e45c4" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="318" y="24" class="caption">△ Suspect link (review after change)</text>
+
+    <line x1="556" y1="20" x2="580" y2="20" stroke="#b8321f" stroke-width="1.4"/>
+    <text x="588" y="24" class="caption">✕ Failed verification</text>
+
+    <text x="1776" y="24" class="caption" text-anchor="end">Keyboard: <tspan class="mono" font-size="11" fill="#0e1a2b">←/→</tspan> Lanes · <tspan class="mono" font-size="11" fill="#0e1a2b">↑/↓</tspan> Cards · <tspan class="mono" font-size="11" fill="#0e1a2b">Space</tspan> Hover card · <tspan class="mono" font-size="11" fill="#0e1a2b">Enter</tspan> Pin in inspector</text>
+  </g>
+
+  <!-- ==================== STATUS BAR ==================== -->
+  <rect x="0" y="1052" width="1920" height="28" fill="#ffffff"/>
+  <line x1="0" y1="1052" x2="1920" y2="1052" stroke="#dbe2eb" stroke-width="1"/>
+  <circle cx="20" cy="1066" r="4" fill="#0a7a55"/>
+  <text x="32" y="1070" class="mono" font-size="11.5" fill="#4b5c73">/srv/northline/tracewerk.toml</text>
+  <text x="260" y="1070" class="caption">· Focused: OPS-003013 (002072C6FE034A0E) · 5 lanes visible · 2 hops</text>
+  <text x="1902" y="1070" class="caption" text-anchor="end">5,000 reqs · 97.0% verified · 50 failed · 100 skipped · Synced 08:47:12</text>
+</svg>
