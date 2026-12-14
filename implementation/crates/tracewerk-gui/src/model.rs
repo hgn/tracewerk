@@ -68,6 +68,10 @@ pub use accessibility::{
 mod navigation;
 pub use navigation::{ArrowDirection, GraphLayout, GraphNodeBox, GraphRect};
 
+#[path = "paging.rs"]
+mod paging;
+pub use paging::{DRILLDOWN_PAGE_SIZE, FixReference, PageInfo, ViolationPage};
+
 #[path = "progress.rs"]
 mod progress;
 pub use progress::{
@@ -128,6 +132,11 @@ pub struct ViewModel {
     /// True when the user asked for the coverage overview while a selection exists.
     overview_shown: bool,
     active_category: Option<HealthCategory>,
+    category_page: usize,
+    violations_open: bool,
+    violations_page: usize,
+    active_fix: Option<paging::FixCursor>,
+    fix_session_active: bool,
     collapsed: HashSet<String>,
     tree_scroll_offset: usize,
     tree_viewport_rows: usize,
@@ -182,6 +191,11 @@ impl Default for ViewModel {
             anchor_search: String::new(),
             overview_shown: false,
             active_category: None,
+            category_page: 0,
+            violations_open: false,
+            violations_page: 0,
+            active_fix: None,
+            fix_session_active: false,
             collapsed: HashSet::new(),
             tree_scroll_offset: 0,
             tree_viewport_rows: 12,
@@ -503,3 +517,7 @@ mod navigation_tests;
 #[cfg(test)]
 #[path = "cache-tests.rs"]
 mod cache_tests;
+
+#[cfg(test)]
+#[path = "paging-tests.rs"]
+mod paging_tests;

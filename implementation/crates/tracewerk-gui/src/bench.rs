@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{Context, Window};
+use gpui::{Context, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, Window};
 use tracewerk_gui::model::DashboardTask;
 
 use super::TracewerkWindow;
@@ -27,11 +27,14 @@ pub(super) struct InteractionBench {
     root_id: String,
     trial: usize,
     setup_done: bool,
+    covered_waiting_render: bool,
+    covered_rendered: bool,
     action_start: Option<Instant>,
     select_samples: Vec<Duration>,
     collapse_samples: Vec<Duration>,
     expand_samples: Vec<Duration>,
     search_samples: Vec<Duration>,
+    covered_samples: Vec<Duration>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -42,6 +45,7 @@ enum InteractionPhase {
     Collapse,
     Expand,
     Search,
+    CoveredDrilldown,
     Done,
 }
 
@@ -74,11 +78,14 @@ impl InteractionBench {
             root_id: String::new(),
             trial: 0,
             setup_done: false,
+            covered_waiting_render: false,
+            covered_rendered: false,
             action_start: None,
             select_samples: Vec::with_capacity(30),
             collapse_samples: Vec::with_capacity(30),
             expand_samples: Vec::with_capacity(30),
             search_samples: Vec::with_capacity(30),
+            covered_samples: Vec::with_capacity(30),
         }
     }
 }
@@ -144,6 +151,26 @@ impl TracewerkWindow {
                     });
                 }
             }
+        }
+    }
+
+    pub(super) fn finish_covered_render_bench(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.covered_results_rendered.replace(false) {
+            return;
+        }
+        let Some(BenchState::Interactions(state)) = self.bench.as_mut() else {
+            return;
+        };
+        if state.covered_waiting_render {
+            state.covered_waiting_render = false;
+            state.covered_rendered = true;
+            cx.on_next_frame(window, |this, window, cx| {
+                this.step_interaction_bench(window, cx);
+            });
         }
     }
 
@@ -224,6 +251,20 @@ impl TracewerkWindow {
                     state.trial += 1;
                 }
                 if state.trial >= 30 {
+                    state.phase = InteractionPhase::CoveredDrilldown;
+                    state.trial = 0;
+                    state.setup_done = false;
+                }
+            }
+            InteractionPhase::CoveredDrilldown => {
+                if state.covered_rendered {
+                    state.covered_rendered = false;
+                    if let Some(start) = state.action_start.take() {
+                        state.covered_samples.push(start.elapsed());
+                        state.trial += 1;
+                    }
+                }
+                if state.trial >= 30 {
                     state.phase = InteractionPhase::Done;
                 }
             }
@@ -287,17 +328,70 @@ impl TracewerkWindow {
                     this.step_interaction_bench(window, cx);
                 });
             }
+            InteractionPhase::CoveredDrilldown => {
+                if !state.setup_done {
+                    state.setup_done = true;
+                    self.model.show_dashboard();
+                    cx.notify();
+                    cx.on_next_frame(window, |this, window, cx| {
+                        this.step_interaction_bench(window, cx);
+                    });
+                } else if self.model.active_category().is_some() {
+                    self.model.close_category();
+                    cx.notify();
+                    cx.on_next_frame(window, |this, window, cx| {
+                        this.step_interaction_bench(window, cx);
+                    });
+                } else if let Some(bounds) = self.covered_button_bounds.get() {
+                    let center = bounds.center();
+                    let entity = cx.entity().clone();
+                    window.on_next_frame(move |window, cx| {
+                        window.dispatch_event(
+                            PlatformInput::MouseDown(MouseDownEvent {
+                                button: MouseButton::Left,
+                                position: center,
+                                modifiers: Modifiers::default(),
+                                click_count: 1,
+                                first_mouse: false,
+                            }),
+                            cx,
+                        );
+                        entity.update(cx, |this, _| {
+                            if let Some(BenchState::Interactions(s)) = this.bench.as_mut() {
+                                s.action_start = Some(Instant::now());
+                                s.covered_waiting_render = true;
+                            }
+                        });
+                        window.dispatch_event(
+                            PlatformInput::MouseUp(MouseUpEvent {
+                                button: MouseButton::Left,
+                                position: center,
+                                modifiers: Modifiers::default(),
+                                click_count: 1,
+                            }),
+                            cx,
+                        );
+                    });
+                } else {
+                    cx.notify();
+                    cx.on_next_frame(window, |this, window, cx| {
+                        this.step_interaction_bench(window, cx);
+                    });
+                }
+            }
             InteractionPhase::Done => {
                 let scroll_p95 = p95_ms(&mut state.scroll_intervals);
                 let select_p95 = p95_ms(&mut state.select_samples);
                 let collapse_p95 = p95_ms(&mut state.collapse_samples);
                 let expand_p95 = p95_ms(&mut state.expand_samples);
                 let search_p95 = p95_ms(&mut state.search_samples);
+                let covered_p95 = p95_ms(&mut state.covered_samples);
                 println!("BENCH_SCROLL_P95_MS={scroll_p95:.3}");
                 println!("BENCH_SELECT_P95_MS={select_p95:.3}");
                 println!("BENCH_COLLAPSE_P95_MS={collapse_p95:.3}");
                 println!("BENCH_EXPAND_P95_MS={expand_p95:.3}");
                 println!("BENCH_SEARCH_P95_MS={search_p95:.3}");
+                println!("BENCH_COVERED_P95_MS={covered_p95:.3}");
                 cx.quit();
             }
             InteractionPhase::EnterTree => {}

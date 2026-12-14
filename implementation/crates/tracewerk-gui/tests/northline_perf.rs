@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use tracewerk_gui::model::{DashboardTask, ViewModel};
+use tracewerk_gui::model::{DashboardTask, HealthCategory, ViewModel};
 
 fn northline_manifest() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -144,6 +144,39 @@ fn req_0118_northline_scroll_frame_interval_and_action_latencies_within_budget()
         ] {
             assert!(val <= 50.0, "{name} p95 {val:.2} ms exceeded 50 ms");
         }
+    }
+}
+
+#[test]
+fn req_0119_northline_covered_drilldown_p95_within_budget() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert_eq!(model.error(), None);
+    let _ = model.dashboard();
+
+    let mut samples = Vec::with_capacity(30);
+    for _ in 0..30 {
+        model.close_category();
+        let before = model.metrics().drilldown_rows_built;
+        let start = Instant::now();
+        let dd = model
+            .open_category(HealthCategory::Covered)
+            .expect("covered drilldown");
+        let elapsed = start.elapsed();
+        let after = model.metrics().drilldown_rows_built;
+        assert_eq!(dd.count, 4760);
+        assert!(dd.items.len() <= 50);
+        assert!(after - before <= 50);
+        samples.push(elapsed);
+    }
+
+    let p95 = p95_ms(&mut samples);
+    eprintln!("REQ-0119 northline covered drilldown p95: {p95:.3} ms");
+    if !cfg!(debug_assertions) {
+        assert!(
+            p95 <= 50.0,
+            "release covered drilldown p95 {p95:.3} ms exceeded 50 ms"
+        );
     }
 }
 
@@ -344,8 +377,9 @@ fn req_0118_northline_desktop_executable_scroll_and_actions_within_budget() {
     let collapse_p95 = parse_metric(&stdout, "BENCH_COLLAPSE_P95_MS");
     let expand_p95 = parse_metric(&stdout, "BENCH_EXPAND_P95_MS");
     let search_p95 = parse_metric(&stdout, "BENCH_SEARCH_P95_MS");
+    let covered_p95 = parse_metric(&stdout, "BENCH_COVERED_P95_MS");
     eprintln!(
-        "REQ-0118 desktop presented p95s (ms): scroll={scroll_p95:.2}, select={select_p95:.2}, collapse={collapse_p95:.2}, expand={expand_p95:.2}, search={search_p95:.2}"
+        "REQ-0118/0119 desktop presented p95s (ms): scroll={scroll_p95:.2}, select={select_p95:.2}, collapse={collapse_p95:.2}, expand={expand_p95:.2}, search={search_p95:.2}, covered={covered_p95:.2}"
     );
     if !cfg!(debug_assertions) {
         assert!(
@@ -357,6 +391,7 @@ fn req_0118_northline_desktop_executable_scroll_and_actions_within_budget() {
             ("collapse", collapse_p95),
             ("expand", expand_p95),
             ("search", search_p95),
+            ("covered", covered_p95),
         ] {
             assert!(val <= 50.0, "desktop {name} p95 {val:.2} ms exceeded 50 ms");
         }

@@ -140,8 +140,16 @@ fn category_drilldown_northline_ids_selection_and_zero_count() {
         assert_eq!(drilldown.category, cat);
         assert_eq!(drilldown.count, dash.count(cat));
         assert_eq!(drilldown.count, expected_ids.len());
-        let actual_ids: BTreeSet<String> = drilldown.items.iter().map(|i| i.id.clone()).collect();
+        let mut actual_ids: BTreeSet<String> =
+            drilldown.items.iter().map(|i| i.id.clone()).collect();
+        let mut has_next = drilldown.page.has_next;
+        while has_next {
+            let next_dd = model.category_next_page().expect("next page");
+            actual_ids.extend(next_dd.items.iter().map(|i| i.id.clone()));
+            has_next = next_dd.page.has_next;
+        }
         assert_eq!(actual_ids, expected_ids, "IDs mismatch for {:?}", cat);
+        let drilldown = model.open_category(cat).expect("drilldown page 1");
 
         if drilldown.count == 0 {
             saw_zero_category = true;

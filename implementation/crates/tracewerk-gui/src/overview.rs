@@ -195,7 +195,7 @@ impl TracewerkWindow {
                         let cat = entry.category;
                         let is_active = active_cat == Some(cat);
                         let (fg, bg) = Self::tone(cat.key());
-                        div()
+                        let mut cat_btn = div()
                             .id(SharedString::from(format!("cat-{}", cat.key())))
                             .flex()
                             .items_center()
@@ -220,14 +220,29 @@ impl TracewerkWindow {
                                     .border_color(color("accent", theme))
                             })
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.model.open_category(cat);
+                                this.model.activate_category(cat);
                                 cx.notify();
                             }))
                             .child(
                                 Self::text(TextRole::Ui, entry.label)
                                     .font_weight(FontWeight::SEMIBOLD),
                             )
-                            .child(Self::badge(entry.count.to_string(), fg, bg, theme))
+                            .child(Self::badge(entry.count.to_string(), fg, bg, theme));
+                        if cat == tracewerk_gui::model::HealthCategory::Covered
+                            && self.bench.is_some()
+                        {
+                            let cell = self.covered_button_bounds.clone();
+                            cat_btn = cat_btn.relative().child(
+                                gpui::canvas(
+                                    move |bounds, _, _| cell.set(Some(bounds)),
+                                    |_, (), _, _| {},
+                                )
+                                .absolute()
+                                .inset_0()
+                                .size_full(),
+                            );
+                        }
+                        cat_btn
                     }),
                 ));
             if let Some(flow) = self.model.sankey_flow() {
@@ -273,6 +288,27 @@ impl TracewerkWindow {
                     );
             }
             if let Some(dd) = self.model.category_drilldown() {
+                let mut prev_btn = Self::toolbar_button(
+                    "category-prev",
+                    "Previous",
+                    false,
+                    dd.page.has_prev,
+                    theme,
+                );
+                if dd.page.has_prev {
+                    prev_btn = prev_btn.on_click(cx.listener(|this, _, _, cx| {
+                        this.model.step_category_prev();
+                        cx.notify();
+                    }));
+                }
+                let mut next_btn =
+                    Self::toolbar_button("category-next", "Next", false, dd.page.has_next, theme);
+                if dd.page.has_next {
+                    next_btn = next_btn.on_click(cx.listener(|this, _, _, cx| {
+                        this.model.step_category_next();
+                        cx.notify();
+                    }));
+                }
                 body = body.child(
                     div()
                         .flex()
@@ -283,11 +319,28 @@ impl TracewerkWindow {
                             theme,
                         ))
                         .child(
-                            Self::toolbar_button("close-category", "Close", false, true, theme)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.model.close_category();
-                                    cx.notify();
-                                })),
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(size("space-2"))
+                                .child(prev_btn)
+                                .child(Self::caption(dd.page.range_label(), theme))
+                                .child(next_btn)
+                                .child(
+                                    Self::toolbar_button(
+                                        "close-category",
+                                        "Close",
+                                        false,
+                                        true,
+                                        theme,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.model.close_category();
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
                         ),
                 );
                 if let Some(msg) = dd.empty_message {
@@ -335,16 +388,162 @@ impl TracewerkWindow {
                         );
                     }
                 }
+                if dd.category == tracewerk_gui::model::HealthCategory::Covered
+                    && self.bench.is_some()
+                {
+                    self.covered_results_rendered.set(true);
+                }
             }
             body = body.child(Self::section_title("VIOLATIONS", theme));
             let violation_count = self.model.violations().len();
-            if violation_count == 0 {
+            if violation_count == 0 && !self.model.violations_open() {
                 body = body.child(Self::caption("The check found no violations.", theme));
-            } else {
-                body = body.child(Self::caption(
-                    format!("{violation_count} violations found"),
+            } else if !self.model.violations_open() {
+                body = body.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(Self::caption(
+                            format!("{violation_count} violations found"),
+                            theme,
+                        ))
+                        .child(
+                            Self::toolbar_button(
+                                "open-violations",
+                                "Open Violations",
+                                false,
+                                true,
+                                theme,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.model.open_violations();
+                                cx.notify();
+                            })),
+                        ),
+                );
+            } else if let Some(vp) = self.model.violation_page() {
+                let mut prev_btn = Self::toolbar_button(
+                    "violations-prev",
+                    "Previous",
+                    false,
+                    vp.page.has_prev,
                     theme,
-                ));
+                );
+                if vp.page.has_prev {
+                    prev_btn = prev_btn.on_click(cx.listener(|this, _, _, cx| {
+                        this.model.violations_prev_page();
+                        cx.notify();
+                    }));
+                }
+                let mut next_btn =
+                    Self::toolbar_button("violations-next", "Next", false, vp.page.has_next, theme);
+                if vp.page.has_next {
+                    next_btn = next_btn.on_click(cx.listener(|this, _, _, cx| {
+                        this.model.violations_next_page();
+                        cx.notify();
+                    }));
+                }
+                let mut fix_btn = Self::toolbar_button(
+                    "next-item-to-fix",
+                    "Next item to fix",
+                    true,
+                    vp.fixable_count > 0,
+                    theme,
+                );
+                if vp.fixable_count > 0 {
+                    fix_btn = fix_btn.on_click(cx.listener(|this, _, _, cx| {
+                        this.model.next_reference_to_fix();
+                        cx.notify();
+                    }));
+                }
+                body = body.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(size("space-2"))
+                        .child(Self::caption(vp.page.range_label(), theme))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(size("space-2"))
+                                .child(prev_btn)
+                                .child(next_btn)
+                                .child(fix_btn)
+                                .child(
+                                    Self::toolbar_button(
+                                        "close-violations",
+                                        "Close",
+                                        false,
+                                        true,
+                                        theme,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.model.close_violations();
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
+                        ),
+                );
+                if vp.fix_complete {
+                    body = body.child(Self::caption(
+                        "All references have been fixed (0 remaining).",
+                        theme,
+                    ));
+                } else if let Some(fix) = vp.active_fix {
+                    body = body.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(size("space-1"))
+                            .p(size("space-3"))
+                            .rounded(size("radius-md"))
+                            .border_1()
+                            .border_color(color("accent", theme))
+                            .bg(color("accent-soft", theme))
+                            .child(
+                                Self::text(
+                                    TextRole::Id,
+                                    format!("{} — {}:{}", fix.target_id, fix.file, fix.line),
+                                )
+                                .font_weight(FontWeight::SEMIBOLD),
+                            )
+                            .child(Self::caption(fix.message, theme)),
+                    );
+                }
+                for (ix, v) in vp.items.into_iter().enumerate() {
+                    let target = v.target_id.unwrap_or_default();
+                    let loc = if target.is_empty() {
+                        format!("{}:{}", v.file, v.line)
+                    } else {
+                        format!("{}:{} ({target})", v.file, v.line)
+                    };
+                    body = body.child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "violation-{}-{ix}",
+                                vp.page.start
+                            )))
+                            .flex()
+                            .flex_col()
+                            .gap(size("space-1"))
+                            .px(size("space-3"))
+                            .py(size("space-2"))
+                            .rounded(size("radius-md"))
+                            .border_1()
+                            .border_color(color("line-strong", theme))
+                            .bg(color("bg-2", theme))
+                            .child(
+                                Self::text(TextRole::Id, format!("{} — {loc}", v.code))
+                                    .font_weight(FontWeight::SEMIBOLD),
+                            )
+                            .child(Self::caption(v.message, theme)),
+                    );
+                }
             }
         } else {
             body = body
