@@ -158,9 +158,15 @@ fn req_0082_revise_without_selection_prompts_and_changes_no_state() {
     assert!(model.drafts().is_empty());
     assert!(model.active_draft().is_none());
     assert!(model.dashboard_shown());
+    assert_eq!(model.active_view(), ActiveView::Dashboard);
     assert_eq!(model.selected_id(), None);
     assert_eq!(model.focus(), initial_focus);
     assert_eq!(model.active_category(), initial_category);
+
+    assert!(model.handle_shortcut(Shortcut::Esc));
+    assert_eq!(model.task_message(), None);
+    assert!(model.drafts().is_empty());
+    assert_eq!(model.active_view(), ActiveView::Dashboard);
 }
 
 /// REQ-0087: With a test delay of 500 ms, the model shows progress named Reload within 150 ms,
@@ -208,6 +214,19 @@ fn req_0087_slow_reload_shows_progress_within_150ms_stays_responsive_and_clears(
     assert_eq!(model.progress(), None);
     assert!(model.report().is_some());
     assert!(model.diagnostics().is_empty());
+
+    // Failing 500 ms reload also shows progress within 150 ms and clears on error.
+    let failing_request = model.begin_reload().expect("failing reload request");
+    clock.advance(Duration::from_millis(120));
+    assert_eq!(
+        model.progress().map(|p| (p.operation, p.label)),
+        Some((ProgressOperation::Reload, "Reload"))
+    );
+    let failing_result = failing_request.run_with(|_| Err(vec!["reload failed".to_string()]));
+    clock.advance(Duration::from_millis(380)); // 500 ms total
+    model.finish_analysis(failing_result);
+    assert_eq!(model.progress(), None);
+    assert_eq!(model.diagnostics(), ["reload failed"]);
 }
 
 /// REQ-0087: Failing or replaced operations end progress; reduced motion removes all animation.
@@ -315,4 +334,100 @@ fn req_0087_failing_or_replaced_operation_ends_progress_and_reduced_motion_disab
     let outcome = model.finish_start_task(task_op, DashboardTask::PrepareRequirement);
     assert_eq!(outcome, TaskStartOutcome::Opened(ActiveView::NewId));
     assert_eq!(model.progress(), None);
+}
+
+/// REQ-0087: A superseded task start must not mutate view state, create drafts, or clear newer progress.
+#[test]
+fn req_0087_superseded_start_task_changes_no_state_and_preserves_newer_progress() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    let clock = Arc::new(FakeClock::new());
+    model.set_clock(clock.clone());
+
+    let stale_op = model.begin_start_task(DashboardTask::PrepareRequirement);
+    let _reload_req = model.begin_reload().expect("reload request");
+    clock.advance(Duration::from_millis(120));
+    assert_eq!(
+        model.progress().map(|p| (p.operation, p.label)),
+        Some((ProgressOperation::Reload, "Reload"))
+    );
+
+    let outcome = model.finish_start_task(stale_op, DashboardTask::PrepareRequirement);
+    assert_eq!(outcome, TaskStartOutcome::Superseded);
+    assert!(model.drafts().is_empty());
+    assert_eq!(model.active_view(), ActiveView::Dashboard);
+    assert_eq!(
+        model.progress().map(|p| (p.operation, p.label)),
+        Some((ProgressOperation::Reload, "Reload"))
+    );
+}
+
+/// REQ-0087: Revision impact shows progress named Impact after 100 ms, stays responsive, and clears on ready or failure.
+#[test]
+fn req_0087_impact_progress_shows_after_100ms_stays_responsive_and_clears_on_finish_or_failure() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    let clock = Arc::new(FakeClock::new());
+    model.set_clock(clock.clone());
+
+    let target_id = model
+        .requirements()
+        .first()
+        .expect("northline has requirements")
+        .id
+        .clone();
+    model.select(&target_id);
+    assert_eq!(
+        model.start_task(DashboardTask::ReviseRequirement),
+        TaskStartOutcome::Opened(ActiveView::Revision)
+    );
+
+    let req = model.begin_revision_impact().expect("impact request");
+    assert_eq!(model.progress(), None);
+
+    clock.advance(Duration::from_millis(100));
+    assert_eq!(model.progress(), None);
+
+    clock.advance(Duration::from_millis(20));
+    let indicator = model.progress().expect("impact progress after 100 ms");
+    assert_eq!(indicator.operation, ProgressOperation::Impact);
+    assert_eq!(indicator.label, "Impact");
+    assert!(indicator.animated);
+
+    let focus_before_tab = model.focus();
+    assert!(model.handle_shortcut(Shortcut::Tab));
+    assert_ne!(model.focus(), focus_before_tab);
+    assert!(model.handle_shortcut(Shortcut::Esc));
+    assert!(model.progress().is_some());
+
+    let ready = req.run();
+    model.finish_revision_impact(ready);
+    assert_eq!(model.progress(), None);
+    assert!(matches!(
+        model.revision_impact(),
+        Some(RevisionImpact::Ready(_))
+    ));
+
+    // Re-open revision to trigger a second impact query that fails.
+    let _ = model.request_discard_draft();
+    model.select(&target_id);
+    assert_eq!(
+        model.start_task(DashboardTask::ReviseRequirement),
+        TaskStartOutcome::Opened(ActiveView::Revision)
+    );
+    let failing_req = model
+        .begin_revision_impact()
+        .expect("second impact request");
+    clock.advance(Duration::from_millis(120));
+    assert_eq!(
+        model.progress().map(|p| (p.operation, p.label)),
+        Some((ProgressOperation::Impact, "Impact"))
+    );
+    let failed = failing_req.run_with(|_, _| RevisionImpact::Failed("impact failed".to_string()));
+    model.finish_revision_impact(failed);
+    assert_eq!(model.progress(), None);
+    assert_eq!(
+        model.revision_impact(),
+        Some(&RevisionImpact::Failed("impact failed".to_string()))
+    );
 }

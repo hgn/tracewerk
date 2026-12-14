@@ -146,6 +146,7 @@ pub enum TaskStartOutcome {
     Opened(ActiveView),
     SelectionRequired(String),
     Failed(String),
+    Superseded,
 }
 
 /// Workspace health summary shown on the dashboard.
@@ -267,6 +268,9 @@ impl ViewModel {
 
     /// Completes a tracked dashboard task and clears its progress indicator (`REQ-0082`, `REQ-0087`).
     pub fn finish_start_task(&mut self, op_id: u64, task: DashboardTask) -> TaskStartOutcome {
+        if !self.is_operation_active(op_id) {
+            return TaskStartOutcome::Superseded;
+        }
         let outcome = self.start_task(task);
         if matches!(outcome, TaskStartOutcome::Failed(_)) {
             self.fail_operation(op_id);

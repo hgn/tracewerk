@@ -109,7 +109,7 @@ impl TracewerkWindow {
                 AppCommand::SetTheme(_) => self.theme = self.model.theme(),
                 _ => {}
             }
-            Self::sync_app_menus(&this.model, cx);
+            Self::sync_app_menus(&self.model, cx);
             self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
             cx.notify();
         }
@@ -118,7 +118,7 @@ impl TracewerkWindow {
     pub(super) fn copy_id(&mut self, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_id_with(&mut clipboard);
-        Self::sync_app_menus(&this.model, cx);
+        Self::sync_app_menus(&self.model, cx);
         self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
@@ -126,7 +126,7 @@ impl TracewerkWindow {
     pub(super) fn copy_definition(&mut self, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_definition_with(&mut clipboard);
-        Self::sync_app_menus(&this.model, cx);
+        Self::sync_app_menus(&self.model, cx);
         self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
@@ -134,7 +134,7 @@ impl TracewerkWindow {
     pub(super) fn copy_plain_text(&mut self, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_plain_text_with(&mut clipboard);
-        Self::sync_app_menus(&this.model, cx);
+        Self::sync_app_menus(&self.model, cx);
         self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
@@ -142,7 +142,7 @@ impl TracewerkWindow {
     pub(super) fn copy_link(&mut self, role: LinkRole, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_link_with(role, &mut clipboard);
-        Self::sync_app_menus(&this.model, cx);
+        Self::sync_app_menus(&self.model, cx);
         self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
@@ -150,12 +150,12 @@ impl TracewerkWindow {
     pub(super) fn retry_copy(&mut self, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.retry_copy_with(&mut clipboard);
-        Self::sync_app_menus(&this.model, cx);
+        Self::sync_app_menus(&self.model, cx);
         self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
         cx.notify();
     }
 
-    fn open_chooser(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn open_chooser(&mut self, cx: &mut Context<Self>) {
         let receiver = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,

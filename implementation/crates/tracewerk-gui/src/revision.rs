@@ -124,6 +124,19 @@ impl RevisionImpactRequest {
             state,
         }
     }
+
+    /// Runs a caller-supplied impact computation (such as a simulated failure in tests).
+    pub fn run_with<F>(self, f: F) -> RevisionImpactResult
+    where
+        F: FnOnce(&RevisionWorkspace, &str) -> RevisionImpact,
+    {
+        let state = f(&self.workspace, &self.id);
+        RevisionImpactResult {
+            number: self.number,
+            progress_id: self.progress_id,
+            state,
+        }
+    }
 }
 
 impl ViewModel {
