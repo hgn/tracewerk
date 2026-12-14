@@ -178,3 +178,65 @@ fn req_0156_embedded_app_icons_match_approved_svgs_byte_for_byte() {
     assert!(APP_ICON_LIGHT_PATH.ends_with(".svg"));
     assert!(APP_ICON_DARK_PATH.ends_with(".svg"));
 }
+
+#[cfg(feature = "gui")]
+#[test]
+fn req_0155_tracewerk_assets_loads_and_renders_menu_logos_at_16_and_24_px() {
+    use gpui::AssetSource;
+    use std::sync::Arc;
+
+    let assets = TracewerkAssets;
+    let loaded_16 = assets
+        .load(APP_LOGO_16_PATH)
+        .expect("load 16px logo")
+        .expect("16px logo present");
+    assert_eq!(loaded_16.as_ref(), APP_LOGO_16_SVG);
+
+    let loaded_24 = assets
+        .load(APP_LOGO_PATH)
+        .expect("load 24px+ logo")
+        .expect("24px+ logo present");
+    assert_eq!(loaded_24.as_ref(), APP_LOGO_SVG);
+
+    let renderer = gpui::SvgRenderer::new(Arc::new(assets));
+    let render_at = |svg: &[u8], px: i32| -> Vec<[u8; 4]> {
+        let parsed = renderer.parse_svg(svg).expect("parse logo svg");
+        let rendered = renderer
+            .render_parsed(
+                &parsed,
+                gpui::SvgSize::Size(gpui::size(gpui::DevicePixels(px), gpui::DevicePixels(px))),
+            )
+            .expect("render logo svg");
+        let size = rendered.size(0);
+        assert_eq!((size.width.0, size.height.0), (px, px));
+        rendered
+            .as_bytes(0)
+            .expect("rendered frame bytes")
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|bgra| [bgra[2], bgra[1], bgra[0], bgra[3]])
+            .collect()
+    };
+
+    let pixels_16 = render_at(APP_LOGO_16_SVG, 16);
+    assert_eq!(pixels_16[0 * 16 + 7], [0x7d, 0x8a, 0xa8, 0xff]);
+    assert_eq!(pixels_16[3 * 16 + 2], [0x8b, 0x5c, 0xf6, 0xff]);
+    assert_eq!(pixels_16[3 * 16 + 7], [0xff, 0xff, 0xff, 0xff]);
+    assert_eq!(pixels_16[8 * 16 + 4], [0x2f, 0x80, 0xed, 0xff]);
+    assert_eq!(pixels_16[13 * 16 + 10], [0x14, 0xa8, 0xb8, 0xff]);
+
+    let pixels_24 = render_at(APP_LOGO_SVG, 24);
+    for expected in [
+        [0x7d, 0x8a, 0xa8, 0xff],
+        [0x8b, 0x5c, 0xf6, 0xff],
+        [0x2f, 0x80, 0xed, 0xff],
+        [0x14, 0xa8, 0xb8, 0xff],
+        [0xff, 0xff, 0xff, 0xff],
+    ] {
+        assert!(
+            pixels_24.contains(&expected),
+            "24x24 rendered logo missing expected color {expected:?}"
+        );
+    }
+}

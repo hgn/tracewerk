@@ -556,8 +556,9 @@ pub fn run_with_start(
 
 fn window_app_icon() -> Option<std::sync::Arc<image::RgbaImage>> {
     let renderer = gpui::SvgRenderer::new(std::sync::Arc::new(icons::TracewerkAssets));
+    // gpui::SvgRenderer::render_single_frame multiplies scale_factor by SMOOTH_SVG_SCALE_FACTOR (2.0).
     let rendered = renderer
-        .render_single_frame(icons::APP_ICON_LIGHT_SVG, 1.0)
+        .render_single_frame(icons::APP_ICON_LIGHT_SVG, 0.5)
         .ok()?;
     let size = rendered.size(0);
     let bgra = rendered.as_bytes(0)?;

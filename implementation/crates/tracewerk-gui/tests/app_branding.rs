@@ -71,12 +71,35 @@ fn req_0156_linux_install_places_both_svgs_and_resolves_desktop_icon() {
         spec_light
     );
     assert_eq!(fs::read(script_dark).expect("read script dark"), spec_dark);
+
+    let script_desktop = fs::read_to_string(
+        script_prefix
+            .path()
+            .join("share/applications/tracewerk.desktop"),
+    )
+    .expect("read script .desktop");
+    let script_icon_name = script_desktop
+        .lines()
+        .find_map(|line| line.strip_prefix("Icon="))
+        .expect("Icon= line in script .desktop")
+        .trim();
+    let script_resolved_icon = script_prefix
+        .path()
+        .join("share/icons/hicolor/scalable/apps")
+        .join(format!("{script_icon_name}.svg"));
+    let script_resolved_bytes = fs::read(&script_resolved_icon).expect("read resolved script icon");
+    assert!(
+        script_resolved_bytes == spec_light || script_resolved_bytes == spec_dark,
+        "installed Icon={script_icon_name} must match an approved app icon byte for byte"
+    );
 }
 
 #[test]
 fn req_0157_root_readme_displays_approved_logo_at_top() {
     let readme_path = common::repo_root().join("README.md");
     let readme = fs::read_to_string(&readme_path).expect("read root README.md");
+    let spec_logo_path = common::repo_root().join("specs/design/logo/tracewerk-logo.svg");
+    assert!(spec_logo_path.is_file(), "approved logo spec must exist");
 
     let img_pos = readme
         .find("specs/design/logo/tracewerk-logo.svg")
@@ -111,7 +134,11 @@ fn req_0157_root_readme_displays_approved_logo_at_top() {
         "logo must appear above or alongside # Tracewerk"
     );
 
-    let width_attr = readme[..img_pos + 120]
+    let img_tag_end = readme[img_pos..]
+        .find('>')
+        .map(|offset| img_pos + offset + 1)
+        .unwrap_or_else(|| readme.len().min(img_pos + 120));
+    let width_attr = readme[..img_tag_end]
         .split("width=\"")
         .nth(1)
         .and_then(|rest| rest.split('"').next())

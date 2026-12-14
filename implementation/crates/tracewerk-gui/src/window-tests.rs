@@ -90,3 +90,26 @@ fn req_0155_rendered_menu_order_places_file_immediately_after_app_logo() {
         assert_eq!(model.workspace_view(), ActiveView::Dashboard);
     }
 }
+
+#[test]
+fn req_0156_window_app_icon_renders_approved_light_svg_rgba_pixels() {
+    let icon = window_app_icon().expect("window_app_icon should render");
+    assert_eq!(icon.dimensions(), (512, 512));
+
+    let bg = icon.get_pixel(256, 20).0;
+    assert_eq!(bg, [0xf3, 0xf5, 0xfa, 0xff]);
+
+    let pixels: Vec<[u8; 4]> = icon.pixels().map(|p| p.0).collect();
+    for expected in [
+        [0x5d, 0x6a, 0x8c, 0xff],
+        [0x8b, 0x5c, 0xf6, 0xff],
+        [0x2f, 0x80, 0xed, 0xff],
+        [0x14, 0xa8, 0xb8, 0xff],
+        [0xff, 0xff, 0xff, 0xff],
+    ] {
+        assert!(
+            pixels.contains(&expected),
+            "window icon missing expected RGBA color {expected:?}"
+        );
+    }
+}
