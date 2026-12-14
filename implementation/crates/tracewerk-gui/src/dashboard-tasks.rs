@@ -436,7 +436,6 @@ impl ViewModel {
             self.deactivate_active_draft();
         }
         self.tree_scroll_offset = ctx.tree_scroll_offset;
-        self.reveal_selected();
         self.set_focus(ctx.focus);
         Some(self.active_view())
     }

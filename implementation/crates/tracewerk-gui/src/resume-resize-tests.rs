@@ -211,3 +211,26 @@ fn req_0092_resize_across_supported_displays_and_mode_changes_preserves_state() 
     );
     assert!(!model.undo_draft());
 }
+
+#[test]
+fn req_0083_resume_restores_scrolled_position_when_selected_row_is_offscreen() {
+    let mut model = ViewModel::open(&market_bell_manifest());
+    assert_eq!(
+        model.start_task(DashboardTask::ExploreRequirements),
+        TaskStartOutcome::Opened(ActiveView::Tree)
+    );
+    let top_id = model.visible_rows()[0].id.clone();
+    model.select(&top_id);
+    assert_eq!(model.selected_row_index(), Some(0));
+
+    model.set_tree_viewport_rows(3);
+    model.set_tree_scroll_offset(6);
+    assert!(!model.is_selected_row_in_view());
+
+    model.show_dashboard();
+    model.set_tree_scroll_offset(0);
+
+    assert_eq!(model.resume_task(), Some(ActiveView::Tree));
+    assert_eq!(model.selected_id(), Some(top_id.as_str()));
+    assert_eq!(model.tree_scroll_offset(), 6);
+}

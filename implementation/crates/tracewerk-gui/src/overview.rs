@@ -133,6 +133,7 @@ impl TracewerkWindow {
                         })
                         .on_click(cx.listener(|this, _, window, cx| {
                             if this.model.resume_task().is_some() {
+                                this.restore_tree_scroll_to_handle();
                                 this.sync_focus(window, cx);
                                 Self::sync_app_menus(&this.model, cx);
                                 this.menu_bar.update(cx, |bar, cx| bar.reload(cx));

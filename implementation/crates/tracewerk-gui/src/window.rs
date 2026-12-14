@@ -156,6 +156,22 @@ impl TracewerkWindow {
         }
     }
 
+    pub(super) fn sync_tree_scroll_from_handle(&mut self) {
+        if !self.model.dashboard_shown() && f32::from(self.tree_scroll.bounds().size.height) > 0.0 {
+            let top = self.tree_scroll.top_item();
+            if top != self.last_tree_scroll_offset {
+                self.model.set_tree_scroll_offset(top);
+                self.last_tree_scroll_offset = top;
+            }
+        }
+    }
+
+    pub(super) fn restore_tree_scroll_to_handle(&mut self) {
+        let offset = self.model.tree_scroll_offset();
+        self.tree_scroll.scroll_to_top_of_item(offset);
+        self.last_tree_scroll_offset = offset;
+    }
+
     pub(super) fn link_role_label(role: LinkRole) -> &'static str {
         match role {
             LinkRole::Ref => "REF",
@@ -176,8 +192,10 @@ impl Render for TracewerkWindow {
             .resize(f32::from(viewport.width), f32::from(viewport.height));
         let offset = self.model.tree_scroll_offset();
         if offset != self.last_tree_scroll_offset {
-            self.tree_scroll.scroll_to_item(offset);
+            self.tree_scroll.scroll_to_top_of_item(offset);
             self.last_tree_scroll_offset = offset;
+        } else {
+            self.sync_tree_scroll_from_handle();
         }
         let root = fonts::with_role(div(), TextRole::Ui)
             .track_focus(&self.root_focus)

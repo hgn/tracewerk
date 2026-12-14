@@ -103,6 +103,9 @@ impl TracewerkWindow {
             }
             return;
         }
+        if cmd == AppCommand::ShowDashboard {
+            self.sync_tree_scroll_from_handle();
+        }
         let handled = self.model.dispatch(cmd);
         if handled {
             match cmd {
