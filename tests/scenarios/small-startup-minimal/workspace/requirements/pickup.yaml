@@ -4,4 +4,5 @@ requirements:
     description: Let customers collect orders they have paid for before arrival.
     note: The pilot starts at one bakery.
     attributes:
+      kind: HLR
       area: pickup

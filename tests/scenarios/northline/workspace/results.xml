@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<testsuite name="Distribution" tests="5000">
+<testsuite name="Distribution" tests="4999">
   <testcase classname="distribution" name="TW_VER_1C80317FA3B1799D" />
   <testcase classname="distribution" name="TW_VER_23B8C1E9392456DE" />
   <testcase classname="distribution" name="TW_VER_07A0CA6E0822E8F3" />
@@ -97,13 +97,13 @@
   <testcase classname="distribution" name="TW_VER_E08596DB1D870966" />
   <testcase classname="distribution" name="TW_VER_1BC044FC09CB3942" />
   <testcase classname="distribution" name="TW_VER_C9535B63BA81EDD9" />
-  <testcase classname="distribution" name="TW_VER_E645F129629C2AE3">
+  <testcase classname="tests.test_dispatch" name="test_transfer_is_skipped_TW_VER_E645F129629C2AE3">
     <skipped message="Depot check postponed" />
   </testcase>
   <testcase classname="distribution" name="TW_VER_B572F3D00B5CEA6A">
     <skipped message="Depot check postponed" />
   </testcase>
-  <testcase classname="distribution" name="TW_VER_6E6981A35D3D9E56">
+  <testcase classname="tests.test_dispatch" name="test_delivery_fails_TW_VER_6E6981A35D3D9E56">
     <failure message="Shipment missed the dispatch window" />
   </testcase>
   <testcase classname="distribution" name="TW_VER_D9178793A9D3C2E6" />
@@ -435,7 +435,6 @@
   <testcase classname="distribution" name="TW_VER_5128B9B1F8EDE0CA" />
   <testcase classname="distribution" name="TW_VER_8471B4B0AE1B9F69" />
   <testcase classname="distribution" name="TW_VER_F75D1E3CC48D5650" />
-  <testcase classname="distribution" name="TW_VER_1FC905F8D4D60735" />
   <testcase classname="distribution" name="TW_VER_2976AAB22A26F770" />
   <testcase classname="distribution" name="TW_VER_F0DF1684F28E4122" />
   <testcase classname="distribution" name="TW_VER_3240D7A14027AB7D" />
@@ -3192,7 +3191,7 @@
   <testcase classname="distribution" name="TW_VER_8AD8AF05199177B9" />
   <testcase classname="distribution" name="TW_VER_91BF903D4CCA3DDA" />
   <testcase classname="distribution" name="TW_VER_E2F2CF57B850B440" />
-  <testcase classname="distribution" name="TW_VER_002072C6FE034A0E" />
+  <testcase classname="tests.test_dispatch" name="test_terminal_dispatch_passes_TW_VER_002072C6FE034A0E" />
   <testcase classname="distribution" name="TW_VER_A1919E127E1B5EDF" />
   <testcase classname="distribution" name="TW_VER_48A436AE83A2A06F" />
   <testcase classname="distribution" name="TW_VER_46794C1E575519CD" />

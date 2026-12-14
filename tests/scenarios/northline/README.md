@@ -31,4 +31,5 @@ Run the check independently from the repository root:
 
 Exit code 1 is intentional because the sample includes failed tests. Expect
 4,760 covered requirements and 240 uncovered. Parent coverage depends on
-the children. Of the 5,000 JUnit tests, 4,850 pass, 100 skip, and 50 fail.
+the children. Of the 4,999 JUnit testcases, 4,849 pass, 100 skip, and 50 fail.
+OPS-000412 has no testcase.
