@@ -29,6 +29,8 @@ mod graph;
 mod inspector;
 #[path = "overview.rs"]
 mod overview;
+#[path = "overview-violations.rs"]
+mod overview_violations;
 #[path = "revision-view.rs"]
 mod revision_view;
 #[path = "settings-view.rs"]
