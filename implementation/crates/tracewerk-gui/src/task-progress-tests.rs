@@ -552,3 +552,27 @@ fn req_0087_background_start_task_runs_off_thread_shows_progress_and_handles_sup
         Some((ProgressOperation::Reload, "Reload"))
     );
 }
+
+#[test]
+fn background_revise_task_keeps_selection_and_active_draft_in_step() {
+    let mut model = ViewModel::open(&northline_manifest());
+    let first_id = model.requirements()[0].id.clone();
+    let second_id = model.requirements()[1].id.clone();
+    assert_ne!(first_id, second_id);
+
+    model.select(&first_id);
+    let request = model.prepare_start_task(DashboardTask::ReviseRequirement);
+    model.select(&second_id);
+    assert_eq!(model.selected_id(), Some(second_id.as_str()));
+
+    let result = request.run();
+    assert_eq!(
+        model.apply_start_task(result),
+        TaskStartOutcome::Opened(ActiveView::Revision)
+    );
+    assert_eq!(model.selected_id(), Some(first_id.as_str()));
+    assert_eq!(
+        model.active_draft().map(|d| d.id.as_str()),
+        Some(first_id.as_str())
+    );
+}

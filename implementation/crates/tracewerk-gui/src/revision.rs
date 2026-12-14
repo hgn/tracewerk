@@ -145,8 +145,10 @@ impl ViewModel {
         if !supported {
             draft.revision_source_issue = Some(RevisionSourceIssue::Unsupported);
         }
+        let id = draft.id.clone();
         self.drafts.push(draft);
         self.active_draft = Some(self.drafts.len() - 1);
+        self.selected = Some(id);
     }
 
     pub(super) fn activate_revision_view(&mut self) -> Result<&Draft, String> {
