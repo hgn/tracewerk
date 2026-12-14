@@ -242,15 +242,35 @@ impl TracewerkWindow {
                 links.push(SankeyLink::new(from, missing_ver, to_missing as f64));
             }
         }
-        // JUnit results can name a requirement without a scanned VER link: those outcomes
-        // flow out of the missing VER node so both totals stay visible.
+        // Split each JUnit outcome by whether one of its requirements has a scanned VER link,
+        // deduplicated per testcase like the core totals.
+        let mut linked_by_test: std::collections::BTreeMap<(&str, &str), (&str, bool)> =
+            std::collections::BTreeMap::new();
+        for req in self.model.requirements() {
+            let has_link = !req.ver_static_links.is_empty();
+            for tc in &req.ver_tests {
+                let entry = linked_by_test
+                    .entry((tc.classname.as_str(), tc.name.as_str()))
+                    .or_insert((tc.outcome, false));
+                entry.1 |= has_link;
+            }
+        }
+        let mut split = [[0usize; 2]; 3];
+        for (outcome, linked) in linked_by_test.values() {
+            let slot = match *outcome {
+                "passed" => 0,
+                "skipped" => 1,
+                _ => 2,
+            };
+            split[slot][usize::from(!*linked)] += 1;
+        }
         let pct = if reqs == 0 {
             0.0
         } else {
             passed as f64 * 100.0 / reqs as f64
         };
         let mut ver_budget = ver;
-        for (value, label, tone) in [
+        for ((value, label, tone), [from_ver, from_missing]) in [
             (
                 passed,
                 format!("{} Passed ({pct:.1}%)", format_thousands(passed)),
@@ -266,26 +286,24 @@ impl TracewerkWindow {
                 format!("{} Failed", format_thousands(failed)),
                 "uncovered",
             ),
-        ] {
-            if value == 0 {
+        ]
+        .into_iter()
+        .zip(split)
+        {
+            if value == 0 || from_ver + from_missing == 0 {
                 continue;
             }
-            let from_ver = value.min(ver_budget);
-            ver_budget -= from_ver;
-            let from_missing = (value - from_ver).min(reqs - ver);
-            if from_ver + from_missing == 0 {
-                continue;
-            }
+            ver_budget = ver_budget.saturating_sub(from_ver);
             nodes.push(StageNode {
                 label,
                 kind: ArtifactKind::Testcase,
                 tone: Some(tone),
             });
             let target = nodes.len() - 1;
-            if from_ver > 0 {
+            if from_ver > 0 && ver > 0 {
                 links.push(SankeyLink::new(ver_node, target, from_ver as f64));
             }
-            if from_missing > 0 {
+            if from_missing > 0 && reqs > ver {
                 links.push(SankeyLink::new(missing_ver, target, from_missing as f64));
             }
         }
