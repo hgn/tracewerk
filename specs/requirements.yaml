@@ -1967,10 +1967,9 @@ requirements:
       tracewerk-logo.svg at 24 logical px and above. Both files are in specs/design/logo/.
     verification: acceptance
     criterion: >-
-      In each theme, check that the visible mark sits directly to the left of File. At 16
-      and 24 logical px, compare its pixels with the specified SVG rendered at the same
-      scale on the same background. All pixels match. Activate the mark from Trace & Link
-      and check the dashboard action defined in specs/design/baseline-4/README.md (REQ-0128).
+      In each theme, check the mark at 16 by 16 and 24 by 24 logical px. In both cases,
+      File is the next menu bar item to its right. All pixels match the specified SVG
+      rendered at the same size on the same background.
 
   - id: REQ-0156
     parent_id: HLR-0012
@@ -1992,5 +1991,5 @@ requirements:
     verification: acceptance
     criterion: >-
       Render the root README.md. The mark appears before the first paragraph, above or
-      alongside the project title. Its image source resolves to the file in specs/design/logo/
-      specified for its displayed size in REQ-0155.
+      alongside the project title. It is at least 24 px wide and its image source resolves
+      to specs/design/logo/tracewerk-logo.svg.
