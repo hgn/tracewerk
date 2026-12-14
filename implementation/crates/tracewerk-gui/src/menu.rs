@@ -71,6 +71,7 @@ pub enum Shortcut {
     AltLeft,
     CtrlZ,
     CtrlShiftZ,
+    CtrlEnter,
     Esc,
     Tab,
     ShiftTab,
@@ -193,7 +194,7 @@ impl ViewModel {
                         id: MenuItemId::NewId,
                         label: "New ID",
                         shortcut: Some("Ctrl+N"),
-                        enabled: ready,
+                        enabled: true,
                         command: AppCommand::NewId,
                         checked: false,
                     },
@@ -295,14 +296,7 @@ impl ViewModel {
                 self.show_dashboard();
                 true
             }
-            AppCommand::NewId => {
-                if self.workspace_state() == WorkspaceState::Ready {
-                    let _ = self.new_id();
-                    true
-                } else {
-                    false
-                }
-            }
+            AppCommand::NewId => self.open_new_id_modal().is_ok(),
             AppCommand::Undo => self.undo_draft(),
             AppCommand::Redo => self.redo_draft(),
             AppCommand::CopyId => self.can_copy_id(),
@@ -353,6 +347,20 @@ impl ViewModel {
             Shortcut::AltLeft => self.dispatch(AppCommand::Back),
             Shortcut::CtrlZ => self.dispatch(AppCommand::Undo),
             Shortcut::CtrlShiftZ => self.dispatch(AppCommand::Redo),
+            Shortcut::CtrlEnter => {
+                if self.is_new_id_modal_open() {
+                    struct HeadlessClipboard;
+                    impl crate::model::Clipboard for HeadlessClipboard {
+                        fn write(&mut self, _text: &str) -> Result<(), String> {
+                            Ok(())
+                        }
+                    }
+                    let mut clipboard = HeadlessClipboard;
+                    self.copy_and_close_with(&mut clipboard).is_ok()
+                } else {
+                    false
+                }
+            }
             Shortcut::Esc => {
                 self.handle_escape();
                 true

@@ -322,6 +322,7 @@ impl ViewModel {
         if self.active_task().is_some() && self.active_view() != ActiveView::Dashboard {
             self.capture_task_context();
         }
+        self.new_id_modal_open = false;
         self.active_work_mode = None;
         self.close_category();
         self.close_arch_links();

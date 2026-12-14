@@ -138,6 +138,13 @@ pub use work_modes::{GlobalJumpMatch, MainView, OverviewHealthCard, SetupSource,
 #[path = "work-mode-queries.rs"]
 mod work_mode_queries;
 
+/// Post-copy session tracking notice for New ID definitions across reloads (`REQ-0153`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NewIdReloadNotice {
+    Pending { id: String },
+    Found { id: String, file: String, line: u32 },
+}
+
 /// Which UI region or draft input currently holds keyboard focus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FocusTarget {
@@ -209,6 +216,10 @@ pub struct ViewModel {
     id_generation_error: Option<String>,
     copy_error: Option<String>,
     pending_copy_payload: Option<String>,
+    new_id_modal_open: bool,
+    pending_copy_closes_modal: bool,
+    pending_new_ids: Vec<String>,
+    new_id_reload_notice: Option<NewIdReloadNotice>,
     clock: Arc<dyn Clock + Send + Sync>,
     progress: progress::ProgressTracker,
     last_analysis_duration: Option<std::time::Duration>,
@@ -286,6 +297,10 @@ impl Default for ViewModel {
             id_generation_error: None,
             copy_error: None,
             pending_copy_payload: None,
+            new_id_modal_open: false,
+            pending_copy_closes_modal: false,
+            pending_new_ids: Vec::new(),
+            new_id_reload_notice: None,
             clock: Arc::new(MonotonicClock::new()),
             progress: progress::ProgressTracker::default(),
             last_analysis_duration: None,

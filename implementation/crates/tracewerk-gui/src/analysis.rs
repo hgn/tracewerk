@@ -338,5 +338,58 @@ impl ViewModel {
         }
         self.history = next_history;
         self.category_history = next_cat_history;
+        self.reconcile_new_id_reload_notice();
+    }
+
+    /// Current New ID reload tracking notice, if any (`REQ-0153`).
+    pub fn new_id_reload_notice(&self) -> Option<&crate::model::NewIdReloadNotice> {
+        self.new_id_reload_notice.as_ref()
+    }
+
+    /// Dismisses the New ID reload notice (`REQ-0153`).
+    pub fn dismiss_new_id_reload_notice(&mut self) {
+        self.new_id_reload_notice = None;
+        self.pending_new_ids.clear();
+    }
+
+    /// Jumps to the newly indexed requirement and clears the confirmation notice (`REQ-0153`).
+    pub fn jump_to_new_id_item(&mut self) -> bool {
+        let Some(crate::model::NewIdReloadNotice::Found { id, .. }) =
+            self.new_id_reload_notice.clone()
+        else {
+            return false;
+        };
+        self.close_new_id_modal();
+        self.overview_shown = false;
+        self.active_category = None;
+        self.active_work_mode = Some(crate::model::WorkMode::Specify);
+        self.select(&id);
+        self.new_id_reload_notice = None;
+        self.selected_id() == Some(id.as_str())
+    }
+
+    fn reconcile_new_id_reload_notice(&mut self) {
+        if self.pending_new_ids.is_empty() {
+            return;
+        }
+        if let Some(report) = &self.report {
+            for idx in (0..self.pending_new_ids.len()).rev() {
+                let id = &self.pending_new_ids[idx];
+                if let Some(req) = report.requirements.iter().find(|r| r.id == *id) {
+                    self.new_id_reload_notice = Some(crate::model::NewIdReloadNotice::Found {
+                        id: req.id.clone(),
+                        file: req.file.clone(),
+                        line: req.line,
+                    });
+                    self.pending_new_ids.remove(idx);
+                    return;
+                }
+            }
+        }
+        if let Some(last_id) = self.pending_new_ids.last() {
+            self.new_id_reload_notice = Some(crate::model::NewIdReloadNotice::Pending {
+                id: last_id.clone(),
+            });
+        }
     }
 }

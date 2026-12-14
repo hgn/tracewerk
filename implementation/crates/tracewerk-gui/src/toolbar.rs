@@ -186,13 +186,11 @@ impl TracewerkWindow {
                 this.dispatch_command(AppCommand::Reload, window, cx);
             }));
         }
-        let can_new_id = self.model.workspace_state() == WorkspaceState::Ready;
+        let can_new_id = true;
         let mut new_id = Self::toolbar_button("new-id", "New ID", false, can_new_id, theme);
-        if can_new_id {
-            new_id = new_id.on_click(cx.listener(|this, _, window, cx| {
-                this.dispatch_command(AppCommand::NewId, window, cx);
-            }));
-        }
+        new_id = new_id.on_click(cx.listener(|this, _, window, cx| {
+            this.dispatch_command(AppCommand::NewId, window, cx);
+        }));
         let can_jump = self.model.workspace_state() == WorkspaceState::Ready;
         let mut jump = Self::toolbar_button("global-jump", "Jump (Ctrl+K)", false, can_jump, theme);
         if can_jump {

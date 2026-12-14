@@ -104,6 +104,10 @@ impl ViewModel {
             self.cancel_discard_draft();
             return;
         }
+        if self.is_new_id_modal_open() {
+            self.close_new_id_modal();
+            return;
+        }
         if self.close_confirmation_pending() {
             self.cancel_close_workspace();
             return;

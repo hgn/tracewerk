@@ -294,6 +294,13 @@ impl Render for TracewerkWindow {
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 let ctrl = event.keystroke.modifiers.control;
+                if ctrl
+                    && event.keystroke.key.as_str() == "enter"
+                    && this.model.is_new_id_modal_open()
+                {
+                    this.copy_and_close(cx);
+                    return;
+                }
                 let shortcut = match event.keystroke.key.as_str() {
                     "1" if ctrl => Some(Shortcut::Ctrl1),
                     "2" if ctrl => Some(Shortcut::Ctrl2),
@@ -435,6 +442,7 @@ impl Render for TracewerkWindow {
             }))
             .children(self.discard_confirmation_banner(cx))
             .children(self.close_confirmation_banner(cx))
+            .children(self.new_id_reload_banner(cx))
             .child(
                 div()
                     .flex()

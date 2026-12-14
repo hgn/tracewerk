@@ -239,6 +239,32 @@ impl TracewerkWindow {
         cx.notify();
     }
 
+    pub(super) fn copy_snippet(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_snippet_with(&mut clipboard);
+        Self::sync_app_menus(&self.model, cx);
+        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
+    pub(super) fn copy_and_close(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_and_close_with(&mut clipboard);
+        Self::sync_app_menus(&self.model, cx);
+        self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
+    pub(super) fn open_new_id_paste_target(&mut self, cx: &mut Context<Self>) {
+        let mut opener = super::window_actions::SystemSourceOpener;
+        if let Err(err) = self.model.open_new_id_paste_target_with(&mut opener) {
+            self.trace_open_error = Some(err);
+        } else {
+            self.trace_open_error = None;
+        }
+        cx.notify();
+    }
+
     pub(super) fn copy_plain_text(&mut self, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_plain_text_with(&mut clipboard);

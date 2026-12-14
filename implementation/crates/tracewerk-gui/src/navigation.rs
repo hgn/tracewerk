@@ -91,8 +91,11 @@ impl ViewModel {
         }
     }
 
-    /// Canonical Tab focus order across visible, enabled regions (`REQ-0086`).
+    /// Canonical Tab focus order across visible, enabled regions (`REQ-0086`, `REQ-0144`).
     pub fn focus_order(&self) -> Vec<FocusTarget> {
+        if self.is_new_id_modal_open() {
+            return vec![FocusTarget::DraftTitle, FocusTarget::DraftDescription];
+        }
         let ready = self.workspace_state() == WorkspaceState::Ready;
         if !ready {
             let mut order = Vec::new();
@@ -173,6 +176,17 @@ impl ViewModel {
             let focus = self.settings_focused_dashboard_focus();
             self.set_dashboard_focus(focus);
             return true;
+        }
+        if !self.is_new_id_modal_open()
+            && !self.global_jump_open()
+            && !self.shortcuts_dialog_open()
+            && !self.about_dialog_open()
+            && matches!(
+                self.new_id_reload_notice(),
+                Some(crate::model::NewIdReloadNotice::Found { .. })
+            )
+        {
+            return self.jump_to_new_id_item();
         }
         if !self.global_jump_open()
             && !self.shortcuts_dialog_open()

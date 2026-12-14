@@ -179,6 +179,7 @@ impl ViewModel {
             let supported = workspace.is_supported_source(&id);
             self.push_revision_draft(base, supported);
         }
+        self.new_id_modal_open = false;
         self.activate_revision_view()?;
         self.commit_command_dispatch(TimedCommand::Edit, dispatch_ms);
         self.active_draft()
@@ -436,7 +437,45 @@ impl ViewModel {
                 .map(str::to_string)
                 .ok_or_else(|| "No requirement or draft selected".to_string())?
         };
-        self.write_clipboard_payload(payload, clipboard)
+        let res = self.write_clipboard_payload(payload, clipboard);
+        if res.is_ok() {
+            self.pending_copy_closes_modal = false;
+            self.record_copied_new_id();
+        }
+        res
+    }
+
+    pub fn copy_snippet_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        self.pending_copy_closes_modal = false;
+        self.copy_definition_with(clipboard)
+    }
+
+    pub fn copy_and_close_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
+        self.record_command_dispatch(TimedCommand::Copy);
+        if let Some(reason) = self.copy_definition_blocked_reason() {
+            return Err(reason);
+        }
+        let rendered = if let Some(draft) = self.active_draft() {
+            if !draft.is_revision() {
+                self.new_id_preview()?.snippet
+            } else {
+                draft.render()?
+            }
+        } else {
+            let fields = self
+                .selected_definition_fields()
+                .ok_or("No requirement or draft selected")?;
+            render_definition(&fields, DefinitionFormat::Markdown).map_err(|err| err.to_string())?
+        };
+        self.pending_copy_closes_modal = true;
+        match self.write_clipboard_payload(rendered, clipboard) {
+            Ok(()) => {
+                self.record_copied_new_id();
+                self.close_new_id_modal();
+                Ok(())
+            }
+            Err(err) => Err(err),
+        }
     }
 
     pub fn copy_definition_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
@@ -456,7 +495,12 @@ impl ViewModel {
                 .ok_or("No requirement or draft selected")?;
             render_definition(&fields, DefinitionFormat::Markdown).map_err(|err| err.to_string())?
         };
-        self.write_clipboard_payload(rendered, clipboard)
+        let res = self.write_clipboard_payload(rendered, clipboard);
+        if res.is_ok() {
+            self.pending_copy_closes_modal = false;
+            self.record_copied_new_id();
+        }
+        res
     }
 
     pub fn copy_link_with(
@@ -504,7 +548,13 @@ impl ViewModel {
             })?;
             return self.write_clipboard_payload(res.snippet, clipboard);
         }
-        let Some(id) = self.selected_id().map(str::to_string) else {
+        let id = if let Some(draft) = self.active_draft()
+            && !draft.is_revision()
+        {
+            draft.id.clone()
+        } else if let Some(id) = self.selected_id().map(str::to_string) {
+            id
+        } else {
             return Err("No requirement or draft selected".to_string());
         };
         let token = render_link(role, &id).map_err(|err| err.to_string())?;
@@ -516,6 +566,26 @@ impl ViewModel {
         let Some(payload) = self.pending_copy_payload.clone() else {
             return Err("Nothing to retry".to_string());
         };
-        self.write_clipboard_payload(payload, clipboard)
+        let should_close = self.pending_copy_closes_modal;
+        self.write_clipboard_payload(payload, clipboard)?;
+        self.record_copied_new_id();
+        if should_close {
+            self.close_new_id_modal();
+        }
+        Ok(())
+    }
+
+    fn record_copied_new_id(&mut self) {
+        let Some(draft) = self.active_draft() else {
+            return;
+        };
+        if draft.is_revision() || draft.mode != tracewerk_core::NewIdMode::Requirement {
+            return;
+        }
+        let id = draft.id.clone();
+        if !self.pending_new_ids.contains(&id) {
+            self.pending_new_ids.push(id.clone());
+        }
+        self.new_id_reload_notice = Some(crate::model::NewIdReloadNotice::Pending { id });
     }
 }

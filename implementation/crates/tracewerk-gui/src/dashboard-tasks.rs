@@ -462,8 +462,11 @@ impl ViewModel {
         Some(view)
     }
 
-    /// Current primary view derived from model state (`REQ-0082`, `REQ-0128`).
+    /// Current primary view derived from model state (`REQ-0082`, `REQ-0128`, `REQ-0144`).
     pub fn active_view(&self) -> ActiveView {
+        if self.is_new_id_modal_open() {
+            return ActiveView::NewId;
+        }
         if self.report().is_none() {
             return if self.active_work_mode() == Some(crate::model::WorkMode::Setup) {
                 ActiveView::Setup
