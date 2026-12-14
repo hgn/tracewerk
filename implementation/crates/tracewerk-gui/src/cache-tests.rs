@@ -1,6 +1,10 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Arc;
+
+use serde_json::Value;
 
 use super::*;
 
@@ -28,21 +32,97 @@ fn copy_dir_all(src: &Path, dst: &Path) {
     }
 }
 
+fn cli_report(manifest: &Path) -> Value {
+    let implementation = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let built = Command::new(env!("CARGO"))
+        .args([
+            "build",
+            "-q",
+            "--ignore-rust-version",
+            "-p",
+            "tracewerk-cli",
+        ])
+        .current_dir(&implementation)
+        .status()
+        .expect("build tracewerk-cli");
+    assert!(built.success(), "tracewerk-cli build failed");
+    let target = std::env::var("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| implementation.join("target"));
+    let output = Command::new(target.join("debug/tracewerk"))
+        .args(["check", "--format", "json", "--manifest"])
+        .arg(manifest)
+        .output()
+        .expect("run tracewerk check");
+    assert!(
+        !output.stdout.is_empty(),
+        "CLI produced empty stdout; stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).expect("CLI prints JSON")
+}
+
+fn cli_category_count(cli: &Value, cat: HealthCategory) -> usize {
+    cli["requirements"]
+        .as_array()
+        .expect("requirements array")
+        .iter()
+        .filter(|r| match cat {
+            HealthCategory::Covered => r["covered"].as_bool().unwrap_or(false),
+            HealthCategory::Uncovered => {
+                !r["covered"].as_bool().unwrap_or(false)
+                    && r["status"].as_str() != Some("deprecated")
+            }
+            HealthCategory::Failed => r["verification_state"].as_str() == Some("failed"),
+            HealthCategory::Unverified => r["verification_state"].as_str() == Some("unverified"),
+            HealthCategory::Skipped => r["verification_state"].as_str() == Some("skipped"),
+            HealthCategory::StaticOnly => r["verification_state"].as_str() == Some("static_only"),
+            HealthCategory::Waived => r["verification_state"].as_str() == Some("waived"),
+            HealthCategory::Deprecated => r["verification_state"].as_str() == Some("deprecated"),
+        })
+        .count()
+}
+
 #[test]
 fn req_0117_northline_first_dashboard_has_cli_counts_and_zero_tree_drilldown_violation_or_detail_rows()
  {
-    let mut model = ViewModel::open(&northline_manifest());
+    let manifest = northline_manifest();
+    let cli = cli_report(&manifest);
+    let mut model = ViewModel::open(&manifest);
     assert_eq!(model.error(), None);
 
     let dashboard = model.dashboard().expect("dashboard");
     let sankey = model.sankey_flow().expect("sankey");
-    let summary = model.summary().expect("summary");
+    let cli_summary = &cli["summary"];
 
     assert_eq!(dashboard.total, 5000);
-    assert_eq!(dashboard.total, summary.total);
-    assert_eq!(dashboard.covered, summary.covered);
-    assert_eq!(dashboard.uncovered, summary.uncovered);
-    assert_eq!(sankey.total, summary.total);
+    assert_eq!(
+        dashboard.total,
+        cli_summary["total"].as_u64().unwrap() as usize
+    );
+    assert_eq!(
+        dashboard.covered,
+        cli_summary["covered"].as_u64().unwrap() as usize
+    );
+    assert_eq!(
+        dashboard.uncovered,
+        cli_summary["uncovered"].as_u64().unwrap() as usize
+    );
+    assert!(
+        (dashboard.coverage_percent - cli_summary["coverage_percent"].as_f64().unwrap()).abs()
+            < 1e-9
+    );
+    for cat in HealthCategory::ALL {
+        assert_eq!(
+            dashboard.count(cat),
+            cli_category_count(&cli, cat),
+            "dashboard count mismatch for {cat:?}"
+        );
+    }
+    assert_eq!(
+        sankey.total,
+        cli_summary["total"].as_u64().unwrap() as usize
+    );
     assert!(model.dashboard_shown());
 
     let metrics = model.metrics();
@@ -54,13 +134,95 @@ fn req_0117_northline_first_dashboard_has_cli_counts_and_zero_tree_drilldown_vio
     assert_eq!(metrics.violation_rows_built, 0);
     assert_eq!(metrics.detail_builds, 0);
 
-    let target_id = model.requirements()[0].id.clone();
+    let cli_reqs = cli["requirements"].as_array().unwrap();
+    let cli_req = cli_reqs
+        .iter()
+        .find(|r| {
+            !r["ver_tests"].as_array().unwrap().is_empty()
+                && (!r["parent_ids"].as_array().unwrap().is_empty()
+                    || !r["child_ids"].as_array().unwrap().is_empty())
+        })
+        .unwrap_or(&cli_reqs[0]);
+    let target_id = cli_req["id"].as_str().unwrap().to_string();
+
     model.select(&target_id);
     let graph = model.graph().expect("graph");
     let inspector = model.inspector().expect("inspector");
     assert_eq!(graph.center, target_id);
+    let mut expected_graph_ids: BTreeSet<String> = BTreeSet::new();
+    expected_graph_ids.insert(target_id.clone());
+    for arr_key in ["parent_ids", "child_ids"] {
+        for id in cli_req[arr_key].as_array().unwrap() {
+            expected_graph_ids.insert(id.as_str().unwrap().to_string());
+        }
+    }
+    for arr_key in ["arch_links", "impl_links", "ver_static_links"] {
+        for link in cli_req[arr_key].as_array().unwrap() {
+            expected_graph_ids.insert(format!(
+                "{}:{}",
+                link["file"].as_str().unwrap(),
+                link["line"].as_u64().unwrap()
+            ));
+        }
+    }
+    let actual_graph_ids: BTreeSet<String> = graph.nodes.iter().map(|n| n.id.clone()).collect();
+    assert_eq!(actual_graph_ids, expected_graph_ids);
+
     assert_eq!(inspector.id, target_id);
+    assert_eq!(inspector.title, cli_req["title"].as_str().unwrap());
+    assert_eq!(inspector.status, cli_req["status"].as_str().unwrap());
+    assert_eq!(inspector.covered, cli_req["covered"].as_bool().unwrap());
+    assert_eq!(
+        inspector.verification_state,
+        cli_req["verification_state"].as_str().unwrap()
+    );
+
+    let mut expected_locations = vec![(
+        "definition",
+        cli_req["file"].as_str().unwrap().to_string(),
+        cli_req["line"].as_u64().unwrap() as u32,
+    )];
+    for (kind, arr_key) in [
+        ("architecture", "arch_links"),
+        ("implementation", "impl_links"),
+        ("verification", "ver_static_links"),
+    ] {
+        for link in cli_req[arr_key].as_array().unwrap() {
+            expected_locations.push((
+                kind,
+                link["file"].as_str().unwrap().to_string(),
+                link["line"].as_u64().unwrap() as u32,
+            ));
+        }
+    }
+    let actual_locations: Vec<(&str, String, u32)> = inspector
+        .locations
+        .iter()
+        .map(|l| (l.kind, l.file.clone(), l.line))
+        .collect();
+    assert_eq!(actual_locations, expected_locations);
+
+    let expected_tests: Vec<(String, String, String)> = cli_req["ver_tests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            (
+                t["classname"].as_str().unwrap().to_string(),
+                t["name"].as_str().unwrap().to_string(),
+                t["outcome"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    let actual_tests: Vec<(String, String, String)> = inspector
+        .tests
+        .iter()
+        .map(|t| (t.classname.clone(), t.name.clone(), t.outcome.clone()))
+        .collect();
+    assert_eq!(actual_tests, expected_tests);
+
     assert!(model.metrics().detail_builds > 0);
+    assert_eq!(model.metrics().tree_rows_built, 0);
 }
 
 #[test]
@@ -133,11 +295,13 @@ fn req_0121_redraws_scroll_selection_hover_and_navigation_reuse_caches() {
 
     model.reset_metrics();
 
+    let order_before = model.ensure_tree_order();
     for step in 0..10 {
         let _ = model.dashboard();
         let _ = model.sankey_flow();
         model.set_tree_scroll_offset(step * 10);
         let _ = model.viewport_rows();
+        assert!(Arc::ptr_eq(&order_before, &model.ensure_tree_order()));
     }
     let after_redraws = model.metrics();
     assert_eq!(after_redraws.index_builds, 0);
@@ -213,4 +377,31 @@ fn req_0121_reload_after_external_edit_rebuilds_index_and_caches() {
         rows.iter()
             .any(|r| r.title == "Print an updated pickup label")
     );
+}
+
+#[test]
+fn req_0121_resume_restores_saved_search_and_invalidates_tree_order() {
+    let mut model = ViewModel::open(&northline_manifest());
+    assert_eq!(model.error(), None);
+    model.start_task(DashboardTask::ExploreRequirements);
+    model.set_tree_viewport_rows(24);
+    let first_id = model.requirements()[0].id.clone();
+    let other_id = model.requirements()[10].id.clone();
+    model.set_search(&first_id);
+    model.select(&first_id);
+    assert_eq!(model.selected_id(), Some(first_id.as_str()));
+    assert!(model.viewport_rows().iter().any(|r| r.id == first_id));
+
+    model.show_dashboard();
+    model.set_search(&other_id);
+    assert!(model.viewport_rows().iter().any(|r| r.id == other_id));
+
+    let resumed = model.resume_task();
+    assert_eq!(resumed, Some(ActiveView::Tree));
+    assert_eq!(model.search(), first_id);
+    assert_eq!(model.selected_id(), Some(first_id.as_str()));
+    assert_eq!(model.inspector().unwrap().id, first_id);
+    let rows = model.viewport_rows();
+    assert!(rows.iter().any(|r| r.id == first_id));
+    assert!(!rows.iter().any(|r| r.id == other_id));
 }

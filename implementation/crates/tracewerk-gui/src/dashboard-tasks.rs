@@ -422,7 +422,10 @@ impl ViewModel {
         if ctx.task == DashboardTask::ReviewFailedRequirements {
             self.set_active_category(Some(HealthCategory::Failed));
         }
-        self.search = ctx.search;
+        if self.search != ctx.search {
+            self.search = ctx.search;
+            self.cache.invalidate_tree_order();
+        }
         self.anchor_search = ctx.anchor_search;
         self.history = ctx.history;
         self.selected = ctx.selected;

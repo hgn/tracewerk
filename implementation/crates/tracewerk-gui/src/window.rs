@@ -15,6 +15,8 @@ use tracewerk_gui::fonts::{self, TextRole};
 use tracewerk_gui::model::{ActiveView, AppCommand, FocusTarget, MenuItemId, Shortcut, ViewModel};
 use tracewerk_gui::tokens;
 
+#[path = "bench.rs"]
+mod bench;
 #[path = "diagnostics.rs"]
 mod diagnostics;
 #[path = "draft-view.rs"]
@@ -82,10 +84,11 @@ pub struct TracewerkWindow {
     tree_scroll: UniformListScrollHandle,
     last_tree_scroll_offset: usize,
     revision_error: Option<(String, String)>,
+    bench: Option<bench::BenchState>,
 }
 
 impl TracewerkWindow {
-    pub fn new(model: ViewModel, cx: &mut Context<Self>) -> Self {
+    pub fn new(model: ViewModel, launch_start: std::time::Instant, cx: &mut Context<Self>) -> Self {
         let theme = model.theme();
         Self::sync_app_menus(&model, cx);
         let menu_bar = AppMenuBar::new(cx);
@@ -100,6 +103,7 @@ impl TracewerkWindow {
             tree_scroll: UniformListScrollHandle::new(),
             last_tree_scroll_offset: 0,
             revision_error: None,
+            bench: bench::BenchState::from_env(launch_start),
         }
     }
 
@@ -195,6 +199,7 @@ impl TracewerkWindow {
 
 impl Render for TracewerkWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.maybe_drive_bench(window, cx);
         self.theme = self.model.theme();
         let viewport = window.viewport_size();
         let metrics = self
@@ -380,7 +385,7 @@ impl Render for TracewerkWindow {
     }
 }
 
-pub fn run(model: ViewModel) {
+pub fn run_with_start(model: ViewModel, launch_start: std::time::Instant) {
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx: &mut App| {
@@ -405,7 +410,7 @@ pub fn run(model: ViewModel) {
                 .expect("embedded fonts load");
             cx.activate(true);
             let opened = gpui_kit::open_window(gpui::WindowOptions::default(), cx, move |_, cx| {
-                cx.new(|cx| TracewerkWindow::new(model, cx))
+                cx.new(|cx| TracewerkWindow::new(model, launch_start, cx))
             });
             cx.spawn(async move |_| opened.await.map(|_| ()))
                 .detach_and_log_err(cx);

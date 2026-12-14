@@ -52,7 +52,7 @@ pub(crate) struct CacheState {
     pub id_index: HashMap<String, usize>,
     pub categories: Option<CachedCategories>,
     pub sankey: Option<SankeyFlow>,
-    pub tree_order: Option<CachedTreeOrder>,
+    pub tree_order: Option<Arc<CachedTreeOrder>>,
 }
 
 /// Interior-mutable, `Send + Sync + Clone` cache attached to `ViewModel`.

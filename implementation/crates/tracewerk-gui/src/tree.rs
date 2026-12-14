@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::sync::Arc;
 
 use tracewerk_core::report::ReportRequirement;
 
@@ -58,7 +59,7 @@ impl ViewModel {
         &self.search
     }
 
-    fn ensure_tree_order(&self) -> CachedTreeOrder {
+    pub(super) fn ensure_tree_order(&self) -> Arc<CachedTreeOrder> {
         let reqs = self.requirements();
         let drafts = self.drafts();
         let query = self.search.trim().to_lowercase();
@@ -70,7 +71,7 @@ impl ViewModel {
 
         self.cache.with_state(|state| {
             if let Some(cached) = &state.tree_order {
-                return cached.clone();
+                return Arc::clone(cached);
             }
 
             let mut entries = Vec::new();
@@ -115,11 +116,11 @@ impl ViewModel {
             }
 
             state.metrics.tree_traversals += 1;
-            let cached = CachedTreeOrder {
+            let cached = Arc::new(CachedTreeOrder {
                 entries,
                 id_positions,
-            };
-            state.tree_order = Some(cached.clone());
+            });
+            state.tree_order = Some(Arc::clone(&cached));
             cached
         })
     }
