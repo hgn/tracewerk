@@ -163,11 +163,7 @@ impl TracewerkWindow {
         let passed = band_count(bands, "junit_passed");
         let skipped = band_count(bands, "junit_skipped");
         let failed = band_count(bands, "junit_failed");
-        // JUnit results can name a requirement without a scanned VER link.
-        let ver = band_count(bands, "ver_links")
-            .max(passed + skipped + failed)
-            .min(reqs);
-        let no_result = ver.saturating_sub(passed + skipped + failed);
+        let ver = band_count(bands, "ver_links").min(reqs);
 
         let mut nodes = vec![StageNode {
             label: format!("{} requirements", format_thousands(reqs)),
@@ -246,47 +242,64 @@ impl TracewerkWindow {
                 links.push(SankeyLink::new(from, missing_ver, to_missing as f64));
             }
         }
-        if ver > 0 {
-            let pct = if reqs == 0 {
-                0.0
-            } else {
-                passed as f64 * 100.0 / reqs as f64
-            };
-            for (value, label, tone) in [
-                (
-                    passed,
-                    format!("{} Passed ({pct:.1}%)", format_thousands(passed)),
-                    "covered",
-                ),
-                (
-                    skipped,
-                    format!("{} Skipped", format_thousands(skipped)),
-                    "partial",
-                ),
-                (
-                    failed,
-                    format!("{} Failed", format_thousands(failed)),
-                    "uncovered",
-                ),
-                (
-                    no_result,
-                    format!("{} No JUnit result", format_thousands(no_result)),
-                    "ink-muted",
-                ),
-            ] {
-                push(
-                    &mut nodes,
-                    &mut links,
-                    ver_node,
-                    value,
-                    StageNode {
-                        label,
-                        kind: ArtifactKind::Testcase,
-                        tone: Some(tone),
-                    },
-                );
+        // JUnit results can name a requirement without a scanned VER link: those outcomes
+        // flow out of the missing VER node so both totals stay visible.
+        let pct = if reqs == 0 {
+            0.0
+        } else {
+            passed as f64 * 100.0 / reqs as f64
+        };
+        let mut ver_budget = ver;
+        for (value, label, tone) in [
+            (
+                passed,
+                format!("{} Passed ({pct:.1}%)", format_thousands(passed)),
+                "covered",
+            ),
+            (
+                skipped,
+                format!("{} Skipped", format_thousands(skipped)),
+                "partial",
+            ),
+            (
+                failed,
+                format!("{} Failed", format_thousands(failed)),
+                "uncovered",
+            ),
+        ] {
+            if value == 0 {
+                continue;
+            }
+            let from_ver = value.min(ver_budget);
+            ver_budget -= from_ver;
+            let from_missing = (value - from_ver).min(reqs - ver);
+            if from_ver + from_missing == 0 {
+                continue;
+            }
+            nodes.push(StageNode {
+                label,
+                kind: ArtifactKind::Testcase,
+                tone: Some(tone),
+            });
+            let target = nodes.len() - 1;
+            if from_ver > 0 {
+                links.push(SankeyLink::new(ver_node, target, from_ver as f64));
+            }
+            if from_missing > 0 {
+                links.push(SankeyLink::new(missing_ver, target, from_missing as f64));
             }
         }
+        push(
+            &mut nodes,
+            &mut links,
+            ver_node,
+            ver_budget,
+            StageNode {
+                label: format!("{} No JUnit result", format_thousands(ver_budget)),
+                kind: ArtifactKind::Testcase,
+                tone: Some("ink-muted"),
+            },
+        );
 
         let node_color = move |n: &StageNode| -> Hsla {
             n.tone
