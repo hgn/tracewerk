@@ -417,6 +417,11 @@ fn req_0112_gui_public_facade_only_and_cli_help_and_exit_codes_unchanged() {
         "tracewerk_core::ImpactDirection",
         "tracewerk_core::ImpactReport",
         "tracewerk_core::impact",
+        "tracewerk_core::CategoriesResult",
+        "tracewerk_core::CategoryBranch",
+        "tracewerk_core::CategoryQuery",
+        "tracewerk_core::CategoryRow",
+        "tracewerk_core::query_categories",
     ];
     for entry in fs::read_dir(&src_dir).expect("read src dir") {
         let path = entry.expect("entry").path();
@@ -482,6 +487,7 @@ Commands:
   extract  Run the source adapters and write the canonical intermediate file
   id       Generate Tracewerk IDs and optional policy files
   impact   Find requirements and links affected by a change
+  query    Run headless workspace queries
   help     Print this message or the help of the given subcommand(s)
 
 Options:

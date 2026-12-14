@@ -2,7 +2,7 @@
 //!
 //! Open and Reload both run `analyze`, which replaces the whole state.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -24,6 +24,10 @@ pub use analysis::{WorkspaceAnalysisRequest, WorkspaceAnalysisResult};
 #[path = "cache.rs"]
 mod cache;
 pub use cache::CacheMetrics;
+
+#[path = "categories.rs"]
+mod categories;
+pub use categories::BrowseMode;
 
 #[path = "dashboard.rs"]
 mod dashboard;
@@ -122,6 +126,7 @@ pub enum FocusTarget {
 #[derive(Debug, Clone)]
 pub struct ViewModel {
     manifest_path: Option<PathBuf>,
+    manifest_groups: BTreeMap<String, String>,
     report: Option<CheckReport>,
     revision_workspace: Option<RevisionWorkspace>,
     revision_impact: Option<(u64, String, RevisionImpact)>,
@@ -133,6 +138,8 @@ pub struct ViewModel {
     selected_link: Option<GraphNode>,
     /// Earlier selections, oldest first: selected id and the search text then.
     history: Vec<(String, String)>,
+    category_browse: categories::CategoryBrowseState,
+    category_history: Vec<categories::CategoryBrowseState>,
     /// The last search text under which the selection was visible in the tree.
     anchor_search: String,
     /// True when the user asked for the coverage overview while a selection exists.
@@ -190,6 +197,7 @@ impl Default for ViewModel {
     fn default() -> Self {
         Self {
             manifest_path: None,
+            manifest_groups: BTreeMap::new(),
             report: None,
             revision_workspace: None,
             revision_impact: None,
@@ -199,6 +207,8 @@ impl Default for ViewModel {
             selected: None,
             selected_link: None,
             history: Vec::new(),
+            category_browse: categories::CategoryBrowseState::default(),
+            category_history: Vec::new(),
             anchor_search: String::new(),
             overview_shown: false,
             active_category: None,
@@ -301,6 +311,7 @@ impl ViewModel {
                     this.anchor_search.clone()
                 };
                 this.history.push((current, saved));
+                this.category_history.push(this.category_browse.clone());
             }
             this.selected = known.then(|| id.to_string());
             this.focused_graph_node = this.selected.clone();
@@ -382,6 +393,9 @@ impl ViewModel {
             let Some((id, search)) = this.history.pop() else {
                 return false;
             };
+            if let Some(cat_state) = this.category_history.pop() {
+                this.category_browse = cat_state;
+            }
             this.overview_shown = false;
             this.selected_link = None;
             if !this.select_draft(&id) {

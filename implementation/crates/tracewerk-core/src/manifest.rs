@@ -1,5 +1,6 @@
 //! `tracewerk.toml` loading with defaults and range checks.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -43,6 +44,8 @@ pub struct Manifest {
     pub policies_dir: String,
     #[serde(default)]
     pub sources: Vec<SourceRoot>,
+    #[serde(default)]
+    pub groups: BTreeMap<String, String>,
 }
 
 /// The global gate settings of a manifest. Other manifest keys, even unfinished ones, are

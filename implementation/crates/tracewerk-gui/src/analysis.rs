@@ -1,5 +1,6 @@
 //! Workspace loading, manifest checking, and background analysis on `ViewModel`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -12,7 +13,14 @@ use tracewerk_core::report::build_check_report;
 use crate::model::progress::ProgressOperation;
 use crate::model::{TimedCommand, ViewModel};
 
-type AnalysisOutcome = Result<(CheckReport, Option<RevisionWorkspace>), Vec<String>>;
+type AnalysisOutcome = Result<
+    (
+        CheckReport,
+        BTreeMap<String, String>,
+        Option<RevisionWorkspace>,
+    ),
+    Vec<String>,
+>;
 
 /// Background workspace analysis request for Open, Reload, and Retry (`REQ-0087`).
 pub struct WorkspaceAnalysisRequest {
@@ -84,6 +92,7 @@ fn analyze_path(path: &Path) -> AnalysisOutcome {
     match build_check_report(&outcome) {
         Some(report) => Ok((
             report,
+            manifest.groups.clone(),
             RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest),
         )),
         None => {
@@ -221,6 +230,8 @@ impl ViewModel {
         self.selected = None;
         self.selected_link = None;
         self.history.clear();
+        self.category_history.clear();
+        self.category_browse = crate::model::categories::CategoryBrowseState::default();
         self.anchor_search.clear();
         self.overview_shown = false;
         self.exploring_tree = false;
@@ -251,20 +262,18 @@ impl ViewModel {
         self.apply_analysis_outcome(path, outcome);
     }
 
-    fn apply_analysis_outcome(
-        &mut self,
-        path: &Path,
-        outcome: Result<(CheckReport, Option<RevisionWorkspace>), Vec<String>>,
-    ) {
+    fn apply_analysis_outcome(&mut self, path: &Path, outcome: AnalysisOutcome) {
         self.manifest_path = Some(path.to_path_buf());
         self.report = None;
+        self.manifest_groups.clear();
         self.revision_workspace = None;
         self.revision_impact = None;
         self.dismiss_copy_error();
         self.diagnostics.clear();
         match outcome {
-            Ok((report, revision_workspace)) => {
+            Ok((report, groups, revision_workspace)) => {
                 self.report = Some(report);
+                self.manifest_groups = groups;
                 self.revision_workspace = revision_workspace;
                 self.refresh_revision_states();
             }
@@ -286,6 +295,18 @@ impl ViewModel {
         let history_ids = self
             .cache
             .retain_known_ids(self.history.iter().map(|(id, _)| id.as_str()));
-        self.history.retain(|(id, _)| history_ids.contains(id));
+        let mut next_history = Vec::new();
+        let mut next_cat_history = Vec::new();
+        for (idx, entry) in self.history.drain(..).enumerate() {
+            let cat_entry = self.category_history.get(idx).cloned();
+            if history_ids.contains(&entry.0) {
+                next_history.push(entry);
+                if let Some(cat) = cat_entry {
+                    next_cat_history.push(cat);
+                }
+            }
+        }
+        self.history = next_history;
+        self.category_history = next_cat_history;
     }
 }

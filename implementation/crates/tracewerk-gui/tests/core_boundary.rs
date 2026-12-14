@@ -66,6 +66,11 @@ fn gui_uses_no_adapter_graph_or_coverage_code() {
         "tracewerk_core::ImpactDirection",
         "tracewerk_core::ImpactReport",
         "tracewerk_core::impact",
+        "tracewerk_core::CategoriesResult",
+        "tracewerk_core::CategoryBranch",
+        "tracewerk_core::CategoryQuery",
+        "tracewerk_core::CategoryRow",
+        "tracewerk_core::query_categories",
     ];
     for (name, text) in &files {
         for (i, line) in text.lines().enumerate() {

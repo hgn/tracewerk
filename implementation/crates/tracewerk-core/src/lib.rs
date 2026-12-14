@@ -2,6 +2,11 @@
 #![forbid(unsafe_code)]
 
 pub mod adapters;
+pub mod categories;
+pub use categories::{
+    CategoriesResult, CategoryBranch, CategoryQuery, CategoryRow, UNCATEGORIZED_PATH,
+    query_categories, query_categories_workspace,
+};
 pub mod check;
 pub mod coverage;
 pub mod error;
