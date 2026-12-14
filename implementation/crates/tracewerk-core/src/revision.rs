@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use sha2::{Digest, Sha256};
@@ -16,6 +16,8 @@ use crate::render::{DefinitionFields, DefinitionFormat, RenderError, link_counts
 pub struct RevisionWorkspace(
     pub(crate) Arc<IntermediateFile>,
     pub(crate) Arc<BTreeMap<String, SourceKind>>,
+    pub(crate) Option<PathBuf>,
+    pub(crate) Option<Arc<Manifest>>,
 );
 
 struct RevisionHashInput<'a> {
@@ -83,16 +85,33 @@ impl RevisionWorkspace {
     pub fn from_check(outcome: CheckOutcome) -> Option<Self> {
         outcome
             .intermediate
-            .map(|records| Self(Arc::new(records), Arc::new(BTreeMap::new())))
+            .map(|records| Self(Arc::new(records), Arc::new(BTreeMap::new()), None, None))
     }
 
     pub fn from_check_with_manifest(
         outcome: CheckOutcome,
-        _root: &Path,
-        _manifest: &Manifest,
+        root: &Path,
+        manifest: &Manifest,
     ) -> Option<Self> {
         let records = outcome.intermediate?;
-        Some(Self(Arc::new(records), Arc::new(outcome.source_kinds)))
+        Some(Self(
+            Arc::new(records),
+            Arc::new(outcome.source_kinds),
+            Some(root.to_path_buf()),
+            Some(Arc::new(manifest.clone())),
+        ))
+    }
+
+    pub(crate) fn source_kinds(&self) -> &BTreeMap<String, SourceKind> {
+        &self.1
+    }
+
+    pub(crate) fn root(&self) -> Option<&Path> {
+        self.2.as_deref()
+    }
+
+    pub(crate) fn manifest(&self) -> Option<&Manifest> {
+        self.3.as_deref()
     }
 
     /// Number of definitions found in the workspace for `id`.

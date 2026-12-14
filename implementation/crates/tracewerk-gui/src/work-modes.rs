@@ -225,6 +225,9 @@ impl ViewModel {
         self.push_navigation_snapshot();
         self.active_work_mode = Some(mode);
         self.repair_category_filter = None;
+        if mode == WorkMode::Repair {
+            self.refresh_repair_queue(false);
+        }
         self.overview_shown = false;
         self.active_category = None;
         self.violations_open = false;

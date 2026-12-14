@@ -61,6 +61,10 @@ pub use layered_trace::{
     resolve_editor_command, resolve_editor_command_with,
 };
 
+#[path = "repair-queue.rs"]
+mod repair_queue;
+pub use repair_queue::{RepairLocationAction, RepairQueueGroup, RepairQueueView};
+
 #[path = "menu.rs"]
 mod menu;
 pub use menu::{
@@ -213,6 +217,7 @@ pub struct ViewModel {
     nav_history: Vec<work_modes::NavigationSnapshot>,
     nav_order: Vec<work_modes::NavOrigin>,
     layered_trace: layered_trace::LayeredTraceState,
+    repair_queue: repair_queue::RepairQueueState,
 }
 
 impl Default for ViewModel {
@@ -291,6 +296,7 @@ impl Default for ViewModel {
             nav_history: Vec::new(),
             nav_order: Vec::new(),
             layered_trace: layered_trace::LayeredTraceState::default(),
+            repair_queue: repair_queue::RepairQueueState::default(),
         }
     }
 }

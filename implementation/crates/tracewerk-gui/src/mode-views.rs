@@ -460,6 +460,31 @@ impl TracewerkWindow {
     pub(super) fn repair_mode_panel(&self, cx: &mut Context<Self>) -> gpui::Div {
         let theme = self.theme;
         let active_filter = self.model.repair_category_filter().map(str::to_string);
+        let active_group_by = self.model.repair_group_by();
+
+        let mut group_row = div().flex().flex_wrap().gap(size("space-2"));
+        for (id, label, group_by) in [
+            (
+                "repair-group-cause",
+                "Group: Cause & category",
+                RepairGroupBy::CauseCategory,
+            ),
+            (
+                "repair-group-source",
+                "Group: Source",
+                RepairGroupBy::Source,
+            ),
+        ] {
+            group_row = group_row.child(
+                Self::toolbar_button(id, label, active_group_by == group_by, true, theme).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.model.set_repair_group_by(group_by);
+                        cx.notify();
+                    }),
+                ),
+            );
+        }
+
         let mut filter_row = div().flex().flex_wrap().gap(size("space-2"));
         for (id, label, filter) in [
             ("repair-filter-all", "All", None),
@@ -493,63 +518,195 @@ impl TracewerkWindow {
             .flex()
             .flex_col()
             .gap(size("space-3"))
+            .child(group_row)
             .child(filter_row);
-        if let Some(repairs) = self.model.repair_queue(None, RepairGroupBy::CauseCategory) {
-            body = body.child(Self::caption(
-                format!("{} repair items in scope", repairs.total_items),
-                theme,
-            ));
-            if repairs.items.is_empty() {
+
+        if let Some(view) = self.model.repair_queue_view() {
+            let progress_text = match view.position {
+                Some(pos) => format!(
+                    "{} / {} ({} cleared)",
+                    pos, view.total_items, view.cleared_count
+                ),
+                None => format!("0 / {} ({} cleared)", view.total_items, view.cleared_count),
+            };
+            let nav_row = div()
+                .flex()
+                .items_center()
+                .gap(size("space-2"))
+                .child(
+                    Self::toolbar_button(
+                        "repair-prev",
+                        "Previous",
+                        false,
+                        view.position.is_some_and(|p| p > 1),
+                        theme,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.repair_prev();
+                        cx.notify();
+                    })),
+                )
+                .child(
+                    Self::toolbar_button(
+                        "repair-next",
+                        "Next",
+                        false,
+                        view.position.is_some_and(|p| p < view.total_items),
+                        theme,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.repair_next();
+                        cx.notify();
+                    })),
+                )
+                .child(Self::caption(progress_text, theme));
+            body = body.child(nav_row);
+
+            if view.items.is_empty() {
                 body = body.child(Self::caption(
                     "No repair items match the current scope.",
                     theme,
                 ));
             }
-            for (ix, item) in repairs.items.iter().take(100).enumerate() {
-                let target_id = item.target_id.clone();
-                let mut card = div()
-                    .id(SharedString::from(format!("repair-item-{ix}")))
-                    .flex()
-                    .flex_col()
-                    .gap(size("space-1"))
-                    .p(size("space-3"))
-                    .rounded(size("radius-sm"))
-                    .border_1()
-                    .border_color(color("line", theme))
-                    .bg(color("bg-1", theme))
-                    .child(
-                        Self::text(
-                            TextRole::Ui,
-                            format!(
-                                "[{}] {} {}",
-                                item.code,
-                                item.target_id.as_deref().unwrap_or("workspace"),
-                                item.title.as_deref().unwrap_or("")
-                            ),
-                        )
-                        .font_weight(FontWeight::SEMIBOLD),
+
+            let mut item_ix = 0usize;
+            for group in &view.groups {
+                body = body.child(
+                    Self::text(
+                        TextRole::Ui,
+                        format!("{} ({})", group.label, group.items.len()),
                     )
-                    .child(Self::caption(item.raw_message.clone(), theme))
-                    .child(Self::caption(format!("Cause: {}", item.cause), theme))
-                    .child(Self::caption(format!("Impact: {}", item.impact), theme));
-                for (step_ix, step) in item.steps.iter().enumerate() {
-                    card = card.child(Self::caption(format!("{}. {}", step_ix + 1, step), theme));
+                    .font_weight(FontWeight::SEMIBOLD),
+                );
+                for item in group.items.iter().take(50) {
+                    let target_id = item.target_id.clone();
+                    let mut card = div()
+                        .id(SharedString::from(format!("repair-item-{item_ix}")))
+                        .flex()
+                        .flex_col()
+                        .gap(size("space-1"))
+                        .p(size("space-3"))
+                        .rounded(size("radius-sm"))
+                        .border_1()
+                        .border_color(color("line", theme))
+                        .bg(color("bg-1", theme))
+                        .child(
+                            Self::text(
+                                TextRole::Ui,
+                                format!(
+                                    "[{}] {} {}",
+                                    item.code,
+                                    item.target_id.as_deref().unwrap_or("workspace"),
+                                    item.title.as_deref().unwrap_or("")
+                                ),
+                            )
+                            .font_weight(FontWeight::SEMIBOLD),
+                        )
+                        .child(Self::caption(item.raw_message.clone(), theme))
+                        .child(Self::caption(format!("Cause: {}", item.cause), theme))
+                        .child(Self::caption(format!("Impact: {}", item.impact), theme));
+                    if item.owner.is_some() || item.last_change.is_some() {
+                        card = card.child(Self::caption(
+                            format!(
+                                "Owner: {} | Last change: {}",
+                                item.owner.as_deref().unwrap_or("unavailable"),
+                                item.last_change.as_deref().unwrap_or("unavailable")
+                            ),
+                            theme,
+                        ));
+                    }
+                    for (step_ix, step) in item.steps.iter().enumerate() {
+                        card =
+                            card.child(Self::caption(format!("{}. {}", step_ix + 1, step), theme));
+                    }
+                    for (loc_ix, loc) in item.locations.iter().enumerate() {
+                        let actions = crate::model::ViewModel::repair_location_actions(loc);
+                        let mut loc_row = div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(size("space-2"))
+                            .child(Self::caption(
+                                format!(
+                                    "{}:{} ({}, {})",
+                                    loc.file, loc.line, loc.role, loc.editability
+                                ),
+                                theme,
+                            ));
+                        for action in actions {
+                            let loc_clone = loc.clone();
+                            match action {
+                                crate::model::RepairLocationAction::OpenInEditor => {
+                                    loc_row = loc_row.child(
+                                        Self::toolbar_button(
+                                            SharedString::from(format!(
+                                                "repair-open-{item_ix}-{loc_ix}"
+                                            )),
+                                            "Open in editor",
+                                            false,
+                                            true,
+                                            theme,
+                                        )
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                this.open_repair_location_action(&loc_clone, cx);
+                                            }),
+                                        ),
+                                    );
+                                }
+                                crate::model::RepairLocationAction::InspectReport => {
+                                    loc_row = loc_row.child(
+                                        Self::toolbar_button(
+                                            SharedString::from(format!(
+                                                "repair-inspect-{item_ix}-{loc_ix}"
+                                            )),
+                                            "Inspect report",
+                                            false,
+                                            true,
+                                            theme,
+                                        )
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                let _ =
+                                                    this.model.inspect_repair_report(&loc_clone);
+                                                cx.notify();
+                                            }),
+                                        ),
+                                    );
+                                }
+                                crate::model::RepairLocationAction::CopyPath => {
+                                    loc_row = loc_row.child(
+                                        Self::toolbar_button(
+                                            SharedString::from(format!(
+                                                "repair-copy-{item_ix}-{loc_ix}"
+                                            )),
+                                            "Copy path",
+                                            false,
+                                            true,
+                                            theme,
+                                        )
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                this.copy_repair_location_action(&loc_clone, cx);
+                                            }),
+                                        ),
+                                    );
+                                }
+                            }
+                        }
+                        card = card.child(loc_row);
+                    }
+                    if let Some(id) = target_id {
+                        card =
+                            card.cursor_pointer()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.model.select(&id);
+                                    cx.notify();
+                                }));
+                    }
+                    body = body.child(card);
+                    item_ix += 1;
                 }
-                if let Some(loc) = item.locations.first() {
-                    card = card.child(Self::caption(
-                        format!("Location: {}:{} ({})", loc.file, loc.line, loc.role),
-                        theme,
-                    ));
-                }
-                if let Some(id) = target_id {
-                    card = card
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.model.select(&id);
-                            cx.notify();
-                        }));
-                }
-                body = body.child(card);
             }
         } else {
             body = body.child(Self::caption("No workspace loaded.", theme));
