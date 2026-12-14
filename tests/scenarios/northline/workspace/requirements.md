@@ -19479,3 +19479,4 @@ TW:REF:D391D017DBD4A86D
 ## TW:DEF:150B8146856FFC5C Review pallet delivery at the river terminal (OPS-005000)
 attr.group: assurance:delivery-review:river-terminal
 TW:REF:D391D017DBD4A86D
+TW:REF:D391D017DBD4A86E
