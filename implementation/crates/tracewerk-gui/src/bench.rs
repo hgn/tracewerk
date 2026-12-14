@@ -26,6 +26,7 @@ pub(super) struct InteractionBench {
     req_ids: Vec<String>,
     root_id: String,
     trial: usize,
+    setup_done: bool,
     action_start: Option<Instant>,
     select_samples: Vec<Duration>,
     collapse_samples: Vec<Duration>,
@@ -72,6 +73,7 @@ impl InteractionBench {
             req_ids: Vec::new(),
             root_id: String::new(),
             trial: 0,
+            setup_done: false,
             action_start: None,
             select_samples: Vec::with_capacity(30),
             collapse_samples: Vec::with_capacity(30),
@@ -189,26 +191,31 @@ impl TracewerkWindow {
                 if state.trial >= 30 {
                     state.phase = InteractionPhase::Collapse;
                     state.trial = 0;
+                    state.setup_done = false;
                 }
             }
             InteractionPhase::Collapse => {
                 if let Some(start) = state.action_start.take() {
                     state.collapse_samples.push(start.elapsed());
                     state.trial += 1;
+                    state.setup_done = false;
                 }
                 if state.trial >= 30 {
                     state.phase = InteractionPhase::Expand;
                     state.trial = 0;
+                    state.setup_done = false;
                 }
             }
             InteractionPhase::Expand => {
                 if let Some(start) = state.action_start.take() {
                     state.expand_samples.push(start.elapsed());
                     state.trial += 1;
+                    state.setup_done = false;
                 }
                 if state.trial >= 30 {
                     state.phase = InteractionPhase::Search;
                     state.trial = 0;
+                    state.setup_done = false;
                 }
             }
             InteractionPhase::Search => {
@@ -245,9 +252,13 @@ impl TracewerkWindow {
             }
             InteractionPhase::Collapse => {
                 let root_id = state.root_id.clone();
-                self.model.expand(&root_id);
-                state.action_start = Some(Instant::now());
-                self.model.collapse(&root_id);
+                if !state.setup_done {
+                    state.setup_done = true;
+                    self.model.expand(&root_id);
+                } else {
+                    state.action_start = Some(Instant::now());
+                    self.model.collapse(&root_id);
+                }
                 cx.notify();
                 cx.on_next_frame(window, |this, window, cx| {
                     this.step_interaction_bench(window, cx);
@@ -255,9 +266,13 @@ impl TracewerkWindow {
             }
             InteractionPhase::Expand => {
                 let root_id = state.root_id.clone();
-                self.model.collapse(&root_id);
-                state.action_start = Some(Instant::now());
-                self.model.expand(&root_id);
+                if !state.setup_done {
+                    state.setup_done = true;
+                    self.model.collapse(&root_id);
+                } else {
+                    state.action_start = Some(Instant::now());
+                    self.model.expand(&root_id);
+                }
                 cx.notify();
                 cx.on_next_frame(window, |this, window, cx| {
                     this.step_interaction_bench(window, cx);

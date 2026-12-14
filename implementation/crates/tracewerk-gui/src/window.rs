@@ -162,17 +162,12 @@ impl TracewerkWindow {
     }
 
     pub(super) fn sync_tree_scroll_from_handle(&mut self) {
-        let top = {
-            let state = self.tree_scroll.0.borrow();
-            let laid_out = f32::from(state.base_handle.bounds().size.height) > 0.0;
-            if self.model.dashboard_shown() || !laid_out {
-                return;
-            }
-            state
-                .deferred_scroll_to_item
-                .as_ref()
-                .map(|deferred| deferred.item_index)
-                .unwrap_or_else(|| state.base_handle.logical_scroll_top().0)
+        if self.model.dashboard_shown() {
+            return;
+        }
+        let Some(top) = first_visible_tree_row(&self.tree_scroll, self.model.visible_row_count())
+        else {
+            return;
         };
         if top != self.last_tree_scroll_offset {
             self.model.set_tree_scroll_offset(top);
@@ -454,6 +449,32 @@ fn should_render_explorer(active_view: ActiveView, pane_enabled: bool) -> bool {
         )
 }
 
+fn first_visible_tree_row(scroll: &UniformListScrollHandle, row_count: usize) -> Option<usize> {
+    let state = scroll.0.borrow();
+    let laid_out = f32::from(state.base_handle.bounds().size.height) > 0.0
+        || state
+            .last_item_size
+            .is_some_and(|item_size| f32::from(item_size.item.height) > 0.0);
+    if !laid_out {
+        return None;
+    }
+    if let Some(deferred) = state.deferred_scroll_to_item.as_ref() {
+        return Some(deferred.item_index);
+    }
+    if row_count == 0 {
+        return Some(0);
+    }
+    let last_size = state.last_item_size?;
+    let content_height = f32::from(last_size.contents.height);
+    if content_height <= 0.0 {
+        return Some(0);
+    }
+    let row_height = content_height / row_count as f32;
+    let scroll_top = (-f32::from(state.base_handle.offset().y)).max(0.0);
+    let idx = (scroll_top / row_height).floor() as usize;
+    Some(idx.min(row_count.saturating_sub(1)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -494,5 +515,31 @@ mod tests {
             assert!(should_render_explorer(view, true));
             assert!(!should_render_explorer(view, false));
         }
+    }
+
+    #[test]
+    fn first_visible_tree_row_reads_uniform_list_offset_without_child_bounds() {
+        let handle = UniformListScrollHandle::new();
+        assert_eq!(first_visible_tree_row(&handle, 50), None);
+
+        let width = 300.0;
+        let viewport_h = 200.0;
+        let content_h = 1000.0;
+        let scroll_y = -240.0;
+        let zero = 0.0;
+        {
+            let mut state = handle.0.borrow_mut();
+            state.last_item_size = Some(gpui::ItemSize {
+                item: gpui::size(px(width), px(viewport_h)),
+                contents: gpui::size(px(width), px(content_h)),
+            });
+            state
+                .base_handle
+                .set_offset(gpui::point(px(zero), px(scroll_y)));
+            // GPUI's uniform_list leaves base_handle child_bounds empty, so logical_scroll_top().0 stays 0.
+            assert_eq!(state.base_handle.logical_scroll_top().0, 0);
+        }
+
+        assert_eq!(first_visible_tree_row(&handle, 50), Some(12));
     }
 }
