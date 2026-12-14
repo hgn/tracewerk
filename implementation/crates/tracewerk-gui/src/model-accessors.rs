@@ -3,9 +3,11 @@
 use std::path::Path;
 
 use tracewerk_core::RevisionWorkspace;
-use tracewerk_core::report::{
-    CheckReport, ReportRequirement, ReportSummary, ReportViolation, ReportWarning,
-};
+use tracewerk_core::report::CheckReport;
+use tracewerk_core::report::ReportRequirement;
+use tracewerk_core::report::ReportSummary;
+use tracewerk_core::report::ReportViolation;
+use tracewerk_core::report::ReportWarning;
 
 use super::ViewModel;
 use super::cache::CacheMetrics;
