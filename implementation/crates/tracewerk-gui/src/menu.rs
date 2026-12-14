@@ -110,6 +110,15 @@ pub enum CloseWorkspaceOutcome {
     NoWorkspace,
 }
 
+/// Orders top-level menus for the rendered bar so `File` sits immediately right of the app logo.
+pub fn rendered_menu_sections(model: &ViewModel) -> Vec<MenuSection> {
+    let mut sections = model.menu_bar();
+    if let Some(pos) = sections.iter().position(|s| s.id == MenuId::File) {
+        sections.rotate_left(pos);
+    }
+    sections
+}
+
 impl ViewModel {
     /// Returns the 4 top-level menus and their items in canonical order.
     pub fn menu_bar(&self) -> Vec<MenuSection> {

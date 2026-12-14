@@ -12,7 +12,10 @@ use gpui_kit::component::menu::AppMenuBar;
 
 use tracewerk_core::LinkRole;
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::model::{ActiveView, AppCommand, MenuItemId, Shortcut, ViewModel};
+use tracewerk_gui::icons;
+use tracewerk_gui::model::{
+    ActiveView, AppCommand, MenuItemId, Shortcut, ViewModel, rendered_menu_sections,
+};
 use tracewerk_gui::tokens;
 
 #[path = "bench.rs"]
@@ -173,8 +176,7 @@ impl TracewerkWindow {
     }
 
     fn sync_app_menus(model: &ViewModel, cx: &mut App) {
-        let menus: Vec<Menu> = model
-            .menu_bar()
+        let menus: Vec<Menu> = rendered_menu_sections(model)
             .into_iter()
             .map(|section| {
                 let items: Vec<gpui::MenuItem> = section
@@ -390,6 +392,25 @@ impl Render for TracewerkWindow {
                     .bg(color("bg-1", self.theme))
                     .border_b_1()
                     .border_color(color("line", self.theme))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(size_for("space-2", scale))
+                    .child(
+                        div()
+                            .id("menu-app-logo")
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.sync_tree_scroll_from_handle();
+                                this.model.click_app_logo();
+                                cx.notify();
+                            }))
+                            .child(Self::app_logo(icons::menu_logo_size(scale))),
+                    )
                     .child(self.menu_bar.clone()),
             )
             .child(self.toolbar(cx, &metrics));
@@ -520,12 +541,34 @@ pub fn run_with_start(
                 )
                 .expect("embedded fonts load");
             cx.activate(true);
-            let opened = gpui_kit::open_window(gpui::WindowOptions::default(), cx, move |_, cx| {
+            let mut options = gpui::WindowOptions::default();
+            options.app_id = Some(icons::APP_ID.to_string());
+            options.icon = window_app_icon();
+            let opened = gpui_kit::open_window(options, cx, move |_, cx| {
                 cx.new(|cx| TracewerkWindow::new(model, initial_manifest, launch_start, cx))
             });
             cx.spawn(async move |_| opened.await.map(|_| ()))
                 .detach_and_log_err(cx);
         });
+}
+
+fn window_app_icon() -> Option<std::sync::Arc<image::RgbaImage>> {
+    let renderer = gpui::SvgRenderer::new(std::sync::Arc::new(icons::TracewerkAssets));
+    let rendered = renderer
+        .render_single_frame(icons::APP_ICON_LIGHT_SVG, 1.0)
+        .ok()?;
+    let size = rendered.size(0);
+    let bgra = rendered.as_bytes(0)?;
+    let width = u32::try_from(size.width.0).ok()?;
+    let height = u32::try_from(size.height.0).ok()?;
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let mut rgba = Vec::with_capacity(bgra.len());
+    for px in bgra.chunks_exact(4) {
+        rgba.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
+    }
+    image::RgbaImage::from_raw(width, height, rgba).map(std::sync::Arc::new)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

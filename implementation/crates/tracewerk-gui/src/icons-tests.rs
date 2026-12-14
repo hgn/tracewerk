@@ -151,3 +151,30 @@ fn req_0127_all_control_icons_resolve_in_gpui_kit_assets_and_tracewerk_logo_matc
         assert!(crate::tokens::color_value("accent-ink", theme).is_some());
     }
 }
+
+#[test]
+fn req_0155_menu_logo_size_and_svg_selection_for_16_and_24_px() {
+    assert_eq!(menu_logo_size(crate::tokens::DisplayScale::Standard), 16.0);
+    assert_eq!(menu_logo_size(crate::tokens::DisplayScale::Uhd4k), 24.0);
+    assert_eq!(app_logo_path_for_size(16.0), APP_LOGO_16_PATH);
+    assert_eq!(app_logo_path_for_size(24.0), APP_LOGO_PATH);
+}
+
+#[test]
+fn req_0156_embedded_app_icons_match_approved_svgs_byte_for_byte() {
+    assert_eq!(APP_ID, "tracewerk");
+    assert_eq!(
+        APP_ICON_LIGHT_SVG,
+        fs::read(repo_root().join("specs/design/logo/tracewerk-app-icon-light.svg"))
+            .expect("read spec tracewerk-app-icon-light.svg")
+            .as_slice()
+    );
+    assert_eq!(
+        APP_ICON_DARK_SVG,
+        fs::read(repo_root().join("specs/design/logo/tracewerk-app-icon-dark.svg"))
+            .expect("read spec tracewerk-app-icon-dark.svg")
+            .as_slice()
+    );
+    assert!(APP_ICON_LIGHT_PATH.ends_with(".svg"));
+    assert!(APP_ICON_DARK_PATH.ends_with(".svg"));
+}

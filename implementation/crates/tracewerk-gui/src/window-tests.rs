@@ -65,3 +65,28 @@ fn first_visible_tree_row_reads_uniform_list_offset_without_child_bounds() {
 
     assert_eq!(first_visible_tree_row(&handle, 50), Some(12));
 }
+
+#[test]
+fn req_0155_rendered_menu_order_places_file_immediately_after_app_logo() {
+    use tracewerk_gui::model::{MenuId, WorkMode};
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let sections = rendered_menu_sections(&model);
+    let ids: Vec<_> = sections.iter().map(|section| section.id).collect();
+    assert_eq!(
+        ids,
+        vec![MenuId::File, MenuId::Edit, MenuId::Help, MenuId::Tracewerk]
+    );
+
+    for theme in [
+        tracewerk_gui::tokens::Theme::Light,
+        tracewerk_gui::tokens::Theme::Dark,
+    ] {
+        model.set_theme(theme);
+        assert!(model.open_work_mode(WorkMode::Trace));
+        assert_eq!(model.workspace_view(), ActiveView::Trace);
+        model.click_app_logo();
+        assert_eq!(model.workspace_view(), ActiveView::Dashboard);
+    }
+}

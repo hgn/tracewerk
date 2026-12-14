@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tracewerk
+Comment=Offline, Git-native traceability engine
+Exec=tracewerk-gui %f
+Icon=tracewerk-app-icon-light
+StartupWMClass=tracewerk
+Terminal=false
+Categories=Development;
