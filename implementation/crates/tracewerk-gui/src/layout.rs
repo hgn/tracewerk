@@ -107,6 +107,21 @@ pub struct LayoutMetrics {
     pub graph_neighbor_gap: f32,
 }
 
+impl LayoutMetrics {
+    /// Total horizontal content width rendered inside the app shell (`REQ-0091`).
+    pub fn content_width(&self) -> f32 {
+        (self.explorer_width + self.work_surface_width + self.inspector_width)
+            .max(self.dashboard_width)
+            .max(self.header_control_width)
+            .max(self.form_width)
+    }
+
+    /// True when shell content exceeds the client width and would require horizontal scrolling (`REQ-0091`).
+    pub fn has_horizontal_shell_scroll(&self) -> bool {
+        self.content_width() > self.logical_width
+    }
+}
+
 fn centered_margins(container_width: f32, content_width: f32) -> CenteredMargins {
     let remaining = (container_width - content_width).max(0.0);
     let left = (remaining / 2.0).floor();
