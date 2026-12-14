@@ -207,6 +207,7 @@ impl TracewerkWindow {
         Button::new("workspace-selector")
             .ghost()
             .small()
+            .track_focus(self.focus_handle_for(FocusTarget::Open))
             .child(
                 div()
                     .flex()
@@ -464,7 +465,10 @@ impl TracewerkWindow {
                     .min_w_0()
                     .items_center()
                     .gap(size_for("space-2", scale))
-                    .child(Self::brand(theme, scale, cx))
+                    .child(
+                        Self::brand(theme, scale, cx)
+                            .track_focus(self.focus_handle_for(FocusTarget::Dashboard)),
+                    )
                     .child(self.workspace_selector(cx))
                     .child(self.focus_chip())
                     .child(self.global_jump_trigger(cx))
