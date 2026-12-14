@@ -172,8 +172,8 @@ impl TracewerkWindow {
                 } else {
                     state.offset = (state.offset + 7) % total;
                     self.model.set_tree_scroll_offset(state.offset);
-                    self.restore_tree_scroll_to_handle();
                     state.frame_start = Instant::now();
+                    self.restore_tree_scroll_to_handle();
                     cx.notify();
                     cx.on_next_frame(window, |this, window, cx| {
                         this.step_interaction_bench(window, cx);
