@@ -602,6 +602,7 @@ impl TracewerkWindow {
                             )
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.open_repair_location_action(&loc_clone, cx);
                                 },
                             )),
@@ -620,6 +621,7 @@ impl TracewerkWindow {
                             )
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
+                                    cx.stop_propagation();
                                     let _ = this.model.inspect_repair_report(&loc_clone);
                                     cx.notify();
                                 },
@@ -637,6 +639,7 @@ impl TracewerkWindow {
                             )
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.copy_repair_location_action(&loc_clone, cx);
                                 },
                             )),

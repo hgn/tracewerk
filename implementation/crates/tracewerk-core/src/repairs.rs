@@ -260,13 +260,12 @@ pub fn query_repairs_with_workspace(
     for w in &report.warnings {
         let mut locations = Vec::new();
         if !w.file.is_empty() {
-            locations.push(make_location(
-                &index,
-                w.file.clone(),
-                1,
-                "SOURCE",
-                Some("editable"),
-            ));
+            let role = if index.editability(&w.file) == "generated" {
+                "JUNIT"
+            } else {
+                "SOURCE"
+            };
+            locations.push(make_location(&index, w.file.clone(), 1, role, None));
         }
         items.push(RepairItem {
             code: w.code.clone(),

@@ -450,3 +450,46 @@ include = ["results.xml"]
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn req_0137_junit_warning_location_is_generated_junit_not_editable_source() {
+    let dir = temp_workspace("junit_warning_editability");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+
+[[sources]]
+name = "junit"
+kind = "junit"
+root = "."
+include = ["empty.xml"]
+"#,
+    );
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Covered-less requirement\n",
+    );
+    write_file(
+        &dir,
+        "empty.xml",
+        r#"<testsuite name="empty" tests="0" failures="0" />"#,
+    );
+    let manifest = dir.join("tracewerk.toml");
+    let repairs = query_repairs_workspace(&manifest, &RepairsQuery::default()).expect("repairs");
+    let warning_item = repairs
+        .items
+        .iter()
+        .find(|i| i.locations.iter().any(|l| l.file == "empty.xml"))
+        .expect("warning repair item for empty.xml");
+    assert_eq!(warning_item.locations[0].file, "empty.xml");
+    assert_eq!(warning_item.locations[0].role, "JUNIT");
+    assert_eq!(warning_item.locations[0].editability, "generated");
+    let _ = fs::remove_dir_all(&dir);
+}

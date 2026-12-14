@@ -473,3 +473,141 @@ include = ["reqs.md"]
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn req_0136_duplicate_missing_id_matches_closest_line_when_first_is_fixed_and_second_shifts() {
+    let dir = temp_dir("dup_missing_id_shift");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+"#,
+    );
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Req A\nTW:REF:AAAAAAAAAAAAAAAA\n\n## TW:DEF:2222222222222222 Req B\nTW:REF:AAAAAAAAAAAAAAAA\n",
+    );
+    let manifest = dir.join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Repair));
+    model.set_repair_category_filter(Some("structural_finding"));
+
+    let before = model.repair_queue_view().expect("queue before");
+    assert_eq!(before.total_items, 2);
+    assert!(model.repair_next());
+    assert_eq!(
+        model
+            .repair_queue_view()
+            .unwrap()
+            .selected_item()
+            .unwrap()
+            .locations[0]
+            .line,
+        5
+    );
+
+    // Fix the first occurrence (line 2) AND insert a line so the second shifts from line 5 to 6.
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Req A\n(fixed ref)\n\n\n## TW:DEF:2222222222222222 Req B\nTW:REF:AAAAAAAAAAAAAAAA\n",
+    );
+    model.reload();
+
+    let after = model.repair_queue_view().expect("queue after");
+    assert_eq!(after.total_items, 1);
+    assert_eq!(after.cleared_count, 1);
+    assert_eq!(after.cleared_items[0].locations[0].line, 2);
+    assert_eq!(after.selected_item().unwrap().locations[0].line, 6);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn req_0136_grouped_display_order_matches_navigation_sequence() {
+    let mut model = ViewModel::open(&northline_manifest());
+    assert!(model.open_work_mode(WorkMode::Repair));
+    model.set_repair_group_by(RepairGroupBy::CauseCategory);
+
+    let view = model.repair_queue_view().expect("repair queue view");
+    let flattened: Vec<_> = view
+        .groups
+        .iter()
+        .flat_map(|g| g.items.iter().cloned())
+        .collect();
+    assert_eq!(view.items, flattened);
+    assert!(view.groups.len() >= 2);
+
+    let mut visited = vec![view.selected_item().unwrap().clone()];
+    while model.repair_next() {
+        let cur = model.repair_queue_view().unwrap();
+        visited.push(cur.selected_item().unwrap().clone());
+        assert_eq!(cur.position, Some(visited.len()));
+    }
+    assert_eq!(visited, flattened);
+}
+
+#[test]
+fn req_0137_inspect_repair_report_handles_shorter_or_empty_report_without_panicking() {
+    let dir = temp_dir("shorter_report");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+
+[[sources]]
+name = "junit"
+kind = "junit"
+root = "."
+include = ["results.xml"]
+"#,
+    );
+    write_file(&dir, "reqs.md", "## TW:DEF:1111111111111111 Req A\n");
+    let mut xml = String::from("<testsuite name=\"suite\" tests=\"1\" failures=\"1\">\n");
+    for i in 0..20 {
+        xml.push_str(&format!("  <!-- pad {i} -->\n"));
+    }
+    xml.push_str("  <testcase classname=\"tests.a\" name=\"test_a_TW_VER_1111111111111111\">\n    <failure message=\"boom\" />\n  </testcase>\n</testsuite>\n");
+    write_file(&dir, "results.xml", &xml);
+
+    let manifest = dir.join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Repair));
+    let junit_loc = model
+        .repair_queue_view()
+        .unwrap()
+        .selected_item()
+        .unwrap()
+        .locations
+        .iter()
+        .find(|l| l.editability == "generated")
+        .unwrap()
+        .clone();
+    assert!(junit_loc.line > 10);
+
+    // Truncate the report on disk before inspecting with the stale line number.
+    write_file(
+        &dir,
+        "results.xml",
+        "<testsuite name=\"suite\" tests=\"0\" />\n",
+    );
+    let res = model.inspect_repair_report(&junit_loc);
+    assert!(res.is_ok());
+
+    write_file(&dir, "results.xml", "");
+    let empty_res = model.inspect_repair_report(&junit_loc);
+    assert!(empty_res.is_ok());
+
+    let _ = fs::remove_dir_all(&dir);
+}

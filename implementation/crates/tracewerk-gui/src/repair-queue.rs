@@ -178,19 +178,37 @@ impl RepairQueueState {
                 }
             }
 
-            let mut remaining_new = new_group
+            let remaining_new: Vec<&RepairItem> = new_group
                 .iter()
                 .enumerate()
                 .filter(|(ix, _)| !new_used[*ix])
-                .map(|(_, n)| *n);
+                .map(|(_, n)| *n)
+                .collect();
 
-            for old in old_unmatched {
-                if let Some(shifted) = remaining_new.next() {
-                    let old_key = RepairItemKey::from_item(old);
-                    if self.selected_key.as_ref() == Some(&old_key) {
-                        matched_selected = Some(RepairItemKey::from_item(shifted));
-                    }
-                } else {
+            let mut pairs: Vec<((usize, u64), usize, usize)> = Vec::new();
+            for (old_ix, old) in old_unmatched.iter().enumerate() {
+                for (new_ix, new) in remaining_new.iter().enumerate() {
+                    pairs.push((item_match_cost(old, new), old_ix, new_ix));
+                }
+            }
+            pairs.sort_by_key(|&(cost, old_ix, new_ix)| (cost, old_ix, new_ix));
+
+            let mut matched_old = vec![false; old_unmatched.len()];
+            let mut matched_new = vec![false; remaining_new.len()];
+            for (_, old_ix, new_ix) in pairs {
+                if matched_old[old_ix] || matched_new[new_ix] {
+                    continue;
+                }
+                matched_old[old_ix] = true;
+                matched_new[new_ix] = true;
+                let old_key = RepairItemKey::from_item(old_unmatched[old_ix]);
+                if self.selected_key.as_ref() == Some(&old_key) {
+                    matched_selected = Some(RepairItemKey::from_item(remaining_new[new_ix]));
+                }
+            }
+
+            for (old_ix, old) in old_unmatched.into_iter().enumerate() {
+                if !matched_old[old_ix] {
                     let key = RepairItemKey::from_item(old);
                     if !self
                         .cleared_items
@@ -226,6 +244,17 @@ impl RepairQueueState {
             .iter()
             .position(|i| &RepairItemKey::from_item(i) == key)
             .or_else(|| (!self.items.is_empty()).then_some(0))
+    }
+}
+
+fn item_match_cost(old: &RepairItem, new: &RepairItem) -> (usize, u64) {
+    match (old.locations.first(), new.locations.first()) {
+        (Some(o), Some(n)) => (
+            usize::from(o.file != n.file),
+            u64::from(o.line.abs_diff(n.line)),
+        ),
+        (None, None) => (0, 0),
+        _ => (1, u64::MAX),
     }
 }
 
@@ -283,10 +312,12 @@ impl ViewModel {
             page_size: None,
         };
         let result = query_repairs_with_workspace(report, self.revision_workspace.as_ref(), &query);
+        let groups = build_groups(self.repair_queue.group_by, &result.items);
+        let ordered_items: Vec<RepairItem> = groups.into_iter().flat_map(|g| g.items).collect();
         if preserve_scope_for_reload {
-            self.repair_queue.reconcile_after_reload(result.items);
+            self.repair_queue.reconcile_after_reload(ordered_items);
         } else {
-            self.repair_queue.sync_for_scope(result.items);
+            self.repair_queue.sync_for_scope(ordered_items);
         }
     }
 
@@ -400,8 +431,8 @@ impl ViewModel {
             Ok(text) => {
                 let lines: Vec<&str> = text.lines().collect();
                 let target = usize::try_from(loc.line.saturating_sub(1)).unwrap_or(0);
-                let start = target.saturating_sub(2);
-                let end = (target + 3).min(lines.len());
+                let end = target.saturating_add(3).min(lines.len());
+                let start = target.saturating_sub(2).min(end);
                 Ok(lines[start..end]
                     .iter()
                     .enumerate()
