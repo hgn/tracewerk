@@ -3,7 +3,9 @@ use gpui_kit::component::Disableable;
 use gpui_kit::component::Sizable;
 use gpui_kit::component::button::Button;
 use tracewerk_gui::fonts::TextRole;
-use tracewerk_gui::model::{DraftFormat, FocusTarget, RevisionImpact, RevisionState};
+use tracewerk_gui::model::{
+    FocusTarget, NewIdFormat, NewIdMode, RevisionImpact, RevisionState, TitleMatchKind,
+};
 use tracewerk_gui::tokens::{self, Theme};
 
 use super::{TracewerkWindow, color, size};
@@ -79,12 +81,12 @@ impl TracewerkWindow {
         let md_btn = Self::toolbar_button(
             "draft-format-markdown",
             "Markdown",
-            draft.format == DraftFormat::Markdown,
+            draft.new_id_format == NewIdFormat::Markdown,
             true,
             theme,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            this.model.set_draft_format(DraftFormat::Markdown);
+            this.model.set_draft_new_id_format(NewIdFormat::Markdown);
             Self::sync_app_menus(&this.model, cx);
             this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
             cx.notify();
@@ -92,16 +94,40 @@ impl TracewerkWindow {
         let yaml_btn = Self::toolbar_button(
             "draft-format-yaml",
             "YAML",
-            draft.format == DraftFormat::Yaml,
+            draft.new_id_format == NewIdFormat::Yaml,
             true,
             theme,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            this.model.set_draft_format(DraftFormat::Yaml);
+            this.model.set_draft_new_id_format(NewIdFormat::Yaml);
             Self::sync_app_menus(&this.model, cx);
             this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
             cx.notify();
         }));
+        let id_only_btn = (!is_revision).then(|| {
+            Self::toolbar_button(
+                "draft-format-id",
+                "ID only",
+                draft.new_id_format == NewIdFormat::Id,
+                true,
+                theme,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.model.set_draft_new_id_format(NewIdFormat::Id);
+                Self::sync_app_menus(&this.model, cx);
+                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                cx.notify();
+            }))
+        });
+        let regenerate_btn = (!is_revision && draft.mode != NewIdMode::Evidence).then(|| {
+            Self::toolbar_button("draft-regenerate-id", "Regenerate ID", false, true, theme)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    let _ = this.model.regenerate_draft_ids();
+                    Self::sync_app_menus(&this.model, cx);
+                    this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                    cx.notify();
+                }))
+        });
 
         let can_copy_id = self.model.can_copy_id();
         let mut copy_id_btn =
@@ -344,6 +370,8 @@ impl TracewerkWindow {
                     .gap(size("space-1"))
                     .child(md_btn)
                     .child(yaml_btn)
+                    .children(id_only_btn)
+                    .children(regenerate_btn)
                     .child(copy_id_btn)
                     .child(copy_def_btn)
                     .children(plain_text_btn)
@@ -411,6 +439,197 @@ impl TracewerkWindow {
                 ))
         });
 
+        let mode_strip = (!is_revision).then(|| {
+            let req_btn = Self::toolbar_button(
+                "draft-mode-requirement",
+                "New Requirement",
+                draft.mode == NewIdMode::Requirement,
+                true,
+                theme,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.model.set_draft_mode(NewIdMode::Requirement);
+                cx.notify();
+            }));
+            let ev_btn = Self::toolbar_button(
+                "draft-mode-evidence",
+                "Link Evidence",
+                draft.mode == NewIdMode::Evidence,
+                true,
+                theme,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.model.set_draft_mode(NewIdMode::Evidence);
+                cx.notify();
+            }));
+            let batch_btn = Self::toolbar_button(
+                "draft-mode-batch",
+                "Reserve Batch",
+                draft.mode == NewIdMode::Batch,
+                true,
+                theme,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.model.set_draft_mode(NewIdMode::Batch);
+                cx.notify();
+            }));
+            div()
+                .flex()
+                .items_center()
+                .gap(size("space-1"))
+                .child(req_btn)
+                .child(ev_btn)
+                .child(batch_btn)
+        });
+
+        let mode_controls = if !is_revision && draft.mode == NewIdMode::Evidence {
+            let role_row = div()
+                .flex()
+                .items_center()
+                .gap(size("space-1"))
+                .child(Self::caption("Evidence role:", theme))
+                .children(
+                    [
+                        (tracewerk_core::LinkRole::Arch, "ARCH", "draft-ev-arch"),
+                        (tracewerk_core::LinkRole::Impl, "IMPL", "draft-ev-impl"),
+                        (tracewerk_core::LinkRole::Ver, "VER", "draft-ev-ver"),
+                    ]
+                    .into_iter()
+                    .map(|(role, label, btn_id)| {
+                        Self::toolbar_button(
+                            btn_id,
+                            label,
+                            draft.evidence_role == Some(role),
+                            true,
+                            theme,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.model.set_draft_evidence_role(role);
+                            cx.notify();
+                        }))
+                    }),
+                );
+            Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(size("space-1"))
+                    .child(role_row)
+                    .children(
+                        draft
+                            .evidence_target_prompt
+                            .clone()
+                            .map(|p| Self::caption(p, theme)),
+                    ),
+            )
+        } else if !is_revision && draft.mode == NewIdMode::Batch {
+            let count = draft.batch_count;
+            let dec_btn = Self::toolbar_button("draft-batch-dec", "-1", false, count > 2, theme)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let _ = this.model.set_draft_batch_count(count.saturating_sub(1));
+                    cx.notify();
+                }));
+            let inc_btn = Self::toolbar_button("draft-batch-inc", "+1", false, count < 20, theme)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let _ = this.model.set_draft_batch_count((count + 1).min(20));
+                    cx.notify();
+                }));
+            Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(size("space-2"))
+                    .child(Self::caption(format!("Batch count: {count}"), theme))
+                    .child(dec_btn)
+                    .child(inc_btn),
+            )
+        } else if !is_revision {
+            let cat_label = draft.category.as_deref().unwrap_or("Uncategorized");
+            let parent_label = draft.parent_id.as_deref().unwrap_or("None");
+            let clear_parent = draft.parent_id.is_some().then(|| {
+                Self::toolbar_button("draft-clear-parent", "Clear parent", false, true, theme)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.set_draft_parent(None);
+                        cx.notify();
+                    }))
+            });
+            Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(size("space-2"))
+                    .child(Self::caption(
+                        format!("Category: {cat_label}  •  Parent: {parent_label}"),
+                        theme,
+                    ))
+                    .children(clear_parent),
+            )
+        } else {
+            None
+        };
+
+        let title_matches_box = (!is_revision && !draft.title_matches.is_empty()).then(|| {
+            let mut list = div()
+                .flex()
+                .flex_col()
+                .gap(size("space-1"))
+                .p(size("space-2"))
+                .rounded(size("radius-sm"))
+                .border_1()
+                .border_color(color("line", theme))
+                .bg(color("bg-2", theme));
+            for (idx, m) in draft.title_matches.iter().enumerate() {
+                let kind_label = match m.kind {
+                    TitleMatchKind::Exact => "Exact",
+                    TitleMatchKind::Similar => "Similar",
+                };
+                let match_id = m.id.clone();
+                let inspect_btn = Self::toolbar_button(
+                    match idx {
+                        0 => "draft-match-inspect-0",
+                        1 => "draft-match-inspect-1",
+                        _ => "draft-match-inspect-n",
+                    },
+                    "Inspect",
+                    false,
+                    true,
+                    theme,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if this.model.inspect_title_match(&match_id) {
+                        Self::sync_app_menus(&this.model, cx);
+                        this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                        cx.notify();
+                    }
+                }));
+                list = list.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(size("space-2"))
+                        .child(Self::caption(
+                            format!(
+                                "[{kind_label}] {} ({}) — {}:{}",
+                                m.title, m.id, m.file, m.line
+                            ),
+                            theme,
+                        ))
+                        .child(inspect_btn),
+                );
+            }
+            list
+        });
+
+        let paste_target_box = (!is_revision).then(|| {
+            let text = match &draft.paste_target {
+                Some(target) => format!("Where to paste: {}:{}", target.file, target.line),
+                None => "Where to paste: Unavailable (Copy ID remains available)".to_string(),
+            };
+            Self::caption(text, theme)
+        });
+
         let mut panel = div()
             .id("new-id-modal")
             .flex()
@@ -430,13 +649,17 @@ impl TracewerkWindow {
                 cx.stop_propagation();
             })
             .child(header)
+            .children(mode_strip)
             .children(context_strip)
+            .children(mode_controls)
             .children(draft.source_file.map(|file| Self::caption(file, theme)))
             .children(self.revision_impact_panel())
             .children(stale_panel)
             .child(title_input)
+            .children(title_matches_box)
             .child(desc_input)
             .child(actions_row)
+            .children(paste_target_box)
             .child(preview_box);
 
         if let Some(err) = self.model.copy_error() {

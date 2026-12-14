@@ -52,6 +52,13 @@ pub use draft::{
     COPY_LINK_ROLES, Clipboard, CoreIdGenerator, DRAFT_LABEL, DiscardDraftOutcome, Draft,
     DraftFormView, DraftFormat, DraftState, IdGenerator,
 };
+pub use tracewerk_core::NewIdFormat;
+pub use tracewerk_core::NewIdMode;
+pub use tracewerk_core::NewIdRequest;
+pub use tracewerk_core::NewIdResult;
+pub use tracewerk_core::PasteTarget;
+pub use tracewerk_core::TitleMatch;
+pub use tracewerk_core::TitleMatchKind;
 
 #[path = "layered-trace.rs"]
 mod layered_trace;

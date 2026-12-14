@@ -28,6 +28,11 @@ pub use matrix::{
 };
 pub mod model;
 pub use model::LinkRole;
+pub mod new_id;
+pub use new_id::{
+    NewIdFormat, NewIdMode, NewIdRequest, NewIdResult, PasteTarget, TitleMatch, TitleMatchKind,
+    prepare_new_id_from_report, prepare_new_id_workspace,
+};
 pub mod overview;
 pub use overview::{
     OverviewActiveContext, OverviewCoverage, OverviewFindings, OverviewFlow, OverviewFlowBand,
@@ -46,7 +51,7 @@ pub use provenance::{
 pub mod render;
 pub use render::{
     DefinitionFields, DefinitionFormat, LINK_ROLES, RenderError, render_definition, render_link,
-    validate_definition,
+    render_new_definition, validate_definition,
 };
 pub mod repairs;
 pub use repairs::{
