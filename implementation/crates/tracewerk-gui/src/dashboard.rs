@@ -212,10 +212,17 @@ impl ViewModel {
         self.show_overview();
     }
 
-    pub fn open_category(&mut self, category: HealthCategory) -> Option<CategoryDrilldown> {
-        self.report()?;
+    pub fn activate_category(&mut self, category: HealthCategory) {
+        if self.report().is_none() {
+            return;
+        }
         self.category_page = 0;
         self.set_active_category(Some(category));
+    }
+
+    pub fn open_category(&mut self, category: HealthCategory) -> Option<CategoryDrilldown> {
+        self.report()?;
+        self.activate_category(category);
         self.category_drilldown()
     }
 
@@ -273,16 +280,24 @@ impl ViewModel {
         cached.members[cat_ix].len().div_ceil(DRILLDOWN_PAGE_SIZE)
     }
 
-    pub fn category_next_page(&mut self) -> Option<CategoryDrilldown> {
+    pub fn step_category_next(&mut self) {
         let page_count = self.category_page_count();
         if self.category_page + 1 < page_count {
             self.category_page += 1;
         }
+    }
+
+    pub fn category_next_page(&mut self) -> Option<CategoryDrilldown> {
+        self.step_category_next();
         self.category_drilldown()
     }
 
-    pub fn category_prev_page(&mut self) -> Option<CategoryDrilldown> {
+    pub fn step_category_prev(&mut self) {
         self.category_page = self.category_page.saturating_sub(1);
+    }
+
+    pub fn category_prev_page(&mut self) -> Option<CategoryDrilldown> {
+        self.step_category_prev();
         self.category_drilldown()
     }
 

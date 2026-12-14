@@ -3,8 +3,8 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{Context, Window};
-use tracewerk_gui::model::{DashboardTask, HealthCategory};
+use gpui::{Context, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, Window};
+use tracewerk_gui::model::DashboardTask;
 
 use super::TracewerkWindow;
 
@@ -27,6 +27,8 @@ pub(super) struct InteractionBench {
     root_id: String,
     trial: usize,
     setup_done: bool,
+    covered_waiting_render: bool,
+    covered_rendered: bool,
     action_start: Option<Instant>,
     select_samples: Vec<Duration>,
     collapse_samples: Vec<Duration>,
@@ -76,6 +78,8 @@ impl InteractionBench {
             root_id: String::new(),
             trial: 0,
             setup_done: false,
+            covered_waiting_render: false,
+            covered_rendered: false,
             action_start: None,
             select_samples: Vec::with_capacity(30),
             collapse_samples: Vec::with_capacity(30),
@@ -147,6 +151,26 @@ impl TracewerkWindow {
                     });
                 }
             }
+        }
+    }
+
+    pub(super) fn finish_covered_render_bench(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.covered_results_rendered.replace(false) {
+            return;
+        }
+        let Some(BenchState::Interactions(state)) = self.bench.as_mut() else {
+            return;
+        };
+        if state.covered_waiting_render {
+            state.covered_waiting_render = false;
+            state.covered_rendered = true;
+            cx.on_next_frame(window, |this, window, cx| {
+                this.step_interaction_bench(window, cx);
+            });
         }
     }
 
@@ -233,9 +257,12 @@ impl TracewerkWindow {
                 }
             }
             InteractionPhase::CoveredDrilldown => {
-                if let Some(start) = state.action_start.take() {
-                    state.covered_samples.push(start.elapsed());
-                    state.trial += 1;
+                if state.covered_rendered {
+                    state.covered_rendered = false;
+                    if let Some(start) = state.action_start.take() {
+                        state.covered_samples.push(start.elapsed());
+                        state.trial += 1;
+                    }
                 }
                 if state.trial >= 30 {
                     state.phase = InteractionPhase::Done;
@@ -305,15 +332,52 @@ impl TracewerkWindow {
                 if !state.setup_done {
                     state.setup_done = true;
                     self.model.show_dashboard();
-                } else {
+                    cx.notify();
+                    cx.on_next_frame(window, |this, window, cx| {
+                        this.step_interaction_bench(window, cx);
+                    });
+                } else if self.model.active_category().is_some() {
                     self.model.close_category();
-                    state.action_start = Some(Instant::now());
-                    self.model.open_category(HealthCategory::Covered);
+                    cx.notify();
+                    cx.on_next_frame(window, |this, window, cx| {
+                        this.step_interaction_bench(window, cx);
+                    });
+                } else if let Some(bounds) = self.covered_button_bounds.get() {
+                    let center = bounds.center();
+                    let entity = cx.entity().clone();
+                    window.on_next_frame(move |window, cx| {
+                        window.dispatch_event(
+                            PlatformInput::MouseDown(MouseDownEvent {
+                                button: MouseButton::Left,
+                                position: center,
+                                modifiers: Modifiers::default(),
+                                click_count: 1,
+                                first_mouse: false,
+                            }),
+                            cx,
+                        );
+                        entity.update(cx, |this, _| {
+                            if let Some(BenchState::Interactions(s)) = this.bench.as_mut() {
+                                s.action_start = Some(Instant::now());
+                                s.covered_waiting_render = true;
+                            }
+                        });
+                        window.dispatch_event(
+                            PlatformInput::MouseUp(MouseUpEvent {
+                                button: MouseButton::Left,
+                                position: center,
+                                modifiers: Modifiers::default(),
+                                click_count: 1,
+                            }),
+                            cx,
+                        );
+                    });
+                } else {
+                    cx.notify();
+                    cx.on_next_frame(window, |this, window, cx| {
+                        this.step_interaction_bench(window, cx);
+                    });
                 }
-                cx.notify();
-                cx.on_next_frame(window, |this, window, cx| {
-                    this.step_interaction_bench(window, cx);
-                });
             }
             InteractionPhase::Done => {
                 let scroll_p95 = p95_ms(&mut state.scroll_intervals);

@@ -195,7 +195,7 @@ impl TracewerkWindow {
                         let cat = entry.category;
                         let is_active = active_cat == Some(cat);
                         let (fg, bg) = Self::tone(cat.key());
-                        div()
+                        let mut cat_btn = div()
                             .id(SharedString::from(format!("cat-{}", cat.key())))
                             .flex()
                             .items_center()
@@ -220,14 +220,29 @@ impl TracewerkWindow {
                                     .border_color(color("accent", theme))
                             })
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.model.open_category(cat);
+                                this.model.activate_category(cat);
                                 cx.notify();
                             }))
                             .child(
                                 Self::text(TextRole::Ui, entry.label)
                                     .font_weight(FontWeight::SEMIBOLD),
                             )
-                            .child(Self::badge(entry.count.to_string(), fg, bg, theme))
+                            .child(Self::badge(entry.count.to_string(), fg, bg, theme));
+                        if cat == tracewerk_gui::model::HealthCategory::Covered
+                            && self.bench.is_some()
+                        {
+                            let cell = self.covered_button_bounds.clone();
+                            cat_btn = cat_btn.relative().child(
+                                gpui::canvas(
+                                    move |bounds, _, _| cell.set(Some(bounds)),
+                                    |_, (), _, _| {},
+                                )
+                                .absolute()
+                                .inset_0()
+                                .size_full(),
+                            );
+                        }
+                        cat_btn
                     }),
                 ));
             if let Some(flow) = self.model.sankey_flow() {
@@ -282,7 +297,7 @@ impl TracewerkWindow {
                 );
                 if dd.page.has_prev {
                     prev_btn = prev_btn.on_click(cx.listener(|this, _, _, cx| {
-                        this.model.category_prev_page();
+                        this.model.step_category_prev();
                         cx.notify();
                     }));
                 }
@@ -290,7 +305,7 @@ impl TracewerkWindow {
                     Self::toolbar_button("category-next", "Next", false, dd.page.has_next, theme);
                 if dd.page.has_next {
                     next_btn = next_btn.on_click(cx.listener(|this, _, _, cx| {
-                        this.model.category_next_page();
+                        this.model.step_category_next();
                         cx.notify();
                     }));
                 }
@@ -372,6 +387,11 @@ impl TracewerkWindow {
                                 .child(Self::state_badge(&item.verification_state, theme)),
                         );
                     }
+                }
+                if dd.category == tracewerk_gui::model::HealthCategory::Covered
+                    && self.bench.is_some()
+                {
+                    self.covered_results_rendered.set(true);
                 }
             }
             body = body.child(Self::section_title("VIOLATIONS", theme));

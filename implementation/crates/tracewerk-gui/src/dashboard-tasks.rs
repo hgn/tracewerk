@@ -371,7 +371,7 @@ impl ViewModel {
                 self.task_message = None;
                 self.overview_shown = true;
                 self.deactivate_active_draft();
-                self.open_category(HealthCategory::Failed);
+                self.activate_category(HealthCategory::Failed);
                 TaskStartOutcome::Opened(ActiveView::FailedList)
             }
         };

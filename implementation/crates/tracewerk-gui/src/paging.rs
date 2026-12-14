@@ -1,6 +1,8 @@
 //! Bounded paging for category drilldowns and violation lists, plus CLI-ordered
 //! reference-to-fix stepping (`REQ-0119`, `REQ-0120`).
 
+use std::collections::BTreeSet;
+
 use tracewerk_core::report::ReportViolation;
 
 use crate::model::ViewModel;
@@ -85,10 +87,13 @@ pub struct ViolationPage {
 }
 
 pub type ViolationKey = (String, String, u32, Option<String>, String);
+type ViolationSig = (String, String, Option<String>, String);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FixCursor {
     pub key: ViolationKey,
+    pub predecessors: BTreeSet<ViolationKey>,
+    pub successors: Vec<ViolationKey>,
 }
 
 pub fn is_fixable_violation(v: &ReportViolation) -> bool {
@@ -103,6 +108,54 @@ fn violation_key(v: &ReportViolation) -> ViolationKey {
         v.target_id.clone(),
         v.message.clone(),
     )
+}
+
+fn violation_sig(v: &ReportViolation) -> ViolationSig {
+    (
+        v.code.clone(),
+        v.file.clone(),
+        v.target_id.clone(),
+        v.message.clone(),
+    )
+}
+
+fn sig_from_key(k: &ViolationKey) -> ViolationSig {
+    (k.0.clone(), k.1.clone(), k.3.clone(), k.4.clone())
+}
+
+fn make_fix_cursor(fixables: &[(usize, &ReportViolation)], pos: usize) -> FixCursor {
+    FixCursor {
+        key: violation_key(fixables[pos].1),
+        predecessors: fixables[..pos]
+            .iter()
+            .map(|(_, v)| violation_key(v))
+            .collect(),
+        successors: fixables[pos + 1..]
+            .iter()
+            .map(|(_, v)| violation_key(v))
+            .collect(),
+    }
+}
+
+fn find_surviving_successor(fixables: &[(usize, &ReportViolation)], cursor: &FixCursor) -> usize {
+    for succ_key in &cursor.successors {
+        if let Some(pos) = fixables
+            .iter()
+            .position(|(_, v)| violation_key(v) == *succ_key)
+        {
+            return pos;
+        }
+        let succ_sig = sig_from_key(succ_key);
+        if let Some(pos) = fixables.iter().position(|(_, v)| {
+            violation_sig(v) == succ_sig && !cursor.predecessors.contains(&violation_key(v))
+        }) {
+            return pos;
+        }
+    }
+    fixables
+        .iter()
+        .position(|(_, v)| violation_key(v) > cursor.key)
+        .unwrap_or(0)
 }
 
 fn fix_reference_from(index: usize, v: &ReportViolation) -> FixReference {
@@ -221,9 +274,9 @@ impl ViewModel {
         };
         let (ix, v) = fixables[next_pos];
         let fix_ref = fix_reference_from(ix, v);
-        let key = violation_key(v);
+        let next_cursor = make_fix_cursor(&fixables, next_pos);
         self.violations_page = fix_ref.page;
-        self.active_fix = Some(FixCursor { key });
+        self.active_fix = Some(next_cursor);
         Some(fix_ref)
     }
 
@@ -254,19 +307,17 @@ impl ViewModel {
             self.active_fix = None;
             return;
         }
-        if let Some(&(ix, _)) = fixables
+        let next_pos = if let Some(pos) = fixables
             .iter()
-            .find(|(_, v)| violation_key(v) == cursor.key)
+            .position(|(_, v)| violation_key(v) == cursor.key)
         {
-            self.violations_page = ix / DRILLDOWN_PAGE_SIZE;
-            return;
-        }
-        let &(ix, v) = fixables
-            .iter()
-            .find(|(_, v)| violation_key(v) > cursor.key)
-            .unwrap_or(&fixables[0]);
-        let key = violation_key(v);
+            pos
+        } else {
+            find_surviving_successor(&fixables, &cursor)
+        };
+        let (ix, _) = fixables[next_pos];
+        let next_cursor = make_fix_cursor(&fixables, next_pos);
         self.violations_page = ix / DRILLDOWN_PAGE_SIZE;
-        self.active_fix = Some(FixCursor { key });
+        self.active_fix = Some(next_cursor);
     }
 }

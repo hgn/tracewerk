@@ -158,7 +158,8 @@ impl ViewModel {
         match self.focus() {
             FocusTarget::Dashboard => {
                 if let Some(category) = self.focused_category {
-                    self.open_category(category).is_some()
+                    self.activate_category(category);
+                    self.active_category().is_some()
                 } else {
                     false
                 }

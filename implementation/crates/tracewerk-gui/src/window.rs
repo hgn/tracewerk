@@ -85,6 +85,8 @@ pub struct TracewerkWindow {
     last_tree_scroll_offset: usize,
     revision_error: Option<(String, String)>,
     bench: Option<bench::BenchState>,
+    covered_button_bounds: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
+    covered_results_rendered: std::rc::Rc<std::cell::Cell<bool>>,
 }
 
 impl TracewerkWindow {
@@ -104,6 +106,8 @@ impl TracewerkWindow {
             last_tree_scroll_offset: 0,
             revision_error: None,
             bench: bench::BenchState::from_env(launch_start),
+            covered_button_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
+            covered_results_rendered: std::rc::Rc::new(std::cell::Cell::new(false)),
         }
     }
 
@@ -350,6 +354,7 @@ impl Render for TracewerkWindow {
                     self.theme,
                 )),
         };
+        self.finish_covered_render_bench(window, cx);
         root.children(self.id_generation_error_banner(cx))
             .children(self.revision_error.as_ref().and_then(|(id, reason)| {
                 (self.model.selected_id() == Some(id.as_str()))

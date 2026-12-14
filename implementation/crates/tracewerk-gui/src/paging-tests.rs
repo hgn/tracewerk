@@ -374,3 +374,75 @@ fn req_0120_paging_and_fix_stepping_leave_workspace_files_unchanged() {
         "GUI operations must not modify workspace files"
     );
 }
+
+/// REQ-0120: Deleting a fixed reference's line selects its shifted CLI successor even with a lower target ID.
+#[test]
+fn req_0120_reload_after_deleting_line_selects_shifted_successor_with_lower_target_id() {
+    let temp = TempDir::new().expect("temp dir");
+    let manifest = write_violation_workspace(temp.path(), 50, 2);
+    let refs_path = temp.path().join("src/refs.py");
+    let mut lines: Vec<String> = std::fs::read_to_string(&refs_path)
+        .expect("read refs.py")
+        .lines()
+        .map(str::to_string)
+        .collect();
+    // Line 52 (0-based 51) -> 9999000000000049, Line 53 (0-based 52) -> 9999000000000048.
+    lines[51] = "# TW:REF:9999000000000049".to_string();
+    lines[52] = "# TW:REF:9999000000000048".to_string();
+    std::fs::write(&refs_path, format!("{}\n", lines.join("\n"))).expect("write refs.py");
+
+    let mut model = ViewModel::open(&manifest);
+    assert_eq!(model.error(), None);
+    model.open_violations();
+
+    let mut ref51 = None;
+    for _ in 0..51 {
+        ref51 = model.next_reference_to_fix();
+    }
+    let ref51 = ref51.expect("ref 51");
+    assert_eq!(ref51.target_id, "9999000000000049");
+    assert_eq!(ref51.line, 52);
+
+    // Delete line 52 so ref 52 shifts up to line 52 with a lower target_id.
+    lines.remove(51);
+    std::fs::write(&refs_path, format!("{}\n", lines.join("\n"))).expect("write refs.py");
+
+    model.reload();
+    assert_eq!(model.remaining_references_to_fix(), 51);
+    let next = model.active_fix_reference().expect("shifted ref 52");
+    assert_eq!(next.target_id, "9999000000000048");
+    assert_eq!(next.line, 52);
+    assert_eq!(next.page, 1);
+}
+
+/// REQ-0119: Desktop page actions update state without building rows; render builds <= 50 rows once.
+#[test]
+fn req_0119_desktop_page_actions_build_at_most_50_rows() {
+    let mut model = ViewModel::open(&northline_manifest());
+    assert_eq!(model.error(), None);
+
+    let before_open = model.metrics().drilldown_rows_built;
+    model.activate_category(HealthCategory::Covered);
+    assert_eq!(
+        model.metrics().drilldown_rows_built,
+        before_open,
+        "handler must not build rows before render"
+    );
+    let page1 = model.category_drilldown().expect("page 1");
+    assert_eq!(page1.items.len(), 50);
+    assert_eq!(model.metrics().drilldown_rows_built - before_open, 50);
+
+    let before_next = model.metrics().drilldown_rows_built;
+    model.step_category_next();
+    assert_eq!(model.metrics().drilldown_rows_built, before_next);
+    let page2 = model.category_drilldown().expect("page 2");
+    assert_eq!(page2.items.len(), 50);
+    assert_eq!(model.metrics().drilldown_rows_built - before_next, 50);
+
+    let before_prev = model.metrics().drilldown_rows_built;
+    model.step_category_prev();
+    assert_eq!(model.metrics().drilldown_rows_built, before_prev);
+    let restored = model.category_drilldown().expect("restored page 1");
+    assert_eq!(restored.items, page1.items);
+    assert_eq!(model.metrics().drilldown_rows_built - before_prev, 50);
+}
