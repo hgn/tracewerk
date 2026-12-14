@@ -54,6 +54,19 @@ pub struct TaskEntry {
     pub label: &'static str,
 }
 
+/// Session-only snapshot of the active task and its workspace context (`REQ-0083`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskContext {
+    pub task: DashboardTask,
+    pub selected: Option<String>,
+    pub search: String,
+    pub anchor_search: String,
+    pub history: Vec<(String, String)>,
+    pub active_draft_id: Option<String>,
+    pub tree_scroll_offset: usize,
+    pub focus: FocusTarget,
+}
+
 /// Primary view currently shown by the model (`REQ-0082`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActiveView {
@@ -287,6 +300,10 @@ impl ViewModel {
         if matches!(outcome, TaskStartOutcome::Failed(_)) {
             self.fail_operation(result.op_id);
         } else {
+            if matches!(outcome, TaskStartOutcome::Opened(_)) {
+                self.active_task = Some(result.task);
+                self.capture_task_context();
+            }
             self.finish_operation(result.op_id);
         }
         outcome
@@ -311,7 +328,7 @@ impl ViewModel {
         if self.report().is_none() {
             return TaskStartOutcome::Failed("No workspace open".to_string());
         }
-        match task {
+        let outcome = match task {
             DashboardTask::ExploreRequirements => {
                 self.overview_shown = false;
                 self.exploring_tree = true;
@@ -357,7 +374,70 @@ impl ViewModel {
                 self.open_category(HealthCategory::Failed);
                 TaskStartOutcome::Opened(ActiveView::FailedList)
             }
+        };
+        if matches!(outcome, TaskStartOutcome::Opened(_)) {
+            self.active_task = Some(task);
+            self.capture_task_context();
         }
+        outcome
+    }
+
+    pub(super) fn capture_task_context(&mut self) {
+        let Some(task) = self.active_task else {
+            return;
+        };
+        self.last_task_context = Some(TaskContext {
+            task,
+            selected: self.selected.clone(),
+            search: self.search.clone(),
+            anchor_search: self.anchor_search.clone(),
+            history: self.history.clone(),
+            active_draft_id: self.active_draft().map(|d| d.id.clone()),
+            tree_scroll_offset: self.tree_scroll_offset,
+            focus: self.focus,
+        });
+    }
+
+    pub fn active_task(&self) -> Option<DashboardTask> {
+        self.active_task
+    }
+
+    pub fn can_resume(&self) -> bool {
+        self.report().is_some() && self.last_task_context.is_some()
+    }
+
+    pub fn last_task_context(&self) -> Option<&TaskContext> {
+        self.last_task_context.as_ref()
+    }
+
+    /// Restores the last task and its session context (`REQ-0083`).
+    pub fn resume_task(&mut self) -> Option<ActiveView> {
+        self.report()?;
+        let ctx = self.last_task_context.clone()?;
+        self.active_task = Some(ctx.task);
+        self.task_message = None;
+        self.set_active_category(None);
+        self.overview_shown = matches!(ctx.task, DashboardTask::ReviewFailedRequirements);
+        self.exploring_tree = !self.overview_shown;
+        if ctx.task == DashboardTask::ReviewFailedRequirements {
+            self.set_active_category(Some(HealthCategory::Failed));
+        }
+        self.search = ctx.search;
+        self.anchor_search = ctx.anchor_search;
+        self.history = ctx.history;
+        self.selected = ctx.selected;
+        if let Some(draft_id) = ctx.active_draft_id {
+            if !self.select_draft(&draft_id) {
+                self.deactivate_active_draft();
+            } else if matches!(ctx.task, DashboardTask::ReviseRequirement) {
+                let _ = self.activate_revision_view();
+            }
+        } else {
+            self.deactivate_active_draft();
+        }
+        self.tree_scroll_offset = ctx.tree_scroll_offset;
+        self.set_focus(ctx.focus);
+        Some(self.active_view())
     }
 
     /// Current primary view derived from model state (`REQ-0082`).

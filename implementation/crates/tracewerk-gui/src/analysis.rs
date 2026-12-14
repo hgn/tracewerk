@@ -181,6 +181,8 @@ impl ViewModel {
         self.exploring_tree = false;
         self.task_message = None;
         self.active_category = None;
+        self.active_task = None;
+        self.last_task_context = None;
         self.collapsed.clear();
         self.tree_scroll_offset = 0;
         self.focused_category = None;

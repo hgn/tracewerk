@@ -4,7 +4,9 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
-use tracewerk_gui::model::{AppCommand, FocusTarget, WorkspaceState};
+use tracewerk_gui::model::{
+    AppCommand, DashboardTask, FocusTarget, TaskStartOutcome, WorkspaceState,
+};
 
 use super::{TracewerkWindow, color, size};
 
@@ -205,6 +207,7 @@ impl TracewerkWindow {
             .child(
                 Self::toolbar_button("dashboard", "Dashboard", false, true, theme).on_click(
                     cx.listener(|this, _, _, cx| {
+                        this.sync_tree_scroll_from_handle();
                         this.model.dispatch(AppCommand::ShowDashboard);
                         cx.notify();
                     }),
@@ -220,17 +223,21 @@ impl TracewerkWindow {
                             .small()
                             .label("Revise")
                             .on_click(cx.listener(|this, _, window, cx| {
-                                this.revision_error = match this.model.revise_selected() {
-                                    Ok(_) => {
-                                        this.draft_title_focus.focus(window, cx);
-                                        Self::sync_app_menus(&this.model, cx);
-                                        this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
-                                        None
-                                    }
-                                    Err(reason) => {
-                                        this.model.selected_id().map(|id| (id.to_string(), reason))
-                                    }
-                                };
+                                this.revision_error =
+                                    match this.model.start_task(DashboardTask::ReviseRequirement) {
+                                        TaskStartOutcome::Opened(_) => {
+                                            this.draft_title_focus.focus(window, cx);
+                                            Self::sync_app_menus(&this.model, cx);
+                                            this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                            None
+                                        }
+                                        TaskStartOutcome::Failed(reason)
+                                        | TaskStartOutcome::SelectionRequired(reason) => this
+                                            .model
+                                            .selected_id()
+                                            .map(|id| (id.to_string(), reason)),
+                                        TaskStartOutcome::Superseded => None,
+                                    };
                                 cx.notify();
                             }))
                     }),

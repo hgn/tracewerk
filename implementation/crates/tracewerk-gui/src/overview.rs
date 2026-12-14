@@ -115,6 +115,36 @@ impl TracewerkWindow {
                             theme,
                         )),
                 )
+                .children(d.resume.map(|entry| {
+                    div()
+                        .id("task-resume")
+                        .flex()
+                        .items_center()
+                        .px(size("space-3"))
+                        .py(size("space-2"))
+                        .rounded(size("radius-md"))
+                        .border_1()
+                        .border_color(color("accent", theme))
+                        .bg(color("bg-2", theme))
+                        .cursor_pointer()
+                        .hover(move |s| {
+                            s.bg(color("bg-3", theme))
+                                .border_color(color("accent", theme))
+                        })
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            if this.model.resume_task().is_some() {
+                                this.restore_tree_scroll_to_handle();
+                                this.sync_focus(window, cx);
+                                Self::sync_app_menus(&this.model, cx);
+                                this.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+                                cx.notify();
+                            }
+                        }))
+                        .child(
+                            Self::text(TextRole::Ui, format!("Resume: {}", entry.label))
+                                .font_weight(FontWeight::SEMIBOLD),
+                        )
+                }))
                 .child(Self::section_title("TASKS", theme))
                 .child(div().flex().flex_wrap().gap(size("space-2")).children(
                     d.tasks.into_iter().map(|entry| {
