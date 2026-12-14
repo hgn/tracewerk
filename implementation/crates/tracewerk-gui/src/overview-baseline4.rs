@@ -7,20 +7,26 @@ use tracewerk_gui::model::{OverviewHealthCard, WorkMode};
 
 use super::{TracewerkWindow, color, size};
 
+/// Display and routing attributes for a single overview health card button.
+struct HealthCardSpec {
+    id: &'static str,
+    label: &'static str,
+    value: String,
+    fg: &'static str,
+    bg: &'static str,
+    card: OverviewHealthCard,
+}
+
 impl TracewerkWindow {
     fn overview_health_card_button(
         &self,
-        id: &'static str,
-        label: &'static str,
-        value: String,
-        fg: &'static str,
-        bg: &'static str,
-        card: OverviewHealthCard,
+        spec: HealthCardSpec,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let theme = self.theme;
+        let card = spec.card;
         div()
-            .id(id)
+            .id(spec.id)
             .flex()
             .flex_col()
             .flex_1()
@@ -30,7 +36,7 @@ impl TracewerkWindow {
             .rounded(size("radius-md"))
             .border_1()
             .border_color(color("line", theme))
-            .bg(color(bg, theme))
+            .bg(color(spec.bg, theme))
             .cursor_pointer()
             .hover(move |s| s.border_color(color("accent", theme)))
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -38,12 +44,12 @@ impl TracewerkWindow {
                 cx.notify();
             }))
             .child(
-                Self::text(TextRole::Ui, value)
+                Self::text(TextRole::Ui, spec.value)
                     .text_size(size("display"))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(color(fg, theme)),
+                    .text_color(color(spec.fg, theme)),
             )
-            .child(Self::caption(label, theme))
+            .child(Self::caption(spec.label, theme))
     }
 
     pub(super) fn append_baseline4_overview(
@@ -60,42 +66,50 @@ impl TracewerkWindow {
             .flex_wrap()
             .gap(size("space-2"))
             .child(self.overview_health_card_button(
-                "ov-card-coverage",
-                "Coverage",
-                format!(
-                    "{}/{} ({:.0}%)",
-                    ov.coverage.covered, ov.coverage.total, ov.coverage.coverage_percent
-                ),
-                "covered",
-                "covered-soft",
-                OverviewHealthCard::Coverage,
+                HealthCardSpec {
+                    id: "ov-card-coverage",
+                    label: "Coverage",
+                    value: format!(
+                        "{}/{} ({:.0}%)",
+                        ov.coverage.covered, ov.coverage.total, ov.coverage.coverage_percent
+                    ),
+                    fg: "covered",
+                    bg: "covered-soft",
+                    card: OverviewHealthCard::Coverage,
+                },
                 cx,
             ))
             .child(self.overview_health_card_button(
-                "ov-card-failed",
-                "Failed tests",
-                ov.testcases.failed.to_string(),
-                "uncovered",
-                "uncovered-soft",
-                OverviewHealthCard::FailedTests,
+                HealthCardSpec {
+                    id: "ov-card-failed",
+                    label: "Failed tests",
+                    value: ov.testcases.failed.to_string(),
+                    fg: "uncovered",
+                    bg: "uncovered-soft",
+                    card: OverviewHealthCard::FailedTests,
+                },
                 cx,
             ))
             .child(self.overview_health_card_button(
-                "ov-card-skipped",
-                "Skipped tests",
-                ov.testcases.skipped.to_string(),
-                "ink",
-                "bg-1",
-                OverviewHealthCard::SkippedTests,
+                HealthCardSpec {
+                    id: "ov-card-skipped",
+                    label: "Skipped tests",
+                    value: ov.testcases.skipped.to_string(),
+                    fg: "ink",
+                    bg: "bg-1",
+                    card: OverviewHealthCard::SkippedTests,
+                },
                 cx,
             ))
             .child(self.overview_health_card_button(
-                "ov-card-findings",
-                "Findings",
-                ov.findings.total.to_string(),
-                "ink",
-                "bg-1",
-                OverviewHealthCard::StructuralFindings,
+                HealthCardSpec {
+                    id: "ov-card-findings",
+                    label: "Findings",
+                    value: ov.findings.total.to_string(),
+                    fg: "ink",
+                    bg: "bg-1",
+                    card: OverviewHealthCard::StructuralFindings,
+                },
                 cx,
             ));
 
