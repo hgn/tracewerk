@@ -160,10 +160,13 @@ impl TracewerkWindow {
         let bands = &ov.flow.bands;
         let reqs = band_count(bands, "requirements").max(ov.flow.total_requirements);
         let arch = band_count(bands, "arch_impl_links").min(reqs);
-        let ver = band_count(bands, "ver_links").min(reqs);
         let passed = band_count(bands, "junit_passed");
         let skipped = band_count(bands, "junit_skipped");
         let failed = band_count(bands, "junit_failed");
+        // JUnit results can name a requirement without a scanned VER link.
+        let ver = band_count(bands, "ver_links")
+            .max(passed + skipped + failed)
+            .min(reqs);
         let no_result = ver.saturating_sub(passed + skipped + failed);
 
         let mut nodes = vec![StageNode {
@@ -627,7 +630,7 @@ impl TracewerkWindow {
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
                                     this.model.select(&copy_id);
-                                    this.copy_id(cx);
+                                    this.copy_link(tracewerk_core::LinkRole::Ref, cx);
                                 },
                             )),
                         )
