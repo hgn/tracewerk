@@ -6,7 +6,7 @@ use gpui_kit::component::chart::SankeyChart;
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
-use tracewerk_gui::model::SankeyNode;
+use tracewerk_gui::model::{SankeyColumn, SankeyNode};
 use tracewerk_gui::tokens::{self, ArtifactKind, Theme};
 
 use super::{TracewerkWindow, color, kind_color, size};
