@@ -36,6 +36,11 @@ impl ViewModel {
         self.selected_link.as_ref()
     }
 
+    pub fn requirement_by_id(&self, id: &str) -> Option<&ReportRequirement> {
+        let ix = self.cache.requirement_index(id)?;
+        self.requirements().get(ix)
+    }
+
     pub fn selected_requirement(&self) -> Option<&ReportRequirement> {
         let id = self.selected.as_deref()?;
         let ix = self.cache.requirement_index(id)?;
