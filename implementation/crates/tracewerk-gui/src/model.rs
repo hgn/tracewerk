@@ -28,7 +28,8 @@ pub use cache::CacheMetrics;
 #[path = "dashboard.rs"]
 mod dashboard;
 pub use dashboard::{
-    CategoryDrilldown, CategoryEntry, CategoryItem, Dashboard, HealthCategory, WorkspaceState,
+    ArchLinksDrilldown, CategoryDrilldown, CategoryEntry, CategoryItem, Dashboard, DashboardCard,
+    DashboardCardKind, DashboardDrilldown, HealthCategory, WorkspaceState,
 };
 
 #[path = "dashboard-tasks.rs"]
@@ -96,7 +97,7 @@ mod session;
 
 #[path = "settings.rs"]
 mod settings;
-pub use settings::SettingsViewState;
+pub use settings::{DashboardFocus, SettingsViewState};
 
 #[path = "tree.rs"]
 mod tree;
@@ -140,6 +141,8 @@ pub struct ViewModel {
     category_page: usize,
     violations_open: bool,
     violations_page: usize,
+    arch_links_open: bool,
+    arch_links_page: usize,
     active_fix: Option<paging::FixCursor>,
     fix_session_active: bool,
     collapsed: HashSet<String>,
@@ -149,6 +152,8 @@ pub struct ViewModel {
     os_reduced_motion: bool,
     session_reduced_motion: bool,
     settings_open: bool,
+    dashboard_focus: DashboardFocus,
+    settings_focused_dashboard_focus: DashboardFocus,
     shortcuts_dialog_open: bool,
     about_dialog_open: bool,
     close_confirmation_pending: bool,
@@ -200,6 +205,8 @@ impl Default for ViewModel {
             category_page: 0,
             violations_open: false,
             violations_page: 0,
+            arch_links_open: false,
+            arch_links_page: 0,
             active_fix: None,
             fix_session_active: false,
             collapsed: HashSet::new(),
@@ -209,6 +216,8 @@ impl Default for ViewModel {
             os_reduced_motion: false,
             session_reduced_motion: false,
             settings_open: false,
+            dashboard_focus: DashboardFocus::default(),
+            settings_focused_dashboard_focus: DashboardFocus::default(),
             shortcuts_dialog_open: false,
             about_dialog_open: false,
             close_confirmation_pending: false,
@@ -565,3 +574,7 @@ mod artifact_kind_tests;
 #[cfg(test)]
 #[path = "acceptance-tests.rs"]
 mod acceptance_tests;
+
+#[cfg(test)]
+#[path = "dashboard-focus-tests.rs"]
+mod dashboard_focus_tests;

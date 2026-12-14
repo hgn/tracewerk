@@ -229,6 +229,8 @@ impl ViewModel {
         self.category_page = 0;
         self.violations_open = false;
         self.violations_page = 0;
+        self.arch_links_open = false;
+        self.arch_links_page = 0;
         self.active_fix = None;
         self.fix_session_active = false;
         self.active_task = None;

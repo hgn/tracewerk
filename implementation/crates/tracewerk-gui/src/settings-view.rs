@@ -6,9 +6,18 @@ use gpui_kit::component::setting::{
 };
 
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::model::{DashboardFocus, SettingsViewState};
 use tracewerk_gui::tokens::Theme;
 
 use super::{TracewerkWindow, color, size};
+
+fn displayed_dashboard_focus(state: SettingsViewState) -> DashboardFocus {
+    if state.open {
+        state.focused_dashboard_focus
+    } else {
+        state.dashboard_focus
+    }
+}
 
 impl TracewerkWindow {
     pub(super) fn settings_panel(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
@@ -17,6 +26,7 @@ impl TracewerkWindow {
         let view = cx.entity().downgrade();
         let view_dark = view.clone();
         let view_motion = view.clone();
+        let view_focus = view.clone();
 
         let appearance_group = SettingGroup::new()
             .title("Appearance")
@@ -73,6 +83,29 @@ impl TracewerkWindow {
                 } else {
                     "Disable chart and transition animations for this session."
                 }),
+            )
+            .item(
+                SettingItem::new(
+                    "Dashboard focus",
+                    SettingField::dropdown(
+                        DashboardFocus::ALL
+                            .into_iter()
+                            .map(|f| (SharedString::from(f.key()), SharedString::from(f.label())))
+                            .collect(),
+                        move |_| SharedString::from(displayed_dashboard_focus(state).key()),
+                        move |val: SharedString, cx| {
+                            if let Some(next) = DashboardFocus::from_key(val.as_ref())
+                                && let Some(entity) = view_focus.upgrade()
+                            {
+                                entity.update(cx, |this, cx| {
+                                    this.model.set_dashboard_focus(next);
+                                    cx.notify();
+                                });
+                            }
+                        },
+                    ),
+                )
+                .description("Session-only focus putting its card and default drilldown first."),
             );
 
         let settings = Settings::new("tracewerk-settings")
@@ -107,5 +140,38 @@ impl TracewerkWindow {
                     ),
             )
             .child(div().flex_1().min_h_0().child(settings))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::displayed_dashboard_focus;
+    use tracewerk_gui::model::{ArrowDirection, DashboardFocus, ViewModel};
+
+    #[test]
+    fn dropdown_displays_pending_dashboard_focus_before_enter() {
+        let mut model = ViewModel::empty();
+        model.open_settings();
+        assert_eq!(
+            displayed_dashboard_focus(model.settings()),
+            DashboardFocus::RequirementsEngineer
+        );
+
+        assert!(model.handle_arrow(ArrowDirection::Down));
+        assert_eq!(
+            model.dashboard_focus(),
+            DashboardFocus::RequirementsEngineer
+        );
+        assert_eq!(
+            displayed_dashboard_focus(model.settings()),
+            DashboardFocus::Architect
+        );
+
+        assert!(model.handle_enter());
+        assert_eq!(model.dashboard_focus(), DashboardFocus::Architect);
+        assert_eq!(
+            displayed_dashboard_focus(model.settings()),
+            DashboardFocus::Architect
+        );
     }
 }

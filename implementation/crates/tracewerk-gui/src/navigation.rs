@@ -167,15 +167,20 @@ impl ViewModel {
         true
     }
 
-    /// Activates the currently focused control with Enter (`REQ-0086`, `REQ-0102`).
+    /// Activates the currently focused control with Enter (`REQ-0086`, `REQ-0102`, `REQ-0124`).
     pub fn handle_enter(&mut self) -> bool {
+        if self.settings_open() {
+            let focus = self.settings_focused_dashboard_focus();
+            self.set_dashboard_focus(focus);
+            return true;
+        }
         match self.focus() {
             FocusTarget::Dashboard => {
                 if let Some(category) = self.focused_category {
                     self.activate_category(category);
                     self.active_category().is_some()
                 } else {
-                    false
+                    self.activate_default_drilldown().is_some()
                 }
             }
             FocusTarget::Tree => {
@@ -199,6 +204,16 @@ impl ViewModel {
             }
             _ => false,
         }
+    }
+
+    /// Routes arrow keys to Settings focus selection when open, otherwise the neighbor graph (`REQ-0102`, `REQ-0124`).
+    pub fn handle_arrow(&mut self, dir: ArrowDirection) -> bool {
+        if self.settings_open() {
+            let forward = matches!(dir, ArrowDirection::Down | ArrowDirection::Right);
+            self.step_settings_dashboard_focus(forward);
+            return true;
+        }
+        self.handle_graph_arrow(dir)
     }
 
     /// Moves focus between the selected node and its neighbors in the graph (`REQ-0102`).
