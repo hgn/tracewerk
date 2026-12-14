@@ -236,6 +236,7 @@ impl ViewModel {
         self.violations_open = false;
         self.arch_links_open = false;
         self.active_draft = None;
+        self.suspended_revision_draft = None;
         self.draft_active = false;
         if mode == WorkMode::Change
             && self.selected_id().is_none()

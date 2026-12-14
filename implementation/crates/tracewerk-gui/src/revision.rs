@@ -180,6 +180,7 @@ impl ViewModel {
             self.push_revision_draft(base, supported);
         }
         self.new_id_modal_open = false;
+        self.suspended_revision_draft = None;
         self.activate_revision_view()?;
         self.commit_command_dispatch(TimedCommand::Edit, dispatch_ms);
         self.active_draft()

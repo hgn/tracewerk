@@ -275,6 +275,7 @@ impl ViewModel {
         self.draft_can_redo = false;
         self.drafts.clear();
         self.active_draft = None;
+        self.suspended_revision_draft = None;
         self.id_generation_error = None;
         self.discard_confirmation_pending = false;
         self.search_selected = false;

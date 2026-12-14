@@ -563,3 +563,33 @@ fn req_0153_reload_pending_confirmation_jump_to_item_and_enter() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn req_0144_new_id_modal_preserves_active_revision_background_and_restores_on_escape() {
+    let (root, _manifest, mut model) = setup_workspace();
+    model.select(PARENT_ID);
+    model.revise_selected().expect("open revision");
+    assert_eq!(model.active_view(), ActiveView::Revision);
+    assert_eq!(model.workspace_view(), ActiveView::Revision);
+    model.set_draft_title("Revised parent title");
+
+    assert!(model.handle_shortcut(Shortcut::CtrlN));
+    assert!(model.is_new_id_modal_open());
+    assert_eq!(model.active_view(), ActiveView::NewId);
+    assert_eq!(
+        model.workspace_view(),
+        ActiveView::Revision,
+        "background view behind New ID modal must remain Revision"
+    );
+
+    assert!(model.handle_shortcut(Shortcut::Esc));
+    assert!(!model.is_new_id_modal_open());
+    assert_eq!(model.active_view(), ActiveView::Revision);
+    assert_eq!(model.workspace_view(), ActiveView::Revision);
+    let restored = model.active_draft().expect("revision draft restored");
+    assert!(restored.revision_base().is_some());
+    assert_eq!(restored.id, PARENT_ID);
+    assert_eq!(restored.title, "Revised parent title");
+
+    let _ = fs::remove_dir_all(&root);
+}

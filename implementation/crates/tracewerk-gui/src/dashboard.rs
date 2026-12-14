@@ -323,6 +323,7 @@ impl ViewModel {
             self.capture_task_context();
         }
         self.new_id_modal_open = false;
+        self.suspended_revision_draft = None;
         self.active_work_mode = None;
         self.close_category();
         self.close_arch_links();

@@ -478,9 +478,7 @@ impl ViewModel {
                 ActiveView::Dashboard
             };
         }
-        if let Some(draft) = self.active_draft()
-            && draft.revision_base().is_some()
-        {
+        if self.has_active_or_suspended_revision_draft() {
             return ActiveView::Revision;
         }
         if let Some(mode) = self.active_work_mode() {

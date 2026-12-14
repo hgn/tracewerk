@@ -35,9 +35,19 @@ impl ViewModel {
         self.new_id_modal_open
     }
 
+    fn capture_suspended_revision_draft(&mut self) {
+        if !self.new_id_modal_open
+            && let Some(draft) = self.active_draft()
+            && draft.is_revision()
+        {
+            self.suspended_revision_draft = Some(draft.id.clone());
+        }
+    }
+
     /// Opens the blocking New ID modal, restoring an existing session draft when available (`REQ-0144`).
     pub fn open_new_id_modal(&mut self) -> Result<(), String> {
         self.record_command_dispatch(TimedCommand::NewId);
+        self.capture_suspended_revision_draft();
         if !self.new_id_modal_open
             && let Some(idx) = self
                 .drafts
@@ -155,6 +165,17 @@ impl ViewModel {
     pub fn close_new_id_modal(&mut self) {
         self.new_id_modal_open = false;
         self.pending_copy_closes_modal = false;
+        if let Some(rev_id) = self.suspended_revision_draft.take()
+            && let Some(idx) = self
+                .drafts
+                .iter()
+                .position(|d| d.id == rev_id && d.is_revision())
+        {
+            self.active_draft = Some(idx);
+            self.sync_legacy_draft_flags();
+            self.focus = FocusTarget::DraftTitle;
+            return;
+        }
         self.deactivate_active_draft();
         self.focus = if self.report().is_some() {
             if self.overview_shown {
@@ -296,6 +317,18 @@ impl ViewModel {
         &self.drafts
     }
 
+    /// True when a revision draft is currently active or suspended behind the New ID modal.
+    pub(in crate::model) fn has_active_or_suspended_revision_draft(&self) -> bool {
+        self.active_draft()
+            .is_some_and(|d| d.revision_base().is_some())
+            || (self.is_new_id_modal_open()
+                && self.suspended_revision_draft.as_deref().is_some_and(|id| {
+                    self.drafts
+                        .iter()
+                        .any(|d| d.id == id && d.revision_base().is_some())
+                }))
+    }
+
     /// Currently active draft, if any.
     pub fn active_draft(&self) -> Option<&Draft> {
         self.active_draft.and_then(|idx| self.drafts.get(idx))
@@ -304,6 +337,7 @@ impl ViewModel {
     /// Deactivates the current draft in the view while preserving all drafts and their edits.
     pub(in crate::model) fn deactivate_active_draft(&mut self) {
         self.active_draft = None;
+        self.suspended_revision_draft = None;
         self.new_id_modal_open = false;
         self.pending_copy_closes_modal = false;
         self.sync_legacy_draft_flags();
