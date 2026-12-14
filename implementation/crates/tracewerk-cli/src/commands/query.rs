@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use clap::{Args, Subcommand, ValueEnum};
 use tracewerk_core::{
     CategoryQuery, MatrixOrder, MatrixQuery, OverviewQuery, ProvenanceQuery, RepairGroupBy,
-    RepairsQuery, TraceDepth, TraceDirection, TraceQuery, query_categories_workspace,
-    query_evidence_provenance_workspace, query_matrix_workspace, query_overview_workspace,
-    query_repairs_workspace, query_trace_workspace, render_matrix_csv,
+    RepairsQuery, TraceDepth, TraceDirection, TraceQuery, is_valid_matrix_column,
+    query_categories_workspace, query_evidence_provenance_workspace, query_matrix_workspace,
+    query_overview_workspace, query_repairs_workspace, query_trace_workspace, render_matrix_csv,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -107,6 +107,9 @@ pub struct MatrixArgs {
     /// Keep only rows with missing direct evidence or failed/skipped runs.
     #[arg(long)]
     pub gaps_only: bool,
+    /// Keep only rows with a failed direct JUnit testcase outcome.
+    #[arg(long)]
+    pub failed_only: bool,
     /// Row ordering (`id` or `gaps-first`).
     #[arg(long, default_value = "id")]
     pub order: String,
@@ -303,17 +306,28 @@ fn run_matrix(args: &MatrixArgs) -> u8 {
         eprintln!("ERROR: E_CLI: --order must be id or gaps-first");
         return 2;
     };
-    let columns = args.columns.as_ref().map(|raw| {
-        raw.split(',')
+    let columns = if let Some(raw) = args.columns.as_ref() {
+        let parsed: Vec<String> = raw
+            .split(',')
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-    });
+            .collect();
+        if parsed.is_empty() || parsed.iter().any(|c| !is_valid_matrix_column(c)) {
+            eprintln!(
+                "ERROR: E_CLI: --columns must be a comma-separated subset of arch, impl, ver_link, junit_run"
+            );
+            return 2;
+        }
+        Some(parsed)
+    } else {
+        None
+    };
     let query = MatrixQuery {
         group: args.group.clone(),
         descendants: args.descendants,
         site: args.site.clone(),
         gaps_only: args.gaps_only,
+        failed_only: args.failed_only,
         order,
         columns,
         page: args.page,
