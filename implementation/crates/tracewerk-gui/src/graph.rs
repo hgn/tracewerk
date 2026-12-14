@@ -54,19 +54,17 @@ impl TracewerkWindow {
         } else {
             item.border_1()
         };
-        if clickable {
-            let id = node.id.clone();
-            item = item
-                .cursor_pointer()
-                .hover(move |s| {
-                    s.bg(color("bg-3", theme))
-                        .border_color(color("accent", theme))
-                })
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.model.activate_graph_node(&id);
-                    cx.notify();
-                }));
+        if clickable || self.model.selected_graph_link().is_some() {
+            item = item.cursor_pointer().hover(move |s| {
+                s.bg(color("bg-3", theme))
+                    .border_color(color("accent", theme))
+            });
         }
+        let id = node.id.clone();
+        item = item.on_click(cx.listener(move |this, _, _, cx| {
+            this.model.activate_graph_node(&id);
+            cx.notify();
+        }));
         let hint = if clickable { " \u{2192}" } else { "" };
         let label = if node.kind == GraphNodeKind::Requirement {
             Self::text(TextRole::Ui, node.label.clone())

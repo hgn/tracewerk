@@ -473,3 +473,69 @@ fn graph_linked_node_click_and_enter_select_in_inspector() {
         link_node.id
     );
 }
+
+#[test]
+fn graph_center_node_click_and_enter_return_to_requirement_inspector() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut key_model = ViewModel::open(&manifest);
+    let mut click_model = ViewModel::open(&manifest);
+
+    let req_id = key_model
+        .requirements()
+        .iter()
+        .find(|r| {
+            !r.arch_links.is_empty() || !r.impl_links.is_empty() || !r.ver_static_links.is_empty()
+        })
+        .expect("requirement with linked nodes")
+        .id
+        .clone();
+    key_model.select(&req_id);
+    click_model.select(&req_id);
+
+    let link_node = key_model
+        .graph()
+        .expect("graph")
+        .nodes
+        .into_iter()
+        .find(|n| n.kind != GraphNodeKind::Requirement)
+        .expect("linked node");
+
+    key_model.activate_graph_node(&link_node.id);
+    click_model.activate_graph_node(&link_node.id);
+    assert!(key_model.selected_graph_link().is_some());
+    assert!(click_model.selected_graph_link().is_some());
+
+    key_model.set_focus(FocusTarget::Graph);
+    let mut found_center = false;
+    for _ in 0..20 {
+        if key_model.focused_graph_node() == Some(req_id.as_str()) {
+            found_center = true;
+            break;
+        }
+        key_model.handle_shortcut(Shortcut::ArrowUp);
+    }
+    assert!(found_center, "arrow keys must reach center node {req_id}");
+    assert!(key_model.handle_shortcut(Shortcut::Enter));
+
+    let layout = click_model.graph_layout(2560.0, 1600.0).expect("layout");
+    let center_box = layout
+        .nodes
+        .iter()
+        .find(|n| n.id == req_id)
+        .expect("center node box");
+    let (cx, cy) = center_box.rect.center();
+    assert_eq!(
+        click_model.click_graph_at(2560.0, 1600.0, cx, cy),
+        Some(req_id.clone())
+    );
+
+    assert!(key_model.selected_graph_link().is_none());
+    assert!(click_model.selected_graph_link().is_none());
+    assert_eq!(key_model.selected_id(), Some(req_id.as_str()));
+    assert_eq!(click_model.selected_id(), Some(req_id.as_str()));
+    assert_eq!(key_model.inspector(), click_model.inspector());
+    assert_eq!(
+        key_model.inspector().expect("requirement inspector").id,
+        req_id
+    );
+}
