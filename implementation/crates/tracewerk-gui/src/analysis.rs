@@ -314,6 +314,7 @@ impl ViewModel {
             self.active_category = None;
         }
         self.reconcile_fix_after_reload();
+        self.refresh_repair_queue(true);
         self.cache.reset_for_report(self.report.as_ref());
         if let Some(id) = self.selected.clone()
             && !self.cache.has_requirement(&id)

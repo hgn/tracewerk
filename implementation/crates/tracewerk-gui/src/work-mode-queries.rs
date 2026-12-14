@@ -16,7 +16,7 @@ use tracewerk_core::TraceResult;
 use tracewerk_core::ops_code;
 use tracewerk_core::query_matrix;
 use tracewerk_core::query_overview;
-use tracewerk_core::query_repairs;
+use tracewerk_core::query_repairs_with_workspace;
 use tracewerk_core::query_trace_with_workspace;
 use tracewerk_core::report::ReportRequirement;
 
@@ -110,6 +110,9 @@ impl ViewModel {
             }
         }
         self.reveal_selected();
+        if self.active_work_mode == Some(WorkMode::Repair) {
+            self.refresh_repair_queue(false);
+        }
         true
     }
 
@@ -144,6 +147,9 @@ impl ViewModel {
             self.focused_graph_node = self.selected.clone();
         }
         self.reveal_selected();
+        if mode == WorkMode::Repair {
+            self.refresh_repair_queue(false);
+        }
         true
     }
 
@@ -302,6 +308,7 @@ impl ViewModel {
 
     pub fn set_repair_category_filter(&mut self, filter: Option<&str>) {
         self.repair_category_filter = filter.map(str::to_string);
+        self.refresh_repair_queue(false);
     }
 
     /// Returns the layered trace result for the currently selected requirement (or first requirement).
@@ -334,8 +341,9 @@ impl ViewModel {
         group_by: RepairGroupBy,
     ) -> Option<RepairsResult> {
         let report = self.report.as_ref()?;
-        Some(query_repairs(
+        Some(query_repairs_with_workspace(
             report,
+            self.revision_workspace.as_ref(),
             &RepairsQuery {
                 search: search.map(str::to_string),
                 category: self.repair_category_filter.clone(),

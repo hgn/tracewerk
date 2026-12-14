@@ -5,9 +5,10 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand, ValueEnum};
 use tracewerk_core::{
-    CategoryQuery, MatrixOrder, MatrixQuery, OverviewQuery, RepairGroupBy, RepairsQuery,
-    TraceDepth, TraceDirection, TraceQuery, query_categories_workspace, query_matrix_workspace,
-    query_overview_workspace, query_repairs_workspace, query_trace_workspace, render_matrix_csv,
+    CategoryQuery, MatrixOrder, MatrixQuery, OverviewQuery, ProvenanceQuery, RepairGroupBy,
+    RepairsQuery, TraceDepth, TraceDirection, TraceQuery, query_categories_workspace,
+    query_evidence_provenance_workspace, query_matrix_workspace, query_overview_workspace,
+    query_repairs_workspace, query_trace_workspace, render_matrix_csv,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -39,6 +40,8 @@ pub enum QueryCommand {
     Matrix(MatrixArgs),
     /// Return workspace overview coverage, testcase outcomes, findings, flow, and priority queue.
     Overview(OverviewArgs),
+    /// Return source ownership and evidence provenance for requirements and testcases.
+    Provenance(ProvenanceArgs),
 }
 
 #[derive(Debug, Args)]
@@ -70,6 +73,9 @@ pub struct RepairsArgs {
     /// Case-insensitive substring filter over ID, title, group, or file.
     #[arg(long)]
     pub search: Option<String>,
+    /// Filter by repair category (`failed`, `skipped`, `missing_evidence`, `structural_finding`).
+    #[arg(long)]
+    pub category: Option<String>,
     /// Grouping mode (`cause-category` or `source`).
     #[arg(long, default_value = "cause-category")]
     pub group_by: String,
@@ -132,6 +138,19 @@ pub struct OverviewArgs {
 }
 
 #[derive(Debug, Args)]
+pub struct ProvenanceArgs {
+    /// Optional requirement ID to filter provenance results.
+    #[arg(long)]
+    pub id: Option<String>,
+    /// Path to the manifest. Its directory is the workspace root.
+    #[arg(long, default_value = "tracewerk.toml")]
+    pub manifest: PathBuf,
+    /// Output format.
+    #[arg(long, value_enum, default_value = "json")]
+    pub format: QueryFormat,
+}
+
+#[derive(Debug, Args)]
 pub struct CategoriesArgs {
     /// Path to the manifest. Its directory is the workspace root.
     #[arg(long, default_value = "tracewerk.toml")]
@@ -169,6 +188,7 @@ pub fn run(args: &QueryArgs) -> u8 {
         QueryCommand::Repairs(repairs_args) => run_repairs(repairs_args),
         QueryCommand::Matrix(matrix_args) => run_matrix(matrix_args),
         QueryCommand::Overview(ov_args) => run_overview(ov_args),
+        QueryCommand::Provenance(prov_args) => run_provenance(prov_args),
     }
 }
 
@@ -258,7 +278,7 @@ fn run_repairs(args: &RepairsArgs) -> u8 {
     };
     let query = RepairsQuery {
         search: args.search.clone(),
-        category: None,
+        category: args.category.clone(),
         group_by,
         page: args.page,
         page_size: args.page_size,
@@ -341,5 +361,21 @@ fn run_categories(args: &CategoriesArgs) -> u8 {
         }
     };
 
+    write_json_result(args.format, serde_json::to_string_pretty(&result))
+}
+
+fn run_provenance(args: &ProvenanceArgs) -> u8 {
+    let query = ProvenanceQuery {
+        id: args.id.clone(),
+    };
+    let result = match query_evidence_provenance_workspace(&args.manifest, &query) {
+        Ok(result) => result,
+        Err(diagnostics) => {
+            for diag in diagnostics {
+                eprintln!("{diag}");
+            }
+            return 2;
+        }
+    };
     write_json_result(args.format, serde_json::to_string_pretty(&result))
 }

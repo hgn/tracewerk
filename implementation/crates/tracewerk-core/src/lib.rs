@@ -37,6 +37,11 @@ pub mod policy;
 pub mod policy_dir;
 pub(crate) mod policy_merge;
 pub(crate) mod policy_verify;
+pub mod provenance;
+pub use provenance::{
+    EvidenceLocation, ProvenanceQuery, ProvenanceResult, RequirementProvenance, TestcaseProvenance,
+    query_evidence_provenance, query_evidence_provenance_workspace,
+};
 pub mod render;
 pub use render::{
     DefinitionFields, DefinitionFormat, LINK_ROLES, RenderError, render_definition, render_link,
@@ -45,7 +50,7 @@ pub use render::{
 pub mod repairs;
 pub use repairs::{
     RepairGroupBy, RepairItem, RepairLocation, RepairsQuery, RepairsResult, query_repairs,
-    query_repairs_workspace,
+    query_repairs_with_workspace, query_repairs_workspace,
 };
 pub mod report;
 pub mod report_markdown;

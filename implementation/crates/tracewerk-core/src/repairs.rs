@@ -8,7 +8,9 @@ use serde::Serialize;
 use crate::check::check_workspace_with_workers;
 use crate::error::Diagnostic;
 use crate::manifest::load_manifest;
+use crate::provenance::{ProvenanceIndex, requirement_owner_and_change};
 use crate::report::{CheckReport, ReportRequirement, build_check_report};
+use crate::revision::RevisionWorkspace;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RepairGroupBy {
@@ -49,6 +51,8 @@ pub struct RepairLocation {
     pub line: u32,
     pub role: String,
     pub editability: String,
+    pub owner: Option<String>,
+    pub last_change: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -60,6 +64,10 @@ pub struct RepairItem {
     pub title: Option<String>,
     pub group: Option<String>,
     pub testcase: Option<String>,
+    pub owner: Option<String>,
+    pub last_change: Option<String>,
+    pub report_reason: Option<String>,
+    pub missing_role: Option<String>,
     pub cause: String,
     pub impact: String,
     pub steps: Vec<String>,
@@ -84,16 +92,45 @@ fn req_group(req: &ReportRequirement) -> Option<String> {
         .map(str::to_string)
 }
 
-fn sort_locations(locs: &mut [RepairLocation]) {
+fn make_location(
+    index: &ProvenanceIndex<'_>,
+    file: String,
+    line: u32,
+    role: &str,
+    editability: Option<&str>,
+) -> RepairLocation {
+    let (owner, last_change) = index.artifact_owner_and_change(&file);
+    let editability = editability.unwrap_or_else(|| index.editability(&file));
+    RepairLocation {
+        file,
+        line,
+        role: role.to_string(),
+        editability: editability.to_string(),
+        owner,
+        last_change,
+    }
+}
+
+fn sort_locations(locs: &mut Vec<RepairLocation>) {
     locs.sort_by(|a, b| {
         a.file
             .cmp(&b.file)
             .then_with(|| a.line.cmp(&b.line))
             .then_with(|| a.role.cmp(&b.role))
     });
+    locs.dedup_by(|a, b| a.file == b.file && a.line == b.line && a.role == b.role);
 }
 
 pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResult {
+    query_repairs_with_workspace(report, None, query)
+}
+
+pub fn query_repairs_with_workspace(
+    report: &CheckReport,
+    workspace: Option<&RevisionWorkspace>,
+    query: &RepairsQuery,
+) -> RepairsResult {
+    let mut index = ProvenanceIndex::build(workspace);
     let by_id: BTreeMap<&str, &ReportRequirement> = report
         .requirements
         .iter()
@@ -106,15 +143,98 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
             continue;
         }
         let target_req = v.target_id.as_deref().and_then(|id| by_id.get(id).copied());
+        let (owner, last_change) = target_req
+            .map(requirement_owner_and_change)
+            .unwrap_or((None, None));
+        let is_generated = !v.file.is_empty() && index.editability(&v.file) == "generated";
         let mut locations = Vec::new();
         if !v.file.is_empty() {
-            locations.push(RepairLocation {
-                file: v.file.clone(),
-                line: v.line,
-                role: "SOURCE".to_string(),
-                editability: "editable".to_string(),
-            });
+            let role = if is_generated { "JUNIT" } else { "SOURCE" };
+            locations.push(make_location(&index, v.file.clone(), v.line, role, None));
         }
+
+        let target_label = v.target_id.as_deref().unwrap_or("unknown");
+        let (cause, impact, steps) = if v.code == crate::error::E_UNRESOLVED_REF {
+            if is_generated || v.message.starts_with("testcase ") {
+                (
+                    format!(
+                        "Generated JUnit testcase at {}:{} references missing requirement {target_label}. Check source selection in tracewerk.toml or restore the missing requirement definition.",
+                        v.file, v.line
+                    ),
+                    format!(
+                        "Testcase targets undefined requirement {target_label}, leaving verification unlinked."
+                    ),
+                    vec![
+                        format!(
+                            "Inspect {}:{} to identify the testcase targeting {target_label}.",
+                            v.file, v.line
+                        ),
+                        format!(
+                            "Update the testcase's TW_VER_{target_label} token in its editable test source, check source selection in tracewerk.toml, or define TW:DEF:{target_label}."
+                        ),
+                        "Regenerate the JUnit report and run Reload (Ctrl+R) to recheck the workspace."
+                            .to_string(),
+                    ],
+                )
+            } else {
+                (
+                    format!(
+                        "Unresolved REF to missing ID {target_label} at {}:{}. Run a source selection check in tracewerk.toml or add the missing definition.",
+                        v.file, v.line
+                    ),
+                    format!(
+                        "Traceability graph has a dangling reference to missing requirement {target_label}."
+                    ),
+                    vec![
+                        format!(
+                            "Open {}:{} and verify the TW:REF:{target_label} token.",
+                            v.file, v.line
+                        ),
+                        format!(
+                            "Check source selection in tracewerk.toml or define TW:DEF:{target_label}."
+                        ),
+                        "Run Reload (Ctrl+R) to recheck the workspace.".to_string(),
+                    ],
+                )
+            }
+        } else if v.code == crate::error::E_DUPLICATE_DEF {
+            if let Some(req) = target_req {
+                locations.push(make_location(
+                    &index,
+                    req.file.clone(),
+                    req.line,
+                    "DEF",
+                    Some("editable"),
+                ));
+            }
+            sort_locations(&mut locations);
+            (
+                format!(
+                    "Duplicate definition for {target_label} at {}:{}; both definition locations are listed.",
+                    v.file, v.line
+                ),
+                format!(
+                    "Requirement {target_label} is ambiguous until duplicate definitions are resolved."
+                ),
+                vec![
+                    format!("Compare both definition locations for {target_label}."),
+                    format!("Remove or re-ID the duplicate TW:DEF:{target_label} token."),
+                    "Run Reload (Ctrl+R) to recheck the workspace.".to_string(),
+                ],
+            )
+        } else {
+            (
+                format!("Structural finding ({}): {}", v.code, v.message),
+                "Workspace traceability integrity is violated.".to_string(),
+                vec![
+                    "Open the reported source location.".to_string(),
+                    "Fix the invalid or missing reference token or duplicate definition."
+                        .to_string(),
+                    "Run Reload (Ctrl+R) to recheck.".to_string(),
+                ],
+            )
+        };
+
         items.push(RepairItem {
             code: v.code.clone(),
             category: "structural_finding".to_string(),
@@ -126,13 +246,13 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
                 .or_else(|| target_req.map(|r| r.title.clone())),
             group: target_req.and_then(req_group),
             testcase: None,
-            cause: format!("Structural finding ({}): {}", v.code, v.message),
-            impact: "Workspace traceability integrity is violated.".to_string(),
-            steps: vec![
-                "Open the reported source location.".to_string(),
-                "Fix the invalid or missing reference token or duplicate definition.".to_string(),
-                "Run Reload (Ctrl+R) to re-verify.".to_string(),
-            ],
+            owner,
+            last_change,
+            report_reason: None,
+            missing_role: None,
+            cause,
+            impact,
+            steps,
             locations,
         });
     }
@@ -140,12 +260,12 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
     for w in &report.warnings {
         let mut locations = Vec::new();
         if !w.file.is_empty() {
-            locations.push(RepairLocation {
-                file: w.file.clone(),
-                line: 1,
-                role: "SOURCE".to_string(),
-                editability: "editable".to_string(),
-            });
+            let role = if index.editability(&w.file) == "generated" {
+                "JUNIT"
+            } else {
+                "SOURCE"
+            };
+            locations.push(make_location(&index, w.file.clone(), 1, role, None));
         }
         items.push(RepairItem {
             code: w.code.clone(),
@@ -155,11 +275,15 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
             title: None,
             group: None,
             testcase: None,
+            owner: None,
+            last_change: None,
+            report_reason: None,
+            missing_role: None,
             cause: format!("Warning ({}): {}", w.code, w.message),
             impact: "Workspace diagnostics reported a warning.".to_string(),
             steps: vec![
                 "Inspect the reported file or configuration.".to_string(),
-                "Resolve the warning condition and Reload.".to_string(),
+                "Resolve the warning condition and Reload to recheck.".to_string(),
             ],
             locations,
         });
@@ -167,30 +291,55 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
 
     for req in &report.requirements {
         let group = req_group(req);
+        let (req_owner, req_last_change) = requirement_owner_and_change(req);
+
         for tc in &req.ver_tests {
+            if tc.outcome != "failed" && tc.outcome != "skipped" {
+                continue;
+            }
             let tc_id = if tc.classname.is_empty() {
                 tc.name.clone()
             } else {
                 format!("{}::{}", tc.classname, tc.name)
             };
-            if tc.outcome == "failed" {
-                let mut locations: Vec<RepairLocation> = req
-                    .ver_static_links
-                    .iter()
-                    .map(|l| RepairLocation {
-                        file: l.file.clone(),
-                        line: l.line,
-                        role: "VER".to_string(),
-                        editability: "editable".to_string(),
-                    })
-                    .collect();
+            let junit_info = index.junit_case(&tc.classname, &tc.name).cloned();
+            let report_reason = junit_info.as_ref().and_then(|i| i.reason.clone());
+            let mut locations = Vec::new();
+            if let Some(info) = junit_info {
+                locations.push(make_location(
+                    &index,
+                    info.file,
+                    info.line,
+                    "JUNIT",
+                    Some("generated"),
+                ));
+            }
+            if let Some(src_loc) = index.find_testcase_source(req, &tc.name) {
                 locations.push(RepairLocation {
-                    file: req.file.clone(),
-                    line: req.line,
-                    role: "DEF".to_string(),
-                    editability: "editable".to_string(),
+                    file: src_loc.file,
+                    line: src_loc.line,
+                    role: src_loc.role,
+                    editability: src_loc.editability,
+                    owner: src_loc.owner,
+                    last_change: src_loc.last_change,
                 });
-                sort_locations(&mut locations);
+            }
+            locations.push(make_location(
+                &index,
+                req.file.clone(),
+                req.line,
+                "DEF",
+                Some("editable"),
+            ));
+            sort_locations(&mut locations);
+
+            if tc.outcome == "failed" {
+                let cause = match report_reason.as_deref() {
+                    Some(reason) => {
+                        format!("Linked testcase {tc_id} failed: {reason}")
+                    }
+                    None => format!("Linked testcase {tc_id} reported a failure."),
+                };
                 items.push(RepairItem {
                     code: "E_TEST_FAILED".to_string(),
                     category: "failed".to_string(),
@@ -199,33 +348,29 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
                     title: Some(req.title.clone()),
                     group: group.clone(),
                     testcase: Some(tc_id.clone()),
-                    cause: format!("Linked testcase {tc_id} reported a failure."),
-                    impact: format!("Requirement {} is blocked from release.", req.id),
+                    owner: req_owner.clone(),
+                    last_change: req_last_change.clone(),
+                    report_reason,
+                    missing_role: None,
+                    cause,
+                    impact: format!(
+                        "Requirement {} fails verification and blocks release.",
+                        req.id
+                    ),
                     steps: vec![
                         format!("Inspect the failed assertion in testcase {tc_id}."),
                         "Update the implementation or test source.".to_string(),
-                        "Rerun the test suite and Reload (Ctrl+R).".to_string(),
+                        "Rerun the test suite and Reload (Ctrl+R) to recheck.".to_string(),
                     ],
                     locations,
                 });
-            } else if tc.outcome == "skipped" {
-                let mut locations: Vec<RepairLocation> = req
-                    .ver_static_links
-                    .iter()
-                    .map(|l| RepairLocation {
-                        file: l.file.clone(),
-                        line: l.line,
-                        role: "VER".to_string(),
-                        editability: "editable".to_string(),
-                    })
-                    .collect();
-                locations.push(RepairLocation {
-                    file: req.file.clone(),
-                    line: req.line,
-                    role: "DEF".to_string(),
-                    editability: "editable".to_string(),
-                });
-                sort_locations(&mut locations);
+            } else {
+                let cause = match report_reason.as_deref() {
+                    Some(reason) => {
+                        format!("Linked testcase {tc_id} was skipped: {reason}")
+                    }
+                    None => format!("Linked testcase {tc_id} is currently skipped."),
+                };
                 items.push(RepairItem {
                     code: "W_TEST_SKIPPED".to_string(),
                     category: "skipped".to_string(),
@@ -234,12 +379,19 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
                     title: Some(req.title.clone()),
                     group: group.clone(),
                     testcase: Some(tc_id.clone()),
-                    cause: format!("Linked testcase {tc_id} is currently skipped."),
-                    impact: format!("Requirement {} verification is deferred.", req.id),
+                    owner: req_owner.clone(),
+                    last_change: req_last_change.clone(),
+                    report_reason,
+                    missing_role: None,
+                    cause,
+                    impact: format!(
+                        "Requirement {} verification is deferred and remains uncovered by this testcase.",
+                        req.id
+                    ),
                     steps: vec![
                         format!("Review the skip condition for {tc_id}."),
                         "Enable and run the testcase in the suite.".to_string(),
-                        "Reload (Ctrl+R) to confirm a passing verdict.".to_string(),
+                        "Reload (Ctrl+R) to recheck for a passing verdict.".to_string(),
                     ],
                     locations,
                 });
@@ -251,12 +403,13 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
             && req.ver_tests.is_empty()
             && req.ver_static_links.is_empty()
         {
-            let locations = vec![RepairLocation {
-                file: req.file.clone(),
-                line: req.line,
-                role: "DEF".to_string(),
-                editability: "editable".to_string(),
-            }];
+            let locations = vec![make_location(
+                &index,
+                req.file.clone(),
+                req.line,
+                "DEF",
+                Some("editable"),
+            )];
             items.push(RepairItem {
                 code: "W_MISSING_EVIDENCE".to_string(),
                 category: "missing_evidence".to_string(),
@@ -265,13 +418,19 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
                 title: Some(req.title.clone()),
                 group,
                 testcase: None,
-                cause: "No static VER token or JUnit testcase is linked to this requirement."
-                    .to_string(),
+                owner: req_owner,
+                last_change: req_last_change,
+                report_reason: None,
+                missing_role: Some("VER".to_string()),
+                cause: format!(
+                    "Missing VER evidence: no static VER token or JUnit testcase is linked to {}.",
+                    req.id
+                ),
                 impact: format!("Requirement {} remains uncovered.", req.id),
                 steps: vec![
                     format!("Open requirement {} at {}:{}.", req.id, req.file, req.line),
                     "Add a matching VER token or linked testcase.".to_string(),
-                    "Reload (Ctrl+R) to update coverage.".to_string(),
+                    "Reload (Ctrl+R) to recheck coverage.".to_string(),
                 ],
                 locations,
             });
@@ -297,6 +456,14 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
                     .group
                     .as_deref()
                     .is_some_and(|g| g.to_ascii_lowercase().contains(&needle))
+                || item
+                    .testcase
+                    .as_deref()
+                    .is_some_and(|tc| tc.to_ascii_lowercase().contains(&needle))
+                || item.category.to_ascii_lowercase().contains(&needle)
+                || item.code.to_ascii_lowercase().contains(&needle)
+                || item.cause.to_ascii_lowercase().contains(&needle)
+                || item.raw_message.to_ascii_lowercase().contains(&needle)
                 || item
                     .locations
                     .iter()
@@ -368,5 +535,10 @@ pub fn query_repairs_workspace(
     let Some(report) = build_check_report(&outcome) else {
         return Err(outcome.diagnostics);
     };
-    Ok(query_repairs(&report, query))
+    let workspace = RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest);
+    Ok(query_repairs_with_workspace(
+        &report,
+        workspace.as_ref(),
+        query,
+    ))
 }

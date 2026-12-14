@@ -413,6 +413,10 @@ pub fn query_trace_expanded_with_workspace(
                     hidden_downstream.insert(id);
                     return;
                 }
+                let (owner, last_change) = workspace
+                    .and_then(|ws| ws.manifest())
+                    .map(|m| crate::provenance::artifact_owner_and_change_from_manifest(m, &file))
+                    .unwrap_or((None, None));
                 let loc = TraceLocation {
                     file,
                     line,
@@ -424,8 +428,8 @@ pub fn query_trace_expanded_with_workspace(
                     kind: kind.to_string(),
                     title,
                     description: None,
-                    owner: None,
-                    last_change: None,
+                    owner,
+                    last_change,
                     group: None,
                     verification_state: None,
                     covered: None,
@@ -616,6 +620,14 @@ pub fn query_trace_expanded_with_workspace(
                          file: String,
                          line: u32,
                          editability: &str| {
+                            let (owner, last_change) = workspace
+                                .and_then(|ws| ws.manifest())
+                                .map(|m| {
+                                    crate::provenance::artifact_owner_and_change_from_manifest(
+                                        m, &file,
+                                    )
+                                })
+                                .unwrap_or((None, None));
                             let loc = TraceLocation {
                                 file,
                                 line,
@@ -627,8 +639,8 @@ pub fn query_trace_expanded_with_workspace(
                                 kind: kind.to_string(),
                                 title,
                                 description: None,
-                                owner: None,
-                                last_change: None,
+                                owner,
+                                last_change,
                                 group: None,
                                 verification_state: None,
                                 covered: None,
@@ -733,7 +745,7 @@ pub fn query_trace_expanded_workspace(
     let Some(report) = build_check_report(&outcome) else {
         return Err(outcome.diagnostics);
     };
-    let workspace = RevisionWorkspace::from_check(outcome);
+    let workspace = RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest);
     query_trace_expanded_with_workspace(&report, workspace.as_ref(), query, expanded_branches)
         .map_err(|d| vec![d])
 }

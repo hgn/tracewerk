@@ -120,7 +120,7 @@ impl TracewerkWindow {
     /// A compact toolbar button built from theme tokens. A disabled button gets no
     /// hover or pointer cursor, and the caller adds no click handler.
     pub(super) fn toolbar_button(
-        id: &'static str,
+        id: impl Into<gpui::ElementId>,
         label: &'static str,
         primary: bool,
         enabled: bool,

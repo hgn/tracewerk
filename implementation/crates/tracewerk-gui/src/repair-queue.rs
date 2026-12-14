@@ -1,0 +1,474 @@
+//! Actionable repair queue view model and location actions (`REQ-0136`, `REQ-0137`).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
+
+use tracewerk_core::RepairGroupBy;
+use tracewerk_core::RepairItem;
+use tracewerk_core::RepairLocation;
+use tracewerk_core::RepairsQuery;
+use tracewerk_core::query_repairs_with_workspace;
+
+use crate::model::{Clipboard, SourceOpener, ViewModel};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RepairLocationAction {
+    OpenInEditor,
+    InspectReport,
+    CopyPath,
+}
+
+impl RepairLocationAction {
+    pub fn for_location(loc: &RepairLocation) -> Vec<Self> {
+        if loc.editability == "generated" {
+            vec![Self::InspectReport, Self::CopyPath]
+        } else {
+            vec![Self::OpenInEditor, Self::CopyPath]
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct RepairGroupKey {
+    code: String,
+    target_id: Option<String>,
+    testcase: Option<String>,
+}
+
+impl RepairGroupKey {
+    fn from_item(item: &RepairItem) -> Self {
+        Self {
+            code: item.code.clone(),
+            target_id: item.target_id.clone(),
+            testcase: item.testcase.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct RepairItemKey {
+    code: String,
+    target_id: Option<String>,
+    testcase: Option<String>,
+    locations: Vec<(String, u32, String)>,
+    raw_message: String,
+}
+
+impl RepairItemKey {
+    fn from_item(item: &RepairItem) -> Self {
+        Self {
+            code: item.code.clone(),
+            target_id: item.target_id.clone(),
+            testcase: item.testcase.clone(),
+            locations: item
+                .locations
+                .iter()
+                .map(|l| (l.file.clone(), l.line, l.role.clone()))
+                .collect(),
+            raw_message: item.raw_message.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepairQueueGroup {
+    pub key: String,
+    pub label: String,
+    pub items: Vec<RepairItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepairQueueView {
+    pub group_by: RepairGroupBy,
+    pub category_filter: Option<String>,
+    pub search: Option<String>,
+    pub total_items: usize,
+    pub cleared_count: usize,
+    pub position: Option<usize>,
+    pub selected_index: Option<usize>,
+    pub groups: Vec<RepairQueueGroup>,
+    pub items: Vec<RepairItem>,
+    pub cleared_items: Vec<RepairItem>,
+    pub report_preview: Option<(String, Result<String, String>)>,
+}
+
+impl RepairQueueView {
+    pub fn selected_item(&self) -> Option<&RepairItem> {
+        self.selected_index.and_then(|ix| self.items.get(ix))
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct RepairQueueState {
+    pub group_by: RepairGroupBy,
+    pub search: String,
+    pub selected_key: Option<RepairItemKey>,
+    pub items: Vec<RepairItem>,
+    pub cleared_items: Vec<RepairItem>,
+    pub report_preview: Option<(String, Result<String, String>)>,
+}
+
+impl RepairQueueState {
+    pub fn reset(&mut self) {
+        self.group_by = RepairGroupBy::CauseCategory;
+        self.search.clear();
+        self.selected_key = None;
+        self.items.clear();
+        self.cleared_items.clear();
+        self.report_preview = None;
+    }
+
+    pub fn sync_for_scope(&mut self, new_items: Vec<RepairItem>) {
+        self.cleared_items.clear();
+        self.items = new_items;
+        let has_selected = self.selected_key.as_ref().is_some_and(|key| {
+            self.items
+                .iter()
+                .any(|i| &RepairItemKey::from_item(i) == key)
+        });
+        if !has_selected {
+            self.selected_key = self.items.first().map(RepairItemKey::from_item);
+        }
+    }
+
+    pub fn reconcile_after_reload(&mut self, new_items: Vec<RepairItem>) {
+        let new_keys: BTreeSet<RepairItemKey> =
+            new_items.iter().map(RepairItemKey::from_item).collect();
+        let prev_selected_ix = self.selected_key.as_ref().and_then(|key| {
+            self.items
+                .iter()
+                .position(|i| &RepairItemKey::from_item(i) == key)
+        });
+
+        let mut old_by_group: BTreeMap<RepairGroupKey, Vec<&RepairItem>> = BTreeMap::new();
+        for old in &self.items {
+            old_by_group
+                .entry(RepairGroupKey::from_item(old))
+                .or_default()
+                .push(old);
+        }
+        let mut new_by_group: BTreeMap<RepairGroupKey, Vec<&RepairItem>> = BTreeMap::new();
+        for new in &new_items {
+            new_by_group
+                .entry(RepairGroupKey::from_item(new))
+                .or_default()
+                .push(new);
+        }
+
+        let mut matched_selected: Option<RepairItemKey> = None;
+        for (group_key, old_group) in old_by_group {
+            let new_group = new_by_group.remove(&group_key).unwrap_or_default();
+            let mut new_used = vec![false; new_group.len()];
+            let mut old_unmatched = Vec::new();
+
+            for old in old_group {
+                let old_key = RepairItemKey::from_item(old);
+                if let Some(pos) = new_group
+                    .iter()
+                    .enumerate()
+                    .position(|(ix, n)| !new_used[ix] && RepairItemKey::from_item(n) == old_key)
+                {
+                    new_used[pos] = true;
+                    if self.selected_key.as_ref() == Some(&old_key) {
+                        matched_selected = Some(old_key);
+                    }
+                } else {
+                    old_unmatched.push(old);
+                }
+            }
+
+            let remaining_new: Vec<&RepairItem> = new_group
+                .iter()
+                .enumerate()
+                .filter(|(ix, _)| !new_used[*ix])
+                .map(|(_, n)| *n)
+                .collect();
+
+            let mut pairs: Vec<((usize, u64), usize, usize)> = Vec::new();
+            for (old_ix, old) in old_unmatched.iter().enumerate() {
+                for (new_ix, new) in remaining_new.iter().enumerate() {
+                    pairs.push((item_match_cost(old, new), old_ix, new_ix));
+                }
+            }
+            pairs.sort_by_key(|&(cost, old_ix, new_ix)| (cost, old_ix, new_ix));
+
+            let mut matched_old = vec![false; old_unmatched.len()];
+            let mut matched_new = vec![false; remaining_new.len()];
+            for (_, old_ix, new_ix) in pairs {
+                if matched_old[old_ix] || matched_new[new_ix] {
+                    continue;
+                }
+                matched_old[old_ix] = true;
+                matched_new[new_ix] = true;
+                let old_key = RepairItemKey::from_item(old_unmatched[old_ix]);
+                if self.selected_key.as_ref() == Some(&old_key) {
+                    matched_selected = Some(RepairItemKey::from_item(remaining_new[new_ix]));
+                }
+            }
+
+            for (old_ix, old) in old_unmatched.into_iter().enumerate() {
+                if !matched_old[old_ix] {
+                    let key = RepairItemKey::from_item(old);
+                    if !self
+                        .cleared_items
+                        .iter()
+                        .any(|c| RepairItemKey::from_item(c) == key)
+                    {
+                        self.cleared_items.push(old.clone());
+                    }
+                }
+            }
+        }
+
+        self.items = new_items;
+        if let Some(key) = matched_selected
+            && new_keys.contains(&key)
+        {
+            self.selected_key = Some(key);
+            return;
+        }
+        if self.items.is_empty() {
+            self.selected_key = None;
+        } else {
+            let next_ix = prev_selected_ix
+                .unwrap_or(0)
+                .min(self.items.len().saturating_sub(1));
+            self.selected_key = Some(RepairItemKey::from_item(&self.items[next_ix]));
+        }
+    }
+
+    pub fn selected_index(&self) -> Option<usize> {
+        let key = self.selected_key.as_ref()?;
+        self.items
+            .iter()
+            .position(|i| &RepairItemKey::from_item(i) == key)
+            .or_else(|| (!self.items.is_empty()).then_some(0))
+    }
+}
+
+fn item_match_cost(old: &RepairItem, new: &RepairItem) -> (usize, u64) {
+    match (old.locations.first(), new.locations.first()) {
+        (Some(o), Some(n)) => (
+            usize::from(o.file != n.file),
+            u64::from(o.line.abs_diff(n.line)),
+        ),
+        (None, None) => (0, 0),
+        _ => (1, u64::MAX),
+    }
+}
+
+fn group_label(group_by: RepairGroupBy, key: &str) -> String {
+    match group_by {
+        RepairGroupBy::CauseCategory => match key {
+            "failed" => "Failed tests".to_string(),
+            "skipped" => "Skipped tests".to_string(),
+            "missing_evidence" => "Missing evidence".to_string(),
+            "structural_finding" => "Structural findings".to_string(),
+            other => other.to_string(),
+        },
+        RepairGroupBy::Source => key.to_string(),
+    }
+}
+
+fn build_groups(group_by: RepairGroupBy, items: &[RepairItem]) -> Vec<RepairQueueGroup> {
+    let mut grouped: BTreeMap<String, Vec<RepairItem>> = BTreeMap::new();
+    for item in items {
+        let key = match group_by {
+            RepairGroupBy::CauseCategory => item.category.clone(),
+            RepairGroupBy::Source => item
+                .locations
+                .first()
+                .map_or_else(|| "workspace".to_string(), |l| l.file.clone()),
+        };
+        grouped.entry(key).or_default().push(item.clone());
+    }
+    grouped
+        .into_iter()
+        .map(|(key, group_items)| RepairQueueGroup {
+            label: group_label(group_by, &key),
+            key,
+            items: group_items,
+        })
+        .collect()
+}
+
+impl ViewModel {
+    pub(crate) fn refresh_repair_queue(&mut self, preserve_scope_for_reload: bool) {
+        let Some(report) = self.report.as_ref() else {
+            if !preserve_scope_for_reload {
+                self.repair_queue.reset();
+            } else {
+                self.repair_queue.items.clear();
+            }
+            return;
+        };
+        let search = self.repair_queue.search.trim();
+        let query = RepairsQuery {
+            search: (!search.is_empty()).then(|| search.to_string()),
+            category: self.repair_category_filter.clone(),
+            group_by: self.repair_queue.group_by,
+            page: None,
+            page_size: None,
+        };
+        let result = query_repairs_with_workspace(report, self.revision_workspace.as_ref(), &query);
+        let groups = build_groups(self.repair_queue.group_by, &result.items);
+        let ordered_items: Vec<RepairItem> = groups.into_iter().flat_map(|g| g.items).collect();
+        if preserve_scope_for_reload {
+            self.repair_queue.reconcile_after_reload(ordered_items);
+        } else {
+            self.repair_queue.sync_for_scope(ordered_items);
+        }
+    }
+
+    pub fn repair_group_by(&self) -> RepairGroupBy {
+        self.repair_queue.group_by
+    }
+
+    pub fn set_repair_group_by(&mut self, group_by: RepairGroupBy) {
+        self.repair_queue.group_by = group_by;
+        self.refresh_repair_queue(false);
+    }
+
+    pub fn repair_search(&self) -> &str {
+        &self.repair_queue.search
+    }
+
+    pub fn set_repair_search(&mut self, search: Option<&str>) {
+        self.repair_queue.search = search.unwrap_or("").to_string();
+        self.refresh_repair_queue(false);
+    }
+
+    pub fn repair_queue_view(&self) -> Option<RepairQueueView> {
+        self.report.as_ref()?;
+        let items = self.repair_queue.items.clone();
+        let selected_index = self.repair_queue.selected_index();
+        let position = selected_index.map(|ix| ix + 1);
+        let search = self.repair_queue.search.trim();
+        let groups = build_groups(self.repair_queue.group_by, &items);
+        Some(RepairQueueView {
+            group_by: self.repair_queue.group_by,
+            category_filter: self.repair_category_filter.clone(),
+            search: (!search.is_empty()).then(|| search.to_string()),
+            total_items: items.len(),
+            cleared_count: self.repair_queue.cleared_items.len(),
+            position,
+            selected_index,
+            groups,
+            items,
+            cleared_items: self.repair_queue.cleared_items.clone(),
+            report_preview: self.repair_queue.report_preview.clone(),
+        })
+    }
+
+    pub fn select_repair_item(&mut self, item: &RepairItem) {
+        self.repair_queue.selected_key = Some(RepairItemKey::from_item(item));
+        self.repair_queue.report_preview = None;
+        if let Some(id) = &item.target_id
+            && self.cache.has_requirement(id)
+        {
+            self.selected = Some(id.clone());
+        }
+    }
+
+    pub fn repair_next(&mut self) -> bool {
+        let Some(ix) = self.repair_queue.selected_index() else {
+            return false;
+        };
+        if ix + 1 >= self.repair_queue.items.len() {
+            return false;
+        }
+        let next_item = &self.repair_queue.items[ix + 1];
+        self.repair_queue.selected_key = Some(RepairItemKey::from_item(next_item));
+        self.repair_queue.report_preview = None;
+        if let Some(id) = &next_item.target_id
+            && self.cache.has_requirement(id)
+        {
+            self.selected = Some(id.clone());
+        }
+        true
+    }
+
+    pub fn repair_prev(&mut self) -> bool {
+        let Some(ix) = self.repair_queue.selected_index() else {
+            return false;
+        };
+        if ix == 0 {
+            return false;
+        }
+        let prev_item = &self.repair_queue.items[ix - 1];
+        self.repair_queue.selected_key = Some(RepairItemKey::from_item(prev_item));
+        self.repair_queue.report_preview = None;
+        if let Some(id) = &prev_item.target_id
+            && self.cache.has_requirement(id)
+        {
+            self.selected = Some(id.clone());
+        }
+        true
+    }
+
+    pub fn repair_location_actions(loc: &RepairLocation) -> Vec<RepairLocationAction> {
+        RepairLocationAction::for_location(loc)
+    }
+
+    pub fn open_repair_location(
+        &mut self,
+        loc: &RepairLocation,
+        opener: &mut dyn SourceOpener,
+    ) -> Result<(), String> {
+        if loc.editability != "editable" {
+            return Err(
+                "Generated report locations are read-only; use Inspect report instead.".to_string(),
+            );
+        }
+        let resolved = self.resolve_workspace_path(&loc.file);
+        opener.open(&resolved, loc.line)
+    }
+
+    pub fn inspect_repair_report(&mut self, loc: &RepairLocation) -> Result<String, String> {
+        let resolved = self.resolve_workspace_path(&loc.file);
+        let result = match fs::read_to_string(&resolved) {
+            Ok(text) => {
+                let lines: Vec<&str> = text.lines().collect();
+                let target = usize::try_from(loc.line.saturating_sub(1)).unwrap_or(0);
+                let end = target.saturating_add(3).min(lines.len());
+                let start = target.saturating_sub(2).min(end);
+                Ok(lines[start..end]
+                    .iter()
+                    .enumerate()
+                    .map(|(offset, line)| format!("{}: {}", start + offset + 1, line))
+                    .collect::<Vec<_>>()
+                    .join("\n"))
+            }
+            Err(err) => Err(format!("failed to read report {}: {err}", loc.file)),
+        };
+        let label = format!("{}:{}", loc.file.replace('\\', "/"), loc.line);
+        self.repair_queue.report_preview = Some((label, result.clone()));
+        result
+    }
+
+    pub fn clear_repair_report_preview(&mut self) {
+        self.repair_queue.report_preview = None;
+    }
+
+    pub fn copy_repair_location(
+        &mut self,
+        loc: &RepairLocation,
+        clipboard: &mut dyn Clipboard,
+    ) -> Result<String, String> {
+        let text = format!("{}:{}", loc.file.replace('\\', "/"), loc.line);
+        clipboard.write(&text)?;
+        Ok(text)
+    }
+
+    fn resolve_workspace_path(&self, rel: &str) -> std::path::PathBuf {
+        let rel_path = Path::new(rel);
+        if rel_path.is_absolute() {
+            return rel_path.to_path_buf();
+        }
+        match self.manifest_path.as_deref().and_then(Path::parent) {
+            Some(root) if !root.as_os_str().is_empty() => root.join(rel_path),
+            _ => rel_path.to_path_buf(),
+        }
+    }
+}

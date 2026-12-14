@@ -4,11 +4,12 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use gpui::{Context, FontWeight, SharedString, div, prelude::*};
+use gpui::{Context, FontWeight, MouseButton, SharedString, div, prelude::*};
 
 use tracewerk_core::MatrixOrder;
 use tracewerk_core::MatrixQuery;
 use tracewerk_core::RepairGroupBy;
+use tracewerk_core::RepairItem;
 use tracewerk_core::TraceDepth;
 use tracewerk_core::TraceDirection;
 use tracewerk_gui::fonts::TextRole;
@@ -457,9 +458,233 @@ impl TracewerkWindow {
         self.mode_scroll_container("trace-mode-view", "Layered trace", None, body)
     }
 
+    fn repair_search_box(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = self.theme;
+        let text = self.model.repair_search().to_string();
+        let empty = text.is_empty();
+        let shown = if empty {
+            "Filter by cause, category, source, ID, title, or file".to_string()
+        } else {
+            text
+        };
+        let ink = if empty { "ink-faint" } else { "ink" };
+        div()
+            .id("repair-search")
+            .track_focus(&self.repair_search_focus)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    this.repair_search_focus.focus(window, cx);
+                    cx.notify();
+                }),
+            )
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                if event.keystroke.modifiers.control
+                    || event.keystroke.modifiers.alt
+                    || event.keystroke.modifiers.platform
+                    || event.keystroke.key == "escape"
+                    || event.keystroke.key == "tab"
+                {
+                    return;
+                }
+                let mut text = this.model.repair_search().to_string();
+                if event.keystroke.key == "backspace" {
+                    text.pop();
+                } else if let Some(input) = &event.keystroke.key_char {
+                    text.push_str(input);
+                } else {
+                    return;
+                }
+                this.model.set_repair_search(Some(&text));
+                cx.stop_propagation();
+                cx.notify();
+            }))
+            .flex()
+            .items_center()
+            .h(size("row-height"))
+            .bg(color("bg-0", theme))
+            .border_1()
+            .border_color(color("line-strong", theme))
+            .rounded(size("radius-sm"))
+            .focus(move |s| s.border_color(color("focus", theme)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .px(size("space-2"))
+                    .text_color(color(ink, theme))
+                    .truncate()
+                    .child(shown),
+            )
+            .children((!empty).then(|| {
+                Self::toolbar_button("repair-clear-search", "Clear", false, true, theme).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.model.set_repair_search(None);
+                        cx.notify();
+                    }),
+                )
+            }))
+    }
+
+    fn render_repair_item_card(
+        &self,
+        id_prefix: &str,
+        item_ix: usize,
+        item: &RepairItem,
+        is_selected: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let theme = self.theme;
+        let border_token = if is_selected { "focus" } else { "line" };
+        let mut card = div()
+            .id(SharedString::from(format!("{id_prefix}-{item_ix}")))
+            .flex()
+            .flex_col()
+            .gap(size("space-1"))
+            .p(size("space-3"))
+            .rounded(size("radius-sm"))
+            .border_1()
+            .border_color(color(border_token, theme))
+            .bg(color("bg-1", theme))
+            .child(
+                Self::text(
+                    TextRole::Ui,
+                    format!(
+                        "[{}] {} {}",
+                        item.code,
+                        item.target_id.as_deref().unwrap_or("workspace"),
+                        item.title.as_deref().unwrap_or("")
+                    ),
+                )
+                .font_weight(FontWeight::SEMIBOLD),
+            )
+            .child(Self::caption(item.raw_message.clone(), theme))
+            .child(Self::caption(format!("Cause: {}", item.cause), theme))
+            .child(Self::caption(format!("Impact: {}", item.impact), theme));
+        if item.owner.is_some() || item.last_change.is_some() {
+            card = card.child(Self::caption(
+                format!(
+                    "Owner: {} | Last change: {}",
+                    item.owner.as_deref().unwrap_or("unavailable"),
+                    item.last_change.as_deref().unwrap_or("unavailable")
+                ),
+                theme,
+            ));
+        }
+        for (step_ix, step) in item.steps.iter().enumerate() {
+            card = card.child(Self::caption(format!("{}. {}", step_ix + 1, step), theme));
+        }
+        for (loc_ix, loc) in item.locations.iter().enumerate() {
+            let actions = tracewerk_gui::model::ViewModel::repair_location_actions(loc);
+            let mut loc_row = div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(size("space-2"))
+                .child(Self::caption(
+                    format!(
+                        "{}:{} ({}, {})",
+                        loc.file, loc.line, loc.role, loc.editability
+                    ),
+                    theme,
+                ));
+            for action in actions {
+                let loc_clone = loc.clone();
+                match action {
+                    tracewerk_gui::model::RepairLocationAction::OpenInEditor => {
+                        loc_row = loc_row.child(
+                            Self::toolbar_button(
+                                SharedString::from(format!("{id_prefix}-open-{item_ix}-{loc_ix}")),
+                                "Open in editor",
+                                false,
+                                true,
+                                theme,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.open_repair_location_action(&loc_clone, cx);
+                                },
+                            )),
+                        );
+                    }
+                    tracewerk_gui::model::RepairLocationAction::InspectReport => {
+                        loc_row = loc_row.child(
+                            Self::toolbar_button(
+                                SharedString::from(format!(
+                                    "{id_prefix}-inspect-{item_ix}-{loc_ix}"
+                                )),
+                                "Inspect report",
+                                false,
+                                true,
+                                theme,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    let _ = this.model.inspect_repair_report(&loc_clone);
+                                    cx.notify();
+                                },
+                            )),
+                        );
+                    }
+                    tracewerk_gui::model::RepairLocationAction::CopyPath => {
+                        loc_row = loc_row.child(
+                            Self::toolbar_button(
+                                SharedString::from(format!("{id_prefix}-copy-{item_ix}-{loc_ix}")),
+                                "Copy path",
+                                false,
+                                true,
+                                theme,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.copy_repair_location_action(&loc_clone, cx);
+                                },
+                            )),
+                        );
+                    }
+                }
+            }
+            card = card.child(loc_row);
+        }
+        let item_clone = item.clone();
+        card.cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.model.select_repair_item(&item_clone);
+                cx.notify();
+            }))
+    }
+
     pub(super) fn repair_mode_panel(&self, cx: &mut Context<Self>) -> gpui::Div {
         let theme = self.theme;
         let active_filter = self.model.repair_category_filter().map(str::to_string);
+        let active_group_by = self.model.repair_group_by();
+
+        let mut group_row = div().flex().flex_wrap().gap(size("space-2"));
+        for (id, label, group_by) in [
+            (
+                "repair-group-cause",
+                "Group: Cause & category",
+                RepairGroupBy::CauseCategory,
+            ),
+            (
+                "repair-group-source",
+                "Group: Source",
+                RepairGroupBy::Source,
+            ),
+        ] {
+            group_row = group_row.child(
+                Self::toolbar_button(id, label, active_group_by == group_by, true, theme).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.model.set_repair_group_by(group_by);
+                        cx.notify();
+                    }),
+                ),
+            );
+        }
+
         let mut filter_row = div().flex().flex_wrap().gap(size("space-2"));
         for (id, label, filter) in [
             ("repair-filter-all", "All", None),
@@ -493,26 +718,120 @@ impl TracewerkWindow {
             .flex()
             .flex_col()
             .gap(size("space-3"))
+            .child(self.repair_search_box(cx))
+            .child(group_row)
             .child(filter_row);
-        if let Some(repairs) = self.model.repair_queue(None, RepairGroupBy::CauseCategory) {
-            body = body.child(Self::caption(
-                format!("{} repair items in scope", repairs.total_items),
-                theme,
-            ));
-            if repairs.items.is_empty() {
-                body = body.child(Self::caption(
-                    "No repair items match the current scope.",
-                    theme,
-                ));
+
+        if let Some(view) = self.model.repair_queue_view() {
+            let progress_text = match view.position {
+                Some(pos) => format!(
+                    "{} / {} ({} cleared)",
+                    pos, view.total_items, view.cleared_count
+                ),
+                None => format!("0 / {} ({} cleared)", view.total_items, view.cleared_count),
+            };
+            let nav_row = div()
+                .flex()
+                .items_center()
+                .gap(size("space-2"))
+                .child(
+                    Self::toolbar_button(
+                        "repair-prev",
+                        "Previous",
+                        false,
+                        view.position.is_some_and(|p| p > 1),
+                        theme,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.repair_prev();
+                        cx.notify();
+                    })),
+                )
+                .child(
+                    Self::toolbar_button(
+                        "repair-next",
+                        "Next",
+                        false,
+                        view.position.is_some_and(|p| p < view.total_items),
+                        theme,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.repair_next();
+                        cx.notify();
+                    })),
+                )
+                .child(Self::caption(progress_text, theme));
+            body = body.child(nav_row);
+
+            if let Some(selected) = view.selected_item() {
+                body = body
+                    .child(
+                        Self::text(TextRole::Ui, "Selected repair item")
+                            .font_weight(FontWeight::SEMIBOLD),
+                    )
+                    .child(self.render_repair_item_card("repair-selected", 0, selected, true, cx));
             }
-            for (ix, item) in repairs.items.iter().take(100).enumerate() {
-                let target_id = item.target_id.clone();
-                let mut card = div()
-                    .id(SharedString::from(format!("repair-item-{ix}")))
+
+            if let Some((loc_label, preview_res)) = &view.report_preview {
+                let mut preview_box = div()
+                    .id("repair-report-preview")
                     .flex()
                     .flex_col()
                     .gap(size("space-1"))
                     .p(size("space-3"))
+                    .rounded(size("radius-sm"))
+                    .border_1()
+                    .border_color(color("line-strong", theme))
+                    .bg(color("bg-1", theme))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                Self::text(
+                                    TextRole::Ui,
+                                    format!("Report preview (read-only): {loc_label}"),
+                                )
+                                .font_weight(FontWeight::SEMIBOLD),
+                            )
+                            .child(
+                                Self::toolbar_button(
+                                    "repair-dismiss-preview",
+                                    "Close",
+                                    false,
+                                    true,
+                                    theme,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.model.clear_repair_report_preview();
+                                        cx.notify();
+                                    },
+                                )),
+                            ),
+                    );
+                match preview_res {
+                    Ok(snippet) => {
+                        for line in snippet.lines() {
+                            preview_box =
+                                preview_box.child(Self::text(TextRole::Path, line.to_string()));
+                        }
+                    }
+                    Err(err) => {
+                        preview_box = preview_box.child(Self::caption(err.clone(), theme));
+                    }
+                }
+                body = body.child(preview_box);
+            }
+
+            if !view.cleared_items.is_empty() {
+                let mut cleared_box = div()
+                    .id("repair-cleared-items")
+                    .flex()
+                    .flex_col()
+                    .gap(size("space-1"))
+                    .p(size("space-2"))
                     .rounded(size("radius-sm"))
                     .border_1()
                     .border_color(color("line", theme))
@@ -520,36 +839,57 @@ impl TracewerkWindow {
                     .child(
                         Self::text(
                             TextRole::Ui,
-                            format!(
-                                "[{}] {} {}",
-                                item.code,
-                                item.target_id.as_deref().unwrap_or("workspace"),
-                                item.title.as_deref().unwrap_or("")
-                            ),
+                            format!("Cleared after reload ({})", view.cleared_items.len()),
                         )
                         .font_weight(FontWeight::SEMIBOLD),
-                    )
-                    .child(Self::caption(item.raw_message.clone(), theme))
-                    .child(Self::caption(format!("Cause: {}", item.cause), theme))
-                    .child(Self::caption(format!("Impact: {}", item.impact), theme));
-                for (step_ix, step) in item.steps.iter().enumerate() {
-                    card = card.child(Self::caption(format!("{}. {}", step_ix + 1, step), theme));
-                }
-                if let Some(loc) = item.locations.first() {
-                    card = card.child(Self::caption(
-                        format!("Location: {}:{} ({})", loc.file, loc.line, loc.role),
+                    );
+                for cleared in &view.cleared_items {
+                    let loc_summary = cleared
+                        .locations
+                        .first()
+                        .map(|l| format!(" at {}:{}", l.file, l.line))
+                        .unwrap_or_default();
+                    cleared_box = cleared_box.child(Self::caption(
+                        format!(
+                            "[{}] {}{} — cleared",
+                            cleared.code,
+                            cleared.target_id.as_deref().unwrap_or("workspace"),
+                            loc_summary
+                        ),
                         theme,
                     ));
                 }
-                if let Some(id) = target_id {
-                    card = card
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.model.select(&id);
-                            cx.notify();
-                        }));
+                body = body.child(cleared_box);
+            }
+
+            if view.items.is_empty() {
+                body = body.child(Self::caption(
+                    "No repair items match the current scope.",
+                    theme,
+                ));
+            }
+
+            let selected_item = view.selected_item();
+            let mut item_ix = 0usize;
+            for group in &view.groups {
+                body = body.child(
+                    Self::text(
+                        TextRole::Ui,
+                        format!("{} ({})", group.label, group.items.len()),
+                    )
+                    .font_weight(FontWeight::SEMIBOLD),
+                );
+                for item in &group.items {
+                    let is_selected = selected_item == Some(item);
+                    body = body.child(self.render_repair_item_card(
+                        "repair-item",
+                        item_ix,
+                        item,
+                        is_selected,
+                        cx,
+                    ));
+                    item_ix += 1;
                 }
-                body = body.child(card);
             }
         } else {
             body = body.child(Self::caption("No workspace loaded.", theme));

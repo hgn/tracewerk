@@ -45,6 +45,16 @@ pub struct SourceRoot {
     pub exclude: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+pub struct ArtifactMetadata {
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub kind: Option<String>,
+    pub review: Option<bool>,
+    pub owner: Option<String>,
+    pub last_change: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Manifest {
     #[serde(default = "default_threshold")]
@@ -57,6 +67,8 @@ pub struct Manifest {
     pub sources: Vec<SourceRoot>,
     #[serde(default)]
     pub groups: BTreeMap<String, String>,
+    #[serde(default)]
+    pub artifacts: BTreeMap<String, ArtifactMetadata>,
 }
 
 /// The global gate settings of a manifest. Other manifest keys, even unfinished ones, are
