@@ -1,0 +1,67 @@
+//! Unit tests for `window.rs` layout and scroll helpers.
+
+use super::*;
+use tracewerk_gui::layout::compute_layout;
+
+#[test]
+fn compact_layout_keeps_tree_reachable_when_requirement_selected() {
+    let compact = compute_layout(1079.0, 800.0);
+    assert!(!compact.panes.explorer);
+    assert_eq!(
+        center_content(ActiveView::Tree, compact.panes.explorer, true),
+        CenterContent::ExplorerAboveGraph
+    );
+    assert_eq!(
+        center_content(ActiveView::Tree, compact.panes.explorer, false),
+        CenterContent::ExplorerOnly
+    );
+
+    let two_pane = compute_layout(1080.0, 800.0);
+    assert!(two_pane.panes.explorer);
+    assert_eq!(
+        center_content(ActiveView::Tree, two_pane.panes.explorer, true),
+        CenterContent::GraphOnly
+    );
+}
+
+#[test]
+fn explorer_not_rendered_on_dashboard() {
+    for view in [
+        ActiveView::NoWorkspace,
+        ActiveView::Dashboard,
+        ActiveView::FailedList,
+    ] {
+        assert!(!should_render_explorer(view, true));
+        assert!(!should_render_explorer(view, false));
+    }
+    for view in [ActiveView::Tree, ActiveView::NewId, ActiveView::Revision] {
+        assert!(should_render_explorer(view, true));
+        assert!(!should_render_explorer(view, false));
+    }
+}
+
+#[test]
+fn first_visible_tree_row_reads_uniform_list_offset_without_child_bounds() {
+    let handle = UniformListScrollHandle::new();
+    assert_eq!(first_visible_tree_row(&handle, 50), None);
+
+    let width = 300.0;
+    let viewport_h = 200.0;
+    let content_h = 1000.0;
+    let scroll_y = -240.0;
+    let zero = 0.0;
+    {
+        let mut state = handle.0.borrow_mut();
+        state.last_item_size = Some(gpui::ItemSize {
+            item: gpui::size(px(width), px(viewport_h)),
+            contents: gpui::size(px(width), px(content_h)),
+        });
+        state
+            .base_handle
+            .set_offset(gpui::point(px(zero), px(scroll_y)));
+        // GPUI's uniform_list leaves base_handle child_bounds empty, so logical_scroll_top().0 stays 0.
+        assert_eq!(state.base_handle.logical_scroll_top().0, 0);
+    }
+
+    assert_eq!(first_visible_tree_row(&handle, 50), Some(12));
+}

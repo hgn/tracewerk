@@ -12,7 +12,7 @@ use gpui_kit::component::menu::AppMenuBar;
 
 use tracewerk_core::LinkRole;
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::model::{ActiveView, AppCommand, MenuItemId, Shortcut, ViewModel, WorkMode};
+use tracewerk_gui::model::{ActiveView, AppCommand, MenuItemId, Shortcut, ViewModel};
 use tracewerk_gui::tokens;
 
 #[path = "bench.rs"]
@@ -29,6 +29,10 @@ mod graph;
 mod inspector;
 #[path = "overview.rs"]
 mod overview;
+#[path = "overview-baseline4.rs"]
+mod overview_baseline4;
+#[path = "overview-drilldown.rs"]
+mod overview_drilldown;
 #[path = "overview-violations.rs"]
 mod overview_violations;
 #[path = "revision-view.rs"]
@@ -45,6 +49,8 @@ mod window_banners;
 mod window_focus;
 #[path = "window-ops.rs"]
 mod window_ops;
+#[path = "window-rail.rs"]
+mod window_rail;
 
 gpui_kit::actions!(
     tracewerk_menu,
@@ -503,54 +509,6 @@ fn should_render_explorer(active_view: ActiveView, pane_enabled: bool) -> bool {
         )
 }
 
-impl TracewerkWindow {
-    fn work_mode_rail(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let theme = self.theme;
-        let active = self.model.active_work_mode();
-        let mut rail = div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .w(size("rail-width"))
-            .gap(size("space-1"))
-            .p(size("space-1"))
-            .bg(color("bg-1", theme))
-            .border_r_1()
-            .border_color(color("line", theme));
-        for mode in WorkMode::ALL {
-            let is_active = active == Some(mode);
-            rail = rail.child(
-                div()
-                    .id(gpui::SharedString::from(format!("rail-{}", mode.key())))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .py(size("space-2"))
-                    .rounded(size("radius-sm"))
-                    .border_1()
-                    .border_color(if is_active {
-                        color("accent", theme)
-                    } else {
-                        color("line", theme)
-                    })
-                    .bg(if is_active {
-                        color("accent-soft", theme)
-                    } else {
-                        color("bg-0", theme)
-                    })
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.model.open_work_mode(mode);
-                        cx.notify();
-                    }))
-                    .child(Self::text(TextRole::Ui, mode.short_label()).text_size(size("caption"))),
-            );
-        }
-        rail
-    }
-}
-
 fn first_visible_tree_row(scroll: &UniformListScrollHandle, row_count: usize) -> Option<usize> {
     let state = scroll.0.borrow();
     let laid_out = f32::from(state.base_handle.bounds().size.height) > 0.0
@@ -578,70 +536,5 @@ fn first_visible_tree_row(scroll: &UniformListScrollHandle, row_count: usize) ->
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use tracewerk_gui::layout::compute_layout;
-
-    #[test]
-    fn compact_layout_keeps_tree_reachable_when_requirement_selected() {
-        let compact = compute_layout(1079.0, 800.0);
-        assert!(!compact.panes.explorer);
-        assert_eq!(
-            center_content(ActiveView::Tree, compact.panes.explorer, true),
-            CenterContent::ExplorerAboveGraph
-        );
-        assert_eq!(
-            center_content(ActiveView::Tree, compact.panes.explorer, false),
-            CenterContent::ExplorerOnly
-        );
-
-        let two_pane = compute_layout(1080.0, 800.0);
-        assert!(two_pane.panes.explorer);
-        assert_eq!(
-            center_content(ActiveView::Tree, two_pane.panes.explorer, true),
-            CenterContent::GraphOnly
-        );
-    }
-
-    #[test]
-    fn explorer_not_rendered_on_dashboard() {
-        for view in [
-            ActiveView::NoWorkspace,
-            ActiveView::Dashboard,
-            ActiveView::FailedList,
-        ] {
-            assert!(!should_render_explorer(view, true));
-            assert!(!should_render_explorer(view, false));
-        }
-        for view in [ActiveView::Tree, ActiveView::NewId, ActiveView::Revision] {
-            assert!(should_render_explorer(view, true));
-            assert!(!should_render_explorer(view, false));
-        }
-    }
-
-    #[test]
-    fn first_visible_tree_row_reads_uniform_list_offset_without_child_bounds() {
-        let handle = UniformListScrollHandle::new();
-        assert_eq!(first_visible_tree_row(&handle, 50), None);
-
-        let width = 300.0;
-        let viewport_h = 200.0;
-        let content_h = 1000.0;
-        let scroll_y = -240.0;
-        let zero = 0.0;
-        {
-            let mut state = handle.0.borrow_mut();
-            state.last_item_size = Some(gpui::ItemSize {
-                item: gpui::size(px(width), px(viewport_h)),
-                contents: gpui::size(px(width), px(content_h)),
-            });
-            state
-                .base_handle
-                .set_offset(gpui::point(px(zero), px(scroll_y)));
-            // GPUI's uniform_list leaves base_handle child_bounds empty, so logical_scroll_top().0 stays 0.
-            assert_eq!(state.base_handle.logical_scroll_top().0, 0);
-        }
-
-        assert_eq!(first_visible_tree_row(&handle, 50), Some(12));
-    }
-}
+#[path = "window-tests.rs"]
+mod tests;
