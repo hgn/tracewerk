@@ -372,7 +372,7 @@ pub const UHD_SIZES: &[LengthToken] = &[
 ];
 
 pub const fn display_scale_for(logical_width: f32, logical_height: f32) -> DisplayScale {
-    if logical_width >= 3840.0 && logical_height >= 2160.0 {
+    if logical_width >= 3200.0 && logical_height >= 1800.0 {
         DisplayScale::Uhd4k
     } else {
         DisplayScale::Standard

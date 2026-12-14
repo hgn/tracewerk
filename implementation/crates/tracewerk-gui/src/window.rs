@@ -3,12 +3,11 @@
 //! No analysis logic lives here. All data comes from `ViewModel`.
 
 use gpui::{
-    App, Context, Entity, FocusHandle, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
-    ParentElement, Render, ScrollStrategy, Styled, UniformListScrollHandle, Window, div,
-    prelude::*, px, rgb,
+    App, Context, FocusHandle, Hsla, IntoElement, KeyBinding, Menu, MenuItem, ParentElement,
+    Render, ScrollStrategy, Styled, UniformListScrollHandle, Window, div, prelude::*, px, rgb,
 };
 use gpui_kit::base::GlobalState;
-use gpui_kit::component::menu::AppMenuBar;
+use gpui_kit::component::TitleBar;
 
 use tracewerk_core::LinkRole;
 use tracewerk_gui::fonts::{self, TextRole};
@@ -114,11 +113,24 @@ fn mode_icon(mode: tracewerk_gui::model::WorkMode) -> tracewerk_gui::icons::Icon
     }
 }
 
+pub(crate) fn apply_theme_font_size_to_theme(
+    theme: &mut gpui_kit::component::Theme,
+    scale: tokens::DisplayScale,
+) {
+    if let Some(body) = tokens::length_for("body", scale) {
+        theme.font_size = px(body);
+    }
+}
+
+pub(crate) fn apply_theme_font_size(cx: &mut App, scale: tokens::DisplayScale) {
+    apply_theme_font_size_to_theme(gpui_kit::component::Theme::global_mut(cx), scale);
+}
+
 pub struct TracewerkWindow {
     model: ViewModel,
     theme: tokens::Theme,
     display_scale: tokens::DisplayScale,
-    menu_bar: Entity<AppMenuBar>,
+    rem_size_initialized: bool,
     root_focus: FocusHandle,
     search_focus: FocusHandle,
     global_jump_focus: FocusHandle,
@@ -147,12 +159,11 @@ impl TracewerkWindow {
         }
         let theme = model.theme();
         Self::sync_app_menus(&model, cx);
-        let menu_bar = AppMenuBar::new(cx);
         let mut window = Self {
             model,
             theme,
             display_scale: tokens::DisplayScale::Standard,
-            menu_bar,
+            rem_size_initialized: false,
             root_focus: cx.focus_handle(),
             search_focus: cx.focus_handle(),
             global_jump_focus: cx.focus_handle(),
@@ -260,7 +271,12 @@ impl Render for TracewerkWindow {
         let metrics = self
             .model
             .resize(f32::from(viewport.width), f32::from(viewport.height));
-        self.display_scale = metrics.display_scale;
+        if !self.rem_size_initialized || metrics.display_scale != self.display_scale {
+            self.display_scale = metrics.display_scale;
+            self.rem_size_initialized = true;
+            apply_theme_font_size(cx, self.display_scale);
+            window.set_rem_size(size_for("body", self.display_scale));
+        }
         let scale = self.display_scale;
         let offset = self.model.tree_scroll_offset();
         if offset != self.last_tree_scroll_offset {
@@ -383,37 +399,7 @@ impl Render for TracewerkWindow {
             .text_color(color("ink", self.theme))
             .text_size(size_for("body", scale))
             .line_height(line_height_for("body", scale))
-            .child(
-                div()
-                    .flex_none()
-                    .w_full()
-                    .h(size_for("titlebar-height", scale))
-                    .px(size_for("space-2", scale))
-                    .bg(color("bg-1", self.theme))
-                    .border_b_1()
-                    .border_color(color("line", self.theme))
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(size_for("space-2", scale))
-                    .child(
-                        div()
-                            .id("menu-app-logo")
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.sync_tree_scroll_from_handle();
-                                this.model.click_app_logo();
-                                cx.notify();
-                            }))
-                            .child(Self::app_logo(icons::menu_logo_size(scale))),
-                    )
-                    .child(self.menu_bar.clone()),
-            )
-            .child(self.toolbar(cx, &metrics));
+            .child(self.command_bar(cx, &metrics));
 
         if self.model.settings_open() {
             return root.child(self.settings_panel(cx)).child(self.status_bar());
@@ -474,16 +460,19 @@ impl Render for TracewerkWindow {
                 .items_center()
                 .justify_center()
                 .bg(color("bg-0", self.theme))
-                .child(Self::caption(
+                .child(Self::caption_at(
                     "Select a requirement from the tree",
                     self.theme,
+                    scale,
                 )),
         };
         self.finish_covered_render_bench(window, cx);
         root.children(self.id_generation_error_banner(cx))
             .children(self.revision_error.as_ref().and_then(|(id, reason)| {
-                (self.model.selected_id() == Some(id.as_str()))
-                    .then(|| Self::caption(reason.clone(), self.theme).px(size("space-3")))
+                (self.model.selected_id() == Some(id.as_str())).then(|| {
+                    Self::caption_at(reason.clone(), self.theme, scale)
+                        .px(size_for("space-3", scale))
+                })
             }))
             .children(self.discard_confirmation_banner(cx))
             .children(self.close_confirmation_banner(cx))
@@ -522,6 +511,7 @@ pub fn run_with_start(
         .with_assets(tracewerk_gui::icons::TracewerkAssets)
         .run(move |cx: &mut App| {
             gpui_kit::init(cx);
+            apply_theme_font_size(cx, tokens::DisplayScale::Standard);
             cx.bind_keys([
                 KeyBinding::new("ctrl-q", QuitApp, None),
                 KeyBinding::new("ctrl-o", OpenWorkspace, None),
@@ -541,11 +531,14 @@ pub fn run_with_start(
                 )
                 .expect("embedded fonts load");
             cx.activate(true);
-            let options = gpui::WindowOptions {
+            let mut options = gpui::WindowOptions {
                 app_id: Some(icons::APP_ID.to_string()),
                 icon: window_app_icon(),
-                ..Default::default()
+                ..TitleBar::window_options()
             };
+            if let Some(titlebar) = options.titlebar.as_mut() {
+                titlebar.title = Some("Tracewerk".into());
+            }
             let opened = gpui_kit::open_window(options, cx, move |_, cx| {
                 cx.new(|cx| TracewerkWindow::new(model, initial_manifest, launch_start, cx))
             });

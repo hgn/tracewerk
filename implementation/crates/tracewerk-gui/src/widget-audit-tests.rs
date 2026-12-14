@@ -23,8 +23,13 @@ fn native_gpui_kit_widgets_imported_and_zero_extra_toolkits() {
     }
 
     assert!(
-        combined.contains("gpui_kit::component::menu::AppMenuBar"),
-        "window/menu must import AppMenuBar from gpui_kit::component::menu"
+        combined.contains("gpui_kit::component::TitleBar")
+            && combined.contains("gpui_kit::component::status_bar::StatusBar")
+            && combined.contains("gpui_kit::component::toolbar::")
+            && combined.contains("Toolbar")
+            && combined.contains("gpui_kit::component::menu::")
+            && combined.contains("DropdownMenu"),
+        "window/toolbar must import TitleBar, StatusBar, Toolbar, and DropdownMenu from gpui_kit::component"
     );
     assert!(
         combined.contains("gpui_kit::component::setting::") && combined.contains("Settings"),
@@ -44,4 +49,67 @@ fn native_gpui_kit_widgets_imported_and_zero_extra_toolkits() {
             "Cargo.toml must not depend on extra GUI toolkit crate {forbidden}"
         );
     }
+}
+
+#[test]
+fn req_0155_command_bar_places_file_after_logo_without_overflow_menu() {
+    let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let toolbar_src = fs::read_to_string(src_dir.join("toolbar.rs")).expect("read toolbar.rs");
+    let window_src = fs::read_to_string(src_dir.join("window.rs")).expect("read window.rs");
+
+    assert!(
+        !toolbar_src.contains("\"overflow-menu\""),
+        "command bar must not render an overflow-menu button"
+    );
+
+    let brand_start = toolbar_src
+        .find("fn brand(")
+        .expect("toolbar.rs must define brand()");
+    let brand_end = toolbar_src[brand_start..]
+        .find("fn toolbar_button(")
+        .map(|offset| brand_start + offset)
+        .expect("brand() boundary");
+    let brand_body = &toolbar_src[brand_start..brand_end];
+    assert!(
+        !brand_body.contains("\"Tracewerk\""),
+        "brand() must not render \"Tracewerk\" text between the app logo and File"
+    );
+
+    let brand_pos = toolbar_src
+        .find("Self::brand(")
+        .expect("command_bar must render Self::brand");
+    let file_pos = toolbar_src
+        .find("\"menu-file\"")
+        .expect("command_bar must render menu-file");
+    let edit_pos = toolbar_src
+        .find("\"menu-edit\"")
+        .expect("command_bar must render menu-edit");
+    let help_pos = toolbar_src
+        .find("\"menu-help\"")
+        .expect("command_bar must render menu-help");
+    assert!(
+        brand_pos < file_pos && file_pos < edit_pos && edit_pos < help_pos,
+        "command bar must order logo, File, Edit, Help"
+    );
+
+    assert!(
+        window_src.contains("TitleBar::window_options()")
+            && window_src.contains("titlebar.title = Some(\"Tracewerk\".into())"),
+        "window.rs must set the Tracewerk window title on TitleBar::window_options()"
+    );
+}
+
+#[test]
+fn req_0126_overview_uses_scaled_spacing_and_rail_tokens() {
+    let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let overview_src = fs::read_to_string(src_dir.join("overview.rs")).expect("read overview.rs");
+
+    assert!(
+        !overview_src.contains("size(\"space-"),
+        "overview.rs must use size_for(\"space-...\", scale) instead of unscaled size(\"space-...\")"
+    );
+    assert!(
+        !overview_src.contains("size(\"rail-width\")"),
+        "overview.rs must use size_for(\"rail-width\", scale) instead of unscaled size(\"rail-width\")"
+    );
 }
