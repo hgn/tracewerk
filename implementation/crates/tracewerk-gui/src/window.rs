@@ -158,14 +158,21 @@ impl TracewerkWindow {
     }
 
     pub(super) fn sync_tree_scroll_from_handle(&mut self) {
-        let laid_out =
-            f32::from(self.tree_scroll.0.borrow().base_handle.bounds().size.height) > 0.0;
-        if !self.model.dashboard_shown() && laid_out {
-            let top = self.tree_scroll.logical_scroll_top_index();
-            if top != self.last_tree_scroll_offset {
-                self.model.set_tree_scroll_offset(top);
-                self.last_tree_scroll_offset = top;
+        let top = {
+            let state = self.tree_scroll.0.borrow();
+            let laid_out = f32::from(state.base_handle.bounds().size.height) > 0.0;
+            if self.model.dashboard_shown() || !laid_out {
+                return;
             }
+            state
+                .deferred_scroll_to_item
+                .as_ref()
+                .map(|deferred| deferred.item_index)
+                .unwrap_or_else(|| state.base_handle.logical_scroll_top().0)
+        };
+        if top != self.last_tree_scroll_offset {
+            self.model.set_tree_scroll_offset(top);
+            self.last_tree_scroll_offset = top;
         }
     }
 
