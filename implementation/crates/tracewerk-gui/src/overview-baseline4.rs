@@ -160,7 +160,7 @@ impl TracewerkWindow {
         let bands = &ov.flow.bands;
         let reqs = band_count(bands, "requirements").max(ov.flow.total_requirements);
         let arch = band_count(bands, "arch_impl_links").min(reqs);
-        let ver = band_count(bands, "ver_links").min(arch);
+        let ver = band_count(bands, "ver_links").min(reqs);
         let passed = band_count(bands, "junit_passed");
         let skipped = band_count(bands, "junit_skipped");
         let failed = band_count(bands, "junit_failed");
@@ -172,7 +172,11 @@ impl TracewerkWindow {
             tone: None,
         }];
         let mut links = Vec::new();
-        let mut push = |nodes: &mut Vec<StageNode>, from: usize, value: usize, node: StageNode| {
+        let push = |nodes: &mut Vec<StageNode>,
+                    links: &mut Vec<SankeyLink>,
+                    from: usize,
+                    value: usize,
+                    node: StageNode| {
             if value > 0 {
                 nodes.push(node);
                 links.push(SankeyLink::new(from, nodes.len() - 1, value as f64));
@@ -181,8 +185,13 @@ impl TracewerkWindow {
                 None
             }
         };
+        // Core reports stage totals independently. Route VER links through both the linked
+        // and the unlinked ARCH & IMPL node so no total is lost.
+        let ver_via_linked = ver.min(arch);
+        let ver_via_missing = ver - ver_via_linked;
         let linked = push(
             &mut nodes,
+            &mut links,
             0,
             arch,
             StageNode {
@@ -191,76 +200,88 @@ impl TracewerkWindow {
                 tone: None,
             },
         );
-        push(
+        let missing_impl = push(
             &mut nodes,
+            &mut links,
             0,
             reqs - arch,
             StageNode {
-                label: format!("{} missing IMPL", format_thousands(reqs - arch)),
+                label: format!("{} missing ARCH & IMPL", format_thousands(reqs - arch)),
                 kind: ArtifactKind::Impl,
                 tone: Some("uncovered"),
             },
         );
-        if let Some(linked) = linked {
-            let ver_node = push(
-                &mut nodes,
-                linked,
-                ver,
-                StageNode {
-                    label: format!("{} VER linked", format_thousands(ver)),
-                    kind: ArtifactKind::Ver,
-                    tone: None,
-                },
-            );
-            push(
-                &mut nodes,
-                linked,
-                arch - ver,
-                StageNode {
-                    label: format!("{} missing VER", format_thousands(arch - ver)),
-                    kind: ArtifactKind::Ver,
-                    tone: Some("uncovered"),
-                },
-            );
-            if let Some(ver_node) = ver_node {
-                let pct = if reqs == 0 {
-                    0.0
-                } else {
-                    passed as f64 * 100.0 / reqs as f64
-                };
-                for (value, label, tone) in [
-                    (
-                        passed,
-                        format!("{} Passed ({pct:.1}%)", format_thousands(passed)),
-                        "covered",
-                    ),
-                    (
-                        skipped,
-                        format!("{} Skipped", format_thousands(skipped)),
-                        "partial",
-                    ),
-                    (
-                        failed,
-                        format!("{} Failed", format_thousands(failed)),
-                        "uncovered",
-                    ),
-                    (
-                        no_result,
-                        format!("{} No JUnit result", format_thousands(no_result)),
-                        "ink-muted",
-                    ),
-                ] {
-                    push(
-                        &mut nodes,
-                        ver_node,
-                        value,
-                        StageNode {
-                            label,
-                            kind: ArtifactKind::Testcase,
-                            tone: Some(tone),
-                        },
-                    );
-                }
+        let ver_node = nodes.len();
+        if ver > 0 {
+            nodes.push(StageNode {
+                label: format!("{} VER linked", format_thousands(ver)),
+                kind: ArtifactKind::Ver,
+                tone: None,
+            });
+        }
+        let missing_ver = nodes.len();
+        if reqs > ver {
+            nodes.push(StageNode {
+                label: format!("{} missing VER", format_thousands(reqs - ver)),
+                kind: ArtifactKind::Ver,
+                tone: Some("uncovered"),
+            });
+        }
+        for (from, to_ver, to_missing) in [
+            (linked, ver_via_linked, arch - ver_via_linked),
+            (
+                missing_impl,
+                ver_via_missing,
+                (reqs - arch) - ver_via_missing,
+            ),
+        ] {
+            let Some(from) = from else { continue };
+            if to_ver > 0 {
+                links.push(SankeyLink::new(from, ver_node, to_ver as f64));
+            }
+            if to_missing > 0 {
+                links.push(SankeyLink::new(from, missing_ver, to_missing as f64));
+            }
+        }
+        if ver > 0 {
+            let pct = if reqs == 0 {
+                0.0
+            } else {
+                passed as f64 * 100.0 / reqs as f64
+            };
+            for (value, label, tone) in [
+                (
+                    passed,
+                    format!("{} Passed ({pct:.1}%)", format_thousands(passed)),
+                    "covered",
+                ),
+                (
+                    skipped,
+                    format!("{} Skipped", format_thousands(skipped)),
+                    "partial",
+                ),
+                (
+                    failed,
+                    format!("{} Failed", format_thousands(failed)),
+                    "uncovered",
+                ),
+                (
+                    no_result,
+                    format!("{} No JUnit result", format_thousands(no_result)),
+                    "ink-muted",
+                ),
+            ] {
+                push(
+                    &mut nodes,
+                    &mut links,
+                    ver_node,
+                    value,
+                    StageNode {
+                        label,
+                        kind: ArtifactKind::Testcase,
+                        tone: Some(tone),
+                    },
+                );
             }
         }
 
@@ -460,7 +481,7 @@ impl TracewerkWindow {
                 )));
             table = table.child(row);
         }
-        let total = ov.testcases.failed + ov.testcases.skipped + ov.findings.total;
+        let total = self.model.repair_queue_view().map_or(0, |v| v.total_items);
         Self::dash_card(theme, scale)
             .child(
                 div()
@@ -564,23 +585,69 @@ impl TracewerkWindow {
                                 .map(|g| Self::soft_tag(g, "ink-muted", "bg-2", theme)),
                         ),
                 )
-                .child(
-                    div().flex().gap(size_for("space-2", scale)).child(
-                        Self::toolbar_button_at(
-                            "ov-active-context",
-                            None,
-                            "Open Layered Trace",
-                            true,
-                            true,
-                            theme,
-                            scale,
+                .child({
+                    let copy_id = ctx.id.clone();
+                    let loc = tracewerk_core::RepairLocation {
+                        file: ctx.file.clone(),
+                        line: ctx.line,
+                        role: "req".into(),
+                        editability: "editable".into(),
+                        owner: None,
+                        last_change: None,
+                    };
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(size_for("space-2", scale))
+                        .child(
+                            Self::toolbar_button_at(
+                                "ov-active-context",
+                                None,
+                                "Open Layered Trace",
+                                true,
+                                true,
+                                theme,
+                                scale,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.model.open_overview_active_context();
+                                cx.notify();
+                            })),
                         )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.model.open_overview_active_context();
-                            cx.notify();
-                        })),
-                    ),
-                );
+                        .child(
+                            Self::toolbar_button_at(
+                                "ov-copy-link",
+                                None,
+                                "Copy Typed Link",
+                                false,
+                                true,
+                                theme,
+                                scale,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.model.select(&copy_id);
+                                    this.copy_id(cx);
+                                },
+                            )),
+                        )
+                        .child(
+                            Self::toolbar_button_at(
+                                "ov-open-editor",
+                                None,
+                                "Open in Editor",
+                                false,
+                                true,
+                                theme,
+                                scale,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.open_repair_location_action(&loc, cx);
+                                },
+                            )),
+                        )
+                });
         } else {
             card = card.child(Self::caption_at(
                 "No active requirement yet. Select one in Specify or Trace.",
@@ -669,7 +736,7 @@ impl TracewerkWindow {
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().to_uppercase())
             .unwrap_or_default();
-        let repair_total = ov.testcases.failed + ov.findings.total;
+        let repair_total = self.model.repair_queue_view().map_or(0, |v| v.total_items);
         let header = div()
             .flex()
             .items_end()
