@@ -1,4 +1,4 @@
-use gpui::{FontWeight, SharedString, div, prelude::*};
+use gpui::{ElementId, FontWeight, SharedString, div, prelude::*};
 use tracewerk_gui::fonts::{self, TextRole};
 use tracewerk_gui::tokens::{ArtifactKind, Theme};
 
@@ -13,6 +13,49 @@ impl TracewerkWindow {
         Self::text(TextRole::Ui, text)
             .text_size(size("caption"))
             .text_color(color("ink-muted", theme))
+    }
+
+    pub(super) fn pill_button(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        active: bool,
+        theme: Theme,
+    ) -> gpui::Stateful<gpui::Div> {
+        let (bg, ink, hover_bg) = if active {
+            (
+                color("accent", theme),
+                color("accent-ink", theme),
+                color("accent-soft", theme),
+            )
+        } else {
+            (
+                color("bg-2", theme),
+                color("ink", theme),
+                color("bg-3", theme),
+            )
+        };
+        div()
+            .id(id)
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .px(size("space-2"))
+            .py(size("space-1"))
+            .rounded(size("radius-sm"))
+            .border_1()
+            .border_color(if active {
+                color("accent", theme)
+            } else {
+                color("line", theme)
+            })
+            .bg(bg)
+            .text_color(ink)
+            .text_size(size("caption"))
+            .font_weight(FontWeight::SEMIBOLD)
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover_bg).border_color(color("accent", theme)))
+            .child(label.into())
     }
 
     pub(super) fn badge(

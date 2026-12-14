@@ -55,7 +55,8 @@ pub mod tokens;
 pub mod trace;
 pub use trace::{
     TraceDepth, TraceDirection, TraceEdge, TraceLocation, TraceNode, TraceQuery, TraceResult,
-    query_trace, query_trace_workspace,
+    query_trace, query_trace_expanded_with_workspace, query_trace_expanded_workspace,
+    query_trace_with_workspace, query_trace_workspace,
 };
 pub mod verdict;
 pub mod walker;

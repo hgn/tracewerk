@@ -53,6 +53,14 @@ pub use draft::{
     DraftFormView, DraftFormat, DraftState, IdGenerator,
 };
 
+#[path = "layered-trace.rs"]
+mod layered_trace;
+pub use layered_trace::{
+    EditorInvocation, LayeredTraceState, LayeredTraceView, SourceOpener, TraceCardDetails,
+    TraceCardView, TraceEdgeView, TraceLane, TraceLaneColumn, build_editor_invocation,
+    resolve_editor_command, resolve_editor_command_with,
+};
+
 #[path = "menu.rs"]
 mod menu;
 pub use menu::{
@@ -204,6 +212,7 @@ pub struct ViewModel {
     global_jump_query: String,
     nav_history: Vec<work_modes::NavigationSnapshot>,
     nav_order: Vec<work_modes::NavOrigin>,
+    layered_trace: layered_trace::LayeredTraceState,
 }
 
 impl Default for ViewModel {
@@ -281,6 +290,7 @@ impl Default for ViewModel {
             global_jump_query: String::new(),
             nav_history: Vec::new(),
             nav_order: Vec::new(),
+            layered_trace: layered_trace::LayeredTraceState::default(),
         }
     }
 }

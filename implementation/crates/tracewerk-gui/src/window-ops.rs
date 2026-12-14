@@ -1,13 +1,13 @@
 //! Window command dispatch, clipboard actions, and async workspace operations.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gpui::{Context, PathPromptOptions, Window};
 use tracewerk_core::LinkRole;
 use tracewerk_gui::model::{
-    AppCommand, Clipboard, DashboardTask, PROGRESS_THRESHOLD, TaskStartOutcome,
-    WorkspaceAnalysisRequest,
+    AppCommand, Clipboard, DashboardTask, PROGRESS_THRESHOLD, SourceOpener, TaskStartOutcome,
+    WorkspaceAnalysisRequest, build_editor_invocation, resolve_editor_command,
 };
 
 use super::TracewerkWindow;
@@ -21,6 +21,38 @@ impl Clipboard for GpuiClipboard<'_, '_> {
         self.cx
             .write_to_clipboard(gpui::ClipboardItem::new_string(text.to_string()));
         Ok(())
+    }
+}
+
+struct SystemSourceOpener {
+    manifest_path: Option<PathBuf>,
+}
+
+impl SourceOpener for SystemSourceOpener {
+    fn open(&mut self, path: &std::path::Path, line: u32) -> Result<(), String> {
+        if !path.exists() {
+            return Err(format!("file not found: {}", path.display()));
+        }
+        if let Some(cmd_line) = resolve_editor_command(self.manifest_path.as_deref()) {
+            let invocation = build_editor_invocation(&cmd_line, path, line)?;
+            std::process::Command::new(&invocation.program)
+                .args(&invocation.args)
+                .spawn()
+                .map(|_| ())
+                .map_err(|e| format!("failed to launch {}: {e}", invocation.program))
+        } else {
+            #[cfg(target_os = "linux")]
+            let launcher = "xdg-open";
+            #[cfg(target_os = "macos")]
+            let launcher = "open";
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+            let launcher = "xdg-open";
+            std::process::Command::new(launcher)
+                .arg(path)
+                .spawn()
+                .map(|_| ())
+                .map_err(|e| format!("failed to launch {launcher}: {e}"))
+        }
     }
 }
 
@@ -134,6 +166,20 @@ impl TracewerkWindow {
         let _ = self.model.copy_id_with(&mut clipboard);
         Self::sync_app_menus(&self.model, cx);
         self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
+        cx.notify();
+    }
+
+    pub(super) fn copy_trace_card_id(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_trace_card_id_with(&mut clipboard);
+        cx.notify();
+    }
+
+    pub(super) fn open_trace_card_source(&mut self, cx: &mut Context<Self>) {
+        let mut opener = SystemSourceOpener {
+            manifest_path: self.model.manifest_path().map(Path::to_path_buf),
+        };
+        let _ = self.model.open_trace_card_source_with(&mut opener);
         cx.notify();
     }
 

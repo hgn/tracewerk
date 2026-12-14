@@ -17,7 +17,7 @@ use tracewerk_core::ops_code;
 use tracewerk_core::query_matrix;
 use tracewerk_core::query_overview;
 use tracewerk_core::query_repairs;
-use tracewerk_core::query_trace;
+use tracewerk_core::query_trace_with_workspace;
 use tracewerk_core::report::ReportRequirement;
 
 use super::work_modes::{GlobalJumpMatch, OverviewHealthCard, SetupSource, WorkMode};
@@ -315,8 +315,9 @@ impl ViewModel {
             .selected
             .clone()
             .or_else(|| report.requirements.first().map(|r| r.id.clone()))?;
-        query_trace(
+        query_trace_with_workspace(
             report,
+            self.revision_workspace.as_ref(),
             &TraceQuery {
                 focus_id,
                 depth,
