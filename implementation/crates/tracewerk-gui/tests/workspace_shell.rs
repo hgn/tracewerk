@@ -367,3 +367,48 @@ fn req_0128_setup_view_exposes_configured_sources_and_include_rules() {
         "junit source must expose its results.xml include rule"
     );
 }
+
+#[test]
+fn req_0128_setup_view_preserves_configured_sources_on_scan_error() {
+    let dir = std::env::temp_dir().join(format!("tracewerk-gui-scan-err-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let manifest_path = dir.join("tracewerk.toml");
+    std::fs::write(
+        &manifest_path,
+        r#"
+schema_version = 1
+
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "missing-docs"
+include = ["**/*.md"]
+"#,
+    )
+    .expect("write manifest");
+
+    let mut model = ViewModel::open(&manifest_path);
+    assert!(
+        model.report().is_none(),
+        "scan error must not produce a report"
+    );
+    assert!(
+        !model.diagnostics().is_empty(),
+        "scan error must record diagnostics"
+    );
+    assert!(model.handle_shortcut(Shortcut::Ctrl6));
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Setup));
+
+    let sources = model.setup_sources();
+    assert_eq!(
+        sources.len(),
+        1,
+        "configured sources must remain visible on scan error"
+    );
+    assert_eq!(sources[0].name, "reqs");
+    assert_eq!(sources[0].kind, "markdown");
+    assert_eq!(sources[0].root, "missing-docs");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -215,6 +215,8 @@ fn matches_health_filter(req: &ReportRequirement, filter: &str) -> bool {
         !req.covered && req.status != "deprecated"
     } else if filter.eq_ignore_ascii_case("covered") {
         req.covered
+    } else if filter.eq_ignore_ascii_case("passed") {
+        req.ver_tests.iter().any(|tc| tc.outcome == "passed")
     } else {
         req.verification_state.label().eq_ignore_ascii_case(filter)
     }

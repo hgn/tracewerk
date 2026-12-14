@@ -17,7 +17,6 @@ type AnalysisOutcome = Result<
     (
         CheckReport,
         BTreeMap<String, String>,
-        Vec<SetupSource>,
         Option<RevisionWorkspace>,
     ),
     Vec<String>,
@@ -36,6 +35,7 @@ pub struct WorkspaceAnalysisResult {
     path: PathBuf,
     reset_selection: bool,
     outcome: AnalysisOutcome,
+    sources: Vec<SetupSource>,
     analysis_duration: Duration,
 }
 
@@ -55,12 +55,13 @@ impl WorkspaceAnalysisRequest {
     /// Runs manifest loading and workspace checking off the UI thread.
     pub fn run(self) -> WorkspaceAnalysisResult {
         let start = Instant::now();
-        let outcome = analyze_path(&self.path);
+        let (outcome, sources) = analyze_path(&self.path);
         WorkspaceAnalysisResult {
             progress_id: self.progress_id,
             path: self.path,
             reset_selection: self.reset_selection,
             outcome,
+            sources,
             analysis_duration: start.elapsed(),
         }
     }
@@ -77,39 +78,40 @@ impl WorkspaceAnalysisRequest {
             path: self.path,
             reset_selection: self.reset_selection,
             outcome,
+            sources: Vec::new(),
             analysis_duration: start.elapsed(),
         }
     }
 }
 
-fn analyze_path(path: &Path) -> AnalysisOutcome {
-    let manifest = load_manifest(path).map_err(|diagnostic| vec![diagnostic.to_string()])?;
+fn analyze_path(path: &Path) -> (AnalysisOutcome, Vec<SetupSource>) {
+    let manifest = match load_manifest(path) {
+        Ok(manifest) => manifest,
+        Err(diagnostic) => return (Err(vec![diagnostic.to_string()]), Vec::new()),
+    };
+    let sources = manifest
+        .sources
+        .iter()
+        .map(|src| SetupSource {
+            name: src.name.clone(),
+            kind: src.kind.as_str().to_string(),
+            root: src.root.clone(),
+            include: src.include.clone(),
+            exclude: src.exclude.clone(),
+        })
+        .collect();
     // The same root rule as the command-line tool: the folder of the manifest.
     let root = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let outcome = check_workspace_with_workers(root, &manifest, Some(0));
-    match build_check_report(&outcome) {
-        Some(report) => {
-            let sources = manifest
-                .sources
-                .iter()
-                .map(|src| SetupSource {
-                    name: src.name.clone(),
-                    kind: src.kind.as_str().to_string(),
-                    root: src.root.clone(),
-                    include: src.include.clone(),
-                    exclude: src.exclude.clone(),
-                })
-                .collect();
-            Ok((
-                report,
-                manifest.groups.clone(),
-                sources,
-                RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest),
-            ))
-        }
+    let result = match build_check_report(&outcome) {
+        Some(report) => Ok((
+            report,
+            manifest.groups.clone(),
+            RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest),
+        )),
         None => {
             let mut diagnostics: Vec<String> =
                 outcome.diagnostics.iter().map(|d| d.to_string()).collect();
@@ -118,7 +120,8 @@ fn analyze_path(path: &Path) -> AnalysisOutcome {
             }
             Err(diagnostics)
         }
-    }
+    };
+    (result, sources)
 }
 
 impl ViewModel {
@@ -221,7 +224,7 @@ impl ViewModel {
             if result.reset_selection {
                 self.reset_workspace_view_state();
             }
-            self.apply_analysis_outcome(&result.path, result.outcome);
+            self.apply_analysis_outcome(&result.path, result.outcome, result.sources);
         }
         if succeeded {
             self.finish_operation(result.progress_id);
@@ -278,24 +281,28 @@ impl ViewModel {
     fn analyze(&mut self, path: &Path) {
         self.cache
             .with_state(|state| state.metrics.workspace_scans += 1);
-        let outcome = analyze_path(path);
-        self.apply_analysis_outcome(path, outcome);
+        let (outcome, sources) = analyze_path(path);
+        self.apply_analysis_outcome(path, outcome, sources);
     }
 
-    fn apply_analysis_outcome(&mut self, path: &Path, outcome: AnalysisOutcome) {
+    fn apply_analysis_outcome(
+        &mut self,
+        path: &Path,
+        outcome: AnalysisOutcome,
+        sources: Vec<SetupSource>,
+    ) {
         self.manifest_path = Some(path.to_path_buf());
         self.report = None;
         self.manifest_groups.clear();
-        self.manifest_sources.clear();
+        self.manifest_sources = sources;
         self.revision_workspace = None;
         self.revision_impact = None;
         self.dismiss_copy_error();
         self.diagnostics.clear();
         match outcome {
-            Ok((report, groups, sources, revision_workspace)) => {
+            Ok((report, groups, revision_workspace)) => {
                 self.report = Some(report);
                 self.manifest_groups = groups;
-                self.manifest_sources = sources;
                 self.revision_workspace = revision_workspace;
                 self.refresh_revision_states();
             }

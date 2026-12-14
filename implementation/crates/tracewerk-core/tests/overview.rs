@@ -105,7 +105,7 @@ fn req_0129_req_0141_overview_matches_core_analysis_on_northline_and_market_bell
         let expected_arch_impl = report
             .requirements
             .iter()
-            .filter(|r| !r.arch_links.is_empty() || !r.impl_links.is_empty())
+            .filter(|r| !r.arch_links.is_empty() && !r.impl_links.is_empty())
             .count();
         let expected_ver_links = report
             .requirements
@@ -121,6 +121,31 @@ fn req_0129_req_0141_overview_matches_core_analysis_on_northline_and_market_bell
 
         // Active context is populated when requirements exist
         assert!(overview_a.active_context.is_some());
+
+        // Following junit_passed flow band filters requirements to those with passing JUnit tests
+        let passed_band = overview_a
+            .flow
+            .bands
+            .iter()
+            .find(|b| b.key == "junit_passed")
+            .expect("junit_passed band");
+        let passed_categories = tracewerk_core::query_categories(
+            &report,
+            &manifest.groups,
+            &tracewerk_core::CategoryQuery {
+                health: passed_band.health_filter.clone(),
+                ..Default::default()
+            },
+        );
+        let expected_passed_reqs = report
+            .requirements
+            .iter()
+            .filter(|r| r.ver_tests.iter().any(|tc| tc.outcome == "passed"))
+            .count();
+        assert_eq!(passed_categories.total_rows, expected_passed_reqs);
+        if scenario == "northline" {
+            assert_eq!(passed_categories.total_rows, passed_band.count);
+        }
     }
 }
 
