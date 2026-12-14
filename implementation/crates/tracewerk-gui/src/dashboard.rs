@@ -156,15 +156,17 @@ impl ViewModel {
     }
 
     pub fn dashboard(&self) -> Option<Dashboard> {
-        let summary = self.summary()?;
-        let reqs = self.requirements();
+        let report = self.report()?;
+        let summary = &report.summary;
+        let cached = self.cache.ensure_categories(report);
         let categories = HealthCategory::ALL
             .into_iter()
-            .map(|category| {
+            .enumerate()
+            .map(|(ix, category)| {
                 let count = match category {
                     HealthCategory::Covered => summary.covered,
                     HealthCategory::Uncovered => summary.uncovered,
-                    _ => reqs.iter().filter(|r| category.matches(r)).count(),
+                    _ => cached.counts[ix],
                 };
                 CategoryEntry {
                     category,
@@ -220,11 +222,15 @@ impl ViewModel {
 
     pub fn category_drilldown(&self) -> Option<CategoryDrilldown> {
         let category = self.active_category()?;
-        self.report()?;
-        let items: Vec<CategoryItem> = self
-            .requirements()
+        let report = self.report()?;
+        let cached = self.cache.ensure_categories(report);
+        let cat_ix = HealthCategory::ALL
             .iter()
-            .filter(|r| category.matches(r))
+            .position(|&c| c == category)
+            .unwrap_or(0);
+        let items: Vec<CategoryItem> = cached.members[cat_ix]
+            .iter()
+            .filter_map(|&ix| report.requirements.get(ix))
             .map(|r| CategoryItem {
                 id: r.id.clone(),
                 title: r.title.clone(),
@@ -233,6 +239,8 @@ impl ViewModel {
             })
             .collect();
         let count = items.len();
+        self.cache
+            .with_state(|state| state.metrics.drilldown_rows_built += count);
         let empty_message = (count == 0).then_some("No requirements in this category.");
         Some(CategoryDrilldown {
             category,

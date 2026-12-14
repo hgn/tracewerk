@@ -152,6 +152,8 @@ impl ViewModel {
     pub fn finish_analysis(&mut self, result: WorkspaceAnalysisResult) {
         let succeeded = result.outcome.is_ok();
         if self.is_operation_active(result.progress_id) {
+            self.cache
+                .with_state(|state| state.metrics.workspace_scans += 1);
             if result.reset_selection {
                 self.reset_workspace_view_state();
             }
@@ -187,10 +189,14 @@ impl ViewModel {
         self.tree_scroll_offset = 0;
         self.focused_category = None;
         self.focused_tree_row = None;
+        self.hovered_tree_row = None;
         self.focused_graph_node = None;
+        self.cache.invalidate_tree_order();
     }
 
     fn analyze(&mut self, path: &Path) {
+        self.cache
+            .with_state(|state| state.metrics.workspace_scans += 1);
         let outcome = analyze_path(path);
         self.apply_analysis_outcome(path, outcome);
     }
@@ -219,13 +225,16 @@ impl ViewModel {
         if self.report.is_none() {
             self.active_category = None;
         }
+        self.cache.reset_for_report(self.report.as_ref());
         if let Some(id) = self.selected.clone()
-            && !self.requirements().iter().any(|r| r.id == id)
+            && !self.cache.has_requirement(&id)
             && !self.drafts.iter().any(|d| d.id == id)
         {
             self.selected = None;
         }
-        let known: Vec<String> = self.requirements().iter().map(|r| r.id.clone()).collect();
-        self.history.retain(|(id, _)| known.contains(id));
+        let history_ids = self
+            .cache
+            .retain_known_ids(self.history.iter().map(|(id, _)| id.as_str()));
+        self.history.retain(|(id, _)| history_ids.contains(id));
     }
 }

@@ -4,7 +4,8 @@
 
 use gpui::{
     App, Context, Entity, FocusHandle, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
-    ParentElement, Render, ScrollHandle, Styled, Window, div, prelude::*, px, rgb,
+    ParentElement, Render, ScrollStrategy, Styled, UniformListScrollHandle, Window, div,
+    prelude::*, px, rgb,
 };
 use gpui_kit::base::GlobalState;
 use gpui_kit::component::menu::AppMenuBar;
@@ -14,6 +15,8 @@ use tracewerk_gui::fonts::{self, TextRole};
 use tracewerk_gui::model::{ActiveView, AppCommand, FocusTarget, MenuItemId, Shortcut, ViewModel};
 use tracewerk_gui::tokens;
 
+#[path = "bench.rs"]
+mod bench;
 #[path = "diagnostics.rs"]
 mod diagnostics;
 #[path = "draft-view.rs"]
@@ -78,13 +81,14 @@ pub struct TracewerkWindow {
     search_focus: FocusHandle,
     draft_title_focus: FocusHandle,
     draft_description_focus: FocusHandle,
-    tree_scroll: ScrollHandle,
+    tree_scroll: UniformListScrollHandle,
     last_tree_scroll_offset: usize,
     revision_error: Option<(String, String)>,
+    bench: Option<bench::BenchState>,
 }
 
 impl TracewerkWindow {
-    pub fn new(model: ViewModel, cx: &mut Context<Self>) -> Self {
+    pub fn new(model: ViewModel, launch_start: std::time::Instant, cx: &mut Context<Self>) -> Self {
         let theme = model.theme();
         Self::sync_app_menus(&model, cx);
         let menu_bar = AppMenuBar::new(cx);
@@ -96,9 +100,10 @@ impl TracewerkWindow {
             search_focus: cx.focus_handle(),
             draft_title_focus: cx.focus_handle(),
             draft_description_focus: cx.focus_handle(),
-            tree_scroll: ScrollHandle::new(),
+            tree_scroll: UniformListScrollHandle::new(),
             last_tree_scroll_offset: 0,
             revision_error: None,
+            bench: bench::BenchState::from_env(launch_start),
         }
     }
 
@@ -157,18 +162,22 @@ impl TracewerkWindow {
     }
 
     pub(super) fn sync_tree_scroll_from_handle(&mut self) {
-        if !self.model.dashboard_shown() && f32::from(self.tree_scroll.bounds().size.height) > 0.0 {
-            let top = self.tree_scroll.top_item();
-            if top != self.last_tree_scroll_offset {
-                self.model.set_tree_scroll_offset(top);
-                self.last_tree_scroll_offset = top;
-            }
+        if self.model.dashboard_shown() {
+            return;
+        }
+        let Some(top) = first_visible_tree_row(&self.tree_scroll, self.model.visible_row_count())
+        else {
+            return;
+        };
+        if top != self.last_tree_scroll_offset {
+            self.model.set_tree_scroll_offset(top);
+            self.last_tree_scroll_offset = top;
         }
     }
 
     pub(super) fn restore_tree_scroll_to_handle(&mut self) {
         let offset = self.model.tree_scroll_offset();
-        self.tree_scroll.scroll_to_top_of_item(offset);
+        self.tree_scroll.scroll_to_item(offset, ScrollStrategy::Top);
         self.last_tree_scroll_offset = offset;
     }
 
@@ -185,6 +194,7 @@ impl TracewerkWindow {
 
 impl Render for TracewerkWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.maybe_drive_bench(window, cx);
         self.theme = self.model.theme();
         let viewport = window.viewport_size();
         let metrics = self
@@ -192,7 +202,7 @@ impl Render for TracewerkWindow {
             .resize(f32::from(viewport.width), f32::from(viewport.height));
         let offset = self.model.tree_scroll_offset();
         if offset != self.last_tree_scroll_offset {
-            self.tree_scroll.scroll_to_top_of_item(offset);
+            self.tree_scroll.scroll_to_item(offset, ScrollStrategy::Top);
             self.last_tree_scroll_offset = offset;
         } else {
             self.sync_tree_scroll_from_handle();
@@ -353,7 +363,10 @@ impl Render for TracewerkWindow {
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .children(metrics.panes.explorer.then(|| self.explorer(cx, &metrics)))
+                    .children(
+                        should_render_explorer(self.model.active_view(), metrics.panes.explorer)
+                            .then(|| self.explorer(cx, &metrics)),
+                    )
                     .child(center)
                     .children(
                         metrics
@@ -367,7 +380,7 @@ impl Render for TracewerkWindow {
     }
 }
 
-pub fn run(model: ViewModel) {
+pub fn run_with_start(model: ViewModel, launch_start: std::time::Instant) {
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx: &mut App| {
@@ -392,7 +405,7 @@ pub fn run(model: ViewModel) {
                 .expect("embedded fonts load");
             cx.activate(true);
             let opened = gpui_kit::open_window(gpui::WindowOptions::default(), cx, move |_, cx| {
-                cx.new(|cx| TracewerkWindow::new(model, cx))
+                cx.new(|cx| TracewerkWindow::new(model, launch_start, cx))
             });
             cx.spawn(async move |_| opened.await.map(|_| ()))
                 .detach_and_log_err(cx);
@@ -428,6 +441,40 @@ fn center_content(
     }
 }
 
+fn should_render_explorer(active_view: ActiveView, pane_enabled: bool) -> bool {
+    pane_enabled
+        && matches!(
+            active_view,
+            ActiveView::Tree | ActiveView::NewId | ActiveView::Revision
+        )
+}
+
+fn first_visible_tree_row(scroll: &UniformListScrollHandle, row_count: usize) -> Option<usize> {
+    let state = scroll.0.borrow();
+    let laid_out = f32::from(state.base_handle.bounds().size.height) > 0.0
+        || state
+            .last_item_size
+            .is_some_and(|item_size| f32::from(item_size.item.height) > 0.0);
+    if !laid_out {
+        return None;
+    }
+    if let Some(deferred) = state.deferred_scroll_to_item.as_ref() {
+        return Some(deferred.item_index);
+    }
+    if row_count == 0 {
+        return Some(0);
+    }
+    let last_size = state.last_item_size?;
+    let content_height = f32::from(last_size.contents.height);
+    if content_height <= 0.0 {
+        return Some(0);
+    }
+    let row_height = content_height / row_count as f32;
+    let scroll_top = (-f32::from(state.base_handle.offset().y)).max(0.0);
+    let idx = (scroll_top / row_height).floor() as usize;
+    Some(idx.min(row_count.saturating_sub(1)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -452,5 +499,47 @@ mod tests {
             center_content(ActiveView::Tree, two_pane.panes.explorer, true),
             CenterContent::GraphOnly
         );
+    }
+
+    #[test]
+    fn explorer_not_rendered_on_dashboard() {
+        for view in [
+            ActiveView::NoWorkspace,
+            ActiveView::Dashboard,
+            ActiveView::FailedList,
+        ] {
+            assert!(!should_render_explorer(view, true));
+            assert!(!should_render_explorer(view, false));
+        }
+        for view in [ActiveView::Tree, ActiveView::NewId, ActiveView::Revision] {
+            assert!(should_render_explorer(view, true));
+            assert!(!should_render_explorer(view, false));
+        }
+    }
+
+    #[test]
+    fn first_visible_tree_row_reads_uniform_list_offset_without_child_bounds() {
+        let handle = UniformListScrollHandle::new();
+        assert_eq!(first_visible_tree_row(&handle, 50), None);
+
+        let width = 300.0;
+        let viewport_h = 200.0;
+        let content_h = 1000.0;
+        let scroll_y = -240.0;
+        let zero = 0.0;
+        {
+            let mut state = handle.0.borrow_mut();
+            state.last_item_size = Some(gpui::ItemSize {
+                item: gpui::size(px(width), px(viewport_h)),
+                contents: gpui::size(px(width), px(content_h)),
+            });
+            state
+                .base_handle
+                .set_offset(gpui::point(px(zero), px(scroll_y)));
+            // GPUI's uniform_list leaves base_handle child_bounds empty, so logical_scroll_top().0 stays 0.
+            assert_eq!(state.base_handle.logical_scroll_top().0, 0);
+        }
+
+        assert_eq!(first_visible_tree_row(&handle, 50), Some(12));
     }
 }

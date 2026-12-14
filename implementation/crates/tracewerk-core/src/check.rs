@@ -3,6 +3,7 @@
 //! An input error (exit 2) always outranks a graph violation (exit 1). When any input error
 //! exists, no graph rule runs.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use rayon::ThreadPool;
@@ -14,7 +15,7 @@ use crate::error::{
 use crate::extract::{FileIdentity, extract_workspace_in_pool, scan_pool};
 use crate::graph::{Violation, validate_graph};
 use crate::intermediate::{IntermediateFile, load_intermediates, load_intermediates_in};
-use crate::manifest::{GateConfig, GateMode, Manifest};
+use crate::manifest::{GateConfig, GateMode, Manifest, SourceKind};
 use crate::model::Requirement;
 use crate::policy::PolicyOrigin;
 
@@ -85,6 +86,8 @@ pub struct CheckOutcome {
     pub settings: GateSettings,
     /// Identity of every matched workspace source file. Empty for intermediate input.
     pub source_identities: Vec<Option<FileIdentity>>,
+    /// Source kind for each matched workspace source file. Empty for intermediate input.
+    pub source_kinds: BTreeMap<String, SourceKind>,
 }
 
 /// A waived or deprecated requirement needs a rationale that is not blank.
@@ -127,6 +130,7 @@ fn input_errors(
         status: ReportStatus::Fail,
         settings,
         source_identities: Vec::new(),
+        source_kinds: BTreeMap::new(),
     }
 }
 
@@ -179,6 +183,7 @@ fn graph_outcome(
     mut warnings: Vec<Diagnostic>,
     settings: GateSettings,
     source_identities: Vec<Option<FileIdentity>>,
+    source_kinds: BTreeMap<String, SourceKind>,
     pool: Option<&ThreadPool>,
 ) -> CheckOutcome {
     let errors = missing_rationale(&intermediate.requirements);
@@ -206,6 +211,7 @@ fn graph_outcome(
         status,
         settings,
         source_identities,
+        source_kinds,
     }
 }
 
@@ -238,6 +244,7 @@ pub fn check_workspace_with_workers(
             warnings,
             settings,
             outcome.source_identities,
+            outcome.source_kinds,
             Some(&pool),
         ),
         None => {
@@ -276,5 +283,13 @@ fn check_loaded(
         return input_errors(errors, Vec::new(), settings);
     }
     let warnings = intermediate.warning_diagnostics();
-    graph_outcome(intermediate, &[], warnings, settings, Vec::new(), None)
+    graph_outcome(
+        intermediate,
+        &[],
+        warnings,
+        settings,
+        Vec::new(),
+        BTreeMap::new(),
+        None,
+    )
 }

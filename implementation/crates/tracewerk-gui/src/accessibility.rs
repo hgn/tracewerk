@@ -129,7 +129,12 @@ impl ViewModel {
             }
         }
 
-        for row in self.visible_rows() {
+        let tree_rows = if self.dashboard_shown() {
+            Vec::new()
+        } else {
+            self.viewport_rows()
+        };
+        for row in tree_rows {
             let rev_state = self
                 .drafts()
                 .iter()

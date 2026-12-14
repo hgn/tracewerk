@@ -167,7 +167,7 @@ impl ViewModel {
                 let target = self
                     .focused_tree_row
                     .clone()
-                    .or_else(|| self.visible_rows().first().map(|r| r.id.clone()));
+                    .or_else(|| self.first_visible_id());
                 if let Some(id) = target {
                     self.select(&id);
                     true

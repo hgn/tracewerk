@@ -1,6 +1,6 @@
 //! Runs the built-in adapters over the manifest sources of one workspace.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
@@ -66,6 +66,8 @@ pub struct ExtractOutcome {
     /// Identity of every matched source file, taken from the handle that was read.
     /// `None` marks a file whose identity is unknown.
     pub source_identities: Vec<Option<FileIdentity>>,
+    /// Source kind recorded for each matched relative file path.
+    pub source_kinds: BTreeMap<String, SourceKind>,
 }
 
 /// Reads one file and returns its text with the identity of the handle that was read.
@@ -279,6 +281,7 @@ fn junit_empty(file: &str, message: &str) -> Diagnostic {
 #[derive(Default)]
 struct ScannedSource {
     files: Vec<Result<ScannedFile, Diagnostic>>,
+    source_kinds: Vec<(String, SourceKind)>,
     errors: Vec<Diagnostic>,
     warnings: Vec<Diagnostic>,
 }
@@ -305,6 +308,11 @@ fn scan_source(workspace: &Path, source: &SourceRoot) -> ScannedSource {
         ));
     }
     scanned.errors = selection.errors;
+    scanned.source_kinds = selection
+        .files
+        .iter()
+        .map(|file| (file.relative.clone(), source.kind))
+        .collect();
     scanned.files = selection
         .files
         .into_par_iter()
@@ -336,6 +344,7 @@ pub fn extract_workspace_with_workers(
             orphan_policies: Vec::new(),
             readable_requirements: Vec::new(),
             source_identities: Vec::new(),
+            source_kinds: BTreeMap::new(),
         },
     }
 }
@@ -349,6 +358,7 @@ pub(crate) fn extract_workspace_in_pool(
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
     let mut source_identities = Vec::new();
+    let mut source_kinds = BTreeMap::new();
     let mut declared: BTreeSet<(usize, DeclaredField)> = BTreeSet::new();
     let sources: Vec<_> = pool.install(|| {
         manifest
@@ -361,6 +371,9 @@ pub(crate) fn extract_workspace_in_pool(
     for source in sources {
         errors.extend(source.errors);
         warnings.extend(source.warnings);
+        for (relative, kind) in source.source_kinds {
+            source_kinds.insert(relative, kind);
+        }
         for result in source.files {
             let ScannedFile {
                 identity,
@@ -408,6 +421,7 @@ pub(crate) fn extract_workspace_in_pool(
             orphan_policies: Vec::new(),
             readable_requirements,
             source_identities,
+            source_kinds: BTreeMap::new(),
         };
     }
     let mut orphan_policies = Vec::new();
@@ -452,6 +466,7 @@ pub(crate) fn extract_workspace_in_pool(
         orphan_policies,
         readable_requirements: Vec::new(),
         source_identities,
+        source_kinds,
     }
 }
 
