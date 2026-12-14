@@ -207,6 +207,10 @@ impl Draft {
             || (self.base.is_none() && (!self.title.is_empty() || !self.description.is_empty()))
     }
 
+    pub(in crate::model) fn is_revision(&self) -> bool {
+        self.base.is_some()
+    }
+
     pub(crate) fn can_undo(&self) -> bool {
         !self.undo_stack.is_empty()
     }
@@ -265,6 +269,8 @@ pub struct DraftFormView {
     pub can_copy_id: bool,
     pub can_copy_evidence: bool,
     pub evidence_target_prompt: Option<String>,
+    pub available_categories: Vec<String>,
+    pub available_parents: Vec<(String, String)>,
 }
 
 /// Outcome of requesting to discard the active draft (`REQ-0099`, `REQ-0100`).

@@ -355,10 +355,16 @@ impl ViewModel {
             if let Some(draft) = self.drafts.get(idx) {
                 req.excluded_ids.push(draft.id.clone());
             }
-        } else if mode == NewIdMode::Batch
-            && let Some(draft) = self.drafts.get(idx)
-        {
-            req.excluded_ids.extend(draft.reserved_ids.iter().cloned());
+            if req.format != NewIdFormat::Id && req.title.trim().is_empty() {
+                req.format = NewIdFormat::Id;
+            }
+        } else if mode == NewIdMode::Batch {
+            if let Some(draft) = self.drafts.get(idx) {
+                req.excluded_ids.extend(draft.reserved_ids.iter().cloned());
+            }
+            if req.format != NewIdFormat::Id && req.title.trim().is_empty() {
+                req.format = NewIdFormat::Id;
+            }
         }
         let result =
             prepare_new_id_from_report(self.manifest_path.as_deref(), self.report.as_ref(), &req)
@@ -582,6 +588,23 @@ impl ViewModel {
             .as_ref()
             .and_then(|r| r.as_ref().ok())
             .map_or_else(|| draft.paste_target.clone(), |r| r.paste_target.clone());
+        let mut available_categories: Vec<String> = self
+            .requirements()
+            .iter()
+            .filter_map(|req| req.attributes.get("group"))
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if let Some(cat) = draft.category.as_ref().filter(|s| !s.trim().is_empty()) {
+            available_categories.push(cat.clone());
+        }
+        available_categories.sort();
+        available_categories.dedup();
+        let available_parents: Vec<(String, String)> = self
+            .requirements()
+            .iter()
+            .map(|req| (req.id.clone(), req.title.clone()))
+            .collect();
         Some(DraftFormView {
             id: draft.id.clone(),
             id_read_only: true,
@@ -625,6 +648,8 @@ impl ViewModel {
             can_copy_id,
             can_copy_evidence,
             evidence_target_prompt,
+            available_categories,
+            available_parents,
         })
     }
 
@@ -639,6 +664,9 @@ impl ViewModel {
 
     pub fn draft_preview(&self) -> Option<String> {
         let draft = self.active_draft()?;
+        if draft.base.is_none() {
+            return self.new_id_preview().ok().map(|res| res.snippet);
+        }
         draft.render().ok()
     }
 

@@ -121,7 +121,7 @@ impl TracewerkWindow {
     /// hover or pointer cursor, and the caller adds no click handler.
     pub(super) fn toolbar_button(
         id: impl Into<gpui::ElementId>,
-        label: &'static str,
+        label: impl Into<gpui::SharedString>,
         primary: bool,
         enabled: bool,
         theme: tracewerk_gui::tokens::Theme,
@@ -158,7 +158,7 @@ impl TracewerkWindow {
             .text_color(ink)
             .text_size(size("body"))
             .font_weight(FontWeight::SEMIBOLD)
-            .child(label);
+            .child(label.into());
         if enabled {
             button
                 .cursor_pointer()

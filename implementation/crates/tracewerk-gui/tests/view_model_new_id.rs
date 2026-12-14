@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tracewerk_core::{
     LinkRole, NewIdFormat, NewIdMode, NewIdRequest, TitleMatchKind, prepare_new_id_workspace,
 };
-use tracewerk_gui::model::ViewModel;
+use tracewerk_gui::model::{Clipboard, ViewModel};
 
 static NEXT_TEMP_ID: AtomicUsize = AtomicUsize::new(0);
 const PARENT_ID: &str = "A000000000000001";
@@ -234,6 +234,121 @@ fn req_0154_paste_target_preview_and_copy_id_when_unavailable() {
     let no_target_form = model.draft_form().expect("no target form");
     assert!(no_target_form.paste_target.is_none());
     assert!(no_target_form.can_copy_id);
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+struct MemoryClipboard(Option<String>);
+
+impl Clipboard for MemoryClipboard {
+    fn write(&mut self, text: &str) -> Result<(), String> {
+        self.0 = Some(text.to_string());
+        Ok(())
+    }
+}
+
+#[test]
+fn req_0146_available_categories_and_parents_and_clear_parent_keeps_category() {
+    let (root, _, mut model) = setup_workspace();
+    model.select(PARENT_ID);
+    model.new_id().expect("open new id");
+
+    let form = model.draft_form().expect("form");
+    assert!(
+        form.available_categories
+            .contains(&"fulfillment".to_string())
+    );
+    assert!(
+        form.available_parents
+            .iter()
+            .any(|(id, title)| id == PARENT_ID && title == "Print a pickup label")
+    );
+    assert!(
+        form.available_parents
+            .iter()
+            .any(|(id, title)| id == YAML_ID && title == "Archive old manifests")
+    );
+
+    model.set_draft_parent(Some(PARENT_ID));
+    let with_parent = model.draft_form().expect("with parent");
+    assert_eq!(with_parent.parent_id.as_deref(), Some(PARENT_ID));
+    assert_eq!(with_parent.category.as_deref(), Some("fulfillment"));
+
+    model.set_draft_parent(None);
+    let cleared = model.draft_form().expect("cleared");
+    assert!(cleared.parent_id.is_none());
+    assert_eq!(cleared.category.as_deref(), Some("fulfillment"));
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn req_0147_copy_link_in_evidence_mode_uses_target_id_and_blocks_without_selection() {
+    let (root, _, mut model) = setup_workspace();
+    model.select(PARENT_ID);
+    model.new_id().expect("open new id");
+    model.set_draft_mode(NewIdMode::Evidence);
+    model.set_draft_evidence_role(LinkRole::Arch);
+
+    let mut clipboard = MemoryClipboard(None);
+    model
+        .copy_link_with(LinkRole::Ver, &mut clipboard)
+        .expect("copy VER evidence link");
+    assert_eq!(
+        clipboard.0.as_deref(),
+        Some(format!("TW:VER:{PARENT_ID}").as_str())
+    );
+    assert!(model.copy_link_with(LinkRole::Ref, &mut clipboard).is_err());
+
+    model.set_draft_evidence_target(None);
+    let form = model.draft_form().expect("form");
+    assert!(!form.can_copy_evidence);
+    assert!(model.copy_link_with(LinkRole::Ver, &mut clipboard).is_err());
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn req_0148_copy_id_and_definition_in_batch_mode_write_ordered_lines() {
+    let (root, _, mut model) = setup_workspace();
+    model.new_id().expect("open new id");
+    model.set_draft_mode(NewIdMode::Batch);
+    model.set_draft_batch_count(2).expect("batch 2");
+
+    let form = model.draft_form().expect("form");
+    let expected = form.reserved_ids.join("\n");
+    assert_eq!(form.preview.as_deref(), Some(expected.as_str()));
+
+    let mut clipboard = MemoryClipboard(None);
+    model.copy_id_with(&mut clipboard).expect("copy batch ids");
+    assert_eq!(clipboard.0.as_deref(), Some(expected.as_str()));
+
+    model
+        .copy_definition_with(&mut clipboard)
+        .expect("copy batch snippet");
+    assert_eq!(clipboard.0.as_deref(), Some(expected.as_str()));
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn req_0150_regenerate_id_succeeds_with_empty_title_in_markdown_and_yaml() {
+    let (root, _, mut model) = setup_workspace();
+    model.new_id().expect("open new id");
+    let first_id = model.draft_form().expect("form").id;
+
+    model
+        .regenerate_draft_ids()
+        .expect("regenerate markdown with empty title");
+    let second_id = model.draft_form().expect("form 2").id;
+    assert_ne!(second_id, first_id);
+
+    model.set_draft_new_id_format(NewIdFormat::Yaml);
+    model
+        .regenerate_draft_ids()
+        .expect("regenerate yaml with empty title");
+    let third_id = model.draft_form().expect("form 3").id;
+    assert_ne!(third_id, second_id);
 
     let _ = fs::remove_dir_all(&root);
 }

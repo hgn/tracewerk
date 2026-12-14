@@ -129,7 +129,7 @@ impl TracewerkWindow {
                 }))
         });
 
-        let can_copy_id = self.model.can_copy_id();
+        let can_copy_id = draft.can_copy_id;
         let mut copy_id_btn =
             Self::toolbar_button("draft-copy-id", "Copy ID", false, can_copy_id, theme);
         if can_copy_id {
@@ -166,8 +166,21 @@ impl TracewerkWindow {
                 tracewerk_core::LinkRole::Ver => "draft-copy-link-ver",
                 tracewerk_core::LinkRole::Def => "draft-copy-link-def",
             };
-            let mut link_btn = Self::toolbar_button(btn_id, role_label, false, can_copy_id, theme);
-            if can_copy_id {
+            let link_enabled = if !is_revision && draft.mode == NewIdMode::Evidence {
+                draft.can_copy_evidence
+                    && matches!(
+                        role,
+                        tracewerk_core::LinkRole::Arch
+                            | tracewerk_core::LinkRole::Impl
+                            | tracewerk_core::LinkRole::Ver
+                    )
+            } else if !is_revision && draft.mode == NewIdMode::Batch {
+                false
+            } else {
+                can_copy_id
+            };
+            let mut link_btn = Self::toolbar_button(btn_id, role_label, false, link_enabled, theme);
+            if link_enabled {
                 link_btn = link_btn.on_click(cx.listener(move |this, _, _, cx| {
                     this.copy_link(role, cx);
                 }));
@@ -553,17 +566,111 @@ impl TracewerkWindow {
                         cx.notify();
                     }))
             });
+            let mut category_row = div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(size("space-1"))
+                .child(Self::caption(format!("Category ({cat_label}):"), theme))
+                .child(
+                    Self::toolbar_button(
+                        "draft-cat-none",
+                        "Uncategorized",
+                        draft.category.is_none(),
+                        true,
+                        theme,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.set_draft_category(None);
+                        cx.notify();
+                    })),
+                );
+            for (idx, cat) in draft.available_categories.iter().enumerate() {
+                let cat_val = cat.clone();
+                let active = draft.category.as_deref() == Some(cat.as_str());
+                category_row = category_row.child(
+                    Self::toolbar_button(("draft-cat", idx), cat.clone(), active, true, theme)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.model.set_draft_category(Some(&cat_val));
+                            cx.notify();
+                        })),
+                );
+            }
+
+            let mut parent_choices = div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(size("space-1"))
+                .max_h(px(120.0))
+                .overflow_y_scroll()
+                .child(
+                    Self::toolbar_button(
+                        "draft-parent-none",
+                        "None",
+                        draft.parent_id.is_none(),
+                        true,
+                        theme,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.model.set_draft_parent(None);
+                        cx.notify();
+                    })),
+                );
+            if let Some(ctx_id) = draft.context_id.as_ref() {
+                let ctx_val = ctx_id.clone();
+                let active = draft.parent_id.as_deref() == Some(ctx_id.as_str());
+                parent_choices = parent_choices.child(
+                    Self::toolbar_button(
+                        "draft-parent-context",
+                        format!("Context: {ctx_id}"),
+                        active,
+                        true,
+                        theme,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.model.set_draft_parent(Some(&ctx_val));
+                        cx.notify();
+                    })),
+                );
+            }
+            for (idx, (pid, ptitle)) in draft.available_parents.iter().enumerate() {
+                if draft.context_id.as_deref() == Some(pid.as_str()) {
+                    continue;
+                }
+                let pid_val = pid.clone();
+                let active = draft.parent_id.as_deref() == Some(pid.as_str());
+                parent_choices = parent_choices.child(
+                    Self::toolbar_button(
+                        ("draft-parent", idx),
+                        format!("{pid} — {ptitle}"),
+                        active,
+                        true,
+                        theme,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.model.set_draft_parent(Some(&pid_val));
+                        cx.notify();
+                    })),
+                );
+            }
+
             Some(
                 div()
                     .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(size("space-2"))
-                    .child(Self::caption(
-                        format!("Category: {cat_label}  •  Parent: {parent_label}"),
-                        theme,
-                    ))
-                    .children(clear_parent),
+                    .flex_col()
+                    .gap(size("space-1"))
+                    .child(category_row)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap(size("space-2"))
+                            .child(Self::caption(format!("Parent: {parent_label}"), theme))
+                            .children(clear_parent),
+                    )
+                    .child(parent_choices),
             )
         } else {
             None
