@@ -169,6 +169,12 @@ terms:
     forbidden_aliases:
       - tool metadata db
 
+  - term: app logo
+    definition: >-
+      Tracewerk color mark with three cascading bars on a slate thread, defined in
+      specs/design/logo/.
+    forbidden_aliases: []
+
   - term: desktop app
     definition: Standalone Linux x86_64 executable tracewerk-gui, a thin client of tracewerk-core that shows analysis results of one workspace and holds session-only drafts. It writes no file in the workspace.
     forbidden_aliases:

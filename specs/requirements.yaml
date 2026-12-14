@@ -11,6 +11,8 @@
 # Baseline 4.1 starts at REQ-0144. In the New ID modal, Copy Snippet copies the
 # selected preview. REQ-0068 and REQ-0069 still govern definition copies.
 
+# Baseline 4.2 starts at REQ-0155 and identifies the app logo used by REQ-0127.
+
 requirements:
   - id: REQ-0001
     parent_id: HLR-0001
@@ -1955,3 +1957,40 @@ requirements:
       Run the command without a display. Check generated IDs against ADR-0002 and the supplied
       exclusions. With the same draft IDs and workspace, compare matches, snippet bytes and
       suggested file and line across CLI JSON, the public core result and the GUI model.
+
+  - id: REQ-0155
+    parent_id: HLR-0012
+    title: Show the approved app logo beside File
+    statement: >-
+      In Light and Dark themes, show the app logo of REQ-0127 in the left part of the menu
+      bar immediately before File. Use tracewerk-logo-16.svg below 24 logical px and
+      tracewerk-logo.svg at 24 logical px and above. Both files are in specs/design/logo/.
+    verification: acceptance
+    criterion: >-
+      In each theme, check that the visible mark sits directly to the left of File. At 16
+      and 24 logical px, compare its pixels with the specified SVG rendered at the same
+      scale on the same background. All pixels match. Activate the mark from Trace & Link
+      and check the dashboard action defined in specs/design/baseline-4/README.md (REQ-0128).
+
+  - id: REQ-0156
+    parent_id: HLR-0012
+    title: Ship the approved desktop application icons
+    statement: >-
+      Ship tracewerk-app-icon-light.svg and tracewerk-app-icon-dark.svg from specs/design/logo/.
+      Use an icon from this pair for the desktop window and the Linux .desktop entry.
+    verification: acceptance
+    criterion: >-
+      Compare both installed SVGs byte for byte with their approved files. Resolve the
+      installed .desktop entry's Icon and the running window's icon. Each matches one of
+      the two SVGs by file content or by pixels rendered at the same size.
+
+  - id: REQ-0157
+    parent_id: HLR-0012
+    title: Show the approved app logo at the top of the repository README
+    statement: >-
+      Display the app logo from specs/design/logo/ at the top of the repository README.
+    verification: acceptance
+    criterion: >-
+      Render the root README.md. The mark appears before the first paragraph, above or
+      alongside the project title. Its image source resolves to the file in specs/design/logo/
+      specified for its displayed size in REQ-0155.
