@@ -7,7 +7,7 @@ use gpui_kit::component::chart::SankeyLabel;
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
-use tracewerk_gui::model::{SankeyColumn, SankeyEdge, SankeyNode};
+use tracewerk_gui::model::{CategoryItem, DashboardCardKind, SankeyColumn, SankeyEdge, SankeyNode};
 use tracewerk_gui::tokens::{self, ArtifactKind, Theme};
 
 use super::{TracewerkWindow, color, kind_color, size};
@@ -69,6 +69,104 @@ impl TracewerkWindow {
             )
             .child(Self::caption(label.to_string(), theme))
             .children(kind.map(|k| Self::kind_chip(k, bg, theme)))
+    }
+
+    fn drilldown_header(
+        title: &str,
+        range_label: String,
+        has_prev: bool,
+        has_next: bool,
+        prev_id: &'static str,
+        next_id: &'static str,
+        close_id: &'static str,
+        on_prev: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+        on_next: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+        on_close: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let mut prev_btn = Self::toolbar_button(prev_id, "Previous", false, has_prev, theme);
+        if has_prev {
+            prev_btn = prev_btn.on_click(cx.listener(move |this, _, _, cx| {
+                on_prev(this, cx);
+                cx.notify();
+            }));
+        }
+        let mut next_btn = Self::toolbar_button(next_id, "Next", false, has_next, theme);
+        if has_next {
+            next_btn = next_btn.on_click(cx.listener(move |this, _, _, cx| {
+                on_next(this, cx);
+                cx.notify();
+            }));
+        }
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(Self::section_title(title, theme))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(size("space-2"))
+                    .child(prev_btn)
+                    .child(Self::caption(range_label, theme))
+                    .child(next_btn)
+                    .child(
+                        Self::toolbar_button(close_id, "Close", false, true, theme).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                on_close(this, cx);
+                                cx.notify();
+                            }),
+                        ),
+                    ),
+            )
+    }
+
+    fn drilldown_item_row(
+        item: CategoryItem,
+        id_prefix: &str,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let id = item.id.clone();
+        div()
+            .id(SharedString::from(format!("{id_prefix}-{}", item.id)))
+            .flex()
+            .items_center()
+            .gap(size("space-3"))
+            .flex_none()
+            .px(size("space-3"))
+            .py(size("space-2"))
+            .rounded(size("radius-md"))
+            .border_1()
+            .border_color(color("line-strong", theme))
+            .bg(color("bg-2", theme))
+            .cursor_pointer()
+            .hover(move |s| {
+                s.bg(color("bg-3", theme))
+                    .border_color(color("accent", theme))
+            })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.model.select_from_category(&id);
+                cx.notify();
+            }))
+            .child(Self::kind_chip(item.artifact_kind, "bg-2", theme))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .child(Self::text(TextRole::Ui, item.title))
+                    .child(
+                        Self::text(TextRole::Id, item.id)
+                            .text_size(size("id-sm"))
+                            .text_color(color("ink-muted", theme)),
+                    ),
+            )
+            .child(Self::coverage_badge(item.covered, theme))
+            .child(Self::state_badge(&item.verification_state, theme))
     }
 
     /// The opening view: live workspace health counts, 8 health categories, and drilldown.
@@ -150,6 +248,51 @@ impl TracewerkWindow {
                             theme,
                         )),
                 )
+                .child(div().flex().flex_wrap().gap(size("space-3")).children(
+                    d.cards.iter().enumerate().map(|(ix, card)| {
+                        let kind = card.kind;
+                        let is_primary = ix == 0;
+                        let (fg, bg) = match kind {
+                            DashboardCardKind::Uncovered
+                            | DashboardCardKind::Failed
+                            | DashboardCardKind::Violations => ("uncovered", "uncovered-soft"),
+                            DashboardCardKind::ArchitectureLinks => ("ink", "bg-1"),
+                        };
+                        div()
+                            .id(SharedString::from(format!("focus-card-{}", kind.key())))
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w(size("rail-width"))
+                            .gap(size("space-1"))
+                            .p(size("space-3"))
+                            .rounded(size("radius-md"))
+                            .border_1()
+                            .border_color(if is_primary {
+                                color("accent", theme)
+                            } else {
+                                color("line", theme)
+                            })
+                            .bg(color(bg, theme))
+                            .cursor_pointer()
+                            .hover(move |s| {
+                                s.bg(color("bg-3", theme))
+                                    .border_color(color("accent", theme))
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.model.activate_dashboard_card(kind);
+                                cx.notify();
+                            }))
+                            .child(
+                                Self::text(TextRole::Ui, card.count.to_string())
+                                    .text_size(size("display"))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(color(fg, theme)),
+                            )
+                            .child(Self::caption(card.label.to_string(), theme))
+                            .child(Self::kind_chip(card.artifact_kind, bg, theme))
+                    }),
+                ))
                 .children(d.resume.map(|entry| {
                     div()
                         .id("task-resume")
@@ -339,111 +482,55 @@ impl TracewerkWindow {
                     .child(Self::sankey_ribbon_list(&edges, theme));
             }
             if let Some(dd) = self.model.category_drilldown() {
-                let mut prev_btn = Self::toolbar_button(
-                    "category-prev",
-                    "Previous",
-                    false,
+                body = body.child(Self::drilldown_header(
+                    &format!("{} ({})", dd.label, dd.count),
+                    dd.page.range_label(),
                     dd.page.has_prev,
+                    dd.page.has_next,
+                    "category-prev",
+                    "category-next",
+                    "close-category",
+                    |this, _| this.model.step_category_prev(),
+                    |this, _| this.model.step_category_next(),
+                    |this, _| this.model.close_category(),
                     theme,
-                );
-                if dd.page.has_prev {
-                    prev_btn = prev_btn.on_click(cx.listener(|this, _, _, cx| {
-                        this.model.step_category_prev();
-                        cx.notify();
-                    }));
-                }
-                let mut next_btn =
-                    Self::toolbar_button("category-next", "Next", false, dd.page.has_next, theme);
-                if dd.page.has_next {
-                    next_btn = next_btn.on_click(cx.listener(|this, _, _, cx| {
-                        this.model.step_category_next();
-                        cx.notify();
-                    }));
-                }
-                body = body.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(Self::section_title(
-                            &format!("{} ({})", dd.label, dd.count),
-                            theme,
-                        ))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(size("space-2"))
-                                .child(prev_btn)
-                                .child(Self::caption(dd.page.range_label(), theme))
-                                .child(next_btn)
-                                .child(
-                                    Self::toolbar_button(
-                                        "close-category",
-                                        "Close",
-                                        false,
-                                        true,
-                                        theme,
-                                    )
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            this.model.close_category();
-                                            cx.notify();
-                                        },
-                                    )),
-                                ),
-                        ),
-                );
+                    cx,
+                ));
                 if let Some(msg) = dd.empty_message {
                     body = body.child(Self::caption(msg, theme));
                 } else {
                     for item in dd.items {
-                        let id = item.id.clone();
-                        body = body.child(
-                            div()
-                                .id(SharedString::from(format!("drilldown-{}", item.id)))
-                                .flex()
-                                .items_center()
-                                .gap(size("space-3"))
-                                .flex_none()
-                                .px(size("space-3"))
-                                .py(size("space-2"))
-                                .rounded(size("radius-md"))
-                                .border_1()
-                                .border_color(color("line-strong", theme))
-                                .bg(color("bg-2", theme))
-                                .cursor_pointer()
-                                .hover(move |s| {
-                                    s.bg(color("bg-3", theme))
-                                        .border_color(color("accent", theme))
-                                })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.model.select_from_category(&id);
-                                    cx.notify();
-                                }))
-                                .child(Self::kind_chip(item.artifact_kind, "bg-2", theme))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .child(Self::text(TextRole::Ui, item.title))
-                                        .child(
-                                            Self::text(TextRole::Id, item.id)
-                                                .text_size(size("id-sm"))
-                                                .text_color(color("ink-muted", theme)),
-                                        ),
-                                )
-                                .child(Self::coverage_badge(item.covered, theme))
-                                .child(Self::state_badge(&item.verification_state, theme)),
-                        );
+                        body = body.child(Self::drilldown_item_row(item, "drilldown", theme, cx));
                     }
                 }
                 if dd.category == tracewerk_gui::model::HealthCategory::Covered
                     && self.bench.is_some()
                 {
                     self.covered_results_rendered.set(true);
+                }
+            }
+            if let Some(ad) = self.model.arch_links_drilldown() {
+                body = body.child(Self::drilldown_header(
+                    &format!("{} ({})", ad.label, ad.count),
+                    ad.page.range_label(),
+                    ad.page.has_prev,
+                    ad.page.has_next,
+                    "arch-links-prev",
+                    "arch-links-next",
+                    "close-arch-links",
+                    |this, _| this.model.step_arch_links_prev(),
+                    |this, _| this.model.step_arch_links_next(),
+                    |this, _| this.model.close_arch_links(),
+                    theme,
+                    cx,
+                ));
+                if let Some(msg) = ad.empty_message {
+                    body = body.child(Self::caption(msg, theme));
+                } else {
+                    for item in ad.items {
+                        body =
+                            body.child(Self::drilldown_item_row(item, "arch-drilldown", theme, cx));
+                    }
                 }
             }
             body = self.append_overview_violations(body, cx);

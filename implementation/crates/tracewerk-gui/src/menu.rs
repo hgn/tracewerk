@@ -341,10 +341,10 @@ impl ViewModel {
             Shortcut::Tab => self.handle_tab(),
             Shortcut::ShiftTab => self.handle_shift_tab(),
             Shortcut::Enter => self.handle_enter(),
-            Shortcut::ArrowUp => self.handle_graph_arrow(ArrowDirection::Up),
-            Shortcut::ArrowDown => self.handle_graph_arrow(ArrowDirection::Down),
-            Shortcut::ArrowLeft => self.handle_graph_arrow(ArrowDirection::Left),
-            Shortcut::ArrowRight => self.handle_graph_arrow(ArrowDirection::Right),
+            Shortcut::ArrowUp => self.handle_arrow(ArrowDirection::Up),
+            Shortcut::ArrowDown => self.handle_arrow(ArrowDirection::Down),
+            Shortcut::ArrowLeft => self.handle_arrow(ArrowDirection::Left),
+            Shortcut::ArrowRight => self.handle_arrow(ArrowDirection::Right),
         }
     }
 

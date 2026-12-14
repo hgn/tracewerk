@@ -6,6 +6,7 @@ use gpui_kit::component::setting::{
 };
 
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::model::DashboardFocus;
 use tracewerk_gui::tokens::Theme;
 
 use super::{TracewerkWindow, color, size};
@@ -17,6 +18,7 @@ impl TracewerkWindow {
         let view = cx.entity().downgrade();
         let view_dark = view.clone();
         let view_motion = view.clone();
+        let view_focus = view.clone();
 
         let appearance_group = SettingGroup::new()
             .title("Appearance")
@@ -73,6 +75,29 @@ impl TracewerkWindow {
                 } else {
                     "Disable chart and transition animations for this session."
                 }),
+            )
+            .item(
+                SettingItem::new(
+                    "Dashboard focus",
+                    SettingField::dropdown(
+                        DashboardFocus::ALL
+                            .into_iter()
+                            .map(|f| (SharedString::from(f.key()), SharedString::from(f.label())))
+                            .collect(),
+                        move |_| SharedString::from(state.dashboard_focus.key()),
+                        move |val: SharedString, cx| {
+                            if let Some(next) = DashboardFocus::from_key(val.as_ref())
+                                && let Some(entity) = view_focus.upgrade()
+                            {
+                                entity.update(cx, |this, cx| {
+                                    this.model.set_dashboard_focus(next);
+                                    cx.notify();
+                                });
+                            }
+                        },
+                    ),
+                )
+                .description("Session-only focus putting its card and default drilldown first."),
             );
 
         let settings = Settings::new("tracewerk-settings")

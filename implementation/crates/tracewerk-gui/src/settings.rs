@@ -2,8 +2,58 @@
 //!
 //! Settings apply only to the running session and never write to the workspace.
 
-use crate::model::{FocusTarget, ViewModel};
+use crate::model::{DashboardCardKind, FocusTarget, ViewModel};
 use crate::tokens::Theme;
+
+/// Session-only dashboard focus choice (`REQ-0124`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DashboardFocus {
+    #[default]
+    RequirementsEngineer,
+    Architect,
+    Tester,
+    QualityLead,
+}
+
+impl DashboardFocus {
+    pub const ALL: [DashboardFocus; 4] = [
+        DashboardFocus::RequirementsEngineer,
+        DashboardFocus::Architect,
+        DashboardFocus::Tester,
+        DashboardFocus::QualityLead,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            DashboardFocus::RequirementsEngineer => "requirements_engineer",
+            DashboardFocus::Architect => "architect",
+            DashboardFocus::Tester => "tester",
+            DashboardFocus::QualityLead => "quality_lead",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            DashboardFocus::RequirementsEngineer => "Requirements engineer",
+            DashboardFocus::Architect => "Architect",
+            DashboardFocus::Tester => "Tester",
+            DashboardFocus::QualityLead => "Quality lead",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|focus| focus.key() == key)
+    }
+
+    pub fn card_kind(self) -> DashboardCardKind {
+        match self {
+            DashboardFocus::RequirementsEngineer => DashboardCardKind::Uncovered,
+            DashboardFocus::Architect => DashboardCardKind::ArchitectureLinks,
+            DashboardFocus::Tester => DashboardCardKind::Failed,
+            DashboardFocus::QualityLead => DashboardCardKind::Violations,
+        }
+    }
+}
 
 /// Snapshot of the session-only Settings view state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,10 +63,13 @@ pub struct SettingsViewState {
     pub os_reduced_motion: bool,
     pub session_reduced_motion: bool,
     pub effective_reduced_motion: bool,
+    pub dashboard_focus: DashboardFocus,
+    pub focused_dashboard_focus: DashboardFocus,
 }
 
 impl ViewModel {
     pub fn open_settings(&mut self) {
+        self.settings_focused_dashboard_focus = self.dashboard_focus;
         self.set_settings_open(true);
     }
 
@@ -31,6 +84,8 @@ impl ViewModel {
             os_reduced_motion: self.os_reduced_motion(),
             session_reduced_motion: self.session_reduced_motion(),
             effective_reduced_motion: self.effective_reduced_motion(),
+            dashboard_focus: self.dashboard_focus(),
+            focused_dashboard_focus: self.settings_focused_dashboard_focus(),
         }
     }
 
