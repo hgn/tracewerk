@@ -3,7 +3,7 @@
 [loop]
 max_strikes_same_finding = 3
 max_iterations_per_ticket = 6
-max_runtime_seconds_per_run = 1800
+max_runtime_seconds_per_run = 5000
 max_tokens_per_ticket = 250000
 
 [container]
