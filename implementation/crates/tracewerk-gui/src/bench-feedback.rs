@@ -33,7 +33,7 @@ impl FeedbackCommand {
     }
 }
 
-pub(super) struct FeedbackBench {
+pub(in crate::window) struct FeedbackBench {
     started: bool,
     in_flight: bool,
     manifest: PathBuf,
