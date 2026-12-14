@@ -98,6 +98,7 @@ pub struct TracewerkWindow {
     search_focus: FocusHandle,
     global_jump_focus: FocusHandle,
     category_search_focus: FocusHandle,
+    repair_search_focus: FocusHandle,
     draft_title_focus: FocusHandle,
     draft_description_focus: FocusHandle,
     analysis_focus: window_focus::AnalysisControlFocus,
@@ -130,6 +131,7 @@ impl TracewerkWindow {
             search_focus: cx.focus_handle(),
             global_jump_focus: cx.focus_handle(),
             category_search_focus: cx.focus_handle(),
+            repair_search_focus: cx.focus_handle(),
             draft_title_focus: cx.focus_handle(),
             draft_description_focus: cx.focus_handle(),
             analysis_focus: window_focus::AnalysisControlFocus::new(cx),
@@ -315,6 +317,7 @@ impl Render for TracewerkWindow {
                             && !this.search_focus.is_focused(window)
                             && !this.global_jump_focus.is_focused(window)
                             && !this.category_search_focus.is_focused(window)
+                            && !this.repair_search_focus.is_focused(window)
                             && !this.draft_title_focus.is_focused(window)
                             && !this.draft_description_focus.is_focused(window) =>
                     {

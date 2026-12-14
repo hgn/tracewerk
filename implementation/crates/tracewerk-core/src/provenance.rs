@@ -149,7 +149,7 @@ impl<'a> ProvenanceIndex<'a> {
             }
             if let Some(lines) = self.file_lines.get(&file) {
                 for (idx, line) in lines.iter().enumerate() {
-                    if contains_whole_identifier(line, tc_name) {
+                    if is_testcase_definition_line(line, tc_name) {
                         let (owner, last_change) = self.artifact_owner_and_change(&file);
                         return Some(EvidenceLocation {
                             file,
@@ -207,6 +207,54 @@ pub(crate) fn requirement_owner_and_change(
         .filter(|s| !s.is_empty())
         .map(str::to_string);
     (owner, last_change)
+}
+
+fn is_comment_line(trimmed: &str) -> bool {
+    trimmed.is_empty()
+        || trimmed.starts_with('#')
+        || trimmed.starts_with("//")
+        || trimmed.starts_with("/*")
+        || trimmed.starts_with('*')
+        || trimmed.starts_with("--")
+        || trimmed.starts_with("<!--")
+}
+
+fn is_testcase_definition_line(line: &str, tc_name: &str) -> bool {
+    let trimmed = line.trim_start();
+    if is_comment_line(trimmed) {
+        return false;
+    }
+    for prefix in [
+        "def ",
+        "async def ",
+        "fn ",
+        "pub fn ",
+        "async fn ",
+        "pub async fn ",
+        "function ",
+        "async function ",
+        "func ",
+        "void ",
+        "public void ",
+    ] {
+        if let Some(rest) = trimmed.strip_prefix(prefix) {
+            let rest = rest.trim_start();
+            if let Some(after_name) = rest.strip_prefix(tc_name) {
+                let next = after_name.trim_start();
+                if next.starts_with('(') || next.starts_with('<') {
+                    return true;
+                }
+            }
+        }
+    }
+    for runner in ["test(", "it(", "TEST(", "TEST_F("] {
+        if let Some(rest) = trimmed.strip_prefix(runner)
+            && contains_whole_identifier(rest, tc_name)
+        {
+            return true;
+        }
+    }
+    false
 }
 
 fn contains_whole_identifier(haystack: &str, needle: &str) -> bool {

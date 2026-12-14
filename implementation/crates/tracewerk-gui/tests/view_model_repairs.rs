@@ -275,6 +275,16 @@ fn req_0137_junit_row_has_inspect_and_copy_only_zero_edit_actions_and_unchanged_
         .inspect_repair_report(junit_loc)
         .expect("inspect report");
     assert!(report_preview.contains("testcase"));
+    let view_with_preview = model.repair_queue_view().expect("view with preview");
+    assert!(view_with_preview.report_preview.is_some());
+    model.clear_repair_report_preview();
+    assert!(
+        model
+            .repair_queue_view()
+            .expect("view after clear")
+            .report_preview
+            .is_none()
+    );
 
     let mut clip = TestClipboard::default();
     let copied = model
@@ -284,4 +294,182 @@ fn req_0137_junit_row_has_inspect_and_copy_only_zero_edit_actions_and_unchanged_
 
     let digests_after = tree_digests(ws_root);
     assert_eq!(digests_before, digests_after);
+}
+
+#[test]
+fn req_0136_duplicate_missing_parent_occurrences_navigate_and_clear_independently() {
+    let dir = temp_dir("dup_missing_parent");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+"#,
+    );
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Req A\nTW:REF:AAAAAAAAAAAAAAAA\n\n## TW:DEF:2222222222222222 Req B\nTW:REF:AAAAAAAAAAAAAAAA\n",
+    );
+    let manifest = dir.join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Repair));
+    model.set_repair_category_filter(Some("structural_finding"));
+
+    let before = model.repair_queue_view().expect("queue before");
+    assert_eq!(before.total_items, 2);
+    assert_eq!(before.position, Some(1));
+    assert_eq!(before.selected_item().unwrap().locations[0].line, 2);
+
+    assert!(model.repair_next());
+    let second = model.repair_queue_view().expect("queue second");
+    assert_eq!(second.position, Some(2));
+    assert_eq!(second.selected_item().unwrap().locations[0].line, 5);
+
+    // Fix only the first reference (line 2) while keeping line numbers stable for the second.
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Req A\n(fixed ref)\n\n## TW:DEF:2222222222222222 Req B\nTW:REF:AAAAAAAAAAAAAAAA\n",
+    );
+    model.reload();
+
+    let after = model.repair_queue_view().expect("queue after");
+    assert_eq!(after.total_items, 1);
+    assert_eq!(after.cleared_count, 1);
+    assert_eq!(after.cleared_items.len(), 1);
+    assert_eq!(after.cleared_items[0].locations[0].line, 2);
+    assert_eq!(after.selected_item().unwrap().locations[0].line, 5);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn req_0137_editor_precedence_prefers_editor_over_visual_and_launches_stub_at_all_three_levels() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = temp_dir("editor_stub_levels");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+"#,
+    );
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Req A\nTW:REF:AAAAAAAAAAAAAAAA\n",
+    );
+    let manifest = dir.join("tracewerk.toml");
+    let config_dir = dir.join("global_cfg");
+    let log_file = dir.join("recorded_args.txt");
+    let stub = dir.join("editor-stub.sh");
+    fs::write(
+        &stub,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{}\"\n",
+            log_file.display()
+        ),
+    )
+    .expect("write stub");
+    let mut perms = fs::metadata(&stub).expect("meta").permissions();
+    perms.set_mode(0o755);
+    fs::set_permissions(&stub, perms).expect("chmod");
+
+    struct StubOpener {
+        manifest: PathBuf,
+        config_dir: PathBuf,
+        visual: Option<String>,
+        editor: Option<String>,
+    }
+    impl SourceOpener for StubOpener {
+        fn open(&mut self, path: &Path, line: u32) -> Result<(), String> {
+            let cmd = resolve_editor_command_with(
+                Some(&self.manifest),
+                Some(&self.config_dir),
+                self.visual.as_deref(),
+                self.editor.as_deref(),
+            )
+            .ok_or_else(|| "no editor".to_string())?;
+            let inv = build_editor_invocation(&cmd, path, line)?;
+            let status = std::process::Command::new(&inv.program)
+                .args(&inv.args)
+                .status()
+                .map_err(|e| e.to_string())?;
+            if !status.success() {
+                return Err("stub failed".to_string());
+            }
+            Ok(())
+        }
+    }
+
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Repair));
+    let loc = model
+        .repair_queue_view()
+        .unwrap()
+        .selected_item()
+        .unwrap()
+        .locations
+        .iter()
+        .find(|l| l.editability == "editable")
+        .unwrap()
+        .clone();
+
+    // Level 1: workspace override
+    write_file(
+        &dir,
+        "global_cfg/tracewerk/settings.toml",
+        &format!(
+            "editor = \"global-unused --line {{line}} {{file}}\"\n\n[workspace_overrides]\n\"{}\" = \"{} --ws --line {{line}} {{file}}\"\n",
+            manifest.display(),
+            stub.display()
+        ),
+    );
+    let mut opener = StubOpener {
+        manifest: manifest.clone(),
+        config_dir: config_dir.clone(),
+        visual: Some("gedit".to_string()),
+        editor: Some("nvim".to_string()),
+    };
+    model.open_repair_location(&loc, &mut opener).unwrap();
+    let recorded = fs::read_to_string(&log_file).unwrap();
+    assert!(recorded.contains("--ws"));
+    assert!(recorded.contains(&loc.line.to_string()));
+    assert!(recorded.contains("reqs.md"));
+
+    // Level 2: global Settings
+    write_file(
+        &dir,
+        "global_cfg/tracewerk/settings.toml",
+        &format!(
+            "editor = \"{} --global --line {{line}} {{file}}\"\n",
+            stub.display()
+        ),
+    );
+    model.open_repair_location(&loc, &mut opener).unwrap();
+    let recorded = fs::read_to_string(&log_file).unwrap();
+    assert!(recorded.contains("--global"));
+    assert!(recorded.contains(&loc.line.to_string()));
+    assert!(recorded.contains("reqs.md"));
+
+    // Level 3: EDITOR beats VISUAL when no settings file exists
+    let _ = fs::remove_file(dir.join("global_cfg/tracewerk/settings.toml"));
+    opener.editor = Some(format!("{} --env --line {{line}} {{file}}", stub.display()));
+    model.open_repair_location(&loc, &mut opener).unwrap();
+    let recorded = fs::read_to_string(&log_file).unwrap();
+    assert!(recorded.contains("--env"));
+    assert!(recorded.contains(&loc.line.to_string()));
+    assert!(recorded.contains("reqs.md"));
+
+    let _ = fs::remove_dir_all(&dir);
 }

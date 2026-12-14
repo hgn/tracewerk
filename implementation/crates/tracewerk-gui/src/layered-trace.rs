@@ -849,7 +849,7 @@ fn lookup_workspace_override(
     None
 }
 
-/// Resolves the editor command in workspace override, global Settings, then `VISUAL`/`EDITOR` order.
+/// Resolves the editor command in workspace override, global Settings, then `EDITOR` order.
 pub fn resolve_editor_command(manifest_path: Option<&Path>) -> Option<String> {
     let config_dir = user_settings_dir();
     let visual = std::env::var("VISUAL").ok();
@@ -889,10 +889,10 @@ pub fn resolve_editor_command_with(
         }
     }
 
-    visual
+    editor
         .map(str::trim)
         .filter(|v| !v.is_empty())
-        .or_else(|| editor.map(str::trim).filter(|v| !v.is_empty()))
+        .or_else(|| visual.map(str::trim).filter(|v| !v.is_empty()))
         .map(str::to_string)
 }
 

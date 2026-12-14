@@ -146,38 +146,57 @@ pub fn query_repairs_with_workspace(
         let (owner, last_change) = target_req
             .map(requirement_owner_and_change)
             .unwrap_or((None, None));
+        let is_generated = !v.file.is_empty() && index.editability(&v.file) == "generated";
         let mut locations = Vec::new();
         if !v.file.is_empty() {
-            locations.push(make_location(
-                &index,
-                v.file.clone(),
-                v.line,
-                "SOURCE",
-                Some("editable"),
-            ));
+            let role = if is_generated { "JUNIT" } else { "SOURCE" };
+            locations.push(make_location(&index, v.file.clone(), v.line, role, None));
         }
 
         let target_label = v.target_id.as_deref().unwrap_or("unknown");
         let (cause, impact, steps) = if v.code == crate::error::E_UNRESOLVED_REF {
-            (
-                format!(
-                    "Unresolved REF to missing ID {target_label} at {}:{}. Run a source selection check in tracewerk.toml or add the missing definition.",
-                    v.file, v.line
-                ),
-                format!(
-                    "Traceability graph has a dangling reference to missing requirement {target_label}."
-                ),
-                vec![
+            if is_generated || v.message.starts_with("testcase ") {
+                (
                     format!(
-                        "Open {}:{} and verify the TW:REF:{target_label} token.",
+                        "Generated JUnit testcase at {}:{} references missing requirement {target_label}. Check source selection in tracewerk.toml or restore the missing requirement definition.",
                         v.file, v.line
                     ),
                     format!(
-                        "Check source selection in tracewerk.toml or define TW:DEF:{target_label}."
+                        "Testcase targets undefined requirement {target_label}, leaving verification unlinked."
                     ),
-                    "Run Reload (Ctrl+R) to recheck the workspace.".to_string(),
-                ],
-            )
+                    vec![
+                        format!(
+                            "Inspect {}:{} to identify the testcase targeting {target_label}.",
+                            v.file, v.line
+                        ),
+                        format!(
+                            "Update the testcase's TW_VER_{target_label} token in its editable test source, check source selection in tracewerk.toml, or define TW:DEF:{target_label}."
+                        ),
+                        "Regenerate the JUnit report and run Reload (Ctrl+R) to recheck the workspace."
+                            .to_string(),
+                    ],
+                )
+            } else {
+                (
+                    format!(
+                        "Unresolved REF to missing ID {target_label} at {}:{}. Run a source selection check in tracewerk.toml or add the missing definition.",
+                        v.file, v.line
+                    ),
+                    format!(
+                        "Traceability graph has a dangling reference to missing requirement {target_label}."
+                    ),
+                    vec![
+                        format!(
+                            "Open {}:{} and verify the TW:REF:{target_label} token.",
+                            v.file, v.line
+                        ),
+                        format!(
+                            "Check source selection in tracewerk.toml or define TW:DEF:{target_label}."
+                        ),
+                        "Run Reload (Ctrl+R) to recheck the workspace.".to_string(),
+                    ],
+                )
+            }
         } else if v.code == crate::error::E_DUPLICATE_DEF {
             if let Some(req) = target_req {
                 locations.push(make_location(
@@ -438,9 +457,14 @@ pub fn query_repairs_with_workspace(
                     .group
                     .as_deref()
                     .is_some_and(|g| g.to_ascii_lowercase().contains(&needle))
+                || item
+                    .testcase
+                    .as_deref()
+                    .is_some_and(|tc| tc.to_ascii_lowercase().contains(&needle))
                 || item.category.to_ascii_lowercase().contains(&needle)
                 || item.code.to_ascii_lowercase().contains(&needle)
                 || item.cause.to_ascii_lowercase().contains(&needle)
+                || item.raw_message.to_ascii_lowercase().contains(&needle)
                 || item
                     .locations
                     .iter()

@@ -326,3 +326,127 @@ fn req_0135_req_0136_repairs_group_by_and_filters_match_cause_category_source_id
             .any(|l| l.file.contains("test_dispatch.py"))
     }));
 }
+
+#[test]
+fn req_0135_req_0137_junit_unresolved_target_is_generated_and_guides_testcase_repair() {
+    let dir = temp_workspace("junit_unresolved_target");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+
+[[sources]]
+name = "junit"
+kind = "junit"
+root = "."
+include = ["results.xml"]
+"#,
+    );
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Known requirement\n",
+    );
+    write_file(
+        &dir,
+        "results.xml",
+        r#"<testsuite name="suite" tests="1" failures="0">
+  <testcase classname="tests.test_app" name="test_stale_TW_VER_AAAAAAAAAAAAAAAA" />
+</testsuite>
+"#,
+    );
+    let manifest = dir.join("tracewerk.toml");
+    let repairs = query_repairs_workspace(&manifest, &RepairsQuery::default()).expect("repairs");
+    let item = repairs
+        .items
+        .iter()
+        .find(|i| {
+            i.code == "E_UNRESOLVED_REF" && i.target_id.as_deref() == Some("AAAAAAAAAAAAAAAA")
+        })
+        .expect("E_UNRESOLVED_REF for generated testcase");
+    assert_eq!(item.locations.len(), 1);
+    assert_eq!(item.locations[0].file, "results.xml");
+    assert_eq!(item.locations[0].editability, "generated");
+    assert_eq!(item.locations[0].role, "JUNIT");
+    assert!(
+        !item.steps.iter().any(|s| s.contains("TW:REF:")),
+        "generated JUnit repair should not tell user to verify TW:REF: {:?}",
+        item.steps
+    );
+    assert!(
+        item.cause.to_ascii_lowercase().contains("testcase"),
+        "cause should describe testcase missing requirement: {}",
+        item.cause
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn req_0138_comment_with_old_testcase_name_is_not_matched_as_testcase_source() {
+    let dir = temp_workspace("comment_stale_tc");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+
+[[sources]]
+name = "tests"
+kind = "text"
+root = "."
+include = ["tests/test_sample.py"]
+
+[[sources]]
+name = "junit"
+kind = "junit"
+root = "."
+include = ["results.xml"]
+"#,
+    );
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Sample requirement\n",
+    );
+    write_file(
+        &dir,
+        "tests/test_sample.py",
+        "# TW:VER:1111111111111111\n# old name: test_old_name_TW_VER_1111111111111111\ndef test_renamed_TW_VER_1111111111111111():\n    assert False\n",
+    );
+    write_file(
+        &dir,
+        "results.xml",
+        r#"<testsuite name="suite" tests="1" failures="1">
+  <testcase classname="tests.test_sample" name="test_old_name_TW_VER_1111111111111111">
+    <failure message="boom" />
+  </testcase>
+</testsuite>
+"#,
+    );
+    let manifest = dir.join("tracewerk.toml");
+    let prov = query_evidence_provenance_workspace(
+        &manifest,
+        &ProvenanceQuery {
+            id: Some("1111111111111111".to_string()),
+        },
+    )
+    .expect("provenance");
+    let tc = prov.requirements[0]
+        .testcases
+        .first()
+        .expect("junit testcase");
+    assert_eq!(
+        tc.source_location, None,
+        "comment containing old testcase name must not match as editable testcase source"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
