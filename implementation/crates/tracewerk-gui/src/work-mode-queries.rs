@@ -2,12 +2,23 @@
 
 use std::collections::BTreeSet;
 
+use tracewerk_core::MatrixQuery;
+use tracewerk_core::MatrixResult;
+use tracewerk_core::OverviewQuery;
+use tracewerk_core::OverviewResult;
+use tracewerk_core::RepairGroupBy;
+use tracewerk_core::RepairsQuery;
+use tracewerk_core::RepairsResult;
+use tracewerk_core::TraceDepth;
+use tracewerk_core::TraceDirection;
+use tracewerk_core::TraceQuery;
+use tracewerk_core::TraceResult;
+use tracewerk_core::ops_code;
+use tracewerk_core::query_matrix;
+use tracewerk_core::query_overview;
+use tracewerk_core::query_repairs;
+use tracewerk_core::query_trace;
 use tracewerk_core::report::ReportRequirement;
-use tracewerk_core::{
-    MatrixQuery, MatrixResult, OverviewQuery, OverviewResult, RepairGroupBy, RepairsQuery,
-    RepairsResult, TraceDepth, TraceDirection, TraceQuery, TraceResult, ops_code, query_matrix,
-    query_overview, query_repairs, query_trace,
-};
 
 use super::work_modes::{GlobalJumpMatch, OverviewHealthCard, WorkMode};
 use crate::model::{ViewModel, WorkspaceState};
