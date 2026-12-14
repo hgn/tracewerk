@@ -348,7 +348,7 @@ impl ViewModel {
             .citation
             .clone()
             .unwrap_or_else(|| format!("{} [{}] {}", drawer.id, drawer.column, drawer.readiness));
-        clipboard.write_text(&citation);
+        clipboard.write(&citation).ok()?;
         Some(citation)
     }
 

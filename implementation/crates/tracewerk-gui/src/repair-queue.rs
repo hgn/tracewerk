@@ -461,7 +461,7 @@ impl ViewModel {
         Ok(text)
     }
 
-    fn resolve_workspace_path(&self, rel: &str) -> std::path::PathBuf {
+    pub(crate) fn resolve_workspace_path(&self, rel: &str) -> std::path::PathBuf {
         let rel_path = Path::new(rel);
         if rel_path.is_absolute() {
             return rel_path.to_path_buf();
