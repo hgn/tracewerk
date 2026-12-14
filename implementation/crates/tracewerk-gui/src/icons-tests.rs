@@ -220,7 +220,7 @@ fn req_0155_tracewerk_assets_loads_and_renders_menu_logos_at_16_and_24_px() {
     };
 
     let pixels_16 = render_at(APP_LOGO_16_SVG, 16);
-    assert_eq!(pixels_16[0 * 16 + 7], [0x7d, 0x8a, 0xa8, 0xff]);
+    assert_eq!(pixels_16[7], [0x7d, 0x8a, 0xa8, 0xff]);
     assert_eq!(pixels_16[3 * 16 + 2], [0x8b, 0x5c, 0xf6, 0xff]);
     assert_eq!(pixels_16[3 * 16 + 7], [0xff, 0xff, 0xff, 0xff]);
     assert_eq!(pixels_16[8 * 16 + 4], [0x2f, 0x80, 0xed, 0xff]);
