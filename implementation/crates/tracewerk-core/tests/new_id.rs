@@ -477,3 +477,26 @@ fn req_0154_paste_target_markdown_parent_and_unavailable_fallback() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn req_0151_paste_target_omitted_when_format_is_not_markdown() {
+    let (root, manifest) = setup_workspace();
+
+    for format in [NewIdFormat::Yaml, NewIdFormat::Id] {
+        let req = NewIdRequest {
+            mode: NewIdMode::Requirement,
+            format,
+            title: "Child with non-markdown format".to_string(),
+            parent_id: Some(PARENT_ID.to_string()),
+            ..Default::default()
+        };
+        let res = prepare_new_id_workspace(Some(&manifest), &req).expect("prepare");
+        assert!(
+            res.paste_target.is_none(),
+            "expected no paste_target for format {format:?}, got {:?}",
+            res.paste_target
+        );
+    }
+
+    let _ = fs::remove_dir_all(&root);
+}

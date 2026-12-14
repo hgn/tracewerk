@@ -404,7 +404,7 @@ fn resolve_paste_target(
     report: Option<&CheckReport>,
     request: &NewIdRequest,
 ) -> Option<PasteTarget> {
-    if request.mode != NewIdMode::Requirement {
+    if request.mode != NewIdMode::Requirement || request.format != NewIdFormat::Markdown {
         return None;
     }
     let parent_id = request
