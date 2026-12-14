@@ -155,7 +155,7 @@ impl TracewerkWindow {
             theme,
         );
         if can_copy_def {
-            copy_def_btn = copy_def_btn.on_click(cx.listener(|this, _, _, cx| {
+            copy_def_btn = copy_def_btn.on_click(cx.listener(move |this, _, _, cx| {
                 if is_revision {
                     this.copy_definition(cx);
                 } else {

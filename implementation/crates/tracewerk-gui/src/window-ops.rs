@@ -256,12 +256,10 @@ impl TracewerkWindow {
     }
 
     pub(super) fn open_new_id_paste_target(&mut self, cx: &mut Context<Self>) {
-        let mut opener = super::window_actions::SystemSourceOpener;
-        if let Err(err) = self.model.open_new_id_paste_target_with(&mut opener) {
-            self.trace_open_error = Some(err);
-        } else {
-            self.trace_open_error = None;
-        }
+        let mut opener = SystemSourceOpener {
+            manifest_path: self.model.manifest_path().map(Path::to_path_buf),
+        };
+        let _ = self.model.open_new_id_paste_target_with(&mut opener);
         cx.notify();
     }
 
