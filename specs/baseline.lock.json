@@ -1,6 +1,6 @@
 {
-  "baseline": "baseline-3.2",
-  "frozen_at": "2026-12-13T21:08:51Z",
+  "baseline": "baseline-4",
+  "frozen_at": "2026-12-14T08:18:07Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
@@ -15,7 +15,8 @@
     "specs/adr/0011-clipboard-drafts.md": "b6cd3d7edade2ca70442c157a340071691a0e9751be9b9021968e0a43247d071",
     "specs/adr/0012-task-navigation.md": "6ad2e5784e510690c67c9e4e156142f819f93fe4c882396e4a4e878d2b416fdc",
     "specs/adr/0013-adaptive-layout.md": "6a99b95b3a25e4a3aba37408ad30eac8df4be620b7485ebec21252474eadd1e8",
-    "specs/adr/README.md": "f9fad2013e36a1d3459dc51a97f2255741a2eea6fae8ebc43f231552b716d5bc",
+    "specs/adr/0014-headless-workspace-queries.md": "38512d5fe86838761d8095a87abbc0744ad223c67faac203fb24d47bbc40c47c",
+    "specs/adr/README.md": "49290ad4715528672ecf572db63f90842e5e3e2fc6f654968c900a314bc08a1d",
     "specs/design/00-START-HERE.md": "21f0c17cc23cf63e715686e7535ef1ee29fd378778cfb4083f8286e9e46ba8f2",
     "specs/design/README.md": "8755ef64dcd752ce710956dbaa575bf4ff63369e2bb297a1ecded2dd25093c59",
     "specs/design/baseline-3/README.md": "ac62ad56eb2aea1ccaf84ccd1efabcf258b66f31f39735326bb7a3f929f8a24e",
@@ -23,6 +24,13 @@
     "specs/design/baseline-3/presentation.md": "3b711c55cc922b8835bca6129c04e49c3b59ec8b3668aa5165fc05e04951ad9f",
     "specs/design/baseline-3/prototype.html": "b7f8d9a0f1f1bafb57559aa4a9b22145699969c300b36d338283e22def9720db",
     "specs/design/baseline-3/tokens.json": "df78af460c405f32f7f8bdafb922626e6c79a4ab79dc3ec7670d819c4d807168",
+    "specs/design/baseline-4/README.md": "a113b99f72d6d042e5e2d554e5c85f2ec5e837e893336c5742d14f82bd5adbae",
+    "specs/design/baseline-4/reference/01-shell-and-work-modes.svg": "5ba6bfbd182428274717f32bfd6cb16d0a7bdb5511038b17c5279164e24457f2",
+    "specs/design/baseline-4/reference/02-traceability-layered.svg": "94610dd0d35019c17dd8fff564f428ddf156b2e42abed4d29733bd29a7600a0e",
+    "specs/design/baseline-4/reference/03-violations-actionable.svg": "803342cd24ca8eda4ee6c2b3e77ceea2cf345c28e934451334b810bc9ff16827",
+    "specs/design/baseline-4/reference/04-requirements-by-category.svg": "a3330c2e4733c2349e50420e38a37cf070e4fefce8725825d4611768081cd54d",
+    "specs/design/baseline-4/reference/06-coverage-matrix.svg": "49eeada89c8ba7cf93a43a37504450e56c2130509b4bf03daba7dad4cc2527d7",
+    "specs/design/baseline-4/tokens.json": "af1d29eb8077710c81ad945eb7314727558d531e48414d180c952b3d8a94eb24",
     "specs/design/components/AppShell.md": "0c0f325cda26cea5f858a2c5d40dd3f59366b6d7c5b7a24f13c1c90de02517bd",
     "specs/design/components/CommandPalette.md": "38c187c3af8fcb66613ed89ec5027dab0ffb0e3b8a3345d534443d2ba2c53db9",
     "specs/design/components/Controls.md": "8dfd2df470b955603b32274e341d8d59a462c00318e00a11c97eac6ad8f4f537",
@@ -40,9 +48,9 @@
     "specs/design/tokens.css": "463d63288ffb701149663e767b64ca2774b1e8b7d357d6cef20a2f291e651d1a",
     "specs/design/tokens.json": "cb91d3b5060ba0aafc314841303f708b42e03e2974179a0ba02ee6d2102d18cb",
     "specs/design/tracewerk-theme.json": "bd74f2b2dafabee83814c590736dcc5aad0923da53bb906668546a48c0e31eec",
-    "specs/glossary.yaml": "aa57c1e8768830086ce53915293e155adaae01068387d4033755c577d85687b9",
+    "specs/glossary.yaml": "6551f3e2026ae8528ed54b638a87a192b90e0b352acd32c1ada88dae47c73d5f",
     "specs/hlr.yaml": "5e7bccd1382decc2c8919eab9407550b14bafdd3c8f32f643a7c50588fc9f74b",
-    "specs/requirements.yaml": "ddbd39d2db811e56be2d8eaa7535c6f5208baa71baffbea13bda986f301f41c8",
-    "specs/spec.md": "e62edc0235abc8169481dee95e50edd565c9d5de7e91641b18303d33223aa315"
+    "specs/requirements.yaml": "e7b3df5d9dc90ebfd67b3045e36aa3719bfff475adbe8dd6cd89693c29370f62",
+    "specs/spec.md": "8c886ee162d05ee4fb285befc46dab6c5ea4dcc56cab5582a52c0080385cc853"
   }
 }

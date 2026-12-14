@@ -27,6 +27,8 @@ Never edit an accepted ADR (`status: accepted`). Create a new ADR with `supersed
 - [ADR-0013: Adaptive Layout, Resolutions, and Contrast][adr-0013]
   (proposed; supersedes no ADR)
 
+- [ADR-0014: Headless workspace queries](0014-headless-workspace-queries.md)
+
 [adr-0001]: 0001-rust-workspace-and-engine-first-architecture.md
 [adr-0002]: 0002-trace-token-grammar-and-hex-ids.md
 [adr-0003]: 0003-plain-text-manifest-policies-and-intermediate-format.md

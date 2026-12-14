@@ -1,5 +1,12 @@
 # Atomic derived requirements (REQ-NNNN) linked to specs/hlr.yaml.
-# Baselines 1 to 3. REQ-0001 to REQ-0063 stay unchanged; REQ-0064 onward belong to Baseline 3.
+# Baseline 4 starts at REQ-0125. Earlier IDs keep their original baseline history.
+# For the five redesigned views, REQ-0125 and REQ-0126 replace the old dashboard/header
+# width, gap and pane limits in REQ-0094 and REQ-0109. Measure centering in REQ-0110
+# inside the content area beside the rail. Draft form and prose limits still apply.
+# REQ-0128 and REQ-0129 replace the four dashboard focus choices in REQ-0124,
+# the three-column grouping in REQ-0115 and the zero-row preview limit in REQ-0117.
+# The editor preference in REQ-0137 persists separately from REQ-0114 session settings.
+# REQ-0141 extends the CLI after the baseline 3 interface check in REQ-0112.
 
 requirements:
   - id: REQ-0001
@@ -1577,3 +1584,239 @@ requirements:
       On Northline, choose each focus by keyboard. Check the first card and activate the default
       drilldown against the focus table. A pointer opens the same list. Changing focus preserves
       the counts, other cards and Resume context. The flow runs offline with zero workspace writes.
+
+  - id: REQ-0125
+    parent_id: HLR-0012
+    title: Match the five approved desktop views
+    statement: >-
+      Use the content, elements and arrangement of the five SVGs in the baseline 4 design
+      reference.
+    verification: acceptance
+    criterion: >-
+      For each SVG in specs/design/baseline-4/reference, take a 3840x2160 release screenshot
+      of the matching view in the state listed in specs/design/baseline-4/README.md.
+      The screenshot passes if every element listed for that view is present and visible,
+      the regions follow the same left to right and top to bottom arrangement as the SVG,
+      the view uses the specified colors for each artifact kind and the specified Lucide icons,
+      and all text is visible without clipping. Exact pixel positions, sizes and the wording
+      of sample data may differ. All five screenshots must pass.
+
+  - id: REQ-0126
+    parent_id: HLR-0012
+    title: Increase type and spacing on a 4K display
+    statement: >-
+      Apply the 4K type and spacing tokens to each redesigned view at 3840x2160 and 100 percent.
+    verification: acceptance
+    criterion: >-
+      On a physical 4K display, compare all five views to the design table. Body text measures 17
+      logical px, captions 15 px and default item spacing 10 px. All listed roles resolve to their
+      specified values. Read the selected path and repair step without zoom or horizontal shell
+      scroll.
+
+  - id: REQ-0127
+    parent_id: HLR-0012
+    title: Use token-tinted Lucide controls and a Tracewerk logo
+    statement: >-
+      Load each control icon from the Lucide SVG set in gpui-kit-assets and use a separate
+      original SVG for the Tracewerk app logo.
+    verification: unit
+    criterion: >-
+      Inspect all five views in both themes. Every control icon resolves to a Lucide asset and the
+      current foreground token. The app logo resolves to the Tracewerk SVG.
+
+  - id: REQ-0128
+    parent_id: HLR-0012
+    title: Open the main view of the selected work mode
+    statement: >-
+      Start on Dashboard and map the six rail choices, dashboard mode buttons and Ctrl+1 through
+      Ctrl+6 to the six main views in the design table.
+    verification: component
+    criterion: >-
+      On Northline activate each of the six modes by pointer and keyboard. Each opens its named
+      view in one action. Back restores selection, filters and page. Dashboard returns to the
+      summary. Ctrl+N from each mode opens the existing draft flow.
+
+  - id: REQ-0129
+    parent_id: HLR-0012
+    title: Open live detail from the workspace overview
+    statement: >-
+      Show the active mode, coverage, failed and skipped testcase totals, structural findings,
+      coverage flow, priority queue and active context as in reference 01.
+    verification: component
+    criterion: >-
+      Compare all four cards and flow counts with core results. Follow a card, a band, a queue
+      item and the active context. Each opens the matching scope or ID. Ctrl+K finds the same row
+      by ID or OPS code and finds matching titles and group paths.
+
+  - id: REQ-0130
+    parent_id: HLR-0001
+    title: Read the optional category from the requirement source
+    statement: >-
+      Extract the optional group attribute and resolve optional group descriptions from the
+      manifest.
+    verification: component
+    criterion: >-
+      Read equivalent Markdown and YAML definitions with a three-segment group. Extract JSON
+      retains the exact string. With and without a matching manifest entry, the path is available.
+      Only the matching entry supplies a description.
+
+  - id: REQ-0131
+    parent_id: HLR-0006
+    title: Return category counts and health from the core
+    statement: >-
+      Expose category branches, member IDs, counts and health totals in the CLI category query.
+    verification: component
+    criterion: >-
+      Check Northline against the six expected counts and 525 unassigned rows. Including
+      descendants counts each ID once per branch. The sum of verification state counts equals its
+      member count. Removing the group attributes changes zero REF edges or coverage results.
+
+  - id: REQ-0132
+    parent_id: HLR-0009
+    title: Browse requirements by category
+    statement: >-
+      Present the collapsed category tree and Refinements choice, scoped table and selection
+      preview in reference 04 when the workspace has groups.
+    verification: component
+    criterion: >-
+      Expand Scheduling then Dispatch then River terminal. Toggle descendants and combine title or
+      OPS search with health and kind. Each page of 10 or 25 rows matches the query. Select a row,
+      follow Trace, then Back and Reload. The branch, filters, page and surviving selection
+      return. Market Bell shows its refinement view with zero group controls.
+
+  - id: REQ-0133
+    parent_id: HLR-0006
+    title: Return bounded trace paths
+    statement: >-
+      Expose upstream and downstream paths from one Tracewerk ID with a default depth of one edge
+      and choices of two edges or all reachable edges.
+    verification: component
+    criterion: >-
+      From OPS-003013 the default includes OPS-000602. At two hops it includes the next ancestor.
+      All reaches every connected item in the requested direction. Check each edge against its
+      source token and each displayed hidden count against omitted neighbors.
+
+  - id: REQ-0134
+    parent_id: HLR-0009
+    title: Follow evidence in five trace lanes
+    statement: >-
+      Present HLR or Parent, REQ, ARCH, IMPL and VER lanes with breadcrumb navigation, branch
+      expansion, thin connectors and active path emphasis.
+    verification: component
+    criterion: >-
+      In the reference 02 state, use arrows to move between lanes and cards. Hover and Space on
+      the same card show identical details. Pin with Enter, copy the ID, open its source and show
+      impact. Each action targets the selected item. Follow a parent then return via breadcrumb.
+
+  - id: REQ-0135
+    parent_id: HLR-0006
+    title: Explain the cause and repair of a finding
+    statement: >-
+      For each repair item return the diagnostic, plain-language cause, requirement impact,
+      ordered fix steps and evidence locations.
+    verification: component
+    criterion: >-
+      For an unresolved REF, name the missing ID, token line and source selection check. For
+      failed and skipped testcases, identify the testcase, report reason and distinct effect on
+      coverage. For duplicate definitions return both source locations. For missing evidence
+      identify the absent role. Each item gives at least one specific action and a recheck step.
+
+  - id: REQ-0136
+    parent_id: HLR-0008
+    title: Step through the filtered repair queue
+    statement: >-
+      Show the list, progress, expanded repair guide and location actions in reference 03.
+    verification: component
+    criterion: >-
+      Group by cause and category or source. Filter by ID, title, category or file. Next and
+      Previous visit each matching item in order with its position and count. Fix one REF
+      externally and Reload. The filtered list keeps its scope, marks one item cleared and selects
+      the next remaining item.
+
+  - id: REQ-0137
+    parent_id: HLR-0008
+    title: Open an editable source in the configured editor
+    statement: >-
+      Resolve the editor command in workspace override, global Settings, then EDITOR order. Open
+      the selected editable path and line and offer Copy path.
+    verification: component
+    criterion: >-
+      Capture the launched arguments for each of the three configuration levels. The target equals
+      the core location for the selected item. Copy gives its workspace-relative path and line.
+      The JUnit row offers report inspection and copy, and has zero edit actions. Workspace file
+      digests stay identical.
+
+  - id: REQ-0138
+    parent_id: HLR-0006
+    title: Return source ownership and evidence provenance
+    statement: >-
+      Return the supplied owner and last change and distinguish editable locations from generated
+      reports in each evidence result.
+    verification: component
+    criterion: >-
+      For the Northline dispatch case, compare the requirement owner and revision to its source.
+      Verify the failed and skipped report lines and matched test functions against their files.
+      Unavailable fields are null. A static token alone does not establish a testcase source.
+
+  - id: REQ-0139
+    parent_id: HLR-0006
+    title: Return a coverage matrix with evidence for each cell
+    statement: >-
+      Return one row per scoped requirement, direct ARCH, IMPL and static VER evidence, JUnit
+      outcome, row readiness and category roll-ups.
+    verification: component
+    criterion: >-
+      Compare each column with source tokens or testcase results. For a branch with N rows, its
+      linked or passing numerator equals the qualifying rows and its denominator equals N. A
+      transitively covered Market Bell parent has no passing direct testcase unless one is linked.
+      Gaps and failures filtering returns exactly the rows with a gap or failed outcome.
+
+  - id: REQ-0140
+    parent_id: HLR-0009
+    title: Inspect a matrix cell and continue to repair or trace
+    statement: >-
+      Present the grouped matrix, scope and column controls, audit export and right evidence
+      drawer in reference 06.
+    verification: component
+    criterion: >-
+      Expand a group, filter gaps, select OPS-000100 and its JUnit cell. Verify the reason, report
+      and editable test locations, other cells and copied citation against core data. Open Repair
+      and Trace from the drawer and check the same ID. Exported CSV has the scoped matrix row IDs
+      and visible evidence columns.
+
+  - id: REQ-0141
+    parent_id: HLR-0006
+    title: Expose desktop analysis as headless JSON
+    statement: >-
+      Provide the four public core queries in the interface table through tracewerk-cli. Keep
+      domain calculations and repair text in the core.
+    verification: component
+    criterion: >-
+      Run each query on both workspaces without a display or network. Parse stdout as JSON and
+      compare all domain fields to the core result and GUI model for the same scope. Two runs
+      produce identical JSON bytes. Source inspection finds zero domain calculations in the GUI.
+
+  - id: REQ-0142
+    parent_id: HLR-0009
+    title: Supply a grouped Northline scenario
+    statement: >-
+      Provide the source definitions, category assignments, metadata and evidence cases in the
+      baseline 4 scenario data contract.
+    verification: component
+    criterion: >-
+      Check the six category counts, their two to four subcategories, 525 unassigned rows, 5,000
+      IDs, three-level trace and each named outcome or gap against the sources. The failed and
+      skipped rows each have a generated report and a separate matching editable testcase. Resolve
+      every expected file and line.
+
+  - id: REQ-0143
+    parent_id: HLR-0009
+    title: Supply an ungrouped Market Bell scenario
+    statement: >-
+      Use the five Market Bell requirements to exercise an ungrouped hierarchy with real
+      architecture, implementation and test files.
+    verification: component
+    criterion: >-
+      Verify the HLR, its described child and one leaf through two REF edges. Compare three
+      covered rows, a skipped testcase and an unverified leaf to the expected report. Check both
+      test functions, absent owner and last change, and zero category branches.

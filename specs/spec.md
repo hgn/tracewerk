@@ -1,4 +1,4 @@
-# Specification: Tracewerk (Baselines 1 to 3)
+# Specification: Tracewerk (Baselines 1 to 4)
 
 ## Problem and Goal
 Engineering teams keep requirements, architecture notes, source files, and JUnit
@@ -10,7 +10,7 @@ transitive coverage and bidirectional impact, and renders deterministic JSON,
 Markdown, and terminal outputs. Parallel file scanning uses all available CPU
 cores by default and preserves output order. Baseline 3 adds to the desktop
 app session-only drafts, clipboard transfer, a dashboard, task navigation,
-and an adaptive layout. It still writes nothing to the workspace. The CLI syntax and the architecture stay unchanged, and the desktop app reaches all analysis through the public `tracewerk-core` facade.
+and an adaptive layout. It still writes nothing to the workspace. Baseline 4 adds headless workspace queries and five desktop views over the public core facade.
 
 ## User Flows
 1. **Generate Decentralized Tracewerk IDs and Optional Policy File (`REQ-0007`, `REQ-0008`, `REQ-0009`):**
@@ -84,6 +84,18 @@ and an adaptive layout. It still writes nothing to the workspace. The CLI syntax
     For a reference violation, use Next item to fix, open the listed file in your editor, save
     the fix and press Reload. Continue from that position while references remain.
 
+12. **Work from the redesigned desktop shell** (`REQ-0125`, `REQ-0126`, `REQ-0127`,
+    `REQ-0128`, `REQ-0129`). Open the dashboard and select a mode or a priority item.
+13. **Find a requirement by subject** (`REQ-0130`, `REQ-0131`, `REQ-0132`,
+    `REQ-0142`, `REQ-0143`). Browse the Northline category tree or the ungrouped
+    Market Bell hierarchy. Filter the rows and open the selected requirement.
+14. **Follow an obligation to its evidence** (`REQ-0133`, `REQ-0134`, `REQ-0138`).
+    Expand the parent path and inspect the design, code, test, owner and revision.
+15. **Fix a finding** (`REQ-0135`, `REQ-0136`, `REQ-0137`). Read the cause, open
+    the editable line, save externally, rerun the test and Reload.
+16. **Review a release** (`REQ-0139`, `REQ-0140`, `REQ-0141`). Open a matrix
+    cell, inspect its evidence and continue to Trace or Repair. Query the same data offline.
+
 ## Interfaces and Data Contracts
 
 ### CLI Surface (`REQ-0008`, `REQ-0009`, `REQ-0027`, `REQ-0029`)
@@ -98,6 +110,66 @@ and an adaptive layout. It still writes nothing to the workspace. The CLI syntax
   - Diagnostics and warnings always go to `stderr`. Single-format output goes to `stdout` or `--out`. Emitting both JSON and Markdown in one call requires both `--json-out` and `--md-out`; combining `--out` with `--json-out` or `--md-out` exits `2` (`E_CLI`).
 - `tracewerk impact <ID>... [--manifest PATH] [--intermediate FILE]... [--direction upstream|downstream|both] [--format terminal|json|markdown] [--out PATH]`
   - Default `--direction both`, `--format terminal`. Accepts bare 16-character uppercase hex Tracewerk IDs only (tokens such as `TW:DEF:<HEX16>` are rejected with `E_UNKNOWN_ID` and exit `2`). Deduplicates repeated IDs; unknown or malformed IDs exit `2`. Same `--intermediate` and optional `--manifest` rules as `check`.
+
+### Baseline 4 workspace queries
+
+ADR-0014 extends the public core facade. Each CLI query takes `--manifest PATH` and
+`--format json`. It writes one object to stdout. Exit 0 means the query completed,
+including when it returns findings. Usage and unreadable input use exit 2 and the existing
+stderr diagnostics. The check command retains its gate exit codes. Lists use stable ID
+order, locations use path then line, and repair items use the check diagnostic order.
+
+| CLI after `tracewerk query` | Result fields |
+| --- | --- |
+| `categories` | `branches` with path, optional description, member count, counts by verification state, children and member IDs. An ungrouped workspace returns an empty branch list. |
+| `trace ID [--depth 1\|2\|all] [--direction upstream\|downstream\|both]` | Focus ID, depth, nodes with kind, title, description, owner, last change and locations, and edges with source, target, role and token location. Include counts of neighbors outside the requested depth. Defaults are 1 and both. A REF toward a parent is upstream. Follow refinements toward children and evidence from its requirement downstream. |
+| `repairs` | Items with code, raw message, requirement or target ID, group, testcase identity where applicable, cause, impact, ordered steps and locations. Keep failed, skipped, missing evidence and structural findings distinct. |
+| `matrix` | Scoped row count, category and per-column totals, rows with ID, title, group, coverage state, readiness and four named cells. Each cell has state, locations and any testcase identity, outcome and message. |
+
+For categories and matrix, `--group PATH` scopes rows to the exact path and
+`--descendants` adds its subtree. Return the scoped rows and total even without grouping.
+Use `--search TEXT`, `--health STATE` and `--kind KIND` for the category table.
+For repairs, `--search TEXT` matches ID, title, group or file and `--group-by cause-category|source`
+sets the grouping. Matrix accepts `--site NAME` (the site path segment), `--gaps-only`,
+`--order id|gaps-first` and `--columns` with a comma-separated selection of
+`arch,impl,ver_link,junit_run`. Matrix also accepts `--format csv` for Export Audit.
+Include an ID and title on every CSV row. Double embedded quotes and quote fields that
+contain a comma, quote or line break. Paged lists take one-based `--page` and `--page-size`.
+Apply scope and filters before paging. Without page options return all scoped rows. Compute roll-ups over the scoped rows before paging.
+
+Store the category in Markdown as `attr.group: scheduling:dispatch:river-terminal`
+or YAML as `attributes.group`. The optional manifest table `[groups]` maps quoted
+full paths to descriptions. Prefixes and undeclared paths work without a table entry.
+Use the final segment as the branch label. A missing group appears as Uncategorized only
+when at least one source defines a group. Keep subject grouping independent of REF.
+Markdown `attr.owner` and `attr.last_change` and the corresponding YAML attributes
+carry optional owner and revision labels. For linked artifacts the manifest may supply
+the same fields under `[artifacts."relative/path"]` with optional title, description,
+kind and review mark. Attach these fields only to evidence from that path.
+
+Each location carries a workspace-relative file, one-based line, role and either
+`editable` or `generated`. Tie a JUnit result to test code through its exact named
+testcase and matching VER token in the configured test source. A JUnit report records
+the testcase location in the report. Leave unknown source locations absent. Keep the
+static link location separate even when the link names the same requirement. Repair
+guidance explains how to inspect the failed assertion, change its source, rerun the test
+and Reload. For a skip it gives the recorded reason and the action needed to run it.
+For absent evidence it points to the known definition until a matching token exists.
+
+Each matrix evidence column counts rows with at least one matching direct role. JUnit
+counts direct passing results using the existing aggregation rule. Keep skipped, failed
+and no testcase distinct. Readiness reports blocked for failure, deferred for skip,
+the missing evidence roles for a gap, ready for complete direct evidence. Display
+transitive coverage from check separately. A gap means any missing direct evidence
+column or a skipped or absent run. A matrix cell refers to the same core locations as
+trace and repairs. Audit citations contain the ID, column, workspace path and line.
+
+Settings stores the editor command in user configuration outside the workspace.
+Index workspace overrides there by manifest path. Substitute the absolute source path
+for `{file}` and the one-based line for `{line}` in argument templates such as
+`code --goto {file}:{line}`. With a bare editor command from `$EDITOR`, pass the file
+as an argument and use its supported line argument when available. Copy always gives
+`path:line`. Editor handoff is an explicit user action.
 
 ### Core Library Worker Count (`REQ-0037`)
 
@@ -249,7 +321,7 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
   reports absolute wall-clock times for both counts as measurements only.
 
 ### Desktop Drafts, Dashboard, and Layout Contracts (`REQ-0064`..`REQ-0116`)
-All items run offline on Linux x86_64 and write nothing to the workspace. The CLI syntax and the architecture of `ADR-0001` to `ADR-0010` stay unchanged. `tracewerk-gui` calls only the public `tracewerk-core` facade for all analysis (`REQ-0043`, `REQ-0112`).
+These baseline 3 flows run offline on Linux x86_64 and write nothing to the workspace. In baseline 3 the CLI syntax and the architecture of `ADR-0001` to `ADR-0010` stay unchanged. `tracewerk-gui` calls only the public `tracewerk-core` facade for all analysis (`REQ-0043`, `REQ-0112`).
 - **Draft model (`ADR-0011`):** `{id, role = DEF, title, description, format: markdown|yaml, base: null | {sha256, title, description, links, metadata}, state: new|pending|applied|stale|missing, undo[], redo[]}`. `base` is set for a revision. The hash covers the normalized definition (title, a line feed, and the LF-normalized description) and the links and metadata (refines and REF links, status, rationale, coverage, note, attributes). A NEW ID is checked against workspace IDs and open draft IDs and regenerated on collision. The ID of a revision is never replaced (`REQ-0070`). A draft stays stable until discard (`REQ-0097`).
 - **Core entry points (`tracewerk-core`):** `generate_id(role)`, `render_definition(fields, format)`, `render_link(role, id)`, and `impact(ids, direction)`. They return the same data as `tracewerk id`, the extractor input, the token `TW:<ROLE>:<HEX16>` for REF, ARCH, IMPL, or VER, and `tracewerk impact --format json`. A generation failure returns an error and creates no draft (`REQ-0098`). Revise reads title, description, and rationale from the extract intermediate file and the other fields from the check JSON report or the intermediate file (`REQ-0073`). Preserved links are compared as semantic links (role, source ID, target ID), not by line (`REQ-0074`). Rendered Markdown starts with `# TW:DEF:<HEX16> <title>`, then metadata lines, then the description. Rendered YAML is one `requirements:` entry. A revision keeps `refines`, `status`, `rationale`, `coverage`, `note`, and attributes.
 - **Clipboard port:** `write(text) -> Result`. Copy ID writes 16 characters. Copy definition writes the rendered bytes. Copy link writes one token for an existing ID with role REF, ARCH, IMPL, or VER (`REQ-0096`). On error the model keeps the draft, shows the error, and offers Retry with the same text.
@@ -316,7 +388,18 @@ These marks use the weights and three columns of REQ-0115.
 3. Add views over the model with tokens from the baseline 3 design extension.
 4. Add component tests through the external seam and the manual acceptance run.
 
+### Baseline 4 desktop contract
+
+Use the [baseline 4 design and scenario contract](design/baseline-4/README.md)
+for the five redesigned views. Its layout, flow columns, mode choices, dashboard preview
+and 4K metrics replace the corresponding baseline 3 presentation limits on these views.
+The dashboard loads only the visible priority preview before a drilldown. The core provides its summary, band weights and priority rows in the repairs query alongside the full repair list. Its flow groups
+requirements, architecture and implementation links, verification links and JUnit outcomes.
+Each band opens its contributing items. The draft flow keeps the baseline 3 contract.
+
 ## Architecture References
+
+- `ADR-0014` extends the engine-first boundary to every baseline 4 workspace query.
 - `ADR-0002`: 16-character uppercase hex UTC-hour+entropy Tracewerk IDs, five link roles (`DEF`, `REF`, `ARCH`, `IMPL`, `VER`), and colon plus known-role underscore trace token grammar.
 - `ADR-0003`: Original plain-text manifest, policy file, and intermediate file decision (superseded by `ADR-0004`).
 - `ADR-0004`: Manifest defaults (fixed `all` parent coverage default with per-requirement `any`), optional intermediate file diagnostic arrays, and `tracewerk-core` subprocess and network isolation.
@@ -330,6 +413,17 @@ These marks use the weights and three columns of REQ-0115.
 - `ADR-0009` supersedes only `ADR-0008` decision 4: Inter for general UI, JetBrains Mono for IDs, paths, and hashes, and OS fallback only for glyphs missing from both embedded fonts.
 
 ## Test Seams and Verification Plan
+
+- Compare release views to all five SVGs and inspect the 4K type and spacing on screen
+  (`REQ-0125`, `REQ-0126`). Inspect icon assets and theme bindings (`REQ-0127`).
+- Drive mode, overview and category actions through the model (`REQ-0128`, `REQ-0129`,
+  `REQ-0132`). Read Markdown and YAML group data and compare branch totals (`REQ-0130`, `REQ-0131`).
+- Compare trace and repair queries with source edges, testcase identities and report lines
+  (`REQ-0133`, `REQ-0135`, `REQ-0138`). Drive graph and queue actions with keys and pointer
+  (`REQ-0134`, `REQ-0136`). Capture editor handoff with an argument-recording stub (`REQ-0137`).
+- Compare matrix rows, group totals, drawer and CSV to fixture evidence (`REQ-0139`, `REQ-0140`).
+  Compare all four JSON queries and both scenario contracts headlessly
+  (`REQ-0141`, `REQ-0142`, `REQ-0143`).
 - **Unit (`implementation/crates/tracewerk-core`)**
   `REQ-0007`, `REQ-0010`, `REQ-0020`, `REQ-0021`, `REQ-0022`, `REQ-0023`,
   `REQ-0024`, `REQ-0025`, `REQ-0028`, `REQ-0037`. Compare output bytes with 1 and
@@ -383,7 +477,7 @@ These marks use the weights and three columns of REQ-0115.
 
 ## Non-Goals
 - No web server. The only desktop deliverable is the Linux x86_64 desktop app (`ADR-0008`).
-- No Windows or macOS desktop release, coverage matrix, snapshot comparison, suspect-link tracking, or new adapters. Baseline 3 allows session-only drafts and clipboard transfer in the desktop app, but no editing of workspace files and no saved drafts. No corner-case expansion beyond the listed flows.
+- No Windows or macOS desktop release, snapshot comparison, suspect-link tracking, or new adapters. Baseline 3 allows session-only drafts and clipboard transfer in the desktop app, but no editing of workspace files and no saved drafts. No corner-case expansion beyond the listed flows.
 - No cross-repository resolution, remote fetching, or Artifactory, Git, or ALM network access in Baseline 1 (external CI pipelines may gather and convert remote data into local intermediate files).
 - No Git CLI invocation, Git history inspection, or branch analysis at runtime in Baseline 1.
 - No built-in user authentication, authorization, or change-history audit log (authorship and change history are delegated to Git).
