@@ -125,7 +125,7 @@ impl TracewerkWindow {
                 .child(
                     div()
                         .flex_none()
-                        .h(size("space-2"))
+                        .h(size_for("space-2", scale))
                         .w_full()
                         .rounded(size("radius-sm"))
                         .bg(color("uncovered-soft", theme))
@@ -141,7 +141,7 @@ impl TracewerkWindow {
                     div()
                         .flex()
                         .flex_wrap()
-                        .gap(size("space-3"))
+                        .gap(size_for("space-3", scale))
                         .child(Self::stat_card(
                             "Requirements",
                             d.total.to_string(),
@@ -170,59 +170,63 @@ impl TracewerkWindow {
                             scale,
                         )),
                 )
-                .child(div().flex().flex_wrap().gap(size("space-3")).children(
-                    d.cards.iter().enumerate().map(|(ix, card)| {
-                        let kind = card.kind;
-                        let is_primary = ix == 0;
-                        let (fg, bg) = match kind {
-                            DashboardCardKind::Uncovered
-                            | DashboardCardKind::Failed
-                            | DashboardCardKind::Violations => ("uncovered", "uncovered-soft"),
-                            DashboardCardKind::ArchitectureLinks => ("ink", "bg-1"),
-                        };
-                        div()
-                            .id(SharedString::from(format!("focus-card-{}", kind.key())))
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w(size("rail-width"))
-                            .gap(size("space-1"))
-                            .p(size("space-3"))
-                            .rounded(size("radius-md"))
-                            .border_1()
-                            .border_color(if is_primary {
-                                color("accent", theme)
-                            } else {
-                                color("line", theme)
-                            })
-                            .bg(color(bg, theme))
-                            .cursor_pointer()
-                            .hover(move |s| {
-                                s.bg(color("bg-3", theme))
-                                    .border_color(color("accent", theme))
-                            })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.model.activate_dashboard_card(kind);
-                                cx.notify();
-                            }))
-                            .child(
-                                Self::text(TextRole::Ui, card.count.to_string())
-                                    .text_size(size_for("display", scale))
-                                    .line_height(line_height_for("display", scale))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(color(fg, theme)),
-                            )
-                            .child(Self::caption_at(card.label.to_string(), theme, scale))
-                            .child(Self::kind_chip_at(card.artifact_kind, bg, theme, scale))
-                    }),
-                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(size_for("space-3", scale))
+                        .children(d.cards.iter().enumerate().map(|(ix, card)| {
+                            let kind = card.kind;
+                            let is_primary = ix == 0;
+                            let (fg, bg) = match kind {
+                                DashboardCardKind::Uncovered
+                                | DashboardCardKind::Failed
+                                | DashboardCardKind::Violations => ("uncovered", "uncovered-soft"),
+                                DashboardCardKind::ArchitectureLinks => ("ink", "bg-1"),
+                            };
+                            div()
+                                .id(SharedString::from(format!("focus-card-{}", kind.key())))
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .min_w(size_for("rail-width", scale))
+                                .gap(size_for("space-1", scale))
+                                .p(size_for("space-3", scale))
+                                .rounded(size("radius-md"))
+                                .border_1()
+                                .border_color(if is_primary {
+                                    color("accent", theme)
+                                } else {
+                                    color("line", theme)
+                                })
+                                .bg(color(bg, theme))
+                                .cursor_pointer()
+                                .hover(move |s| {
+                                    s.bg(color("bg-3", theme))
+                                        .border_color(color("accent", theme))
+                                })
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.model.activate_dashboard_card(kind);
+                                    cx.notify();
+                                }))
+                                .child(
+                                    Self::text(TextRole::Ui, card.count.to_string())
+                                        .text_size(size_for("display", scale))
+                                        .line_height(line_height_for("display", scale))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(color(fg, theme)),
+                                )
+                                .child(Self::caption_at(card.label.to_string(), theme, scale))
+                                .child(Self::kind_chip_at(card.artifact_kind, bg, theme, scale))
+                        })),
+                )
                 .children(d.resume.map(|entry| {
                     div()
                         .id("task-resume")
                         .flex()
                         .items_center()
-                        .px(size("space-3"))
-                        .py(size("space-2"))
+                        .px(size_for("space-3", scale))
+                        .py(size_for("space-2", scale))
                         .rounded(size("radius-md"))
                         .border_1()
                         .border_color(color("accent", theme))
@@ -246,39 +250,43 @@ impl TracewerkWindow {
                         )
                 }))
                 .child(Self::section_title_at("TASKS", theme, scale))
-                .child(div().flex().flex_wrap().gap(size("space-2")).children(
-                    d.tasks.into_iter().map(|entry| {
-                        let task = entry.task;
-                        div()
-                            .id(SharedString::from(format!("task-{}", task.key())))
-                            .flex()
-                            .items_center()
-                            .px(size("space-3"))
-                            .py(size("space-2"))
-                            .rounded(size("radius-md"))
-                            .border_1()
-                            .border_color(color("line-strong", theme))
-                            .bg(color("bg-2", theme))
-                            .cursor_pointer()
-                            .hover(move |s| {
-                                s.bg(color("bg-3", theme))
-                                    .border_color(color("accent", theme))
-                            })
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.start_dashboard_task(task, window, cx);
-                            }))
-                            .child(
-                                Self::text(TextRole::Ui, entry.label)
-                                    .font_weight(FontWeight::SEMIBOLD),
-                            )
-                    }),
-                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(size_for("space-2", scale))
+                        .children(d.tasks.into_iter().map(|entry| {
+                            let task = entry.task;
+                            div()
+                                .id(SharedString::from(format!("task-{}", task.key())))
+                                .flex()
+                                .items_center()
+                                .px(size_for("space-3", scale))
+                                .py(size_for("space-2", scale))
+                                .rounded(size("radius-md"))
+                                .border_1()
+                                .border_color(color("line-strong", theme))
+                                .bg(color("bg-2", theme))
+                                .cursor_pointer()
+                                .hover(move |s| {
+                                    s.bg(color("bg-3", theme))
+                                        .border_color(color("accent", theme))
+                                })
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.start_dashboard_task(task, window, cx);
+                                }))
+                                .child(
+                                    Self::text(TextRole::Ui, entry.label)
+                                        .font_weight(FontWeight::SEMIBOLD),
+                                )
+                        })),
+                )
                 .children(self.model.task_message().map(|msg| {
                     div()
                         .flex()
                         .items_center()
-                        .px(size("space-3"))
-                        .py(size("space-2"))
+                        .px(size_for("space-3", scale))
+                        .py(size_for("space-2", scale))
                         .rounded(size("radius-md"))
                         .border_1()
                         .border_color(color("line-strong", theme))
@@ -290,73 +298,77 @@ impl TracewerkWindow {
                         )
                 }))
                 .child(Self::section_title_at("HEALTH CATEGORIES", theme, scale))
-                .child(div().flex().flex_wrap().gap(size("space-2")).children(
-                    d.categories.into_iter().map(|entry| {
-                        let cat = entry.category;
-                        let is_active = active_cat == Some(cat);
-                        let (fg, bg) = Self::tone(cat.key());
-                        let mut cat_btn = div()
-                            .id(SharedString::from(format!("cat-{}", cat.key())))
-                            .flex()
-                            .items_center()
-                            .gap(size("space-2"))
-                            .px(size("space-3"))
-                            .py(size("space-2"))
-                            .rounded(size("radius-md"))
-                            .border_1()
-                            .border_color(if is_active {
-                                color("focus", theme)
-                            } else {
-                                color("line-strong", theme)
-                            })
-                            .bg(if is_active {
-                                color("accent-soft", theme)
-                            } else {
-                                color("bg-2", theme)
-                            })
-                            .cursor_pointer()
-                            .hover(move |s| {
-                                s.bg(color("bg-3", theme))
-                                    .border_color(color("accent", theme))
-                            })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.model.activate_category(cat);
-                                cx.notify();
-                            }))
-                            .child(Self::kind_chip_at(
-                                entry.artifact_kind,
-                                if is_active { "accent-soft" } else { "bg-2" },
-                                theme,
-                                scale,
-                            ))
-                            .child(
-                                Self::text(TextRole::Ui, entry.label)
-                                    .font_weight(FontWeight::SEMIBOLD),
-                            )
-                            .child(Self::badge_at(
-                                entry.count.to_string(),
-                                fg,
-                                bg,
-                                theme,
-                                scale,
-                            ));
-                        if cat == tracewerk_gui::model::HealthCategory::Covered
-                            && self.bench.is_some()
-                        {
-                            let cell = self.covered_button_bounds.clone();
-                            cat_btn = cat_btn.relative().child(
-                                gpui::canvas(
-                                    move |bounds, _, _| cell.set(Some(bounds)),
-                                    |_, (), _, _| {},
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(size_for("space-2", scale))
+                        .children(d.categories.into_iter().map(|entry| {
+                            let cat = entry.category;
+                            let is_active = active_cat == Some(cat);
+                            let (fg, bg) = Self::tone(cat.key());
+                            let mut cat_btn = div()
+                                .id(SharedString::from(format!("cat-{}", cat.key())))
+                                .flex()
+                                .items_center()
+                                .gap(size_for("space-2", scale))
+                                .px(size_for("space-3", scale))
+                                .py(size_for("space-2", scale))
+                                .rounded(size("radius-md"))
+                                .border_1()
+                                .border_color(if is_active {
+                                    color("focus", theme)
+                                } else {
+                                    color("line-strong", theme)
+                                })
+                                .bg(if is_active {
+                                    color("accent-soft", theme)
+                                } else {
+                                    color("bg-2", theme)
+                                })
+                                .cursor_pointer()
+                                .hover(move |s| {
+                                    s.bg(color("bg-3", theme))
+                                        .border_color(color("accent", theme))
+                                })
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.model.activate_category(cat);
+                                    cx.notify();
+                                }))
+                                .child(Self::kind_chip_at(
+                                    entry.artifact_kind,
+                                    if is_active { "accent-soft" } else { "bg-2" },
+                                    theme,
+                                    scale,
+                                ))
+                                .child(
+                                    Self::text(TextRole::Ui, entry.label)
+                                        .font_weight(FontWeight::SEMIBOLD),
                                 )
-                                .absolute()
-                                .inset_0()
-                                .size_full(),
-                            );
-                        }
-                        cat_btn
-                    }),
-                ));
+                                .child(Self::badge_at(
+                                    entry.count.to_string(),
+                                    fg,
+                                    bg,
+                                    theme,
+                                    scale,
+                                ));
+                            if cat == tracewerk_gui::model::HealthCategory::Covered
+                                && self.bench.is_some()
+                            {
+                                let cell = self.covered_button_bounds.clone();
+                                cat_btn = cat_btn.relative().child(
+                                    gpui::canvas(
+                                        move |bounds, _, _| cell.set(Some(bounds)),
+                                        |_, (), _, _| {},
+                                    )
+                                    .absolute()
+                                    .inset_0()
+                                    .size_full(),
+                                );
+                            }
+                            cat_btn
+                        })),
+                );
             if let Some(flow) = self.model.sankey_flow() {
                 let mut index_by_key: BTreeMap<(SankeyColumn, String), usize> = BTreeMap::new();
                 for (ix, node) in flow.nodes.iter().enumerate() {

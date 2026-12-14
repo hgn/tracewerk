@@ -127,6 +127,32 @@ fn req_0126_theme_font_size_matches_token_body_size_after_init() {
 }
 
 #[test]
+fn req_0126_theme_global_font_size_matches_token_body_after_gpui_kit_init() {
+    let checked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let checked_in_app = checked.clone();
+
+    gpui_kit::platform::headless().run(move |cx: &mut App| {
+        gpui_kit::init(cx);
+        cx.spawn(async move |cx| {
+            cx.update(|cx| {
+                for scale in [tokens::DisplayScale::Standard, tokens::DisplayScale::Uhd4k] {
+                    apply_theme_font_size(cx, scale);
+                    assert_eq!(
+                        gpui_kit::component::Theme::global(cx).font_size,
+                        px(tokens::length_for("body", scale).expect("body token exists"))
+                    );
+                }
+                checked_in_app.store(true, std::sync::atomic::Ordering::SeqCst);
+                cx.quit();
+            });
+        })
+        .detach();
+    });
+
+    assert!(checked.load(std::sync::atomic::Ordering::SeqCst));
+}
+
+#[test]
 fn req_0125_req_0128_shell_views_build_and_render_smoke() {
     use gpui::prelude::*;
     use tracewerk_gui::model::WorkMode;

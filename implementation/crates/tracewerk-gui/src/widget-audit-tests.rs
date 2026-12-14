@@ -98,3 +98,18 @@ fn req_0155_command_bar_places_file_after_logo_without_overflow_menu() {
         "window.rs must set the Tracewerk window title on TitleBar::window_options()"
     );
 }
+
+#[test]
+fn req_0126_overview_uses_scaled_spacing_and_rail_tokens() {
+    let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let overview_src = fs::read_to_string(src_dir.join("overview.rs")).expect("read overview.rs");
+
+    assert!(
+        !overview_src.contains("size(\"space-"),
+        "overview.rs must use size_for(\"space-...\", scale) instead of unscaled size(\"space-...\")"
+    );
+    assert!(
+        !overview_src.contains("size(\"rail-width\")"),
+        "overview.rs must use size_for(\"rail-width\", scale) instead of unscaled size(\"rail-width\")"
+    );
+}
