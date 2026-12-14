@@ -272,30 +272,49 @@ impl Render for TracewerkWindow {
                 .child(self.status_bar());
         }
 
-        let center = match self.model.active_view() {
-            ActiveView::NoWorkspace | ActiveView::Dashboard | ActiveView::FailedList => {
-                self.overview_panel(cx, &metrics)
-            }
-            ActiveView::Tree | ActiveView::NewId | ActiveView::Revision => {
-                if let Some(graph) = self.graph_panel(cx) {
-                    graph
-                } else if !metrics.panes.explorer {
-                    self.explorer(cx, &metrics).flex_1().w_full()
-                } else {
-                    div()
-                        .flex()
+        let graph = match self.model.active_view() {
+            ActiveView::Tree | ActiveView::NewId | ActiveView::Revision => self.graph_panel(cx),
+            ActiveView::NoWorkspace | ActiveView::Dashboard | ActiveView::FailedList => None,
+        };
+        let center = match (
+            center_content(
+                self.model.active_view(),
+                metrics.panes.explorer,
+                graph.is_some(),
+            ),
+            graph,
+        ) {
+            (CenterContent::Overview, _) => self.overview_panel(cx, &metrics),
+            (CenterContent::ExplorerAboveGraph, Some(graph)) => div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .child(
+                    self.explorer(cx, &metrics)
                         .flex_1()
-                        .min_w_0()
-                        .min_h_0()
-                        .items_center()
-                        .justify_center()
-                        .bg(color("bg-0", self.theme))
-                        .child(Self::caption(
-                            "Select a requirement from the tree",
-                            self.theme,
-                        ))
-                }
+                        .w_full()
+                        .border_r_0()
+                        .border_b_1(),
+                )
+                .child(graph),
+            (CenterContent::ExplorerOnly, _) | (CenterContent::ExplorerAboveGraph, None) => {
+                self.explorer(cx, &metrics).flex_1().w_full().border_r_0()
             }
+            (CenterContent::GraphOnly, Some(graph)) => graph,
+            (CenterContent::EmptyTreePrompt, _) | (CenterContent::GraphOnly, None) => div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .items_center()
+                .justify_center()
+                .bg(color("bg-0", self.theme))
+                .child(Self::caption(
+                    "Select a requirement from the tree",
+                    self.theme,
+                )),
         };
         root.children(self.id_generation_error_banner(cx))
             .children(self.revision_error.as_ref().and_then(|(id, reason)| {
@@ -354,4 +373,60 @@ pub fn run(model: ViewModel) {
             cx.spawn(async move |_| opened.await.map(|_| ()))
                 .detach_and_log_err(cx);
         });
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CenterContent {
+    Overview,
+    ExplorerOnly,
+    ExplorerAboveGraph,
+    GraphOnly,
+    EmptyTreePrompt,
+}
+
+fn center_content(
+    active_view: ActiveView,
+    has_separate_explorer: bool,
+    has_graph: bool,
+) -> CenterContent {
+    match active_view {
+        ActiveView::NoWorkspace | ActiveView::Dashboard | ActiveView::FailedList => {
+            CenterContent::Overview
+        }
+        ActiveView::Tree | ActiveView::NewId | ActiveView::Revision => {
+            match (has_separate_explorer, has_graph) {
+                (false, true) => CenterContent::ExplorerAboveGraph,
+                (false, false) => CenterContent::ExplorerOnly,
+                (true, true) => CenterContent::GraphOnly,
+                (true, false) => CenterContent::EmptyTreePrompt,
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tracewerk_gui::layout::compute_layout;
+
+    #[test]
+    fn compact_layout_keeps_tree_reachable_when_requirement_selected() {
+        let compact = compute_layout(1079.0, 800.0);
+        assert!(!compact.panes.explorer);
+        assert_eq!(
+            center_content(ActiveView::Tree, compact.panes.explorer, true),
+            CenterContent::ExplorerAboveGraph
+        );
+        assert_eq!(
+            center_content(ActiveView::Tree, compact.panes.explorer, false),
+            CenterContent::ExplorerOnly
+        );
+
+        let two_pane = compute_layout(1080.0, 800.0);
+        assert!(two_pane.panes.explorer);
+        assert_eq!(
+            center_content(ActiveView::Tree, two_pane.panes.explorer, true),
+            CenterContent::GraphOnly
+        );
+    }
 }
