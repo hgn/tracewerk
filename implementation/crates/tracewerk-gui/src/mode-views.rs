@@ -175,7 +175,8 @@ impl TracewerkWindow {
                             cx.notify();
                         }))
                         .child(
-                            Self::text(TextRole::IdSm, card.id.clone())
+                            Self::text(TextRole::Id, card.id.clone())
+                                .text_size(size("id-sm"))
                                 .font_weight(FontWeight::SEMIBOLD),
                         )
                         .child(Self::text(TextRole::Ui, card.title.clone()));
