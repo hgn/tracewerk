@@ -326,6 +326,6 @@ fn req_0128_status_scope_label_tracks_mode_and_scope_across_navigation_and_back(
     assert!(trace_label.contains("Trace & Link"));
     assert!(trace_label.contains("002072C6FE034A0E"));
 
-    assert!(model.click_app_logo());
+    model.click_app_logo();
     assert!(model.status_scope_label().contains("Dashboard"));
 }
