@@ -599,11 +599,20 @@ impl ViewModel {
             .or(Some(view.focus_id))
     }
 
+    pub fn preview_trace_card_id(&self) -> Option<String> {
+        let view = self.layered_trace_view()?;
+        view.preview
+            .map(|preview| preview.id)
+            .or(view.focused_card_id)
+            .or(view.pinned_card_id)
+            .or(Some(view.focus_id))
+    }
+
     pub fn copy_trace_card_id_with(
         &mut self,
         clipboard: &mut dyn Clipboard,
     ) -> Result<String, String> {
-        let Some(id) = self.active_trace_card_id() else {
+        let Some(id) = self.preview_trace_card_id() else {
             return Err("No trace card selected".to_string());
         };
         clipboard.write(&id)?;
@@ -615,7 +624,7 @@ impl ViewModel {
         &mut self,
         opener: &mut dyn SourceOpener,
     ) -> Result<TraceLocation, String> {
-        let Some(id) = self.active_trace_card_id() else {
+        let Some(id) = self.preview_trace_card_id() else {
             return Err("No trace card selected".to_string());
         };
         let Some(details) = self.trace_card_details(&id) else {
@@ -655,7 +664,7 @@ impl ViewModel {
     }
 
     pub fn open_trace_card_impact(&mut self) -> bool {
-        let Some(id) = self.active_trace_card_id() else {
+        let Some(id) = self.preview_trace_card_id() else {
             return false;
         };
         if !self.cache.has_requirement(&id) {

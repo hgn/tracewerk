@@ -350,3 +350,44 @@ fn editor_command_resolution_and_invocation_order() {
         vec!["+42".to_string(), target.display().to_string()]
     );
 }
+
+#[test]
+fn trace_preview_actions_match_previewed_card_after_hover_leave() {
+    let manifest = northline_manifest();
+    let ops_3013 = "002072C6FE034A0E";
+    let ops_0602 = "E53F9644B39E4DF2";
+
+    let mut model = ViewModel::open(&manifest);
+    model.select(ops_3013);
+    assert!(model.open_work_mode(WorkMode::Trace));
+    assert!(model.focus_trace_card(ops_3013));
+
+    model.hover_trace_card(Some(ops_0602));
+    model.hover_trace_card(None);
+
+    let preview = model
+        .selected_trace_card_details()
+        .expect("preview should persist for hovered card");
+    assert_eq!(preview.id, ops_0602);
+
+    let mut clipboard = TestClipboard::default();
+    let copied = model
+        .copy_trace_card_id_with(&mut clipboard)
+        .expect("copy previewed card id");
+    assert_eq!(copied, preview.id);
+    assert_eq!(clipboard.0.as_deref(), Some(ops_0602));
+
+    let mut opener = TestSourceOpener::default();
+    let opened = model
+        .open_trace_card_source_with(&mut opener)
+        .expect("open previewed card source");
+    assert_eq!(
+        Some(&opened),
+        preview.primary_location.as_ref(),
+        "open source must act on the previewed card"
+    );
+
+    assert!(model.open_trace_card_impact());
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Change));
+    assert_eq!(model.selected_id(), Some(ops_0602));
+}
