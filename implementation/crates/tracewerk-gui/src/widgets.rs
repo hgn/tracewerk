@@ -179,11 +179,6 @@ impl TracewerkWindow {
         Self::badge(label.to_string(), fg, bg, theme)
     }
 
-    pub(super) fn state_badge_at(label: &str, theme: Theme, scale: DisplayScale) -> gpui::Div {
-        let (fg, bg) = Self::tone(label);
-        Self::badge_at(label.to_string(), fg, bg, theme, scale)
-    }
-
     pub(super) fn kind_chip(kind: ArtifactKind, bg: &str, theme: Theme) -> gpui::Div {
         Self::kind_chip_at(kind, bg, theme, DisplayScale::Standard)
     }
