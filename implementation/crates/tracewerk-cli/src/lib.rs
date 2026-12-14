@@ -27,6 +27,8 @@ pub enum Command {
     Id(commands::id::IdArgs),
     /// Find requirements and links affected by a change.
     Impact(commands::impact::ImpactArgs),
+    /// Run headless workspace queries.
+    Query(commands::query::QueryArgs),
 }
 
 /// Parses `argv`, runs the command, and returns the process exit code.

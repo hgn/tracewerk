@@ -5,6 +5,7 @@ pub mod extract;
 pub mod id;
 pub mod impact;
 mod output;
+pub mod query;
 
 use std::path::Path;
 
@@ -32,5 +33,6 @@ pub fn run(cli: Cli) -> u8 {
         Command::Extract(args) => extract::run(&args),
         Command::Id(args) => id::run(&args),
         Command::Impact(args) => impact::run(&args),
+        Command::Query(args) => query::run(&args),
     }
 }
