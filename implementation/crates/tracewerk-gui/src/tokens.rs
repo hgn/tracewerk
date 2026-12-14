@@ -516,8 +516,8 @@ pub const LAYOUT: LayoutTokens = LayoutTokens {
 #[path = "artifact-kind.rs"]
 mod artifact_kind;
 pub use artifact_kind::{
-    ArtifactKind, SANKEY_RIBBON_OPACITY, alpha_composite, artifact_kind_color,
-    artifact_kind_color_value,
+    ArtifactKind, SANKEY_CHART_INTERACTIVE, SANKEY_RIBBON_MIN_OPACITY, SANKEY_RIBBON_OPACITY,
+    alpha_composite, artifact_kind_color, artifact_kind_color_value,
 };
 
 pub const ARTIFACT_KIND_COLORS: &[ColorToken] = &[

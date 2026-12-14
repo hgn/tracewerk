@@ -3,6 +3,12 @@
 use crate::tokens::{ARTIFACT_KIND_COLORS, ColorToken, Theme};
 
 pub const SANKEY_RIBBON_OPACITY: f32 = 0.75;
+pub const SANKEY_CHART_INTERACTIVE: bool = false;
+pub const SANKEY_RIBBON_MIN_OPACITY: f32 = if SANKEY_CHART_INTERACTIVE {
+    SANKEY_RIBBON_OPACITY * 0.3
+} else {
+    SANKEY_RIBBON_OPACITY
+};
 
 pub fn artifact_kind_color(kind: ArtifactKind) -> &'static ColorToken {
     let key = kind.key();

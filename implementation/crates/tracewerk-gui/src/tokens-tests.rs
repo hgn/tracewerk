@@ -493,8 +493,24 @@ fn req_0123_req_0089_artifact_kind_text_mark_and_ribbon_contrast_zero_failures()
                     kind
                 ));
             }
+            let min_composited = alpha_composite(fg, bg_1, SANKEY_RIBBON_MIN_OPACITY);
+            let min_ribbon_ratio = contrast_ratio(min_composited, bg_1);
+            if min_ribbon_ratio < 3.0 {
+                failures.push(format!(
+                    "{} {:?} lowest-opacity ribbon ({SANKEY_RIBBON_MIN_OPACITY:.2}) over bg-1: {min_ribbon_ratio:.2}:1 < 3.0:1",
+                    theme.key(),
+                    kind
+                ));
+            }
         }
     }
+
+    let overview_rs = fs::read_to_string(crate_dir().join("src/overview.rs")).expect("overview.rs");
+    assert!(
+        !SANKEY_CHART_INTERACTIVE
+            && overview_rs.contains(".interactive(tokens::SANKEY_CHART_INTERACTIVE)"),
+        "SankeyChart must disable hover dimming so lowest rendered ribbon opacity stays >= 3.0:1"
+    );
 
     assert!(
         failures.is_empty(),

@@ -3,15 +3,45 @@ use std::collections::BTreeMap;
 use gpui::{Context, FontWeight, SharedString, div, prelude::*, px, relative};
 use gpui_kit::base::plot::shape::SankeyLink;
 use gpui_kit::component::chart::SankeyChart;
+use gpui_kit::component::chart::SankeyLabel;
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::LayoutMetrics;
-use tracewerk_gui::model::{SankeyColumn, SankeyNode};
+use tracewerk_gui::model::{SankeyColumn, SankeyEdge, SankeyNode};
 use tracewerk_gui::tokens::{self, ArtifactKind, Theme};
 
 use super::{TracewerkWindow, color, kind_color, size};
 
 impl TracewerkWindow {
+    pub(super) fn sankey_ribbon_list(edges: &[SankeyEdge], theme: Theme) -> gpui::Div {
+        let mut list = div().flex().flex_wrap().gap(size("space-2"));
+        for edge in edges {
+            let mut chip = div()
+                .flex()
+                .items_center()
+                .gap(size("space-1"))
+                .px(size("space-2"))
+                .py(size("space-1"))
+                .rounded(size("radius-sm"))
+                .border_1()
+                .border_color(color("line", theme))
+                .bg(color("bg-1", theme));
+            for &kind in &edge.source_kinds {
+                chip = chip.child(Self::kind_chip(kind, "bg-2", theme));
+            }
+            chip = chip
+                .child(Self::text(TextRole::Ui, edge.label.clone()).text_size(size("caption")))
+                .child(Self::badge(
+                    edge.weight.to_string(),
+                    "ink-muted",
+                    "bg-2",
+                    theme,
+                ));
+            list = list.child(chip);
+        }
+        list
+    }
+
     pub(super) fn stat_card(
         label: &str,
         value: String,
@@ -271,13 +301,25 @@ impl TracewerkWindow {
                     .collect();
                 let appear = !self.model.effective_reduced_motion();
                 let legend = flow.legend.clone();
+                let edges = flow.edges.clone();
                 let chart = SankeyChart::new(flow.nodes, links)
                     .id("dashboard-sankey")
                     .accessibility_label("Requirement traceability flow")
                     .appear(appear)
+                    .interactive(tokens::SANKEY_CHART_INTERACTIVE)
                     .link_opacity(tokens::SANKEY_RIBBON_OPACITY)
-                    .node_label(|n: &SankeyNode| {
-                        SharedString::from(format!("[{}] {}", n.primary_kind().label(), n.label))
+                    .labels(move |n: &SankeyNode, _| {
+                        let mut lines: Vec<SankeyLabel> = n
+                            .mark_labels()
+                            .into_iter()
+                            .map(|(kind, mark)| {
+                                SankeyLabel::new(mark).color(kind_color(kind, theme))
+                            })
+                            .collect();
+                        lines.push(
+                            SankeyLabel::new(n.label.clone()).color(color("ink-muted", theme)),
+                        );
+                        lines
                     })
                     .node_color(move |n: &SankeyNode| kind_color(n.primary_kind(), theme));
                 body = body
@@ -293,7 +335,8 @@ impl TracewerkWindow {
                             .bg(color("bg-1", theme))
                             .child(chart),
                     )
-                    .child(Self::kind_legend(&legend, theme));
+                    .child(Self::kind_legend(&legend, theme))
+                    .child(Self::sankey_ribbon_list(&edges, theme));
             }
             if let Some(dd) = self.model.category_drilldown() {
                 let mut prev_btn = Self::toolbar_button(

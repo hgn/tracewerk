@@ -88,6 +88,21 @@ impl SankeyNode {
     pub fn primary_kind(&self) -> ArtifactKind {
         self.kinds.first().copied().unwrap_or(ArtifactKind::Req)
     }
+
+    /// Returns one `(ArtifactKind, "[LABEL]")` mark per kind on this node.
+    pub fn mark_labels(&self) -> Vec<(ArtifactKind, String)> {
+        if self.kinds.is_empty() {
+            return vec![(
+                ArtifactKind::Req,
+                format!("[{}]", ArtifactKind::Req.label()),
+            )];
+        }
+        self.kinds
+            .iter()
+            .copied()
+            .map(|kind| (kind, format!("[{}]", kind.label())))
+            .collect()
+    }
 }
 
 /// One positive-weight directed link between adjacent columns.
