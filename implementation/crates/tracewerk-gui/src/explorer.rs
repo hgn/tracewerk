@@ -325,6 +325,7 @@ impl TracewerkWindow {
             ("Verified", Some("verified")),
             ("Failed", Some("failed")),
             ("Skipped", Some("skipped")),
+            ("Static only", Some("static_only")),
             ("Unverified", Some("unverified")),
             ("Transitive", Some("transitive")),
         ]
