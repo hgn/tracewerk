@@ -3,12 +3,13 @@ use gpui_kit::component::Disableable;
 use gpui_kit::component::Sizable;
 use gpui_kit::component::button::Button;
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::icons::IconName;
 use tracewerk_gui::model::{
     FocusTarget, NewIdFormat, NewIdMode, RevisionImpact, RevisionState, TitleMatchKind,
 };
 use tracewerk_gui::tokens::{self, Theme};
 
-use super::{TracewerkWindow, color, size};
+use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
 impl TracewerkWindow {
     fn draft_input_box(
@@ -132,9 +133,17 @@ impl TracewerkWindow {
                 }))
         });
 
+        let scale = self.display_scale;
         let can_copy_id = draft.can_copy_id;
-        let mut copy_id_btn =
-            Self::toolbar_button("draft-copy-id", "Copy ID", false, can_copy_id, theme);
+        let mut copy_id_btn = Self::toolbar_button_at(
+            "draft-copy-id",
+            Some(IconName::Copy),
+            "Copy ID",
+            false,
+            can_copy_id,
+            theme,
+            scale,
+        );
         if can_copy_id {
             copy_id_btn = copy_id_btn.on_click(cx.listener(|this, _, _, cx| {
                 this.copy_id(cx);
@@ -147,12 +156,14 @@ impl TracewerkWindow {
             "Copy Snippet"
         };
         let can_copy_def = draft.copy_definition_blocked_reason.is_none();
-        let mut copy_def_btn = Self::toolbar_button(
+        let mut copy_def_btn = Self::toolbar_button_at(
             "draft-copy-definition",
+            Some(IconName::Copy),
             copy_def_label,
             false,
             can_copy_def,
             theme,
+            scale,
         );
         if can_copy_def {
             copy_def_btn = copy_def_btn.on_click(cx.listener(move |this, _, _, cx| {
@@ -164,12 +175,14 @@ impl TracewerkWindow {
             }));
         }
         let copy_and_close_btn = (!is_revision).then(|| {
-            let mut btn = Self::toolbar_button(
+            let mut btn = Self::toolbar_button_at(
                 "draft-copy-and-close",
+                Some(IconName::Copy),
                 "Copy & Close",
                 true,
                 can_copy_def,
                 theme,
+                scale,
             );
             if can_copy_def {
                 btn = btn.on_click(cx.listener(|this, _, _, cx| {
@@ -803,13 +816,15 @@ impl TracewerkWindow {
             .id("new-id-modal")
             .flex()
             .flex_col()
-            .gap(size("space-2"))
+            .gap(size_for("space-2", scale))
             .w(size("inspector-width") * 2.0)
             .max_w_full()
             .max_h_full()
             .overflow_y_scroll()
-            .px(size("space-4"))
-            .py(size("space-3"))
+            .px(size_for("space-4", scale))
+            .py(size_for("space-3", scale))
+            .text_size(size_for("body", scale))
+            .line_height(line_height_for("body", scale))
             .bg(color("bg-1", theme))
             .border_1()
             .border_color(color("line-strong", theme))

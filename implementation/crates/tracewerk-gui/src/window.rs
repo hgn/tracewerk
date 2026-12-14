@@ -90,9 +90,31 @@ fn size(name: &str) -> gpui::Pixels {
     px(tokens::length(name).expect("token exists"))
 }
 
+fn size_for(name: &str, scale: tokens::DisplayScale) -> gpui::Pixels {
+    px(tokens::length_for(name, scale).expect("token exists"))
+}
+
+fn line_height_for(name: &str, scale: tokens::DisplayScale) -> gpui::Pixels {
+    px(tokens::line_height_for(name, scale).expect("type token exists"))
+}
+
+fn mode_icon(mode: tracewerk_gui::model::WorkMode) -> tracewerk_gui::icons::IconName {
+    use tracewerk_gui::icons::IconName;
+    use tracewerk_gui::model::WorkMode;
+    match mode {
+        WorkMode::Specify => IconName::ModeSpecify,
+        WorkMode::Trace => IconName::ModeTrace,
+        WorkMode::Repair => IconName::ModeRepair,
+        WorkMode::Change => IconName::ModeChange,
+        WorkMode::Release => IconName::ModeRelease,
+        WorkMode::Setup => IconName::ModeSetup,
+    }
+}
+
 pub struct TracewerkWindow {
     model: ViewModel,
     theme: tokens::Theme,
+    display_scale: tokens::DisplayScale,
     menu_bar: Entity<AppMenuBar>,
     root_focus: FocusHandle,
     search_focus: FocusHandle,
@@ -126,6 +148,7 @@ impl TracewerkWindow {
         let mut window = Self {
             model,
             theme,
+            display_scale: tokens::DisplayScale::Standard,
             menu_bar,
             root_focus: cx.focus_handle(),
             search_focus: cx.focus_handle(),
@@ -235,6 +258,8 @@ impl Render for TracewerkWindow {
         let metrics = self
             .model
             .resize(f32::from(viewport.width), f32::from(viewport.height));
+        self.display_scale = metrics.display_scale;
+        let scale = self.display_scale;
         let offset = self.model.tree_scroll_offset();
         if offset != self.last_tree_scroll_offset {
             self.tree_scroll.scroll_to_item(offset, ScrollStrategy::Top);
@@ -354,13 +379,14 @@ impl Render for TracewerkWindow {
             .size_full()
             .bg(color("bg-0", self.theme))
             .text_color(color("ink", self.theme))
-            .text_size(size("body"))
+            .text_size(size_for("body", scale))
+            .line_height(line_height_for("body", scale))
             .child(
                 div()
                     .flex_none()
                     .w_full()
-                    .h(size("titlebar-height"))
-                    .px(size("space-2"))
+                    .h(size_for("titlebar-height", scale))
+                    .px(size_for("space-2", scale))
                     .bg(color("bg-1", self.theme))
                     .border_b_1()
                     .border_color(color("line", self.theme))
@@ -472,7 +498,7 @@ pub fn run_with_start(
     launch_start: std::time::Instant,
 ) {
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(tracewerk_gui::icons::TracewerkAssets)
         .run(move |cx: &mut App| {
             gpui_kit::init(cx);
             cx.bind_keys([

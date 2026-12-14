@@ -4,11 +4,12 @@ use gpui::{
 
 use tracewerk_core::CategoryBranch;
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::icons::IconName;
 use tracewerk_gui::layout::{self, LayoutMetrics};
 use tracewerk_gui::model::BrowseMode;
 use tracewerk_gui::tokens::Theme;
 
-use super::{TracewerkWindow, color, size};
+use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
 impl TracewerkWindow {
     pub(super) fn rows(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -18,6 +19,7 @@ impl TracewerkWindow {
             row_count,
             cx.processor(move |this, range: std::ops::Range<usize>, _window, cx| {
                 let theme = this.theme;
+                let scale = this.display_scale;
                 let selected = this.model.selected_id().map(str::to_string);
                 this.model
                     .visible_rows_in_range(range)
@@ -28,28 +30,30 @@ impl TracewerkWindow {
                         let hover_id = row.id.clone();
                         let is_selected = selected.as_deref() == Some(row.id.as_str());
                         let toggle = if row.has_children {
-                            let glyph = if this.model.is_collapsed(&row.id) {
-                                "\u{25B6}"
+                            let icon = if this.model.is_collapsed(&row.id) {
+                                IconName::Expand
                             } else {
-                                "\u{25BC}"
+                                IconName::Collapse
                             };
                             div()
                                 .id(SharedString::from(format!("toggle-{}", row.id)))
                                 .flex_none()
-                                .px(size("space-1"))
+                                .px(size_for("space-1", scale))
                                 .cursor_pointer()
-                                .text_color(color("ink-muted", theme))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.model.toggle_collapsed(&toggle_id);
                                     cx.stop_propagation();
                                     cx.notify();
                                 }))
-                                .child(glyph)
+                                .child(Self::lucide_icon(icon, "ink-muted", theme, scale))
                                 .into_any_element()
                         } else {
-                            div().w(size("space-3")).flex_none().into_any_element()
+                            div()
+                                .w(size_for("space-3", scale))
+                                .flex_none()
+                                .into_any_element()
                         };
-                        layout::tree_row(SharedString::from(format!("row-{}", row.id)))
+                        layout::tree_row_for(SharedString::from(format!("row-{}", row.id)), scale)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.model.select(&row_id);
                                 cx.notify();
@@ -69,14 +73,17 @@ impl TracewerkWindow {
                                 color("bg-1", theme)
                             })
                             .hover(move |s| s.bg(color("bg-2", theme)))
-                            .pl(size("space-2") + size("space-4") * row.depth as f32)
-                            .pr(size("space-2"))
-                            .text_size(size("body"))
+                            .pl(size_for("space-2", scale)
+                                + size_for("space-4", scale) * row.depth as f32)
+                            .pr(size_for("space-2", scale))
+                            .text_size(size_for("body", scale))
+                            .line_height(line_height_for("body", scale))
                             .child(toggle)
-                            .child(Self::kind_chip(
+                            .child(Self::kind_chip_at(
                                 row.artifact_kind,
                                 if is_selected { "accent-soft" } else { "bg-1" },
                                 theme,
+                                scale,
                             ))
                             .child(
                                 Self::text(TextRole::Ui, row.title)
@@ -88,11 +95,10 @@ impl TracewerkWindow {
                                         FontWeight::NORMAL
                                     }),
                             )
-                            .children(
-                                row.draft_label
-                                    .map(|label| Self::badge(label, "ink-muted", "bg-3", theme)),
-                            )
-                            .child(Self::coverage_badge(row.covered, theme))
+                            .children(row.draft_label.map(|label| {
+                                Self::badge_at(label, "ink-muted", "bg-3", theme, scale)
+                            }))
+                            .child(Self::coverage_badge_at(row.covered, theme, scale))
                     })
                     .collect::<Vec<_>>()
             }),
@@ -113,6 +119,7 @@ impl TracewerkWindow {
         out: &mut Vec<gpui::AnyElement>,
     ) {
         let selected = self.model.selected_category().map(str::to_string);
+        let scale = self.display_scale;
         for branch in branches {
             let expanded = self.model.is_category_expanded(&branch.path);
             let is_selected = selected.as_deref() == Some(branch.path.as_str());
@@ -120,22 +127,28 @@ impl TracewerkWindow {
             let select_path = branch.path.clone();
             let has_children = !branch.children.is_empty();
             let toggle = if has_children {
-                let glyph = if expanded { "\u{25BC}" } else { "\u{25B6}" };
+                let icon = if expanded {
+                    IconName::Collapse
+                } else {
+                    IconName::Expand
+                };
                 div()
                     .id(SharedString::from(format!("cat-toggle-{}", branch.path)))
                     .flex_none()
-                    .px(size("space-1"))
+                    .px(size_for("space-1", scale))
                     .cursor_pointer()
-                    .text_color(color("ink-muted", theme))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.model.toggle_category_expanded(&toggle_path);
                         cx.stop_propagation();
                         cx.notify();
                     }))
-                    .child(glyph)
+                    .child(Self::lucide_icon(icon, "ink-muted", theme, scale))
                     .into_any_element()
             } else {
-                div().w(size("space-3")).flex_none().into_any_element()
+                div()
+                    .w(size_for("space-3", scale))
+                    .flex_none()
+                    .into_any_element()
             };
 
             let cat_new_id_path = branch.path.clone();
@@ -279,13 +292,14 @@ impl TracewerkWindow {
         let total_pages = view.total_rows.max(1).div_ceil(page_size.max(1));
         let selected_id = self.model.selected_id().map(str::to_string);
 
+        let scale = self.display_scale;
         let table_rows: Vec<_> = view
             .rows
             .iter()
             .map(|row| {
                 let row_id = row.id.clone();
                 let is_selected = selected_id.as_deref() == Some(row.id.as_str());
-                layout::tree_row(SharedString::from(format!("cat-row-{}", row.id)))
+                layout::tree_row_for(SharedString::from(format!("cat-row-{}", row.id)), scale)
                     .cursor_pointer()
                     .rounded(size("radius-sm"))
                     .bg(if is_selected {
@@ -293,18 +307,26 @@ impl TracewerkWindow {
                     } else {
                         color("bg-1", theme)
                     })
-                    .px(size("space-2"))
+                    .px(size_for("space-2", scale))
+                    .text_size(size_for("body", scale))
+                    .line_height(line_height_for("body", scale))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.model.select(&row_id);
                         cx.notify();
                     }))
-                    .child(Self::badge(row.kind.clone(), "ink-muted", "bg-2", theme))
+                    .child(Self::badge_at(
+                        row.kind.clone(),
+                        "ink-muted",
+                        "bg-2",
+                        theme,
+                        scale,
+                    ))
                     .child(
                         Self::text(TextRole::Ui, row.title.clone())
                             .flex_1()
                             .min_w_0(),
                     )
-                    .child(Self::coverage_badge(row.covered, theme))
+                    .child(Self::coverage_badge_at(row.covered, theme, scale))
             })
             .collect();
 

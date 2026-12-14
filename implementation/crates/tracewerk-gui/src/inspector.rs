@@ -1,9 +1,10 @@
 use gpui::{Context, FontWeight, div, prelude::*};
 
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::icons::IconName;
 use tracewerk_gui::layout::LayoutMetrics;
 
-use super::{TracewerkWindow, color, size};
+use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
 impl TracewerkWindow {
     pub(super) fn inspector(
@@ -12,6 +13,7 @@ impl TracewerkWindow {
         cx: &mut Context<Self>,
     ) -> Option<gpui::Div> {
         let theme = self.theme;
+        let scale = self.display_scale;
         let info = self.model.inspector()?;
         let mut body = div()
             .id("inspector")
@@ -20,16 +22,20 @@ impl TracewerkWindow {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .gap(size("space-2"))
-            .p(size("space-3"))
+            .gap(size_for("space-2", scale))
+            .p(size_for("space-3", scale))
+            .text_size(size_for("body", scale))
+            .line_height(line_height_for("body", scale))
             .child(
                 Self::text(TextRole::Ui, info.title.clone())
-                    .text_size(size("display"))
+                    .text_size(size_for("display", scale))
+                    .line_height(line_height_for("display", scale))
                     .font_weight(FontWeight::SEMIBOLD),
             )
             .child(
                 Self::text(TextRole::Id, info.id.clone())
-                    .text_size(size("id"))
+                    .text_size(size_for("id", scale))
+                    .line_height(line_height_for("id", scale))
                     .text_color(color("ink-muted", theme)),
             )
             .child({
@@ -37,12 +43,20 @@ impl TracewerkWindow {
                     .flex()
                     .flex_wrap()
                     .items_center()
-                    .gap(size("space-1"))
+                    .gap(size_for("space-1", scale))
                     .child(
-                        Self::toolbar_button("inspector-copy-id", "Copy ID", false, true, theme)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.copy_id(cx);
-                            })),
+                        Self::toolbar_button_at(
+                            "inspector-copy-id",
+                            Some(IconName::Copy),
+                            "Copy ID",
+                            false,
+                            true,
+                            theme,
+                            scale,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.copy_id(cx);
+                        })),
                     );
                 for &role in self.model.copy_link_roles() {
                     let role_label = Self::link_role_label(role);
@@ -145,7 +159,7 @@ impl TracewerkWindow {
                 .border_l_1()
                 .border_color(color("line", theme))
                 .bg(color("bg-1", theme))
-                .child(Self::panel_header("Inspector", None, theme))
+                .child(Self::panel_header_at("Inspector", None, theme, scale))
                 .child(body),
         )
     }

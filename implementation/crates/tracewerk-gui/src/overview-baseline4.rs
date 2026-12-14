@@ -5,7 +5,7 @@ use gpui::{Context, FontWeight, SharedString, div, prelude::*};
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::model::{OverviewHealthCard, WorkMode};
 
-use super::{TracewerkWindow, color, size};
+use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
 /// Display and routing attributes for a single overview health card button.
 struct HealthCardSpec {
@@ -24,20 +24,22 @@ impl TracewerkWindow {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let theme = self.theme;
+        let scale = self.display_scale;
         let card = spec.card;
         div()
             .id(spec.id)
             .flex()
             .flex_col()
             .flex_1()
-            .min_w(size("rail-width"))
-            .gap(size("space-1"))
-            .p(size("space-3"))
+            .min_w(size_for("rail-width", scale))
+            .gap(size_for("space-1", scale))
+            .p(size_for("space-3", scale))
             .rounded(size("radius-md"))
             .border_1()
             .border_color(color("line", theme))
             .bg(color(spec.bg, theme))
             .cursor_pointer()
+            .focus(move |s| s.border_2().border_color(color("focus", theme)))
             .hover(move |s| s.border_color(color("accent", theme)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.model.open_overview_health_card(card);
@@ -45,11 +47,12 @@ impl TracewerkWindow {
             }))
             .child(
                 Self::text(TextRole::Ui, spec.value)
-                    .text_size(size("display"))
+                    .text_size(size_for("display", scale))
+                    .line_height(line_height_for("display", scale))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(color(spec.fg, theme)),
             )
-            .child(Self::caption(spec.label, theme))
+            .child(Self::caption_at(spec.label, theme, scale))
     }
 
     pub(super) fn append_baseline4_overview(

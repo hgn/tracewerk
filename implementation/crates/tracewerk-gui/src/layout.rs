@@ -92,6 +92,8 @@ impl CenteredMargins {
 pub struct LayoutMetrics {
     pub logical_width: f32,
     pub logical_height: f32,
+    pub display_scale: tokens::DisplayScale,
+    pub rail_width: f32,
     pub mode: LayoutMode,
     pub panes: PaneVisibility,
     pub explorer_width: f32,
@@ -110,7 +112,7 @@ pub struct LayoutMetrics {
 impl LayoutMetrics {
     /// Total horizontal content width rendered inside the app shell (`REQ-0091`).
     pub fn content_width(&self) -> f32 {
-        (self.explorer_width + self.work_surface_width + self.inspector_width)
+        (self.rail_width + self.explorer_width + self.work_surface_width + self.inspector_width)
             .max(self.dashboard_width)
             .max(self.header_control_width)
             .max(self.form_width)
@@ -171,6 +173,8 @@ pub fn compute_layout(logical_width: f32, logical_height: f32) -> LayoutMetrics 
         )
     };
 
+    let rail_width = tokens::BASELINE4_RAIL_WIDTH;
+    let display_scale = tokens::display_scale_for(width, height);
     let explorer_width = if panes.explorer {
         (width * 0.20).clamp(EXPLORER_MIN_WIDTH, EXPLORER_MAX_WIDTH)
     } else {
@@ -181,7 +185,7 @@ pub fn compute_layout(logical_width: f32, logical_height: f32) -> LayoutMetrics 
     } else {
         0.0
     };
-    let work_surface_width = (width - explorer_width - inspector_width).max(0.0);
+    let work_surface_width = (width - rail_width - explorer_width - inspector_width).max(0.0);
 
     let dashboard_width = work_surface_width.min(MAX_DASHBOARD_WIDTH);
     let dashboard_margins = centered_margins(width, dashboard_width);
@@ -192,6 +196,8 @@ pub fn compute_layout(logical_width: f32, logical_height: f32) -> LayoutMetrics 
     LayoutMetrics {
         logical_width: width,
         logical_height: height,
+        display_scale,
+        rail_width,
         mode,
         panes,
         explorer_width,
@@ -214,8 +220,8 @@ pub fn layout_for_display(display: DisplayConfig) -> LayoutMetrics {
 }
 
 #[cfg(feature = "gui")]
-fn size(name: &str) -> gpui::Pixels {
-    px(tokens::length(name).expect("token exists"))
+fn size_for(name: &str, scale: tokens::DisplayScale) -> gpui::Pixels {
+    px(tokens::length_for(name, scale).expect("token exists"))
 }
 
 /// The requirement list. It sits below the fixed header and scrolls on its own,
@@ -234,13 +240,19 @@ pub fn requirement_list() -> Stateful<Div> {
 /// One fixed-height tree row for virtualized list rendering (`REQ-0118`).
 #[cfg(feature = "gui")]
 pub fn tree_row(id: impl Into<ElementId>) -> Stateful<Div> {
+    tree_row_for(id, tokens::DisplayScale::Standard)
+}
+
+/// One fixed-height tree row scaled for the active display (`REQ-0126`).
+#[cfg(feature = "gui")]
+pub fn tree_row_for(id: impl Into<ElementId>, scale: tokens::DisplayScale) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
         .flex_none()
         .items_center()
-        .gap(size("space-2"))
-        .h(size("row-height"))
+        .gap(size_for("space-2", scale))
+        .h(size_for("row-height", scale))
         .overflow_hidden()
 }
 

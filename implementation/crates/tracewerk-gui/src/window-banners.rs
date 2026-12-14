@@ -4,7 +4,7 @@ use gpui::{Context, FontWeight, div, prelude::*};
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::model::ProgressOperation;
 
-use super::{TracewerkWindow, color, size};
+use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
 impl TracewerkWindow {
     pub(super) fn id_generation_error_banner(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
@@ -133,14 +133,17 @@ impl TracewerkWindow {
     pub(super) fn new_id_reload_banner(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
         let notice = self.model.new_id_reload_notice()?;
         let theme = self.theme;
+        let scale = self.display_scale;
         match notice {
             tracewerk_gui::model::NewIdReloadNotice::Pending { id } => Some(
                 div()
                     .flex()
                     .items_center()
                     .justify_between()
-                    .px(size("space-3"))
-                    .py(size("space-2"))
+                    .px(size_for("space-3", scale))
+                    .py(size_for("space-2", scale))
+                    .text_size(size_for("body", scale))
+                    .line_height(line_height_for("body", scale))
                     .bg(color("bg-2", theme))
                     .border_b_1()
                     .border_color(color("line-strong", theme))
@@ -151,12 +154,14 @@ impl TracewerkWindow {
                         ),
                     ))
                     .child(
-                        Self::toolbar_button(
+                        Self::toolbar_button_at(
                             "dismiss-pending-new-id",
+                            None,
                             "Dismiss",
                             false,
                             true,
                             theme,
+                            scale,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.model.dismiss_new_id_reload_notice();
@@ -169,8 +174,10 @@ impl TracewerkWindow {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .px(size("space-3"))
-                    .py(size("space-2"))
+                    .px(size_for("space-3", scale))
+                    .py(size_for("space-2", scale))
+                    .text_size(size_for("body", scale))
+                    .line_height(line_height_for("body", scale))
                     .bg(color("bg-2", theme))
                     .border_b_1()
                     .border_color(color("line-strong", theme))
@@ -181,14 +188,16 @@ impl TracewerkWindow {
                     .child(
                         div()
                             .flex()
-                            .gap(size("space-2"))
+                            .gap(size_for("space-2", scale))
                             .child(
-                                Self::toolbar_button(
+                                Self::toolbar_button_at(
                                     "jump-new-id-item",
+                                    None,
                                     "Jump to item",
                                     true,
                                     true,
                                     theme,
+                                    scale,
                                 )
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
@@ -198,12 +207,14 @@ impl TracewerkWindow {
                                 )),
                             )
                             .child(
-                                Self::toolbar_button(
+                                Self::toolbar_button_at(
                                     "dismiss-found-new-id",
+                                    None,
                                     "Dismiss",
                                     false,
                                     true,
                                     theme,
+                                    scale,
                                 )
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {

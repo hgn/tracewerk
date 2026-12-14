@@ -59,7 +59,7 @@ mod tests {
         let verified_in_app = verified.clone();
 
         gpui_kit::platform::headless()
-            .with_assets(gpui_kit::assets::Assets)
+            .with_assets(tracewerk_gui::icons::TracewerkAssets)
             .run(move |cx: &mut App| {
                 gpui_kit::init(cx);
                 cx.text_system()

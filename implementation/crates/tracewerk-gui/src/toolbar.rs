@@ -3,16 +3,19 @@ use gpui_kit::component::Sizable;
 use gpui_kit::component::button::{Button, ButtonVariants};
 
 use tracewerk_gui::fonts::TextRole;
+use tracewerk_gui::icons::IconName;
 use tracewerk_gui::layout::LayoutMetrics;
 use tracewerk_gui::model::{
     AppCommand, DashboardTask, FocusTarget, TaskStartOutcome, WorkspaceState,
 };
+use tracewerk_gui::tokens::{self, DisplayScale};
 
-use super::{TracewerkWindow, color, size};
+use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
 impl TracewerkWindow {
     pub(super) fn search_box(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = self.theme;
+        let scale = self.display_scale;
         let text = self.model.search().to_string();
         let empty = text.is_empty();
         let shown = if empty {
@@ -59,17 +62,27 @@ impl TracewerkWindow {
             .min_w_0()
             .max_w(size("inspector-width"))
             .items_center()
-            .h(size("row-height"))
+            .gap(size_for("space-1", scale))
+            .pl(size_for("space-2", scale))
+            .h(size_for("row-height", scale))
             .bg(color("bg-0", theme))
             .border_1()
             .border_color(color("line-strong", theme))
             .rounded(size("radius-sm"))
-            .focus(move |s| s.border_color(color("focus", theme)))
+            .focus(move |s| s.border_2().border_color(color("focus", theme)))
+            .child(Self::lucide_icon(
+                IconName::Search,
+                "ink-muted",
+                theme,
+                scale,
+            ))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .px(size("space-2"))
+                    .px(size_for("space-1", scale))
+                    .text_size(size_for("body", scale))
+                    .line_height(line_height_for("body", scale))
                     .text_color(color(ink, theme))
                     .truncate()
                     .child(shown),
@@ -86,33 +99,29 @@ impl TracewerkWindow {
     }
 
     pub(super) fn brand(
-        theme: tracewerk_gui::tokens::Theme,
+        _theme: tracewerk_gui::tokens::Theme,
+        scale: DisplayScale,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
+        let logo_px = tokens::length_for("icon-size", scale).unwrap_or(18.0);
         div()
             .id("app-logo")
             .flex()
             .flex_none()
             .items_center()
-            .gap(size("space-2"))
-            .pr(size("space-3"))
+            .gap(size_for("space-2", scale))
+            .pr(size_for("space-3", scale))
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.sync_tree_scroll_from_handle();
                 this.model.click_app_logo();
                 cx.notify();
             }))
-            .child(
-                div()
-                    .size(size("icon-size"))
-                    .rounded(size("radius-sm"))
-                    .bg(color("accent", theme))
-                    .border_1()
-                    .border_color(color("focus", theme)),
-            )
+            .child(Self::app_logo(logo_px))
             .child(
                 Self::text(TextRole::Ui, "Tracewerk")
-                    .text_size(size("title"))
+                    .text_size(size_for("title", scale))
+                    .line_height(line_height_for("title", scale))
                     .font_weight(FontWeight::SEMIBOLD),
             )
     }
@@ -126,27 +135,41 @@ impl TracewerkWindow {
         enabled: bool,
         theme: tracewerk_gui::tokens::Theme,
     ) -> gpui::Stateful<gpui::Div> {
-        let (bg, ink, hover_bg) = if primary {
-            (
-                color("accent", theme),
-                color("accent-ink", theme),
-                color("accent-soft", theme),
-            )
+        Self::toolbar_button_at(
+            id,
+            None,
+            label,
+            primary,
+            enabled,
+            theme,
+            DisplayScale::Standard,
+        )
+    }
+
+    pub(super) fn toolbar_button_at(
+        id: impl Into<gpui::ElementId>,
+        icon: Option<IconName>,
+        label: impl Into<gpui::SharedString>,
+        primary: bool,
+        enabled: bool,
+        theme: tracewerk_gui::tokens::Theme,
+        scale: DisplayScale,
+    ) -> gpui::Stateful<gpui::Div> {
+        let (bg, ink_token, hover_bg) = if primary {
+            ("accent", "accent-ink", "accent-soft")
         } else {
-            (
-                color("bg-2", theme),
-                color("ink", theme),
-                color("bg-3", theme),
-            )
+            ("bg-2", "ink", "bg-3")
         };
+        let ink = color(ink_token, theme);
         let button = div()
             .id(id)
             .flex()
             .flex_none()
             .items_center()
             .justify_center()
-            .h(size("row-height"))
-            .px(size("space-3"))
+            .gap(size_for("space-1", scale))
+            .h(size_for("row-height", scale))
+            .px(size_for("space-3", scale))
             .rounded(size("radius-sm"))
             .border_1()
             .border_color(if primary {
@@ -154,15 +177,19 @@ impl TracewerkWindow {
             } else {
                 color("line", theme)
             })
-            .bg(bg)
+            .bg(color(bg, theme))
             .text_color(ink)
-            .text_size(size("body"))
+            .text_size(size_for("body", scale))
+            .line_height(line_height_for("body", scale))
             .font_weight(FontWeight::SEMIBOLD)
+            .focus(move |s| s.border_2().border_color(color("focus", theme)))
+            .children(icon.map(|ic| Self::lucide_icon(ic, ink_token, theme, scale)))
             .child(label.into());
         if enabled {
-            button
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover_bg).border_color(color("accent", theme)))
+            button.cursor_pointer().hover(move |s| {
+                s.bg(color(hover_bg, theme))
+                    .border_color(color("accent", theme))
+            })
         } else {
             button.opacity(0.4)
         }
@@ -170,29 +197,61 @@ impl TracewerkWindow {
 
     pub(super) fn toolbar(&self, cx: &mut Context<Self>, metrics: &LayoutMetrics) -> gpui::Div {
         let theme = self.theme;
+        let scale = self.display_scale;
         let can_back = self.model.can_back();
-        let mut back = Self::toolbar_button("back", "Back", false, can_back, theme);
+        let mut back = Self::toolbar_button_at(
+            "back",
+            Some(IconName::Back),
+            "Back",
+            false,
+            can_back,
+            theme,
+            scale,
+        );
         if can_back {
             back = back.on_click(cx.listener(|this, _, window, cx| {
                 this.dispatch_command(AppCommand::Back, window, cx);
             }));
         }
         let can_reload = self.model.can_reload();
-        let mut reload = Self::toolbar_button("reload", "Reload", false, can_reload, theme)
-            .track_focus(self.focus_handle_for(FocusTarget::Reload))
-            .focus(move |s| s.border_color(color("focus", theme)));
+        let mut reload = Self::toolbar_button_at(
+            "reload",
+            Some(IconName::Reload),
+            "Reload",
+            false,
+            can_reload,
+            theme,
+            scale,
+        )
+        .track_focus(self.focus_handle_for(FocusTarget::Reload));
         if can_reload {
             reload = reload.on_click(cx.listener(|this, _, window, cx| {
                 this.dispatch_command(AppCommand::Reload, window, cx);
             }));
         }
         let can_new_id = true;
-        let mut new_id = Self::toolbar_button("new-id", "New ID", false, can_new_id, theme);
+        let mut new_id = Self::toolbar_button_at(
+            "new-id",
+            Some(IconName::NewId),
+            "New ID",
+            false,
+            can_new_id,
+            theme,
+            scale,
+        );
         new_id = new_id.on_click(cx.listener(|this, _, window, cx| {
             this.dispatch_command(AppCommand::NewId, window, cx);
         }));
         let can_jump = self.model.workspace_state() == WorkspaceState::Ready;
-        let mut jump = Self::toolbar_button("global-jump", "Jump (Ctrl+K)", false, can_jump, theme);
+        let mut jump = Self::toolbar_button_at(
+            "global-jump",
+            Some(IconName::Search),
+            "Jump (Ctrl+K)",
+            false,
+            can_jump,
+            theme,
+            scale,
+        );
         if can_jump {
             jump = jump.on_click(cx.listener(|this, _, window, cx| {
                 this.dispatch_command(AppCommand::OpenGlobalJump, window, cx);
@@ -201,21 +260,22 @@ impl TracewerkWindow {
         let controls = div()
             .flex()
             .items_center()
-            .gap(size("space-2"))
+            .gap(size_for("space-2", scale))
             .w_full()
             .max_w(px(metrics.header_control_width))
             .mx_auto()
-            .child(Self::brand(theme, cx))
+            .child(Self::brand(theme, scale, cx))
             .child(
-                Self::toolbar_button(
+                Self::toolbar_button_at(
                     "open",
+                    Some(IconName::Open),
                     "Open",
                     self.model.needs_chooser(),
                     self.model.can_open(),
                     theme,
+                    scale,
                 )
                 .track_focus(self.focus_handle_for(FocusTarget::Open))
-                .focus(move |s| s.border_color(color("focus", theme)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if this.model.dispatch(AppCommand::OpenWorkspace) {
                         this.open_chooser(cx);
@@ -224,14 +284,21 @@ impl TracewerkWindow {
             )
             .child(back)
             .child(
-                Self::toolbar_button("dashboard", "Dashboard", false, true, theme)
-                    .track_focus(self.focus_handle_for(FocusTarget::Dashboard))
-                    .focus(move |s| s.border_color(color("focus", theme)))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.sync_tree_scroll_from_handle();
-                        this.model.dispatch(AppCommand::ShowDashboard);
-                        cx.notify();
-                    })),
+                Self::toolbar_button_at(
+                    "dashboard",
+                    Some(IconName::Dashboard),
+                    "Dashboard",
+                    false,
+                    true,
+                    theme,
+                    scale,
+                )
+                .track_focus(self.focus_handle_for(FocusTarget::Dashboard))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.sync_tree_scroll_from_handle();
+                    this.model.dispatch(AppCommand::ShowDashboard);
+                    cx.notify();
+                })),
             )
             .child(reload)
             .child(new_id)
@@ -269,8 +336,8 @@ impl TracewerkWindow {
             .flex()
             .items_center()
             .flex_none()
-            .h(size("titlebar-height") + size("space-2"))
-            .px(size("space-3"))
+            .h(size_for("titlebar-height", scale) + size_for("space-2", scale))
+            .px(size_for("space-3", scale))
             .bg(color("bg-1", theme))
             .border_b_1()
             .border_color(color("line", theme))
@@ -279,6 +346,7 @@ impl TracewerkWindow {
 
     pub(super) fn status_bar(&self) -> gpui::Div {
         let theme = self.theme;
+        let scale = self.display_scale;
         let summary = if self.model.needs_chooser() {
             "Choose a manifest file to start".to_string()
         } else if self.model.error().is_some() {
@@ -297,22 +365,24 @@ impl TracewerkWindow {
             .flex()
             .flex_none()
             .items_center()
-            .gap(size("space-4"))
-            .h(size("statusbar-height"))
-            .px(size("space-3"))
+            .gap(size_for("space-4", scale))
+            .h(size_for("statusbar-height", scale))
+            .px(size_for("space-3", scale))
             .bg(color("bg-1", theme))
             .border_t_1()
             .border_color(color("line", theme))
             .child(
                 Self::text(TextRole::Ui, summary)
                     .flex_none()
-                    .text_size(size("caption"))
+                    .text_size(size_for("caption", scale))
+                    .line_height(line_height_for("caption", scale))
                     .font_weight(FontWeight::SEMIBOLD),
             )
             .child(
                 Self::text(TextRole::Ui, scope)
                     .flex_none()
-                    .text_size(size("caption"))
+                    .text_size(size_for("caption", scale))
+                    .line_height(line_height_for("caption", scale))
                     .text_color(color("ink-muted", theme)),
             )
             .children(progress.map(|indicator| {
@@ -325,14 +395,15 @@ impl TracewerkWindow {
                     .flex()
                     .flex_none()
                     .items_center()
-                    .px(size("space-2"))
+                    .px(size_for("space-2", scale))
                     .rounded(size("radius-sm"))
                     .border_1()
                     .border_color(color("accent", theme))
                     .bg(color("accent-soft", theme))
                     .child(
                         Self::text(TextRole::Ui, text)
-                            .text_size(size("caption"))
+                            .text_size(size_for("caption", scale))
+                            .line_height(line_height_for("caption", scale))
                             .text_color(color("accent", theme))
                             .font_weight(FontWeight::SEMIBOLD),
                     )
@@ -342,7 +413,8 @@ impl TracewerkWindow {
                     Self::text(TextRole::Path, path)
                         .min_w_0()
                         .truncate()
-                        .text_size(size("id-sm"))
+                        .text_size(size_for("caption", scale))
+                        .line_height(line_height_for("caption", scale))
                         .text_color(color("ink-muted", theme)),
                 ),
             )

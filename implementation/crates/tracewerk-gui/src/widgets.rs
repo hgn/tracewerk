@@ -1,17 +1,48 @@
-use gpui::{ElementId, FontWeight, SharedString, div, prelude::*};
+use gpui::{ElementId, FontWeight, SharedString, div, prelude::*, px};
+use gpui_kit::component::Icon;
 use tracewerk_gui::fonts::{self, TextRole};
-use tracewerk_gui::tokens::{ArtifactKind, Theme};
+use tracewerk_gui::icons::{self, IconName, icon_spec};
+use tracewerk_gui::tokens::{ArtifactKind, DisplayScale, Theme};
 
-use super::{TracewerkWindow, color, kind_color, size};
+use super::{TracewerkWindow, color, kind_color, line_height_for, size, size_for};
 
 impl TracewerkWindow {
+    pub(super) fn lucide_icon(
+        name: IconName,
+        fg_token: &str,
+        theme: Theme,
+        scale: DisplayScale,
+    ) -> Icon {
+        let icon_px = size_for("icon-size", scale);
+        Icon::empty()
+            .path(icon_spec(name).asset_path())
+            .text_color(color(fg_token, theme))
+            .w(icon_px)
+            .h(icon_px)
+    }
+
+    pub(super) fn app_logo(px_size: f32) -> gpui::Img {
+        gpui::img(icons::app_logo_path_for_size(px_size))
+            .w(px(px_size))
+            .h(px(px_size))
+    }
+
     pub(super) fn text(role: TextRole, text: impl Into<SharedString>) -> gpui::Div {
         fonts::with_role(div(), role).child(text.into())
     }
 
     pub(super) fn caption(text: impl Into<SharedString>, theme: Theme) -> gpui::Div {
+        Self::caption_at(text, theme, DisplayScale::Standard)
+    }
+
+    pub(super) fn caption_at(
+        text: impl Into<SharedString>,
+        theme: Theme,
+        scale: DisplayScale,
+    ) -> gpui::Div {
         Self::text(TextRole::Ui, text)
-            .text_size(size("caption"))
+            .text_size(size_for("caption", scale))
+            .line_height(line_height_for("caption", scale))
             .text_color(color("ink-muted", theme))
     }
 
@@ -20,6 +51,16 @@ impl TracewerkWindow {
         label: impl Into<SharedString>,
         active: bool,
         theme: Theme,
+    ) -> gpui::Stateful<gpui::Div> {
+        Self::pill_button_at(id, label, active, theme, DisplayScale::Standard)
+    }
+
+    pub(super) fn pill_button_at(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        active: bool,
+        theme: Theme,
+        scale: DisplayScale,
     ) -> gpui::Stateful<gpui::Div> {
         let (bg, ink, hover_bg) = if active {
             (
@@ -40,8 +81,9 @@ impl TracewerkWindow {
             .flex_none()
             .items_center()
             .justify_center()
-            .px(size("space-2"))
-            .py(size("space-1"))
+            .gap(size_for("space-1", scale))
+            .px(size_for("space-2", scale))
+            .py(size_for("space-1", scale))
             .rounded(size("radius-sm"))
             .border_1()
             .border_color(if active {
@@ -51,9 +93,11 @@ impl TracewerkWindow {
             })
             .bg(bg)
             .text_color(ink)
-            .text_size(size("caption"))
+            .text_size(size_for("caption", scale))
+            .line_height(line_height_for("caption", scale))
             .font_weight(FontWeight::SEMIBOLD)
             .cursor_pointer()
+            .focus(move |s| s.border_2().border_color(color("focus", theme)))
             .hover(move |s| s.bg(hover_bg).border_color(color("accent", theme)))
             .child(label.into())
     }
@@ -64,12 +108,23 @@ impl TracewerkWindow {
         bg: &str,
         theme: Theme,
     ) -> gpui::Div {
+        Self::badge_at(text, fg, bg, theme, DisplayScale::Standard)
+    }
+
+    pub(super) fn badge_at(
+        text: impl Into<SharedString>,
+        fg: &str,
+        bg: &str,
+        theme: Theme,
+        scale: DisplayScale,
+    ) -> gpui::Div {
         Self::text(TextRole::Ui, text)
             .flex_none()
-            .px(size("space-2"))
-            .py(size("space-1"))
+            .px(size_for("space-2", scale))
+            .py(size_for("space-1", scale))
             .rounded(size("radius-sm"))
-            .text_size(size("caption"))
+            .text_size(size_for("caption", scale))
+            .line_height(line_height_for("caption", scale))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(color(fg, theme))
             .bg(color(bg, theme))
@@ -86,11 +141,37 @@ impl TracewerkWindow {
     }
 
     pub(super) fn coverage_badge(covered: bool, theme: Theme) -> gpui::Div {
-        if covered {
-            Self::badge("\u{25CF} covered", "covered", "covered-soft", theme)
+        Self::coverage_badge_at(covered, theme, DisplayScale::Standard)
+    }
+
+    pub(super) fn coverage_badge_at(covered: bool, theme: Theme, scale: DisplayScale) -> gpui::Div {
+        let (icon, label, fg, bg) = if covered {
+            (IconName::Covered, "covered", "covered", "covered-soft")
         } else {
-            Self::badge("\u{25CB} uncovered", "uncovered", "uncovered-soft", theme)
-        }
+            (
+                IconName::Uncovered,
+                "uncovered",
+                "uncovered",
+                "uncovered-soft",
+            )
+        };
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(size_for("space-1", scale))
+            .px(size_for("space-2", scale))
+            .py(size_for("space-1", scale))
+            .rounded(size("radius-sm"))
+            .bg(color(bg, theme))
+            .child(Self::lucide_icon(icon, fg, theme, scale))
+            .child(
+                Self::text(TextRole::Ui, label)
+                    .text_size(size_for("caption", scale))
+                    .line_height(line_height_for("caption", scale))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(color(fg, theme)),
+            )
     }
 
     pub(super) fn state_badge(label: &str, theme: Theme) -> gpui::Div {
@@ -99,14 +180,23 @@ impl TracewerkWindow {
     }
 
     pub(super) fn kind_chip(kind: ArtifactKind, bg: &str, theme: Theme) -> gpui::Div {
+        Self::kind_chip_at(kind, bg, theme, DisplayScale::Standard)
+    }
+
+    pub(super) fn kind_chip_at(
+        kind: ArtifactKind,
+        bg: &str,
+        theme: Theme,
+        scale: DisplayScale,
+    ) -> gpui::Div {
         let fg = kind_color(kind, theme);
         div()
             .flex()
             .flex_none()
             .items_center()
-            .gap(size("space-1"))
-            .px(size("space-2"))
-            .py(size("space-1"))
+            .gap(size_for("space-1", scale))
+            .px(size_for("space-2", scale))
+            .py(size_for("space-1", scale))
             .rounded(size("radius-sm"))
             .border_1()
             .border_color(fg)
@@ -114,55 +204,83 @@ impl TracewerkWindow {
             .child(
                 div()
                     .flex_none()
-                    .w(size("space-2"))
-                    .h(size("space-2"))
+                    .w(size_for("space-2", scale))
+                    .h(size_for("space-2", scale))
                     .rounded(size("radius-sm"))
                     .bg(fg),
             )
             .child(
                 Self::text(TextRole::Ui, kind.label())
-                    .text_size(size("caption"))
+                    .text_size(size_for("caption", scale))
+                    .line_height(line_height_for("caption", scale))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(fg),
             )
     }
 
     pub(super) fn kind_legend(kinds: &[ArtifactKind], theme: Theme) -> gpui::Div {
-        let mut row = div().flex().flex_wrap().items_center().gap(size("space-2"));
+        Self::kind_legend_at(kinds, theme, DisplayScale::Standard)
+    }
+
+    pub(super) fn kind_legend_at(
+        kinds: &[ArtifactKind],
+        theme: Theme,
+        scale: DisplayScale,
+    ) -> gpui::Div {
+        let mut row = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(size_for("space-2", scale));
         for &kind in kinds {
-            row = row.child(Self::kind_chip(kind, "bg-1", theme));
+            row = row.child(Self::kind_chip_at(kind, "bg-1", theme, scale));
         }
         row
     }
 
     /// A panel heading: title on the left, optional note on the right.
     pub(super) fn panel_header(title: &str, note: Option<String>, theme: Theme) -> gpui::Div {
+        Self::panel_header_at(title, note, theme, DisplayScale::Standard)
+    }
+
+    pub(super) fn panel_header_at(
+        title: &str,
+        note: Option<String>,
+        theme: Theme,
+        scale: DisplayScale,
+    ) -> gpui::Div {
         div()
             .flex()
             .flex_none()
             .items_center()
             .justify_between()
-            .gap(size("space-2"))
-            .h(size("titlebar-height"))
-            .px(size("space-3"))
+            .gap(size_for("space-2", scale))
+            .h(size_for("titlebar-height", scale))
+            .px(size_for("space-3", scale))
             .border_b_1()
             .border_color(color("line", theme))
             .bg(color("bg-1", theme))
             .child(
                 Self::text(TextRole::Ui, title.to_string())
-                    .text_size(size("title"))
+                    .text_size(size_for("title", scale))
+                    .line_height(line_height_for("title", scale))
                     .font_weight(FontWeight::SEMIBOLD),
             )
-            .children(note.map(|n| Self::caption(n, theme)))
+            .children(note.map(|n| Self::caption_at(n, theme, scale)))
     }
 
     pub(super) fn section_title(text: &str, theme: Theme) -> gpui::Div {
+        Self::section_title_at(text, theme, DisplayScale::Standard)
+    }
+
+    pub(super) fn section_title_at(text: &str, theme: Theme, scale: DisplayScale) -> gpui::Div {
         Self::text(TextRole::Ui, text.to_string())
-            .text_size(size("label"))
+            .text_size(size_for("label", scale))
+            .line_height(line_height_for("label", scale))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(color("ink-muted", theme))
-            .pt(size("space-2"))
-            .pb(size("space-1"))
+            .pt(size_for("space-2", scale))
+            .pb(size_for("space-1", scale))
             .border_b_1()
             .border_color(color("line", theme))
     }
