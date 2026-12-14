@@ -173,3 +173,46 @@ fn req_0141_cli_exposes_trace_repairs_and_matrix_queries_deterministically() {
     ]);
     assert_eq!(bad_trace.status.code(), Some(2));
 }
+
+#[test]
+fn req_0129_req_0141_cli_query_overview_active_id_and_priority_limit_match_core() {
+    let manifest = workspace_manifest("northline");
+    let manifest_str = manifest.to_str().expect("utf8 manifest path");
+
+    let args = [
+        "query",
+        "overview",
+        "--manifest",
+        manifest_str,
+        "--active-id",
+        "002072C6FE034A0E",
+        "--priority-limit",
+        "5",
+        "--format",
+        "json",
+    ];
+    let out_a = run_query_cli(&args);
+    let out_b = run_query_cli(&args);
+    assert_eq!(out_a.status.code(), Some(0));
+    assert_eq!(
+        out_a.stdout, out_b.stdout,
+        "overview JSON with active-id and priority-limit must be byte-identical across runs"
+    );
+
+    let cli_json: Value = serde_json::from_slice(&out_a.stdout).expect("valid overview JSON");
+    let core_result = query_overview_workspace(
+        &manifest,
+        &OverviewQuery {
+            active_id: Some("002072C6FE034A0E".to_string()),
+            priority_limit: Some(5),
+        },
+    )
+    .expect("core overview");
+    let core_json = serde_json::to_value(&core_result).expect("serialize core overview");
+    assert_eq!(cli_json, core_json);
+    assert_eq!(
+        cli_json["active_context"]["id"].as_str(),
+        Some("002072C6FE034A0E")
+    );
+    assert!(cli_json["priority_queue"].as_array().map_or(0, Vec::len) <= 5);
+}

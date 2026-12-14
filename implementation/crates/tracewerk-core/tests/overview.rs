@@ -89,3 +89,40 @@ fn req_0129_req_0141_overview_matches_core_analysis_on_northline_and_market_bell
         assert!(overview_a.active_context.is_some());
     }
 }
+
+#[test]
+fn req_0141_repairs_category_filter_runs_in_core_before_paging() {
+    let manifest_path = workspace_manifest("northline");
+    let overview = query_overview_workspace(&manifest_path, &OverviewQuery::default())
+        .expect("query overview");
+
+    let cases = [
+        ("failed", overview.testcases.failed),
+        ("skipped", overview.testcases.skipped),
+        ("structural_finding", overview.findings.total),
+    ];
+
+    for (cat, expected_total) in cases {
+        let paged = tracewerk_core::repairs::query_repairs_workspace(
+            &manifest_path,
+            &tracewerk_core::repairs::RepairsQuery {
+                search: None,
+                category: Some(cat.to_string()),
+                group_by: tracewerk_core::repairs::RepairGroupBy::CauseCategory,
+                page: Some(1),
+                page_size: Some(2),
+            },
+        )
+        .expect("query repairs by category");
+
+        assert_eq!(
+            paged.total_items, expected_total,
+            "total_items for category {cat} must reflect all matching items before paging"
+        );
+        assert!(paged.items.len() <= 2);
+        assert!(
+            paged.items.iter().all(|item| item.category == cat),
+            "all returned items must match category {cat}"
+        );
+    }
+}

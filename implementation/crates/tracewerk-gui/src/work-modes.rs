@@ -609,20 +609,52 @@ impl ViewModel {
         group_by: RepairGroupBy,
     ) -> Option<RepairsResult> {
         let report = self.report.as_ref()?;
-        let mut res = query_repairs(
+        Some(query_repairs(
             report,
             &RepairsQuery {
                 search: search.map(str::to_string),
+                category: self.repair_category_filter.clone(),
                 group_by,
                 page: None,
                 page_size: Some(200),
             },
-        );
-        if let Some(cat) = self.repair_category_filter.as_deref() {
-            res.items.retain(|item| item.category == cat);
-            res.total_items = res.items.len();
+        ))
+    }
+
+    /// Returns a concise status-bar label for the active mode and scope (`REQ-0128`, `REQ-0129`).
+    pub fn status_scope_label(&self) -> String {
+        let base = match self.active_view() {
+            ActiveView::NoWorkspace => return "No workspace".to_string(),
+            ActiveView::Dashboard => "Dashboard",
+            ActiveView::FailedList => "Dashboard · failed",
+            ActiveView::NewId => "New ID",
+            ActiveView::Tree => WorkMode::Specify.label(),
+            ActiveView::Trace => WorkMode::Trace.label(),
+            ActiveView::Repair => WorkMode::Repair.label(),
+            ActiveView::Revision => WorkMode::Change.label(),
+            ActiveView::Release => WorkMode::Release.label(),
+            ActiveView::Setup => WorkMode::Setup.label(),
+        };
+        let mut parts = vec![base.to_string()];
+        if let Some(cat) = self
+            .repair_category_filter
+            .as_deref()
+            .or_else(|| self.category_health_filter())
+        {
+            parts.push(cat.to_string());
         }
-        Some(res)
+        if let Some(id) = self.selected_id() {
+            let ops = self
+                .requirements()
+                .iter()
+                .find(|r| r.id == id)
+                .and_then(ops_code);
+            match ops {
+                Some(code) => parts.push(format!("{code} ({id})")),
+                None => parts.push(id.to_string()),
+            }
+        }
+        parts.join(" · ")
     }
 
     /// Returns the coverage matrix from core for the Release view.

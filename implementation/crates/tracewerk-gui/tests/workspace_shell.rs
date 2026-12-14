@@ -235,3 +235,97 @@ fn req_0128_req_0129_findings_card_routes_to_structural_findings_and_new_id_keep
     assert!(model.handle_shortcut(Shortcut::Esc));
     assert!(!model.global_jump_open());
 }
+
+#[test]
+fn req_0129_req_0141_health_cards_and_flow_bands_open_exact_core_scoped_results() {
+    let mut model = ViewModel::open(&northline_manifest());
+    let ov = model.workspace_overview().expect("overview");
+
+    // 1. Coverage card -> Specify mode with unverified filter and uncovered selection
+    assert!(model.open_overview_health_card(OverviewHealthCard::Coverage));
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Specify));
+    assert_eq!(model.category_health_filter(), Some("unverified"));
+    assert!(model.selected_id().is_some());
+    model.back();
+
+    // 2. FailedTests card -> Repair mode with "failed" category scoped in core
+    assert!(model.open_overview_health_card(OverviewHealthCard::FailedTests));
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Repair));
+    assert_eq!(model.repair_category_filter(), Some("failed"));
+    let failed_repairs = model
+        .repair_queue(None, tracewerk_core::RepairGroupBy::CauseCategory)
+        .expect("failed repairs");
+    assert_eq!(failed_repairs.total_items, ov.testcases.failed);
+    assert!(failed_repairs.items.iter().all(|i| i.category == "failed"));
+    model.back();
+
+    // 3. SkippedTests card -> Repair mode with "skipped" category scoped in core
+    assert!(model.open_overview_health_card(OverviewHealthCard::SkippedTests));
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Repair));
+    assert_eq!(model.repair_category_filter(), Some("skipped"));
+    let skipped_repairs = model
+        .repair_queue(None, tracewerk_core::RepairGroupBy::CauseCategory)
+        .expect("skipped repairs");
+    assert_eq!(skipped_repairs.total_items, ov.testcases.skipped);
+    assert!(
+        skipped_repairs
+            .items
+            .iter()
+            .all(|i| i.category == "skipped")
+    );
+    model.back();
+
+    // 4. StructuralFindings card -> Repair mode with "structural_finding" category scoped in core
+    assert!(model.open_overview_health_card(OverviewHealthCard::StructuralFindings));
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Repair));
+    assert_eq!(model.repair_category_filter(), Some("structural_finding"));
+    let finding_repairs = model
+        .repair_queue(None, tracewerk_core::RepairGroupBy::CauseCategory)
+        .expect("finding repairs");
+    assert_eq!(finding_repairs.total_items, ov.findings.total);
+    assert!(
+        finding_repairs
+            .items
+            .iter()
+            .all(|i| i.category == "structural_finding")
+    );
+    model.back();
+
+    // 5. All four flow bands -> matching target mode, health filter, and sample ID
+    for band in &ov.flow.bands {
+        assert!(model.open_overview_flow_band(&band.key));
+        let expected_mode = WorkMode::from_key(&band.target_mode).expect("valid target mode");
+        assert_eq!(model.active_work_mode(), Some(expected_mode));
+        assert_eq!(
+            model.category_health_filter(),
+            band.health_filter.as_deref()
+        );
+        if let Some(sample) = &band.sample_id {
+            assert_eq!(model.selected_id(), Some(sample.as_str()));
+        }
+        model.back();
+    }
+}
+
+#[test]
+fn req_0128_status_scope_label_tracks_mode_and_scope_across_navigation_and_back() {
+    let mut model = ViewModel::open(&northline_manifest());
+    assert!(model.status_scope_label().contains("Dashboard"));
+
+    assert!(model.open_overview_health_card(OverviewHealthCard::FailedTests));
+    let repair_label = model.status_scope_label();
+    assert!(repair_label.contains("Verify & Repair"));
+    assert!(repair_label.contains("failed"));
+
+    model.back();
+    assert!(model.status_scope_label().contains("Dashboard"));
+
+    assert!(model.open_work_mode(WorkMode::Trace));
+    model.select("002072C6FE034A0E");
+    let trace_label = model.status_scope_label();
+    assert!(trace_label.contains("Trace & Link"));
+    assert!(trace_label.contains("002072C6FE034A0E"));
+
+    assert!(model.click_app_logo());
+    assert!(model.status_scope_label().contains("Dashboard"));
+}

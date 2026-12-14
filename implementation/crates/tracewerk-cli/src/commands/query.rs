@@ -258,6 +258,7 @@ fn run_repairs(args: &RepairsArgs) -> u8 {
     };
     let query = RepairsQuery {
         search: args.search.clone(),
+        category: None,
         group_by,
         page: args.page,
         page_size: args.page_size,

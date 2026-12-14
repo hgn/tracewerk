@@ -288,6 +288,7 @@ impl TracewerkWindow {
         } else {
             format!("Covered {} of {}", self.model.covered(), self.model.total())
         };
+        let scope = self.model.status_scope_label();
         let path = self
             .model
             .manifest_path()
@@ -309,6 +310,12 @@ impl TracewerkWindow {
                     .flex_none()
                     .text_size(size("caption"))
                     .font_weight(FontWeight::SEMIBOLD),
+            )
+            .child(
+                Self::text(TextRole::Ui, scope)
+                    .flex_none()
+                    .text_size(size("caption"))
+                    .text_color(color("ink-muted", theme)),
             )
             .children(progress.map(|indicator| {
                 let text = if indicator.animated {

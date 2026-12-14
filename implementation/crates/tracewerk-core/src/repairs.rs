@@ -37,6 +37,7 @@ impl RepairGroupBy {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RepairsQuery {
     pub search: Option<String>,
+    pub category: Option<String>,
     pub group_by: RepairGroupBy,
     pub page: Option<usize>,
     pub page_size: Option<usize>,
@@ -298,6 +299,16 @@ pub fn query_repairs(report: &CheckReport, query: &RepairsQuery) -> RepairsResul
                     .iter()
                     .any(|l| l.file.to_ascii_lowercase().contains(&needle))
         });
+    }
+
+    if let Some(category) = query
+        .category
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let needle = category.to_ascii_lowercase();
+        items.retain(|item| item.category.to_ascii_lowercase() == needle);
     }
 
     if query.group_by == RepairGroupBy::Source {
