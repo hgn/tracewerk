@@ -271,7 +271,7 @@ terms:
       - style addon
 
   - term: New ID
-    definition: "Desktop app action and label that generates one Tracewerk ID with tracewerk-core and opens a new draft for it."
+    definition: "Desktop action that opens a blocking modal to prepare a new requirement, link evidence to a requirement, or reserve several Tracewerk IDs."
     forbidden_aliases:
       - New draft
 

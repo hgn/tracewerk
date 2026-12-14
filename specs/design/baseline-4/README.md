@@ -1,4 +1,4 @@
-# Baseline 4 desktop design
+# Baseline 4.1 desktop design
 
 For REQ-0125, capture each release view at 3840x2160 in the Light theme at 100% scale.
 Use real workspace values, paths, lines and outcomes. Open the state in the table
@@ -10,6 +10,8 @@ and check that every listed element is visible in the screenshot.
 | [Layered trace](reference/02-traceability-layered.svg) | Open OPS-003013, select two hops, expand its parent and focus a card. Check the breadcrumb, controls, five lanes, labeled edges, hidden counts, preview and legend. |
 | [Actionable violations](reference/03-violations-actionable.svg) | Select the failed dispatch check. Compare the group controls, progress and filtered list on the left with the cause, impact, numbered steps, locations and navigation on the right. |
 | [Requirements by category](reference/04-requirements-by-category.svg) | Expand Scheduling, Dispatch, River terminal. Compare the tree and health bars, breadcrumb, filters, paged table, kind and health chips, source actions and bottom preview. |
+| [New ID modal](reference/05-new-id-context.svg) | Select OPS-003013 in River terminal and open New ID. Enter a similar title. Check the dimmed workspace, three modes, category and parent strip, Clear context, kind controls, title, match and Inspect, description and editable placement on the left. On the right check the ID, Copy ID, regenerate action, three formats, snippet, target file and line, editor and target controls. Check the handoff steps, shortcuts, Cancel, Copy Snippet and Copy & Close. |
+| [New ID after Reload](reference/05b-new-id-after-reload.svg) | Copy the child definition, paste and save it in the external editor, then Reload. Check the confirmation with its ID, indexed file and line, category, parent, Jump to item, link and New ID actions. Check the increased branch count, new row, missing evidence, selected preview with source actions, and status bar. |
 | [Coverage matrix](reference/06-coverage-matrix.svg) | Open the failed JUnit cell for OPS-000100. Compare the summary, scope controls, column switches, grouped rows, readiness, paging and right evidence drawer. |
 
 The window starts on the dashboard. Rail and focus buttons open the mode's main view directly.
@@ -18,7 +20,7 @@ Change opens the existing revision and impact view. Setup shows configured sourc
 rules, diagnostics and Retry. Back restores selection, filters and page. The command bar offers
 workspace and focus, global jump (Ctrl+K), Back, Reload (Ctrl+R), New ID (Ctrl+N) and Modes.
 The app logo opens the dashboard. Keep the desktop menus and Settings reachable. Every New ID
-entry opens the existing draft flow. The status bar identifies the workspace and current scope.
+entry opens the blocking New ID modal for the current selection. The status bar identifies the workspace and current scope.
 
 | Mode | Main view |
 | --- | --- |
@@ -31,7 +33,7 @@ entry opens the existing draft flow. The status bar identifies the workspace and
 
 ## Size and color
 
-Use the approved 1920-wide composition, including the 84 px mode rail. The five redesigned
+Use the approved 1920-wide composition, including the 84 px mode rail. The redesigned
 views use the available width inside the shell. Baseline 3 form and prose limits still apply
 to the draft and to reading text. Use the existing Light and Dark artifact-kind tokens from
 [baseline 3](../baseline-3/tokens.json). Tint Lucide SVGs from gpui-kit-assets with the
@@ -52,7 +54,7 @@ physical display. Read a path, a failed outcome and its repair step without zoom
 
 At 4K use 5, 10, 15, 20, 30 and 40 px for the six spacing tokens in ascending order.
 Apply them to icon gaps, control padding, panel insets, lane gutters and section gaps.
-Grow rows and bars to fit their line height and padding. Check all five views at all three
+Grow rows and bars to fit their line height and padding. Check all seven states at all three
 supported display sizes for readable text, visible focus and zero horizontal shell scroll.
 
 ## Counts and paths

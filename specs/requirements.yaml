@@ -1,12 +1,15 @@
 # Atomic derived requirements (REQ-NNNN) linked to specs/hlr.yaml.
 # Baseline 4 starts at REQ-0125. Earlier IDs keep their original baseline history.
-# For the five redesigned views, REQ-0125 and REQ-0126 replace the old dashboard/header
+# For the redesigned views, REQ-0125 and REQ-0126 replace the old dashboard/header
 # width, gap and pane limits in REQ-0094 and REQ-0109. Measure centering in REQ-0110
 # inside the content area beside the rail. Draft form and prose limits still apply.
 # REQ-0128 and REQ-0129 replace the four dashboard focus choices in REQ-0124,
 # the three-column grouping in REQ-0115 and the zero-row preview limit in REQ-0117.
 # The editor preference in REQ-0137 persists separately from REQ-0114 session settings.
 # REQ-0141 extends the CLI after the baseline 3 interface check in REQ-0112.
+
+# Baseline 4.1 starts at REQ-0144. In the New ID modal, Copy Snippet copies the
+# selected preview. REQ-0068 and REQ-0069 still govern definition copies.
 
 requirements:
   - id: REQ-0001
@@ -886,13 +889,13 @@ requirements:
     parent_id: HLR-0010
     title: Generate a Tracewerk ID in the desktop app
     statement: >-
-      A New ID action generates one Tracewerk ID by calling the tracewerk-
+      Starting a New Requirement draft generates one Tracewerk ID by calling the tracewerk-
       core ID generator with role DEF. It uses no network and no host command,
       and it writes no file.
     verification: component
     criterion: >-
-      After 1 New ID action, the draft ID matches ^[0-9A-F]{16}$ and decodes
-      as a valid ID under ADR-0002. 20 New ID actions give 20 distinct IDs. A
+      After starting 1 New Requirement draft, the ID matches ^[0-9A-F]{16}$ and decodes
+      as a valid ID under ADR-0002. 20 new requirement drafts give 20 distinct IDs. A
       socket trace shows 0 network connections and the workspace digests stay
       identical.
 
@@ -1587,9 +1590,9 @@ requirements:
 
   - id: REQ-0125
     parent_id: HLR-0012
-    title: Match the five approved desktop views
+    title: Match the seven approved desktop states
     statement: >-
-      Use the content, elements and arrangement of the five SVGs in the baseline 4 design
+      Use the content, elements and arrangement of the seven SVGs in the baseline 4.1 design
       reference.
     verification: acceptance
     criterion: >-
@@ -1599,7 +1602,7 @@ requirements:
       the regions follow the same left to right and top to bottom arrangement as the SVG,
       the view uses the specified colors for each artifact kind and the specified Lucide icons,
       and all text is visible without clipping. Exact pixel positions, sizes and the wording
-      of sample data may differ. All five screenshots must pass.
+      of sample data may differ. All seven screenshots must pass.
 
   - id: REQ-0126
     parent_id: HLR-0012
@@ -1608,7 +1611,7 @@ requirements:
       Apply the 4K type and spacing tokens to each redesigned view at 3840x2160 and 100 percent.
     verification: acceptance
     criterion: >-
-      On a physical 4K display, compare all five views to the design table. Body text measures 17
+      On a physical 4K display, compare all seven states to the design table. Body text measures 17
       logical px, captions 15 px and default item spacing 10 px. All listed roles resolve to their
       specified values. Read the selected path and repair step without zoom or horizontal shell
       scroll.
@@ -1621,7 +1624,7 @@ requirements:
       original SVG for the Tracewerk app logo.
     verification: unit
     criterion: >-
-      Inspect all five views in both themes. Every control icon resolves to a Lucide asset and the
+      Inspect all seven states in both themes. Every control icon resolves to a Lucide asset and the
       current foreground token. The app logo resolves to the Tracewerk SVG.
 
   - id: REQ-0128
@@ -1634,7 +1637,7 @@ requirements:
     criterion: >-
       On Northline activate each of the six modes by pointer and keyboard. Each opens its named
       view in one action. Back restores selection, filters and page. Dashboard returns to the
-      summary. Ctrl+N from each mode opens the existing draft flow.
+      summary. Ctrl+N from each mode opens the context-first New ID modal.
 
   - id: REQ-0129
     parent_id: HLR-0012
@@ -1820,3 +1823,135 @@ requirements:
       Verify the HLR, its described child and one leaf through two REF edges. Compare three
       covered rows, a skipped testcase and an unverified leaf to the expected report. Check both
       test functions, absent owner and last change, and zero category branches.
+
+  - id: REQ-0144
+    parent_id: HLR-0010
+    title: Open New ID as a blocking modal
+    statement: >-
+      Each New ID entry opens the same modal over the current view and keeps focus inside it.
+    verification: component
+    criterion: >-
+      Open with Ctrl+N, the command bar and a category action. Focus starts in the main input.
+      Tab and Shift+Tab stay inside. Clicking the dimmed view leaves its selection unchanged.
+      Esc closes the modal. Reopen and restore the edited draft with its text and IDs in the
+      same session. After restart the draft is gone.
+
+  - id: REQ-0145
+    parent_id: HLR-0010
+    title: Use the current selection as the starting context
+    statement: >-
+      Prefill the modal from the category, parent requirement or missing evidence lane.
+      Clear context removes the inherited values.
+    verification: component
+    criterion: >-
+      A category gives its path. A selected requirement gives its ID as parent and its
+      category if present. A missing IMPL cell selects Link Evidence with that row's ID and
+      IMPL. Clear context empties the inherited fields and leaves the workspace selection intact.
+      Opening without a workspace permits a new requirement with no parent or category.
+
+  - id: REQ-0146
+    parent_id: HLR-0010
+    title: Prepare a definition in New Requirement
+    statement: >-
+      New Requirement prepares one TW:DEF definition with the entered title, optional
+      description, category and parent.
+    verification: component
+    criterion: >-
+      Extract the copied Markdown and YAML in separate temporary sources. Both give the draft
+      ID, title, description, chosen category and a refinement to the chosen parent. Clearing
+      the parent removes the refinement while keeping the category.
+
+  - id: REQ-0147
+    parent_id: HLR-0010
+    title: Link evidence to the selected requirement
+    statement: >-
+      Link Evidence uses the selected requirement ID for the chosen ARCH, IMPL or VER token.
+    verification: component
+    criterion: >-
+      Select each role for one requirement. Each evidence snippet contains TW:<ROLE>:<ID>
+      with that role and the selected ID. No new ID or definition is generated. Without a
+      selected requirement, the modal asks for one before it enables the evidence copy.
+
+  - id: REQ-0148
+    parent_id: HLR-0010
+    title: Reserve a batch of IDs
+    statement: >-
+      Reserve Batch prepares 2 to 20 collision-checked IDs in one session draft.
+    verification: component
+    criterion: >-
+      Reserve 2 and then 20 IDs. The copied ID only lists have one ID per line, all distinct
+      across both batches and absent from the workspace and other open drafts.
+
+  - id: REQ-0149
+    parent_id: HLR-0010
+    title: Show matching workspace titles as the user types
+    statement: >-
+      Check the draft title against workspace requirement titles on each edit. Show exact and
+      similar matches inline with an action to inspect the existing requirement.
+    verification: component
+    criterion: >-
+      Enter an existing title, then append one word. The first result labels the existing row
+      as exact and the second as similar. Each shows its title, ID and source location.
+      Inspect opens that requirement. An unrelated title clears the previous match.
+
+  - id: REQ-0150
+    parent_id: HLR-0010
+    title: Preview the selected paste format
+    statement: >-
+      Show the current snippet in Markdown, YAML or ID only. Keep the IDs stable across edits
+      and format changes.
+    verification: component
+    criterion: >-
+      Switch a child definition through all three formats. Markdown and YAML show the current
+      title and parent. ID only shows its bare ID. A batch preview lists all reserved IDs in
+      the same order in every format. An explicit regeneration of a new ID updates its preview.
+
+  - id: REQ-0151
+    parent_id: HLR-0010
+    title: Show where to paste and open that location in the editor
+    statement: >-
+      Where to paste shows a configured editable file and a one-based line for the current
+      snippet. Open in editor opens that location through the editor action in REQ-0137.
+    verification: component
+    criterion: >-
+      For a Markdown child in its parent's source, show the file and suggest insertion after
+      the parent definition. Compare the displayed line and captured editor arguments with the
+      source. With no matching configured file, show that no target is available and allow Copy ID.
+
+  - id: REQ-0152
+    parent_id: HLR-0010
+    title: Copy from the modal
+    statement: >-
+      Copy ID copies the bare ID. Copy Snippet copies the preview. Copy & Close copies the
+      preview and closes the modal on success.
+    verification: component
+    criterion: >-
+      Compare clipboard text after each action. Copy ID and Copy Snippet keep the modal open.
+      Ctrl+Enter has the same result as Copy & Close. A failed copy keeps the draft open for
+      Retry. Source file digests stay the same after all three actions and editor launch.
+
+  - id: REQ-0153
+    parent_id: HLR-0010
+    title: Offer to jump to the copied definition after Reload
+    statement: >-
+      Track the copied new ID in the session. On Reload, offer Jump to item when the loaded
+      workspace contains its definition.
+    verification: component
+    criterion: >-
+      Reload before saving and check that the ID is still pending. Paste and save the
+      definition externally, then reload with Ctrl+R. The confirmation replaces the pending
+      notice and shows the ID and actual source file and line. Jump to item or Enter selects
+      the new requirement and shows its preview.
+
+  - id: REQ-0154
+    parent_id: HLR-0010
+    title: Expose New ID results through the public core and CLI
+    statement: >-
+      tracewerk-core generates IDs, checks titles, renders snippets and suggests paste targets.
+      tracewerk-cli exposes these operations in one JSON command. The GUI presents the public
+      core results and handles focus, navigation, clipboard and editor actions under ADR-0014.
+    verification: component
+    criterion: >-
+      Run the command without a display. Check generated IDs against ADR-0002 and the supplied
+      exclusions. With the same draft IDs and workspace, compare matches, snippet bytes and
+      suggested file and line across CLI JSON, the public core result and the GUI model.
