@@ -12,7 +12,7 @@ use tracewerk_gui::tokens::{self, ArtifactKind, Theme};
 
 use super::{TracewerkWindow, color, kind_color, size};
 
-struct DrilldownHeader<'a, FPrev, FNext, FClose> {
+struct DrilldownHeader<'a> {
     title: &'a str,
     range_label: String,
     has_prev: bool,
@@ -20,9 +20,9 @@ struct DrilldownHeader<'a, FPrev, FNext, FClose> {
     prev_id: &'static str,
     next_id: &'static str,
     close_id: &'static str,
-    on_prev: FPrev,
-    on_next: FNext,
-    on_close: FClose,
+    on_prev: fn(&mut TracewerkWindow),
+    on_next: fn(&mut TracewerkWindow),
+    on_close: fn(&mut TracewerkWindow),
 }
 
 impl TracewerkWindow {
@@ -84,16 +84,11 @@ impl TracewerkWindow {
             .children(kind.map(|k| Self::kind_chip(k, bg, theme)))
     }
 
-    fn drilldown_header<FPrev, FNext, FClose>(
-        spec: DrilldownHeader<'_, FPrev, FNext, FClose>,
+    fn drilldown_header(
+        spec: DrilldownHeader<'_>,
         theme: Theme,
         cx: &mut Context<Self>,
-    ) -> gpui::Div
-    where
-        FPrev: Fn(&mut Self, &mut Context<Self>) + 'static,
-        FNext: Fn(&mut Self, &mut Context<Self>) + 'static,
-        FClose: Fn(&mut Self, &mut Context<Self>) + 'static,
-    {
+    ) -> gpui::Div {
         let on_prev = spec.on_prev;
         let on_next = spec.on_next;
         let on_close = spec.on_close;
@@ -101,14 +96,14 @@ impl TracewerkWindow {
             Self::toolbar_button(spec.prev_id, "Previous", false, spec.has_prev, theme);
         if spec.has_prev {
             prev_btn = prev_btn.on_click(cx.listener(move |this, _, _, cx| {
-                on_prev(this, cx);
+                on_prev(this);
                 cx.notify();
             }));
         }
         let mut next_btn = Self::toolbar_button(spec.next_id, "Next", false, spec.has_next, theme);
         if spec.has_next {
             next_btn = next_btn.on_click(cx.listener(move |this, _, _, cx| {
-                on_next(this, cx);
+                on_next(this);
                 cx.notify();
             }));
         }
@@ -128,7 +123,7 @@ impl TracewerkWindow {
                     .child(
                         Self::toolbar_button(spec.close_id, "Close", false, true, theme).on_click(
                             cx.listener(move |this, _, _, cx| {
-                                on_close(this, cx);
+                                on_close(this);
                                 cx.notify();
                             }),
                         ),
@@ -504,9 +499,9 @@ impl TracewerkWindow {
                         prev_id: "category-prev",
                         next_id: "category-next",
                         close_id: "close-category",
-                        on_prev: |this: &mut Self, _| this.model.step_category_prev(),
-                        on_next: |this: &mut Self, _| this.model.step_category_next(),
-                        on_close: |this: &mut Self, _| this.model.close_category(),
+                        on_prev: |this| this.model.step_category_prev(),
+                        on_next: |this| this.model.step_category_next(),
+                        on_close: |this| this.model.close_category(),
                     },
                     theme,
                     cx,
@@ -534,9 +529,9 @@ impl TracewerkWindow {
                         prev_id: "arch-links-prev",
                         next_id: "arch-links-next",
                         close_id: "close-arch-links",
-                        on_prev: |this: &mut Self, _| this.model.step_arch_links_prev(),
-                        on_next: |this: &mut Self, _| this.model.step_arch_links_next(),
-                        on_close: |this: &mut Self, _| this.model.close_arch_links(),
+                        on_prev: |this| this.model.step_arch_links_prev(),
+                        on_next: |this| this.model.step_arch_links_next(),
+                        on_close: |this| this.model.close_arch_links(),
                     },
                     theme,
                     cx,
