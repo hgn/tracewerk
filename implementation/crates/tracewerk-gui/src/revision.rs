@@ -163,13 +163,14 @@ impl ViewModel {
 
     /// Opens the selected workspace requirement in a session-only revision (REQ-0073).
     pub fn revise_selected(&mut self) -> Result<&Draft, String> {
-        self.record_command_dispatch(TimedCommand::Edit);
+        let dispatch_ms = self.command_dispatch_time();
         let id = self
             .selected_requirement()
             .ok_or("No requirement selected")?
             .id
             .clone();
-        if !self.select_draft(&id) {
+        let selected_existing = self.with_command_scope(|this| this.select_draft(&id));
+        if !selected_existing {
             let workspace = self
                 .revision_workspace
                 .as_ref()
@@ -178,7 +179,10 @@ impl ViewModel {
             let supported = workspace.is_supported_source(&id);
             self.push_revision_draft(base, supported);
         }
-        self.activate_revision_view()
+        self.activate_revision_view()?;
+        self.commit_command_dispatch(TimedCommand::Edit, dispatch_ms);
+        self.active_draft()
+            .ok_or_else(|| "No active revision".to_string())
     }
 
     pub(super) fn deactivate_revision(&mut self) {

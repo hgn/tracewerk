@@ -172,8 +172,12 @@ fn fix_reference_from(index: usize, v: &ReportViolation) -> FixReference {
 
 impl ViewModel {
     pub fn open_violations(&mut self) {
-        self.record_command_dispatch(crate::model::TimedCommand::Drilldown);
+        if self.violations_open {
+            return;
+        }
+        let dispatch_ms = self.command_dispatch_time();
         self.violations_open = true;
+        self.commit_command_dispatch(crate::model::TimedCommand::Drilldown, dispatch_ms);
     }
 
     pub fn close_violations(&mut self) {

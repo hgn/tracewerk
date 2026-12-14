@@ -109,20 +109,26 @@ impl ViewModel {
 
     /// Selects an open draft by ID and activates it in the form.
     pub fn select_draft(&mut self, id: &str) -> bool {
-        self.record_command_dispatch(TimedCommand::Select);
         let Some(idx) = self.drafts.iter().position(|d| d.id == id) else {
             return false;
         };
+        let changed = self.active_draft != Some(idx)
+            || self.selected.as_deref() != Some(id)
+            || self.overview_shown;
+        let dispatch_ms = self.command_dispatch_time();
         self.active_draft = Some(idx);
         self.sync_legacy_draft_flags();
         self.selected = Some(id.to_string());
         self.overview_shown = false;
+        if changed {
+            self.commit_command_dispatch(TimedCommand::Select, dispatch_ms);
+        }
         true
     }
 
     /// Updates the active draft's title at once and records an undo step (`REQ-0065`, `REQ-0072`).
     pub fn set_draft_title(&mut self, title: &str) {
-        self.record_command_dispatch(TimedCommand::Edit);
+        let dispatch_ms = self.command_dispatch_time();
         let Some(idx) = self.active_draft else {
             return;
         };
@@ -137,11 +143,12 @@ impl ViewModel {
         draft.title_cursor = draft.title.len();
         self.cache.invalidate_tree_order();
         self.sync_legacy_draft_flags();
+        self.commit_command_dispatch(TimedCommand::Edit, dispatch_ms);
     }
 
     /// Updates the active draft's multi-line description at once and records an undo step (`REQ-0065`, `REQ-0072`).
     pub fn set_draft_description(&mut self, description: &str) {
-        self.record_command_dispatch(TimedCommand::Edit);
+        let dispatch_ms = self.command_dispatch_time();
         let normalized = description.replace("\r\n", "\n");
         let Some(idx) = self.active_draft else {
             return;
@@ -156,6 +163,7 @@ impl ViewModel {
         draft.description = normalized;
         draft.description_cursor = draft.description.len();
         self.sync_legacy_draft_flags();
+        self.commit_command_dispatch(TimedCommand::Edit, dispatch_ms);
     }
 
     /// Updates the active draft's title cursor position, clamped to a valid char boundary.
@@ -178,17 +186,19 @@ impl ViewModel {
 
     /// Updates the active draft's output format (`REQ-0065`).
     pub fn set_draft_format(&mut self, format: DraftFormat) {
-        self.record_command_dispatch(TimedCommand::Edit);
+        let dispatch_ms = self.command_dispatch_time();
         if let Some(idx) = self.active_draft
             && let Some(draft) = self.drafts.get_mut(idx)
+            && draft.format != format
         {
             draft.format = format;
+            self.commit_command_dispatch(TimedCommand::Edit, dispatch_ms);
         }
     }
 
     /// Undoes the last title/description edit when the draft form holds focus (`REQ-0072`).
     pub fn undo_draft(&mut self) -> bool {
-        self.record_command_dispatch(TimedCommand::Undo);
+        let dispatch_ms = self.command_dispatch_time();
         if !self.is_draft_focused() {
             return false;
         }
@@ -205,6 +215,7 @@ impl ViewModel {
         draft.redo_stack.push(current);
         draft.apply_snapshot(prev);
         self.sync_legacy_draft_flags();
+        self.commit_command_dispatch(TimedCommand::Undo, dispatch_ms);
         true
     }
 

@@ -28,15 +28,17 @@ pub struct TreeRow {
 impl ViewModel {
     /// Sets the search text. An empty text shows all requirements.
     pub fn set_search(&mut self, text: &str) {
-        self.record_command_dispatch(crate::model::TimedCommand::Search);
-        if self.search != text {
-            self.search = text.to_string();
-            self.cache.invalidate_tree_order();
+        if self.search == text {
+            return;
         }
+        let dispatch_ms = self.command_dispatch_time();
+        self.search = text.to_string();
+        self.cache.invalidate_tree_order();
         if self.selected_visible() {
             self.anchor_search = self.search.clone();
             self.reveal_selected();
         }
+        self.commit_command_dispatch(crate::model::TimedCommand::Search, dispatch_ms);
     }
 
     pub(super) fn is_id_visible(&self, id: &str) -> bool {

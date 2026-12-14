@@ -228,7 +228,8 @@ impl ViewModel {
         let outcome = if self.report().is_none() {
             TaskStartOutcome::Failed("No workspace open".to_string())
         } else {
-            match (result.task, result.payload) {
+            self.progress.enter_command_scope();
+            let outcome = match (result.task, result.payload) {
                 (DashboardTask::ExploreRequirements, _) => {
                     self.start_task(DashboardTask::ExploreRequirements)
                 }
@@ -297,7 +298,9 @@ impl ViewModel {
                     }
                 }
                 (task, _) => self.start_task(task),
-            }
+            };
+            self.progress.exit_command_scope();
+            outcome
         };
         if matches!(outcome, TaskStartOutcome::Failed(_)) {
             self.fail_operation(result.op_id);
@@ -316,7 +319,7 @@ impl ViewModel {
         if !self.is_operation_active(op_id) {
             return TaskStartOutcome::Superseded;
         }
-        let outcome = self.start_task(task);
+        let outcome = self.with_command_scope(|this| this.start_task(task));
         if matches!(outcome, TaskStartOutcome::Failed(_)) {
             self.fail_operation(op_id);
         } else {
@@ -330,58 +333,62 @@ impl ViewModel {
         if self.report().is_none() {
             return TaskStartOutcome::Failed("No workspace open".to_string());
         }
-        let outcome = match task {
-            DashboardTask::ExploreRequirements => {
-                self.overview_shown = false;
-                self.exploring_tree = true;
-                self.set_active_category(None);
-                self.task_message = None;
-                self.deactivate_active_draft();
-                self.set_focus(FocusTarget::Tree);
-                TaskStartOutcome::Opened(ActiveView::Tree)
-            }
-            DashboardTask::PrepareRequirement => {
-                self.task_message = None;
-                self.exploring_tree = true;
-                self.set_active_category(None);
-                match self.new_id() {
-                    Ok(_) => TaskStartOutcome::Opened(ActiveView::NewId),
-                    Err(err) => {
-                        self.task_message = Some(err.clone());
-                        TaskStartOutcome::Failed(err)
+        let dispatch_ms = self.command_dispatch_time();
+        let outcome = self.with_command_scope(|this| {
+            let outcome = match task {
+                DashboardTask::ExploreRequirements => {
+                    this.overview_shown = false;
+                    this.exploring_tree = true;
+                    this.set_active_category(None);
+                    this.task_message = None;
+                    this.deactivate_active_draft();
+                    this.set_focus(FocusTarget::Tree);
+                    TaskStartOutcome::Opened(ActiveView::Tree)
+                }
+                DashboardTask::PrepareRequirement => {
+                    this.task_message = None;
+                    this.exploring_tree = true;
+                    this.set_active_category(None);
+                    match this.new_id() {
+                        Ok(_) => TaskStartOutcome::Opened(ActiveView::NewId),
+                        Err(err) => {
+                            this.task_message = Some(err.clone());
+                            TaskStartOutcome::Failed(err)
+                        }
                     }
                 }
-            }
-            DashboardTask::ReviseRequirement => {
-                if self.selected_requirement().is_none() {
-                    let msg = "Select 1 requirement to revise.".to_string();
-                    self.task_message = Some(msg.clone());
-                    return TaskStartOutcome::SelectionRequired(msg);
-                }
-                self.task_message = None;
-                self.exploring_tree = true;
-                self.set_active_category(None);
-                match self.revise_selected() {
-                    Ok(_) => TaskStartOutcome::Opened(ActiveView::Revision),
-                    Err(err) => {
-                        self.task_message = Some(err.clone());
-                        TaskStartOutcome::Failed(err)
+                DashboardTask::ReviseRequirement => {
+                    if this.selected_requirement().is_none() {
+                        let msg = "Select 1 requirement to revise.".to_string();
+                        this.task_message = Some(msg.clone());
+                        return TaskStartOutcome::SelectionRequired(msg);
+                    }
+                    this.task_message = None;
+                    this.exploring_tree = true;
+                    this.set_active_category(None);
+                    match this.revise_selected() {
+                        Ok(_) => TaskStartOutcome::Opened(ActiveView::Revision),
+                        Err(err) => {
+                            this.task_message = Some(err.clone());
+                            TaskStartOutcome::Failed(err)
+                        }
                     }
                 }
+                DashboardTask::ReviewFailedRequirements => {
+                    this.task_message = None;
+                    this.overview_shown = true;
+                    this.deactivate_active_draft();
+                    this.activate_category(HealthCategory::Failed);
+                    TaskStartOutcome::Opened(ActiveView::FailedList)
+                }
+            };
+            if matches!(outcome, TaskStartOutcome::Opened(_)) {
+                this.active_task = Some(task);
+                this.capture_task_context();
             }
-            DashboardTask::ReviewFailedRequirements => {
-                self.task_message = None;
-                self.overview_shown = true;
-                self.deactivate_active_draft();
-                self.activate_category(HealthCategory::Failed);
-                TaskStartOutcome::Opened(ActiveView::FailedList)
-            }
-        };
-        if matches!(outcome, TaskStartOutcome::Opened(_)) {
-            self.active_task = Some(task);
-            self.capture_task_context();
-        }
-        self.record_command_dispatch(TimedCommand::TaskStart);
+            outcome
+        });
+        self.commit_command_dispatch(TimedCommand::TaskStart, dispatch_ms);
         outcome
     }
 
@@ -415,36 +422,40 @@ impl ViewModel {
 
     /// Restores the last task and its session context (`REQ-0083`).
     pub fn resume_task(&mut self) -> Option<ActiveView> {
-        self.record_command_dispatch(TimedCommand::Resume);
+        let dispatch_ms = self.command_dispatch_time();
         self.report()?;
         let ctx = self.last_task_context.clone()?;
-        self.active_task = Some(ctx.task);
-        self.task_message = None;
-        self.set_active_category(None);
-        self.overview_shown = matches!(ctx.task, DashboardTask::ReviewFailedRequirements);
-        self.exploring_tree = !self.overview_shown;
-        if ctx.task == DashboardTask::ReviewFailedRequirements {
-            self.set_active_category(Some(HealthCategory::Failed));
-        }
-        if self.search != ctx.search {
-            self.search = ctx.search;
-            self.cache.invalidate_tree_order();
-        }
-        self.anchor_search = ctx.anchor_search;
-        self.history = ctx.history;
-        self.selected = ctx.selected;
-        if let Some(draft_id) = ctx.active_draft_id {
-            if !self.select_draft(&draft_id) {
-                self.deactivate_active_draft();
-            } else if matches!(ctx.task, DashboardTask::ReviseRequirement) {
-                let _ = self.activate_revision_view();
+        let view = self.with_command_scope(|this| {
+            this.active_task = Some(ctx.task);
+            this.task_message = None;
+            this.set_active_category(None);
+            this.overview_shown = matches!(ctx.task, DashboardTask::ReviewFailedRequirements);
+            this.exploring_tree = !this.overview_shown;
+            if ctx.task == DashboardTask::ReviewFailedRequirements {
+                this.set_active_category(Some(HealthCategory::Failed));
             }
-        } else {
-            self.deactivate_active_draft();
-        }
-        self.tree_scroll_offset = ctx.tree_scroll_offset;
-        self.set_focus(ctx.focus);
-        Some(self.active_view())
+            if this.search != ctx.search {
+                this.search = ctx.search;
+                this.cache.invalidate_tree_order();
+            }
+            this.anchor_search = ctx.anchor_search;
+            this.history = ctx.history;
+            this.selected = ctx.selected;
+            if let Some(draft_id) = ctx.active_draft_id {
+                if !this.select_draft(&draft_id) {
+                    this.deactivate_active_draft();
+                } else if matches!(ctx.task, DashboardTask::ReviseRequirement) {
+                    let _ = this.activate_revision_view();
+                }
+            } else {
+                this.deactivate_active_draft();
+            }
+            this.tree_scroll_offset = ctx.tree_scroll_offset;
+            this.set_focus(ctx.focus);
+            this.active_view()
+        });
+        self.commit_command_dispatch(TimedCommand::Resume, dispatch_ms);
+        Some(view)
     }
 
     /// Current primary view derived from model state (`REQ-0082`).

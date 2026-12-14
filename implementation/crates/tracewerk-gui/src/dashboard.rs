@@ -225,9 +225,13 @@ impl ViewModel {
     }
 
     pub fn open_category(&mut self, category: HealthCategory) -> Option<CategoryDrilldown> {
-        self.record_command_dispatch(crate::model::TimedCommand::Drilldown);
         self.report()?;
+        let changed = self.active_category() != Some(category) || self.category_page != 0;
+        let dispatch_ms = self.command_dispatch_time();
         self.activate_category(category);
+        if changed {
+            self.commit_command_dispatch(crate::model::TimedCommand::Drilldown, dispatch_ms);
+        }
         self.category_drilldown()
     }
 

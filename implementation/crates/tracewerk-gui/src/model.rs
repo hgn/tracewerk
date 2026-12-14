@@ -269,36 +269,49 @@ impl ViewModel {
     /// A known id that differs from the selection saves the old selection and
     /// its search text in the selection history.
     pub fn select(&mut self, id: &str) {
-        self.record_command_dispatch(TimedCommand::Select);
-        self.overview_shown = false;
-        self.selected_link = None;
-        let known = self.cache.has_requirement(id);
-        if !known && self.select_draft(id) {
-            return;
-        }
-        if known
-            && let Some(current) = self.selected.clone()
-            && current != id
-        {
-            // Keep a search under which the outgoing requirement was visible.
-            let saved = if self.selected_visible() {
-                self.search.clone()
+        let dispatch_ms = self.command_dispatch_time();
+        let before_selected = self.selected.clone();
+        let before_overview = self.overview_shown;
+        let before_link = self.selected_link.is_some();
+        let before_draft = self.active_draft;
+        self.with_command_scope(|this| {
+            this.overview_shown = false;
+            this.selected_link = None;
+            let known = this.cache.has_requirement(id);
+            if !known && this.select_draft(id) {
+                return;
+            }
+            if known
+                && let Some(current) = this.selected.clone()
+                && current != id
+            {
+                // Keep a search under which the outgoing requirement was visible.
+                let saved = if this.selected_visible() {
+                    this.search.clone()
+                } else {
+                    this.anchor_search.clone()
+                };
+                this.history.push((current, saved));
+            }
+            this.selected = known.then(|| id.to_string());
+            this.focused_graph_node = this.selected.clone();
+            if !this.select_draft(id) {
+                this.deactivate_revision();
+            }
+            this.anchor_search = if this.selected_visible() {
+                this.search.clone()
             } else {
-                self.anchor_search.clone()
+                String::new()
             };
-            self.history.push((current, saved));
+            this.reveal_selected();
+        });
+        if self.selected != before_selected
+            || self.overview_shown != before_overview
+            || self.selected_link.is_some() != before_link
+            || self.active_draft != before_draft
+        {
+            self.commit_command_dispatch(TimedCommand::Select, dispatch_ms);
         }
-        self.selected = known.then(|| id.to_string());
-        self.focused_graph_node = self.selected.clone();
-        if !self.select_draft(id) {
-            self.deactivate_revision();
-        }
-        self.anchor_search = if self.selected_visible() {
-            self.search.clone()
-        } else {
-            String::new()
-        };
-        self.reveal_selected();
     }
 
     /// Selects a parent or child of the selection. A search that hides it is cleared.
@@ -355,21 +368,28 @@ impl ViewModel {
 
     /// Returns to the previous selection and its search text.
     pub fn back(&mut self) {
-        self.record_command_dispatch(TimedCommand::Back);
-        if let Some((id, search)) = self.history.pop() {
-            self.overview_shown = false;
-            self.selected_link = None;
-            if !self.select_draft(&id) {
-                self.selected = Some(id);
-                self.focused_graph_node = self.selected.clone();
-                self.deactivate_revision();
+        let dispatch_ms = self.command_dispatch_time();
+        let popped = self.with_command_scope(|this| {
+            let Some((id, search)) = this.history.pop() else {
+                return false;
+            };
+            this.overview_shown = false;
+            this.selected_link = None;
+            if !this.select_draft(&id) {
+                this.selected = Some(id);
+                this.focused_graph_node = this.selected.clone();
+                this.deactivate_revision();
             }
-            if self.search != search {
-                self.search = search.clone();
-                self.cache.invalidate_tree_order();
+            if this.search != search {
+                this.search = search.clone();
+                this.cache.invalidate_tree_order();
             }
-            self.anchor_search = search;
-            self.reveal_selected();
+            this.anchor_search = search;
+            this.reveal_selected();
+            true
+        });
+        if popped {
+            self.commit_command_dispatch(TimedCommand::Back, dispatch_ms);
         }
     }
 
@@ -415,8 +435,14 @@ impl ViewModel {
 
     /// Analyzes the same workspace again, for example after the file was fixed.
     pub fn retry(&mut self) {
-        self.reload();
-        self.record_command_dispatch(TimedCommand::Retry);
+        if self.manifest_path.is_none() {
+            return;
+        }
+        let dispatch_ms = self.command_dispatch_time();
+        self.with_command_scope(|this| {
+            this.reload();
+        });
+        self.commit_command_dispatch(TimedCommand::Retry, dispatch_ms);
     }
 
     pub fn report(&self) -> Option<&CheckReport> {

@@ -50,28 +50,42 @@ fn record_cmd_sample(model: &mut ViewModel, cmd: TimedCommand) -> CommandFeedbac
 fn dispatch_all_14_commands(
     model: &mut ViewModel,
     manifest: &Path,
-    req_id: &str,
+    req_a: &str,
+    req_b: &str,
+    trial: usize,
     slow_hold_for_open: bool,
 ) -> Vec<CommandFeedbackSample> {
     let mut out = Vec::with_capacity(TimedCommand::ALL.len());
     let mut clipboard = TestClipboard::default();
 
-    // 1. Select
-    model.select(req_id);
+    // 1. Select (pick a requirement different from the current selection)
+    let select_target = if model.selected_id() == Some(req_a) {
+        req_b
+    } else {
+        req_a
+    };
+    model.select(select_target);
     out.push(record_cmd_sample(model, TimedCommand::Select));
 
     // 2. Search
-    model.set_search(req_id);
+    model.set_search(req_a);
     out.push(record_cmd_sample(model, TimedCommand::Search));
     model.set_search("");
     let _ = model.record_command_feedback_presented();
 
-    // 3. Drilldown
-    let _ = model.open_category(HealthCategory::Uncovered);
+    // 3. Drilldown (alternate categories so each trial opens a new drilldown)
+    let cat = if trial.is_multiple_of(2) {
+        HealthCategory::Uncovered
+    } else {
+        HealthCategory::Covered
+    };
+    let _ = model.open_category(cat);
     out.push(record_cmd_sample(model, TimedCommand::Drilldown));
 
-    // 4. Back
-    model.select(req_id);
+    // 4. Back (ensure two distinct selections are in history)
+    model.select(req_a);
+    let _ = model.record_command_feedback_presented();
+    model.select(req_b);
     let _ = model.record_command_feedback_presented();
     model.back();
     out.push(record_cmd_sample(model, TimedCommand::Back));
@@ -146,7 +160,7 @@ fn dispatch_all_14_commands(
     out.push(record_cmd_sample(model, TimedCommand::Retry));
 
     // 14. Impact
-    model.select(req_id);
+    model.select(req_a);
     let _ = model.record_command_feedback_presented();
     model.revise_selected().expect("revise selected");
     let _ = model.record_command_feedback_presented();
@@ -168,11 +182,13 @@ fn req_0088_all_14_commands_telemetry_under_400ms_on_northline_with_500ms_slow_h
     let init = model.begin_open(&manifest).run();
     model.finish_analysis(init);
     let _ = model.record_command_feedback_presented();
-    let req_id = model.requirements()[0].id.clone();
+    let req_a = model.requirements()[0].id.clone();
+    let req_b = model.requirements()[1].id.clone();
 
     let mut per_cmd: Vec<Vec<u64>> = vec![Vec::with_capacity(20); TimedCommand::ALL.len()];
     for trial in 0..20 {
-        let samples = dispatch_all_14_commands(&mut model, &manifest, &req_id, trial == 0);
+        let samples =
+            dispatch_all_14_commands(&mut model, &manifest, &req_a, &req_b, trial, trial == 0);
         assert_eq!(samples.len(), TimedCommand::ALL.len());
         for (idx, sample) in samples.into_iter().enumerate() {
             assert!(
@@ -200,6 +216,86 @@ fn req_0088_all_14_commands_telemetry_under_400ms_on_northline_with_500ms_slow_h
 }
 
 #[test]
+fn req_0088_back_and_async_task_start_preserve_dispatch_identity_and_timestamp() {
+    let manifest = northline_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::empty();
+    let clock = Arc::new(MonotonicClock::new());
+    model.set_clock(clock.clone());
+    let init = model.begin_open(&manifest).run();
+    model.finish_analysis(init);
+    let _ = model.record_command_feedback_presented();
+
+    let req_a = model.requirements()[0].id.clone();
+    let req_b = model.requirements()[1].id.clone();
+    model.select(&req_a);
+    let _ = model.record_command_feedback_presented();
+    model.select(&req_b);
+    let _ = model.record_command_feedback_presented();
+
+    // Case 97-1a: Back calls select_draft internally; telemetry must remain Back.
+    model.back();
+    assert_eq!(model.selected_id(), Some(req_a.as_str()));
+    let back_sample = record_cmd_sample(&mut model, TimedCommand::Back);
+    assert_eq!(back_sample.command, TimedCommand::Back);
+
+    // No-op search/select/edit must not record spurious feedback samples (97-2).
+    model.select(&req_a);
+    assert_eq!(model.record_command_feedback_presented(), None);
+    model.set_search(&req_a);
+    let _ = record_cmd_sample(&mut model, TimedCommand::Search);
+    model.set_search(&req_a);
+    assert_eq!(model.record_command_feedback_presented(), None);
+
+    // Case 97-1b: Async ExploreRequirements keeps dispatch timestamp from prepare_start_task.
+    let req = model.prepare_start_task(DashboardTask::ExploreRequirements);
+    let dispatch_before_sleep = clock.now_millis();
+    thread::sleep(Duration::from_millis(20));
+    let res = req.run();
+    let outcome = model.apply_start_task(res);
+    assert_eq!(outcome, TaskStartOutcome::Opened(ActiveView::Tree));
+    let task_sample = record_cmd_sample(&mut model, TimedCommand::TaskStart);
+    assert!(
+        task_sample.dispatch_ms <= dispatch_before_sleep,
+        "TaskStart dispatch_ms ({}) must come from prepare_start_task (<= {dispatch_before_sleep})",
+        task_sample.dispatch_ms
+    );
+    assert!(
+        task_sample.feedback_ms >= 20,
+        "TaskStart feedback_ms ({}ms) must include worker wait >= 20ms",
+        task_sample.feedback_ms
+    );
+}
+
+#[test]
+fn req_0107_os_reduced_motion_config_and_progress_indicator_honor_preference() {
+    assert!(ViewModel::parse_os_reduced_motion_config(
+        "[Settings]\ngtk-enable-animations = 0\n"
+    ));
+    assert!(ViewModel::parse_os_reduced_motion_config(
+        "[Settings]\ngtk-enable-animations=false\n"
+    ));
+    assert!(ViewModel::parse_os_reduced_motion_config(
+        "[KDE]\nAnimationDurationFactor=0\n"
+    ));
+    assert!(!ViewModel::parse_os_reduced_motion_config(
+        "[Settings]\ngtk-enable-animations = true\n"
+    ));
+
+    let manifest = northline_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    model.set_os_reduced_motion(true);
+    assert!(!model.session_reduced_motion());
+    assert!(model.effective_reduced_motion());
+    let _req = model.begin_reload().expect("reload");
+    thread::sleep(Duration::from_millis(110));
+    let indicator = model.progress().expect("progress indicator after 100 ms");
+    assert!(
+        !indicator.animated,
+        "progress indicator must not animate under OS reduced motion"
+    );
+}
+
+#[test]
 fn req_0107_reduced_motion_reports_zero_animations_and_transitions_for_all_14_commands() {
     let manifest = northline_workspace().join("tracewerk.toml");
     let mut model = ViewModel::empty();
@@ -207,9 +303,13 @@ fn req_0107_reduced_motion_reports_zero_animations_and_transitions_for_all_14_co
     let init = model.begin_open(&manifest).run();
     model.finish_analysis(init);
     let _ = model.record_command_feedback_presented();
-    let req_id = model.requirements()[0].id.clone();
+    let req_a = model.requirements()[0].id.clone();
+    let req_b = model.requirements()[1].id.clone();
 
-    for (os_rm, session_rm) in [(true, false), (false, true), (true, true)] {
+    for (idx, (os_rm, session_rm)) in [(true, false), (false, true), (true, true)]
+        .into_iter()
+        .enumerate()
+    {
         model.set_os_reduced_motion(os_rm);
         model.set_session_reduced_motion(session_rm);
         let motion = model.motion_state();
@@ -218,7 +318,7 @@ fn req_0107_reduced_motion_reports_zero_animations_and_transitions_for_all_14_co
         assert_eq!(motion.transitions, 0);
         assert_eq!(motion.transition_duration_ms, 0);
 
-        let samples = dispatch_all_14_commands(&mut model, &manifest, &req_id, false);
+        let samples = dispatch_all_14_commands(&mut model, &manifest, &req_a, &req_b, idx, false);
         assert_eq!(samples.len(), TimedCommand::ALL.len());
         for sample in samples {
             assert_eq!(sample.animations, 0, "{:?} animated", sample.command);
@@ -337,23 +437,100 @@ fn req_0112_gui_public_facade_only_and_cli_help_and_exit_codes_unchanged() {
         }
     }
 
-    // 2. CLI help text and exit codes when target binary is present.
-    let target_bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/tracewerk");
-    if target_bin.is_file() {
-        let help = Command::new(&target_bin)
-            .arg("--help")
-            .output()
-            .expect("run tracewerk --help");
-        assert_eq!(help.status.code(), Some(0));
-        let stdout = String::from_utf8_lossy(&help.stdout);
-        for sub in ["check", "extract", "impact", "id"] {
-            assert!(stdout.contains(sub), "CLI --help missing subcommand {sub}");
-        }
+    // 2. CLI help text and exit codes equal Baseline 1 values (always built/run, never skipped).
+    let implementation = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let built = Command::new(env!("CARGO"))
+        .args(["build", "-q", "-p", "tracewerk-cli"])
+        .current_dir(&implementation)
+        .status()
+        .expect("build tracewerk-cli");
+    assert!(built.success(), "tracewerk-cli build must succeed");
+    let target_dir = std::env::var("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| implementation.join("target"));
+    let target_bin = target_dir.join("debug/tracewerk");
+    assert!(
+        target_bin.is_file(),
+        "tracewerk binary must exist at {}",
+        target_bin.display()
+    );
 
-        let missing = Command::new(&target_bin)
-            .args(["check", "/nonexistent/tracewerk.toml"])
-            .output()
-            .expect("run tracewerk check on missing path");
-        assert_ne!(missing.status.code(), Some(0));
+    let help = Command::new(&target_bin)
+        .arg("--help")
+        .output()
+        .expect("run tracewerk --help");
+    assert_eq!(help.status.code(), Some(0));
+    let expected_help = "\
+Git-native traceability engine
+
+Usage: tracewerk <COMMAND>
+
+Commands:
+  check    Validate integrity and report violations
+  extract  Run the source adapters and write the canonical intermediate file
+  id       Generate Tracewerk IDs and optional policy files
+  impact   Find requirements and links affected by a change
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+";
+    assert_eq!(
+        String::from_utf8_lossy(&help.stdout),
+        expected_help,
+        "CLI --help must match Baseline 1"
+    );
+
+    let mb_manifest = market_bell_workspace().join("tracewerk.toml");
+    let mb_check = Command::new(&target_bin)
+        .args(["check", "--manifest"])
+        .arg(&mb_manifest)
+        .output()
+        .expect("run tracewerk check on Market Bell");
+    assert_eq!(mb_check.status.code(), Some(0), "Market Bell must exit 0");
+
+    let nl_manifest = northline_workspace().join("tracewerk.toml");
+    let nl_check = Command::new(&target_bin)
+        .args(["check", "--manifest"])
+        .arg(&nl_manifest)
+        .output()
+        .expect("run tracewerk check on Northline");
+    assert_eq!(nl_check.status.code(), Some(1), "Northline must exit 1");
+
+    let missing = Command::new(&target_bin)
+        .args(["check", "--manifest", "/nonexistent/tracewerk.toml"])
+        .output()
+        .expect("run tracewerk check on missing path");
+    assert_eq!(
+        missing.status.code(),
+        Some(2),
+        "Missing manifest must exit 2"
+    );
+
+    // 3. ADR-0004 and ADR-0006 fitness checks on tracewerk-core/src/.
+    let core_src = implementation.join("crates/tracewerk-core/src");
+    for entry in fs::read_dir(&core_src).expect("read core src") {
+        let path = entry.expect("entry").path();
+        if path.extension().is_some_and(|e| e == "rs") {
+            let text = fs::read_to_string(&path).expect("read core source");
+            assert!(
+                !text.contains("std::process::Command"),
+                "ADR-0004 violation in {}",
+                path.display()
+            );
+            assert!(
+                !text.contains("std::net::"),
+                "ADR-0004 violation in {}",
+                path.display()
+            );
+            for io_pat in ["std::io::stdin", "std::io::stdout", "std::io::stderr"] {
+                assert!(
+                    !text.contains(io_pat),
+                    "ADR-0006 terminal I/O violation ({io_pat}) in {}",
+                    path.display()
+                );
+            }
+        }
     }
 }

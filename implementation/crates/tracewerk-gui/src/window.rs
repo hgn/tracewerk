@@ -101,11 +101,14 @@ pub struct TracewerkWindow {
 
 impl TracewerkWindow {
     pub fn new(
-        model: ViewModel,
+        mut model: ViewModel,
         initial_manifest: Option<std::path::PathBuf>,
         launch_start: std::time::Instant,
         cx: &mut Context<Self>,
     ) -> Self {
+        if ViewModel::detect_os_reduced_motion() {
+            model.set_os_reduced_motion(true);
+        }
         let theme = model.theme();
         Self::sync_app_menus(&model, cx);
         let menu_bar = AppMenuBar::new(cx);

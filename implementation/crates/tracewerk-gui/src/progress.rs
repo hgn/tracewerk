@@ -189,6 +189,7 @@ pub(crate) struct ProgressTracker {
     feedback_samples: Vec<FeedbackSample>,
     pending_command: Option<PendingCommand>,
     command_feedback_samples: Vec<CommandFeedbackSample>,
+    command_scope_depth: usize,
 }
 
 impl ProgressTracker {
@@ -260,12 +261,23 @@ impl ProgressTracker {
         }
     }
 
+    pub(crate) fn enter_command_scope(&mut self) {
+        self.command_scope_depth += 1;
+    }
+
+    pub(crate) fn exit_command_scope(&mut self) {
+        self.command_scope_depth = self.command_scope_depth.saturating_sub(1);
+    }
+
     pub(crate) fn begin_command(
         &mut self,
         command: TimedCommand,
         started_ms: u64,
         completed: bool,
     ) {
+        if self.command_scope_depth > 0 {
+            return;
+        }
         self.pending_command = Some(PendingCommand {
             command,
             started_ms,
@@ -424,6 +436,21 @@ impl ViewModel {
     pub fn record_command_dispatch(&mut self, command: TimedCommand) {
         let now_ms = self.clock.now_millis();
         self.progress.begin_command(command, now_ms, true);
+    }
+
+    pub(crate) fn command_dispatch_time(&self) -> u64 {
+        self.clock.now_millis()
+    }
+
+    pub(crate) fn commit_command_dispatch(&mut self, command: TimedCommand, dispatch_ms: u64) {
+        self.progress.begin_command(command, dispatch_ms, true);
+    }
+
+    pub(crate) fn with_command_scope<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.progress.enter_command_scope();
+        let result = f(self);
+        self.progress.exit_command_scope();
+        result
     }
 
     /// Records dispatch of an asynchronous command awaiting progress or completion (`REQ-0088`).

@@ -208,10 +208,12 @@ impl ViewModel {
 
     /// Analyzes the open workspace again from disk. Nothing of the old result stays.
     pub fn reload(&mut self) {
-        self.record_command_dispatch(TimedCommand::Reload);
-        if let Some(path) = self.manifest_path.clone() {
-            self.analyze(&path);
-        }
+        let Some(path) = self.manifest_path.clone() else {
+            return;
+        };
+        let dispatch_ms = self.command_dispatch_time();
+        self.analyze(&path);
+        self.commit_command_dispatch(TimedCommand::Reload, dispatch_ms);
     }
 
     fn reset_workspace_view_state(&mut self) {
