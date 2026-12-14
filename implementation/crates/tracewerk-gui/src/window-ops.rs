@@ -226,7 +226,7 @@ impl TracewerkWindow {
     pub(super) fn export_matrix_csv_action(&mut self, cx: &mut Context<Self>) {
         if let Some(csv) = self.model.export_matrix_csv() {
             let mut clipboard = GpuiClipboard { cx };
-            clipboard.write_text(&csv);
+            let _ = clipboard.write(&csv);
         }
         cx.notify();
     }

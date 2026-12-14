@@ -1115,6 +1115,10 @@ impl TracewerkWindow {
                     .bg(color("bg-1", theme))
                     .child(
                         div()
+                            .id(SharedString::from(format!(
+                                "matrix-group-toggle-{}",
+                                group.path
+                            )))
                             .flex()
                             .flex_row()
                             .justify_between()
