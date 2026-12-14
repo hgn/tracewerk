@@ -13,7 +13,7 @@ use tracewerk_core::LinkRole;
 use tracewerk_gui::fonts::{self, TextRole};
 use tracewerk_gui::icons;
 use tracewerk_gui::model::{
-    ActiveView, AppCommand, MenuItemId, Shortcut, ViewModel, rendered_menu_sections,
+    ActiveView, AppCommand, BrowseMode, MenuItemId, Shortcut, ViewModel, rendered_menu_sections,
 };
 use tracewerk_gui::tokens;
 
@@ -45,6 +45,8 @@ mod repair_view;
 mod revision_view;
 #[path = "settings-view.rs"]
 mod settings_view;
+#[path = "specify-view.rs"]
+mod specify_view;
 #[path = "toolbar.rs"]
 mod toolbar;
 #[path = "widgets.rs"]
@@ -426,47 +428,55 @@ impl Render for TracewerkWindow {
             | ActiveView::Release
             | ActiveView::Setup => None,
         };
-        let center = match (
-            center_content(background_view, metrics.panes.explorer, graph.is_some()),
-            graph,
-        ) {
-            (CenterContent::Overview, _) => self.overview_panel(cx, &metrics),
-            (CenterContent::LayeredTrace, _) => self.trace_mode_panel(cx),
-            (CenterContent::RepairQueue, _) => self.repair_mode_panel(cx),
-            (CenterContent::RevisionAndImpact, _) => self.change_mode_panel(),
-            (CenterContent::CoverageMatrix, _) => self.release_mode_panel(cx),
-            (CenterContent::SourceSetup, _) => self.setup_mode_panel(cx),
-            (CenterContent::ExplorerAboveGraph, Some(graph)) => div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w_0()
-                .min_h_0()
-                .child(
-                    self.explorer(cx, &metrics)
-                        .flex_1()
-                        .w_full()
-                        .border_r_0()
-                        .border_b_1(),
-                )
-                .child(graph),
-            (CenterContent::ExplorerOnly, _) | (CenterContent::ExplorerAboveGraph, None) => {
-                self.explorer(cx, &metrics).flex_1().w_full().border_r_0()
+        let specify_by_category = background_view == ActiveView::Tree
+            && metrics.panes.explorer
+            && self.model.has_categories()
+            && self.model.browse_mode() == BrowseMode::Categories;
+        let center = if specify_by_category {
+            self.specify_center_panel(cx)
+        } else {
+            match (
+                center_content(background_view, metrics.panes.explorer, graph.is_some()),
+                graph,
+            ) {
+                (CenterContent::Overview, _) => self.overview_panel(cx, &metrics),
+                (CenterContent::LayeredTrace, _) => self.trace_mode_panel(cx),
+                (CenterContent::RepairQueue, _) => self.repair_mode_panel(cx),
+                (CenterContent::RevisionAndImpact, _) => self.change_mode_panel(),
+                (CenterContent::CoverageMatrix, _) => self.release_mode_panel(cx),
+                (CenterContent::SourceSetup, _) => self.setup_mode_panel(cx),
+                (CenterContent::ExplorerAboveGraph, Some(graph)) => div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .child(
+                        self.explorer(cx, &metrics)
+                            .flex_1()
+                            .w_full()
+                            .border_r_0()
+                            .border_b_1(),
+                    )
+                    .child(graph),
+                (CenterContent::ExplorerOnly, _) | (CenterContent::ExplorerAboveGraph, None) => {
+                    self.explorer(cx, &metrics).flex_1().w_full().border_r_0()
+                }
+                (CenterContent::GraphOnly, Some(graph)) => graph,
+                (CenterContent::EmptyTreePrompt, _) | (CenterContent::GraphOnly, None) => div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .items_center()
+                    .justify_center()
+                    .bg(color("bg-0", self.theme))
+                    .child(Self::caption_at(
+                        "Select a requirement from the tree",
+                        self.theme,
+                        scale,
+                    )),
             }
-            (CenterContent::GraphOnly, Some(graph)) => graph,
-            (CenterContent::EmptyTreePrompt, _) | (CenterContent::GraphOnly, None) => div()
-                .flex()
-                .flex_1()
-                .min_w_0()
-                .min_h_0()
-                .items_center()
-                .justify_center()
-                .bg(color("bg-0", self.theme))
-                .child(Self::caption_at(
-                    "Select a requirement from the tree",
-                    self.theme,
-                    scale,
-                )),
         };
         self.finish_covered_render_bench(window, cx);
         root.children(self.id_generation_error_banner(cx))
