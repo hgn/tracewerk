@@ -3,7 +3,7 @@
 use tracewerk_core::ops_code;
 
 use crate::model::categories::CategoryBrowseState;
-use crate::model::{ActiveView, HealthCategory, ViewModel, WorkspaceState};
+use crate::model::{ActiveView, CoverageMatrixState, HealthCategory, ViewModel, WorkspaceState};
 
 /// The six Baseline 4 work modes in canonical rail/shortcut order (`Ctrl+1`..`Ctrl+6`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -160,6 +160,7 @@ pub(crate) struct NavigationSnapshot {
     pub violations_page: usize,
     pub arch_links_open: bool,
     pub arch_links_page: usize,
+    pub coverage_matrix: CoverageMatrixState,
 }
 
 impl ViewModel {
@@ -179,6 +180,7 @@ impl ViewModel {
             violations_page: self.violations_page,
             arch_links_open: self.arch_links_open,
             arch_links_page: self.arch_links_page,
+            coverage_matrix: self.coverage_matrix.clone(),
         }
     }
 
@@ -207,6 +209,7 @@ impl ViewModel {
         self.violations_page = snap.violations_page;
         self.arch_links_open = snap.arch_links_open;
         self.arch_links_page = snap.arch_links_page;
+        self.coverage_matrix = snap.coverage_matrix;
         self.deactivate_revision();
         self.reveal_selected();
     }

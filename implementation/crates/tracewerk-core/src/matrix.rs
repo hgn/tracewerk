@@ -10,10 +10,15 @@ use crate::check::check_workspace_with_workers;
 use crate::coverage::Location;
 use crate::error::Diagnostic;
 use crate::manifest::load_manifest;
+use crate::provenance::ProvenanceIndex;
 use crate::report::{CheckReport, ReportRequirement, build_check_report};
-use crate::verdict::VerificationState;
+use crate::revision::RevisionWorkspace;
 
 pub const DEFAULT_MATRIX_COLUMNS: [&str; 4] = ["arch", "impl", "ver_link", "junit_run"];
+
+pub fn is_valid_matrix_column(col: &str) -> bool {
+    DEFAULT_MATRIX_COLUMNS.contains(&col)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MatrixOrder {
@@ -38,6 +43,7 @@ pub struct MatrixQuery {
     pub descendants: bool,
     pub site: Option<String>,
     pub gaps_only: bool,
+    pub failed_only: bool,
     pub order: MatrixOrder,
     pub columns: Option<Vec<String>>,
     pub page: Option<usize>,
@@ -50,6 +56,8 @@ pub struct MatrixLocation {
     pub line: u32,
     pub role: String,
     pub editability: String,
+    pub owner: Option<String>,
+    pub last_change: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -67,7 +75,7 @@ pub struct MatrixRow {
     pub title: String,
     pub group: Option<String>,
     pub covered: bool,
-    pub verification_state: VerificationState,
+    pub verification_state: crate::verdict::VerificationState,
     pub readiness: String,
     pub has_gap: bool,
     pub arch: MatrixCell,
@@ -78,6 +86,17 @@ pub struct MatrixRow {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MatrixCategoryRollup {
+    pub path: String,
+    pub label: String,
+    pub total: usize,
+    pub column_totals: BTreeMap<String, usize>,
+    pub gap_count: usize,
+    pub failed_count: usize,
+    pub ready_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MatrixResult {
     pub scoped_count: usize,
     pub page: usize,
@@ -85,7 +104,15 @@ pub struct MatrixResult {
     pub columns: Vec<String>,
     pub column_totals: BTreeMap<String, usize>,
     pub category_totals: BTreeMap<String, usize>,
+    pub category_rollups: Vec<MatrixCategoryRollup>,
     pub rows: Vec<MatrixRow>,
+}
+
+pub fn format_matrix_citation(id: &str, column: &str, loc: &MatrixLocation) -> String {
+    format!(
+        "{id} [{column}] {}:{} ({}, {})",
+        loc.file, loc.line, loc.role, loc.editability
+    )
 }
 
 fn req_group(req: &ReportRequirement) -> Option<String> {
@@ -111,14 +138,19 @@ fn matches_group(group: Option<&str>, target: &str, descendants: bool) -> bool {
             .is_some_and(|rest| rest.starts_with(':'))
 }
 
-fn link_cell(links: &[Location], role: &str) -> MatrixCell {
+fn link_cell(links: &[Location], role: &str, prov: &ProvenanceIndex<'_>) -> MatrixCell {
     let mut locations: Vec<MatrixLocation> = links
         .iter()
-        .map(|l| MatrixLocation {
-            file: l.file.clone(),
-            line: l.line,
-            role: role.to_string(),
-            editability: "editable".to_string(),
+        .map(|l| {
+            let (owner, last_change) = prov.artifact_owner_and_change(&l.file);
+            MatrixLocation {
+                file: l.file.clone(),
+                line: l.line,
+                role: role.to_string(),
+                editability: prov.editability(&l.file).to_string(),
+                owner,
+                last_change,
+            }
         })
         .collect();
     locations.sort_by(|a, b| a.file.cmp(&b.file).then_with(|| a.line.cmp(&b.line)));
@@ -135,7 +167,9 @@ fn link_cell(links: &[Location], role: &str) -> MatrixCell {
     }
 }
 
-fn junit_cell(req: &ReportRequirement) -> MatrixCell {
+fn junit_cell(req: &ReportRequirement, prov: &mut ProvenanceIndex<'_>) -> MatrixCell {
+    // Derive JUnit state strictly from direct ver_tests so transitively covered
+    // parents without a direct testcase remain "absent".
     if req.ver_tests.is_empty() {
         return MatrixCell {
             state: "absent".to_string(),
@@ -145,42 +179,116 @@ fn junit_cell(req: &ReportRequirement) -> MatrixCell {
             message: None,
         };
     }
+    let priority = |outcome: &str| match outcome {
+        "failed" => 3,
+        "passed" => 2,
+        "skipped" => 1,
+        _ => 0,
+    };
     let mut chosen = &req.ver_tests[0];
     for tc in &req.ver_tests {
-        if tc.outcome == "failed" {
-            chosen = tc;
-            break;
-        }
-        if tc.outcome == "skipped" && chosen.outcome != "failed" {
+        if priority(tc.outcome) > priority(chosen.outcome) {
             chosen = tc;
         }
     }
-    let state = match req.verification_state {
-        VerificationState::Failed => "failed",
-        VerificationState::Skipped => "skipped",
-        VerificationState::Verified => "passed",
-        _ => chosen.outcome,
-    };
+    let state = chosen.outcome;
     let tc_id = if chosen.classname.is_empty() {
         chosen.name.clone()
     } else {
         format!("{}::{}", chosen.classname, chosen.name)
     };
-    let message = match state {
+
+    let mut locations = Vec::new();
+    let report_reason = if let Some(info) = prov.junit_case(&chosen.classname, &chosen.name) {
+        let (owner, last_change) = prov.artifact_owner_and_change(&info.file);
+        locations.push(MatrixLocation {
+            file: info.file.clone(),
+            line: info.line,
+            role: "VER".to_string(),
+            editability: prov.editability(&info.file).to_string(),
+            owner,
+            last_change,
+        });
+        info.reason.clone()
+    } else {
+        None
+    };
+
+    if let Some(src) = prov.find_testcase_source(req, &chosen.name) {
+        let loc = MatrixLocation {
+            file: src.file,
+            line: src.line,
+            role: src.role,
+            editability: src.editability,
+            owner: src.owner,
+            last_change: src.last_change,
+        };
+        if !locations
+            .iter()
+            .any(|existing| existing.file == loc.file && existing.line == loc.line)
+        {
+            locations.push(loc);
+        }
+    }
+    locations.sort_by(|a, b| a.file.cmp(&b.file).then_with(|| a.line.cmp(&b.line)));
+
+    let message = report_reason.or_else(|| match state {
         "failed" => Some(format!("Testcase {tc_id} failed")),
         "skipped" => Some(format!("Testcase {tc_id} skipped")),
         _ => None,
-    };
+    });
     MatrixCell {
         state: state.to_string(),
-        locations: Vec::new(),
+        locations,
         testcase: Some(tc_id),
         outcome: Some(chosen.outcome.to_string()),
         message,
     }
 }
 
+fn column_qualifies(row: &MatrixRow, col: &str) -> bool {
+    match col {
+        "arch" => row.arch.state == "present",
+        "impl" => row.impl_cell.state == "present",
+        "ver_link" => row.ver_link.state == "present",
+        "junit_run" => row.junit_run.state == "passed",
+        _ => false,
+    }
+}
+
+fn branch_paths_for_row(row: &MatrixRow) -> Vec<String> {
+    let Some(group) = row.group.as_deref() else {
+        return vec![UNCATEGORIZED_PATH.to_string()];
+    };
+    let mut paths = Vec::new();
+    let mut current = String::new();
+    for segment in group.split(':') {
+        if !current.is_empty() {
+            current.push(':');
+        }
+        current.push_str(segment);
+        paths.push(current.clone());
+    }
+    paths
+}
+
+fn rollup_label(path: &str) -> String {
+    if path == UNCATEGORIZED_PATH {
+        UNCATEGORIZED_PATH.to_string()
+    } else {
+        path.rsplit(':').next().unwrap_or(path).to_string()
+    }
+}
+
 pub fn query_matrix(report: &CheckReport, query: &MatrixQuery) -> MatrixResult {
+    query_matrix_with_workspace(report, None, query)
+}
+
+pub fn query_matrix_with_workspace(
+    report: &CheckReport,
+    workspace: Option<&RevisionWorkspace>,
+    query: &MatrixQuery,
+) -> MatrixResult {
     let columns = query
         .columns
         .clone()
@@ -192,7 +300,9 @@ pub fn query_matrix(report: &CheckReport, query: &MatrixQuery) -> MatrixResult {
                 .collect()
         });
 
+    let mut prov = ProvenanceIndex::build(workspace);
     let mut rows: Vec<MatrixRow> = Vec::new();
+
     for req in &report.requirements {
         let group = req_group(req);
         if let Some(target_group) = query.group.as_deref()
@@ -214,10 +324,10 @@ pub fn query_matrix(report: &CheckReport, query: &MatrixQuery) -> MatrixResult {
             }
         }
 
-        let arch = link_cell(&req.arch_links, "ARCH");
-        let impl_cell = link_cell(&req.impl_links, "IMPL");
-        let ver_link = link_cell(&req.ver_static_links, "VER");
-        let junit_run = junit_cell(req);
+        let arch = link_cell(&req.arch_links, "ARCH", &prov);
+        let impl_cell = link_cell(&req.impl_links, "IMPL", &prov);
+        let ver_link = link_cell(&req.ver_static_links, "VER", &prov);
+        let junit_run = junit_cell(req, &mut prov);
 
         let mut missing_roles = Vec::new();
         if arch.state == "missing" {
@@ -229,22 +339,26 @@ pub fn query_matrix(report: &CheckReport, query: &MatrixQuery) -> MatrixResult {
         if ver_link.state == "missing" {
             missing_roles.push("ver_link");
         }
+        if junit_run.state == "absent" {
+            missing_roles.push("junit_run");
+        }
 
-        let (readiness, has_gap) = if junit_run.state == "failed" {
-            ("blocked".to_string(), true)
+        let has_gap = !missing_roles.is_empty() || junit_run.state == "skipped";
+
+        let readiness = if junit_run.state == "failed" {
+            "blocked".to_string()
         } else if junit_run.state == "skipped" {
-            ("deferred".to_string(), true)
-        } else if !missing_roles.is_empty() || junit_run.state == "absent" {
-            if missing_roles.is_empty() {
-                ("missing: junit_run".to_string(), true)
-            } else {
-                (format!("missing: {}", missing_roles.join(", ")), true)
-            }
+            "deferred".to_string()
+        } else if !missing_roles.is_empty() {
+            format!("missing: {}", missing_roles.join(", "))
         } else {
-            ("ready".to_string(), false)
+            "ready".to_string()
         };
 
         if query.gaps_only && !has_gap {
+            continue;
+        }
+        if query.failed_only && junit_run.state != "failed" {
             continue;
         }
 
@@ -275,35 +389,66 @@ pub fn query_matrix(report: &CheckReport, query: &MatrixQuery) -> MatrixResult {
     for col in &columns {
         column_totals.insert(col.clone(), 0);
     }
+    let has_any_group = report.requirements.iter().any(|r| req_group(r).is_some());
     let mut category_totals: BTreeMap<String, usize> = BTreeMap::new();
+    let mut rollups_map: BTreeMap<String, MatrixCategoryRollup> = BTreeMap::new();
+
     for row in &rows {
+        for col in &columns {
+            if column_qualifies(row, col)
+                && let Some(c) = column_totals.get_mut(col)
+            {
+                *c += 1;
+            }
+        }
+
+        if !has_any_group {
+            continue;
+        }
+
         let cat = row
             .group
             .clone()
             .unwrap_or_else(|| UNCATEGORIZED_PATH.to_string());
         *category_totals.entry(cat).or_insert(0) += 1;
 
-        if let Some(c) = column_totals.get_mut("arch")
-            && row.arch.state == "present"
-        {
-            *c += 1;
-        }
-        if let Some(c) = column_totals.get_mut("impl")
-            && row.impl_cell.state == "present"
-        {
-            *c += 1;
-        }
-        if let Some(c) = column_totals.get_mut("ver_link")
-            && row.ver_link.state == "present"
-        {
-            *c += 1;
-        }
-        if let Some(c) = column_totals.get_mut("junit_run")
-            && row.junit_run.state == "passed"
-        {
-            *c += 1;
+        for branch_path in branch_paths_for_row(row) {
+            let entry = rollups_map.entry(branch_path.clone()).or_insert_with(|| {
+                let mut col_map = BTreeMap::new();
+                for col in &columns {
+                    col_map.insert(col.clone(), 0);
+                }
+                MatrixCategoryRollup {
+                    label: rollup_label(&branch_path),
+                    path: branch_path,
+                    total: 0,
+                    column_totals: col_map,
+                    gap_count: 0,
+                    failed_count: 0,
+                    ready_count: 0,
+                }
+            });
+            entry.total += 1;
+            for col in &columns {
+                if column_qualifies(row, col)
+                    && let Some(c) = entry.column_totals.get_mut(col)
+                {
+                    *c += 1;
+                }
+            }
+            if row.has_gap {
+                entry.gap_count += 1;
+            }
+            if row.junit_run.state == "failed" {
+                entry.failed_count += 1;
+            }
+            if row.readiness == "ready" {
+                entry.ready_count += 1;
+            }
         }
     }
+
+    let category_rollups: Vec<MatrixCategoryRollup> = rollups_map.into_values().collect();
 
     let (page, page_size, paged_rows) = if query.page.is_some() || query.page_size.is_some() {
         let page = query.page.unwrap_or(1).max(1);
@@ -327,6 +472,7 @@ pub fn query_matrix(report: &CheckReport, query: &MatrixQuery) -> MatrixResult {
         columns,
         column_totals,
         category_totals,
+        category_rollups,
         rows: paged_rows,
     }
 }
@@ -391,5 +537,10 @@ pub fn query_matrix_workspace(
     let Some(report) = build_check_report(&outcome) else {
         return Err(outcome.diagnostics);
     };
-    Ok(query_matrix(&report, query))
+    let workspace = RevisionWorkspace::from_check_with_manifest(outcome, root, &manifest);
+    Ok(query_matrix_with_workspace(
+        &report,
+        workspace.as_ref(),
+        query,
+    ))
 }

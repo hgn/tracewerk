@@ -14,7 +14,7 @@ use tracewerk_core::TraceDirection;
 use tracewerk_core::TraceQuery;
 use tracewerk_core::TraceResult;
 use tracewerk_core::ops_code;
-use tracewerk_core::query_matrix;
+use tracewerk_core::query_matrix_with_workspace;
 use tracewerk_core::query_overview;
 use tracewerk_core::query_repairs_with_workspace;
 use tracewerk_core::query_trace_with_workspace;
@@ -357,7 +357,11 @@ impl ViewModel {
     /// Returns the coverage matrix from core for the Release view.
     pub fn coverage_matrix(&self, query: &MatrixQuery) -> Option<MatrixResult> {
         let report = self.report.as_ref()?;
-        Some(query_matrix(report, query))
+        Some(query_matrix_with_workspace(
+            report,
+            self.revision_workspace.as_ref(),
+            query,
+        ))
     }
 
     /// Returns `(manifest_path, configured_group_count, diagnostics)` for the Setup view.

@@ -102,7 +102,16 @@ fn gui_uses_no_adapter_graph_or_coverage_code() {
         "tracewerk_core::MatrixQuery",
         "tracewerk_core::MatrixResult",
         "tracewerk_core::MatrixOrder",
+        "tracewerk_core::MatrixCell",
+        "tracewerk_core::MatrixLocation",
+        "tracewerk_core::MatrixRow",
+        "tracewerk_core::MatrixCategoryRollup",
+        "tracewerk_core::DEFAULT_MATRIX_COLUMNS",
+        "tracewerk_core::UNCATEGORIZED_PATH",
         "tracewerk_core::query_matrix",
+        "tracewerk_core::query_matrix_with_workspace",
+        "tracewerk_core::render_matrix_csv",
+        "tracewerk_core::format_matrix_citation",
     ];
     for (name, text) in &files {
         for (i, line) in text.lines().enumerate() {

@@ -61,6 +61,12 @@ pub use layered_trace::{
     resolve_editor_command, resolve_editor_command_with,
 };
 
+#[path = "coverage-matrix.rs"]
+mod coverage_matrix;
+pub use coverage_matrix::{
+    CoverageMatrixGroup, CoverageMatrixState, CoverageMatrixView, MatrixEvidenceDrawer,
+};
+
 #[path = "repair-queue.rs"]
 mod repair_queue;
 pub use repair_queue::{RepairLocationAction, RepairQueueGroup, RepairQueueView};
@@ -218,6 +224,7 @@ pub struct ViewModel {
     nav_order: Vec<work_modes::NavOrigin>,
     layered_trace: layered_trace::LayeredTraceState,
     repair_queue: repair_queue::RepairQueueState,
+    coverage_matrix: coverage_matrix::CoverageMatrixState,
 }
 
 impl Default for ViewModel {
@@ -297,6 +304,7 @@ impl Default for ViewModel {
             nav_order: Vec::new(),
             layered_trace: layered_trace::LayeredTraceState::default(),
             repair_queue: repair_queue::RepairQueueState::default(),
+            coverage_matrix: coverage_matrix::CoverageMatrixState::default(),
         }
     }
 }

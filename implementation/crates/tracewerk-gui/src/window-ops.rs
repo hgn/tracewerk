@@ -205,6 +205,32 @@ impl TracewerkWindow {
         cx.notify();
     }
 
+    pub(super) fn open_matrix_location_action(
+        &mut self,
+        loc: &tracewerk_core::MatrixLocation,
+        cx: &mut Context<Self>,
+    ) {
+        let mut opener = SystemSourceOpener {
+            manifest_path: self.model.manifest_path().map(Path::to_path_buf),
+        };
+        let _ = self.model.open_matrix_location(loc, &mut opener);
+        cx.notify();
+    }
+
+    pub(super) fn copy_matrix_citation_action(&mut self, cx: &mut Context<Self>) {
+        let mut clipboard = GpuiClipboard { cx };
+        let _ = self.model.copy_matrix_citation(&mut clipboard);
+        cx.notify();
+    }
+
+    pub(super) fn export_matrix_csv_action(&mut self, cx: &mut Context<Self>) {
+        if let Some(csv) = self.model.export_matrix_csv() {
+            let mut clipboard = GpuiClipboard { cx };
+            let _ = clipboard.write(&csv);
+        }
+        cx.notify();
+    }
+
     pub(super) fn copy_definition(&mut self, cx: &mut Context<Self>) {
         let mut clipboard = GpuiClipboard { cx };
         let _ = self.model.copy_definition_with(&mut clipboard);
