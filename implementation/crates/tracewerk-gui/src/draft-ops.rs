@@ -56,6 +56,7 @@ impl ViewModel {
             self.overview_shown = false;
             self.focus = FocusTarget::DraftTitle;
             self.search_selected = false;
+            self.cache.invalidate_tree_order();
             return Ok(self.drafts.last().expect("draft was just pushed"));
         }
 
@@ -131,6 +132,7 @@ impl ViewModel {
         draft.push_undo();
         draft.title = title.to_string();
         draft.title_cursor = draft.title.len();
+        self.cache.invalidate_tree_order();
         self.sync_legacy_draft_flags();
     }
 
@@ -361,6 +363,7 @@ impl ViewModel {
             return;
         }
         let removed = self.drafts.remove(idx);
+        self.cache.invalidate_tree_order();
         if removed.base.is_some() {
             self.active_draft = None;
             self.clear_revision_impact(&removed.id);

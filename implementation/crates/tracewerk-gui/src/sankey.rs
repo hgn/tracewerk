@@ -1,6 +1,6 @@
 //! Headless 3-column Sankey traceability flow model (`REQ-0115`).
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use tracewerk_core::report::ReportRequirement;
 
@@ -100,7 +100,11 @@ pub struct SankeyFlow {
     pub edges: Vec<SankeyEdge>,
 }
 
-fn smallest_root_ancestor(id: &str, by_id: &BTreeMap<&str, &ReportRequirement>) -> String {
+fn smallest_root_ancestor_bfs(
+    id: &str,
+    reqs: &[ReportRequirement],
+    id_index: &HashMap<String, usize>,
+) -> String {
     let mut visited: BTreeSet<&str> = BTreeSet::new();
     let mut roots: BTreeSet<&str> = BTreeSet::new();
     let mut queue: VecDeque<&str> = VecDeque::new();
@@ -110,15 +114,16 @@ fn smallest_root_ancestor(id: &str, by_id: &BTreeMap<&str, &ReportRequirement>) 
         if !visited.insert(curr) {
             continue;
         }
-        let Some(req) = by_id.get(curr) else {
+        let Some(&ix) = id_index.get(curr) else {
             roots.insert(curr);
             continue;
         };
+        let req = &reqs[ix];
         let known_parents: Vec<&str> = req
             .parent_ids
             .iter()
             .map(String::as_str)
-            .filter(|p| by_id.contains_key(p))
+            .filter(|p| id_index.contains_key(*p))
             .collect();
         if known_parents.is_empty() {
             roots.insert(curr);
@@ -139,93 +144,150 @@ fn smallest_root_ancestor(id: &str, by_id: &BTreeMap<&str, &ReportRequirement>) 
         .to_string()
 }
 
+fn smallest_root_ancestor_memo(
+    req_idx: usize,
+    reqs: &[ReportRequirement],
+    id_index: &HashMap<String, usize>,
+    memo: &mut [Option<String>],
+    visiting: &mut HashSet<usize>,
+) -> String {
+    if let Some(cached) = &memo[req_idx] {
+        return cached.clone();
+    }
+    let req = &reqs[req_idx];
+    let known_parents: Vec<usize> = req
+        .parent_ids
+        .iter()
+        .filter_map(|p| id_index.get(p.as_str()).copied())
+        .collect();
+    if known_parents.is_empty() {
+        memo[req_idx] = Some(req.id.clone());
+        return req.id.clone();
+    }
+    if !visiting.insert(req_idx) {
+        return smallest_root_ancestor_bfs(&req.id, reqs, id_index);
+    }
+    let mut best: Option<String> = None;
+    for parent_idx in known_parents {
+        let root = if visiting.contains(&parent_idx) {
+            smallest_root_ancestor_bfs(&req.id, reqs, id_index)
+        } else {
+            smallest_root_ancestor_memo(parent_idx, reqs, id_index, memo, visiting)
+        };
+        best = Some(match best {
+            Some(current) if current <= root => current,
+            _ => root,
+        });
+    }
+    visiting.remove(&req_idx);
+    let resolved = best.unwrap_or_else(|| req.id.clone());
+    memo[req_idx] = Some(resolved.clone());
+    resolved
+}
+
 impl ViewModel {
     /// Computes the 3-column Sankey traceability flow for the open workspace.
     pub fn sankey_flow(&self) -> Option<SankeyFlow> {
-        let summary = self.summary()?;
-        let reqs = self.requirements();
+        let report = self.report()?;
+        let summary = &report.summary;
+        let reqs = &report.requirements;
 
-        let by_id: BTreeMap<&str, &ReportRequirement> =
-            reqs.iter().map(|r| (r.id.as_str(), r)).collect();
-
-        let mut col1_counts: BTreeMap<String, usize> = BTreeMap::new();
-        let mut col2_counts: BTreeMap<BindingClass, usize> = BTreeMap::new();
-        let mut col3_counts: BTreeMap<&'static str, usize> = BTreeMap::new();
-        let mut col1_to_2: BTreeMap<(String, BindingClass), usize> = BTreeMap::new();
-        let mut col2_to_3: BTreeMap<(BindingClass, &'static str), usize> = BTreeMap::new();
-
-        for req in reqs {
-            let root = smallest_root_ancestor(&req.id, &by_id);
-            let binding = BindingClass::classify(req);
-            let state = req.verification_state.label();
-
-            *col1_counts.entry(root.clone()).or_insert(0) += 1;
-            *col2_counts.entry(binding).or_insert(0) += 1;
-            *col3_counts.entry(state).or_insert(0) += 1;
-            *col1_to_2.entry((root, binding)).or_insert(0) += 1;
-            *col2_to_3.entry((binding, state)).or_insert(0) += 1;
-        }
-
-        let mut nodes = Vec::new();
-        for (id, count) in col1_counts {
-            if count > 0 {
-                nodes.push(SankeyNode {
-                    column: SankeyColumn::RootGroup,
-                    label: id.clone(),
-                    id,
-                    count,
-                });
+        self.cache.with_state(|state| {
+            if let Some(cached) = &state.sankey {
+                return Some(cached.clone());
             }
-        }
-        for (binding, count) in col2_counts {
-            if count > 0 {
-                nodes.push(SankeyNode {
-                    column: SankeyColumn::Binding,
-                    id: binding.key().to_string(),
-                    label: binding.label().to_string(),
-                    count,
-                });
-            }
-        }
-        for (state, count) in col3_counts {
-            if count > 0 {
-                nodes.push(SankeyNode {
-                    column: SankeyColumn::VerificationState,
-                    id: state.to_string(),
-                    label: state.to_string(),
-                    count,
-                });
-            }
-        }
 
-        let mut edges = Vec::new();
-        for ((root, binding), weight) in col1_to_2 {
-            if weight > 0 {
-                edges.push(SankeyEdge {
-                    source_column: SankeyColumn::RootGroup,
-                    source_id: root,
-                    target_column: SankeyColumn::Binding,
-                    target_id: binding.key().to_string(),
-                    weight,
-                });
-            }
-        }
-        for ((binding, state), weight) in col2_to_3 {
-            if weight > 0 {
-                edges.push(SankeyEdge {
-                    source_column: SankeyColumn::Binding,
-                    source_id: binding.key().to_string(),
-                    target_column: SankeyColumn::VerificationState,
-                    target_id: state.to_string(),
-                    weight,
-                });
-            }
-        }
+            let mut col1_counts: BTreeMap<String, usize> = BTreeMap::new();
+            let mut col2_counts: BTreeMap<BindingClass, usize> = BTreeMap::new();
+            let mut col3_counts: BTreeMap<&'static str, usize> = BTreeMap::new();
+            let mut col1_to_2: BTreeMap<(String, BindingClass), usize> = BTreeMap::new();
+            let mut col2_to_3: BTreeMap<(BindingClass, &'static str), usize> = BTreeMap::new();
 
-        Some(SankeyFlow {
-            total: summary.total,
-            nodes,
-            edges,
+            let mut memo = vec![None; reqs.len()];
+            let mut visiting = HashSet::new();
+
+            for (ix, req) in reqs.iter().enumerate() {
+                let root = smallest_root_ancestor_memo(
+                    ix,
+                    reqs,
+                    &state.id_index,
+                    &mut memo,
+                    &mut visiting,
+                );
+                let binding = BindingClass::classify(req);
+                let state_label = req.verification_state.label();
+
+                *col1_counts.entry(root.clone()).or_insert(0) += 1;
+                *col2_counts.entry(binding).or_insert(0) += 1;
+                *col3_counts.entry(state_label).or_insert(0) += 1;
+                *col1_to_2.entry((root, binding)).or_insert(0) += 1;
+                *col2_to_3.entry((binding, state_label)).or_insert(0) += 1;
+            }
+
+            let mut nodes = Vec::new();
+            for (id, count) in col1_counts {
+                if count > 0 {
+                    nodes.push(SankeyNode {
+                        column: SankeyColumn::RootGroup,
+                        label: id.clone(),
+                        id,
+                        count,
+                    });
+                }
+            }
+            for (binding, count) in col2_counts {
+                if count > 0 {
+                    nodes.push(SankeyNode {
+                        column: SankeyColumn::Binding,
+                        id: binding.key().to_string(),
+                        label: binding.label().to_string(),
+                        count,
+                    });
+                }
+            }
+            for (state_label, count) in col3_counts {
+                if count > 0 {
+                    nodes.push(SankeyNode {
+                        column: SankeyColumn::VerificationState,
+                        id: state_label.to_string(),
+                        label: state_label.to_string(),
+                        count,
+                    });
+                }
+            }
+
+            let mut edges = Vec::new();
+            for ((root, binding), weight) in col1_to_2 {
+                if weight > 0 {
+                    edges.push(SankeyEdge {
+                        source_column: SankeyColumn::RootGroup,
+                        source_id: root,
+                        target_column: SankeyColumn::Binding,
+                        target_id: binding.key().to_string(),
+                        weight,
+                    });
+                }
+            }
+            for ((binding, state_label), weight) in col2_to_3 {
+                if weight > 0 {
+                    edges.push(SankeyEdge {
+                        source_column: SankeyColumn::Binding,
+                        source_id: binding.key().to_string(),
+                        target_column: SankeyColumn::VerificationState,
+                        target_id: state_label.to_string(),
+                        weight,
+                    });
+                }
+            }
+
+            let flow = SankeyFlow {
+                total: summary.total,
+                nodes,
+                edges,
+            };
+            state.metrics.sankey_calculations += 1;
+            state.sankey = Some(flow.clone());
+            Some(flow)
         })
     }
 }

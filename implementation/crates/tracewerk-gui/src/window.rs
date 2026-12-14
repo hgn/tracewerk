@@ -4,7 +4,8 @@
 
 use gpui::{
     App, Context, Entity, FocusHandle, Hsla, IntoElement, KeyBinding, Menu, MenuItem,
-    ParentElement, Render, ScrollHandle, Styled, Window, div, prelude::*, px, rgb,
+    ParentElement, Render, ScrollStrategy, Styled, UniformListScrollHandle, Window, div,
+    prelude::*, px, rgb,
 };
 use gpui_kit::base::GlobalState;
 use gpui_kit::component::menu::AppMenuBar;
@@ -78,7 +79,7 @@ pub struct TracewerkWindow {
     search_focus: FocusHandle,
     draft_title_focus: FocusHandle,
     draft_description_focus: FocusHandle,
-    tree_scroll: ScrollHandle,
+    tree_scroll: UniformListScrollHandle,
     last_tree_scroll_offset: usize,
     revision_error: Option<(String, String)>,
 }
@@ -96,7 +97,7 @@ impl TracewerkWindow {
             search_focus: cx.focus_handle(),
             draft_title_focus: cx.focus_handle(),
             draft_description_focus: cx.focus_handle(),
-            tree_scroll: ScrollHandle::new(),
+            tree_scroll: UniformListScrollHandle::new(),
             last_tree_scroll_offset: 0,
             revision_error: None,
         }
@@ -157,8 +158,10 @@ impl TracewerkWindow {
     }
 
     pub(super) fn sync_tree_scroll_from_handle(&mut self) {
-        if !self.model.dashboard_shown() && f32::from(self.tree_scroll.bounds().size.height) > 0.0 {
-            let top = self.tree_scroll.top_item();
+        let laid_out =
+            f32::from(self.tree_scroll.0.borrow().base_handle.bounds().size.height) > 0.0;
+        if !self.model.dashboard_shown() && laid_out {
+            let top = self.tree_scroll.logical_scroll_top_index();
             if top != self.last_tree_scroll_offset {
                 self.model.set_tree_scroll_offset(top);
                 self.last_tree_scroll_offset = top;
@@ -168,7 +171,7 @@ impl TracewerkWindow {
 
     pub(super) fn restore_tree_scroll_to_handle(&mut self) {
         let offset = self.model.tree_scroll_offset();
-        self.tree_scroll.scroll_to_top_of_item(offset);
+        self.tree_scroll.scroll_to_item(offset, ScrollStrategy::Top);
         self.last_tree_scroll_offset = offset;
     }
 
@@ -192,7 +195,7 @@ impl Render for TracewerkWindow {
             .resize(f32::from(viewport.width), f32::from(viewport.height));
         let offset = self.model.tree_scroll_offset();
         if offset != self.last_tree_scroll_offset {
-            self.tree_scroll.scroll_to_top_of_item(offset);
+            self.tree_scroll.scroll_to_item(offset, ScrollStrategy::Top);
             self.last_tree_scroll_offset = offset;
         } else {
             self.sync_tree_scroll_from_handle();
@@ -353,7 +356,10 @@ impl Render for TracewerkWindow {
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .children(metrics.panes.explorer.then(|| self.explorer(cx, &metrics)))
+                    .children(
+                        should_render_explorer(self.model.active_view(), metrics.panes.explorer)
+                            .then(|| self.explorer(cx, &metrics)),
+                    )
                     .child(center)
                     .children(
                         metrics
@@ -428,6 +434,14 @@ fn center_content(
     }
 }
 
+fn should_render_explorer(active_view: ActiveView, pane_enabled: bool) -> bool {
+    pane_enabled
+        && matches!(
+            active_view,
+            ActiveView::Tree | ActiveView::NewId | ActiveView::Revision
+        )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -452,5 +466,21 @@ mod tests {
             center_content(ActiveView::Tree, two_pane.panes.explorer, true),
             CenterContent::GraphOnly
         );
+    }
+
+    #[test]
+    fn explorer_not_rendered_on_dashboard() {
+        for view in [
+            ActiveView::NoWorkspace,
+            ActiveView::Dashboard,
+            ActiveView::FailedList,
+        ] {
+            assert!(!should_render_explorer(view, true));
+            assert!(!should_render_explorer(view, false));
+        }
+        for view in [ActiveView::Tree, ActiveView::NewId, ActiveView::Revision] {
+            assert!(should_render_explorer(view, true));
+            assert!(!should_render_explorer(view, false));
+        }
     }
 }

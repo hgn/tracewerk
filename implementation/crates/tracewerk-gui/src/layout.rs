@@ -216,8 +216,7 @@ pub fn requirement_list() -> Stateful<Div> {
         .overflow_y_scroll()
 }
 
-/// One tree row. It is at least one row high and grows when the title wraps,
-/// so no title is cut off.
+/// One fixed-height tree row for virtualized list rendering (`REQ-0118`).
 #[cfg(feature = "gui")]
 pub fn tree_row(id: impl Into<ElementId>) -> Stateful<Div> {
     div()
@@ -226,8 +225,8 @@ pub fn tree_row(id: impl Into<ElementId>) -> Stateful<Div> {
         .flex_none()
         .items_center()
         .gap(size("space-2"))
-        .min_h(size("row-height"))
-        .py(size("space-1"))
+        .h(size("row-height"))
+        .overflow_hidden()
 }
 
 #[cfg(all(test, feature = "gui"))]
@@ -235,10 +234,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tree_row_grows_for_wrapped_titles() {
+    fn tree_row_has_fixed_height() {
         let mut row = tree_row("row-x");
-        assert!(row.style().size.height.is_none(), "row height is not fixed");
-        assert!(row.style().min_size.height.is_some(), "row keeps a minimum");
+        assert!(row.style().size.height.is_some(), "row height is fixed");
     }
 }
 

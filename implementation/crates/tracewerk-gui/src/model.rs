@@ -20,6 +20,10 @@ use crate::tokens::Theme;
 mod analysis;
 pub use analysis::{WorkspaceAnalysisRequest, WorkspaceAnalysisResult};
 
+#[path = "cache.rs"]
+mod cache;
+pub use cache::CacheMetrics;
+
 #[path = "dashboard.rs"]
 mod dashboard;
 pub use dashboard::{
@@ -156,8 +160,10 @@ pub struct ViewModel {
     layout: LayoutMetrics,
     focused_category: Option<HealthCategory>,
     focused_tree_row: Option<String>,
+    hovered_tree_row: Option<String>,
     focused_graph_node: Option<String>,
     layout_mode: LayoutMode,
+    cache: cache::AnalysisCache,
 }
 
 impl Default for ViewModel {
@@ -211,8 +217,10 @@ impl Default for ViewModel {
             },
             focused_category: None,
             focused_tree_row: None,
+            hovered_tree_row: None,
             focused_graph_node: None,
             layout_mode: LayoutMode::Wide,
+            cache: cache::AnalysisCache::default(),
         }
     }
 }
@@ -242,7 +250,7 @@ impl ViewModel {
     pub fn select(&mut self, id: &str) {
         self.overview_shown = false;
         self.selected_link = None;
-        let known = self.requirements().iter().any(|r| r.id == id);
+        let known = self.cache.has_requirement(id);
         if !known && self.select_draft(id) {
             return;
         }
@@ -279,7 +287,7 @@ impl ViewModel {
         if !req.parent_ids.iter().chain(&req.child_ids).any(|n| n == id) {
             return;
         }
-        let hidden = !self.visible_rows().iter().any(|r| r.id == id);
+        let hidden = !self.is_id_visible(id);
         self.select(id);
         if hidden {
             self.set_search("");
@@ -333,7 +341,10 @@ impl ViewModel {
                 self.focused_graph_node = self.selected.clone();
                 self.deactivate_revision();
             }
-            self.search = search.clone();
+            if self.search != search {
+                self.search = search.clone();
+                self.cache.invalidate_tree_order();
+            }
             self.anchor_search = search;
             self.reveal_selected();
         }
@@ -361,7 +372,8 @@ impl ViewModel {
 
     pub fn selected_requirement(&self) -> Option<&ReportRequirement> {
         let id = self.selected.as_deref()?;
-        self.requirements().iter().find(|r| r.id == id)
+        let ix = self.cache.requirement_index(id)?;
+        self.requirements().get(ix)
     }
 
     pub fn manifest_path(&self) -> Option<&Path> {
@@ -409,6 +421,22 @@ impl ViewModel {
 
     pub fn total(&self) -> usize {
         self.summary().map_or(0, |s| s.total)
+    }
+
+    pub fn metrics(&self) -> CacheMetrics {
+        self.cache.metrics()
+    }
+
+    pub fn reset_metrics(&self) {
+        self.cache.reset_metrics();
+    }
+
+    pub fn hovered_tree_row(&self) -> Option<&str> {
+        self.hovered_tree_row.as_deref()
+    }
+
+    pub fn set_hovered_tree_row(&mut self, id: Option<String>) {
+        self.hovered_tree_row = id;
     }
 }
 
@@ -471,3 +499,7 @@ mod resume_resize_tests;
 #[cfg(test)]
 #[path = "navigation-tests.rs"]
 mod navigation_tests;
+
+#[cfg(test)]
+#[path = "cache-tests.rs"]
+mod cache_tests;

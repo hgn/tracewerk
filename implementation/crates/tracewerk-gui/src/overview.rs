@@ -337,33 +337,14 @@ impl TracewerkWindow {
                 }
             }
             body = body.child(Self::section_title("VIOLATIONS", theme));
-            if self.model.violations().is_empty() {
+            let violation_count = self.model.violations().len();
+            if violation_count == 0 {
                 body = body.child(Self::caption("The check found no violations.", theme));
-            }
-            for v in self.model.violations() {
-                let place = if v.file.is_empty() {
-                    v.code.clone()
-                } else {
-                    format!("{} {}:{}", v.code, v.file, v.line)
-                };
-                body = body.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_none()
-                        .px(size("space-3"))
-                        .py(size("space-2"))
-                        .rounded(size("radius-md"))
-                        .border_1()
-                        .border_color(color("line-strong", theme))
-                        .bg(color("uncovered-soft", theme))
-                        .child(Self::text(TextRole::Ui, v.message.clone()))
-                        .child(
-                            Self::text(TextRole::Path, place)
-                                .text_size(size("id-sm"))
-                                .text_color(color("ink-muted", theme)),
-                        ),
-                );
+            } else {
+                body = body.child(Self::caption(
+                    format!("{violation_count} violations found"),
+                    theme,
+                ));
             }
         } else {
             body = body

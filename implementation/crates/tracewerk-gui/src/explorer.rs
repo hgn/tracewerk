@@ -1,4 +1,4 @@
-use gpui::{Context, FontWeight, IntoElement, SharedString, div, prelude::*};
+use gpui::{Context, FontWeight, IntoElement, SharedString, div, prelude::*, uniform_list};
 
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::layout::{self, LayoutMetrics};
@@ -7,80 +7,97 @@ use super::{TracewerkWindow, color, size};
 
 impl TracewerkWindow {
     pub(super) fn rows(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = self.theme;
-        let mut list = layout::requirement_list()
-            .track_scroll(&self.tree_scroll)
-            .px(size("space-1"))
-            .py(size("space-1"));
-        let selected = self.model.selected_id().map(str::to_string);
-        for row in self.model.visible_rows() {
-            let row_id = row.id.clone();
-            let toggle_id = row.id.clone();
-            let is_selected = selected.as_deref() == Some(row.id.as_str());
-            let toggle = if row.has_children {
-                let glyph = if self.model.is_collapsed(&row.id) {
-                    "\u{25B6}"
-                } else {
-                    "\u{25BC}"
-                };
-                div()
-                    .id(SharedString::from(format!("toggle-{}", row.id)))
-                    .flex_none()
-                    .px(size("space-1"))
-                    .cursor_pointer()
-                    .text_color(color("ink-muted", theme))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.model.toggle_collapsed(&toggle_id);
-                        cx.stop_propagation();
-                        cx.notify();
-                    }))
-                    .child(glyph)
-                    .into_any_element()
-            } else {
-                div().w(size("space-3")).flex_none().into_any_element()
-            };
-            list = list.child(
-                layout::tree_row(SharedString::from(format!("row-{}", row.id)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.model.select(&row_id);
-                        cx.notify();
-                    }))
-                    .cursor_pointer()
-                    .rounded(size("radius-sm"))
-                    .bg(if is_selected {
-                        color("accent-soft", theme)
-                    } else {
-                        color("bg-1", theme)
-                    })
-                    .hover(move |s| s.bg(color("bg-2", theme)))
-                    .pl(size("space-2") + size("space-4") * row.depth as f32)
-                    .pr(size("space-2"))
-                    .text_size(size("body"))
-                    .child(toggle)
-                    .child(
-                        Self::text(TextRole::Ui, row.title.clone())
-                            .flex_1()
-                            .min_w_0()
-                            .font_weight(if is_selected {
-                                FontWeight::SEMIBOLD
+        let row_count = self.model.visible_row_count();
+        uniform_list(
+            "requirement-list",
+            row_count,
+            cx.processor(move |this, range: std::ops::Range<usize>, _window, cx| {
+                let theme = this.theme;
+                let selected = this.model.selected_id().map(str::to_string);
+                this.model
+                    .visible_rows_in_range(range)
+                    .into_iter()
+                    .map(|row| {
+                        let row_id = row.id.clone();
+                        let toggle_id = row.id.clone();
+                        let hover_id = row.id.clone();
+                        let is_selected = selected.as_deref() == Some(row.id.as_str());
+                        let toggle = if row.has_children {
+                            let glyph = if this.model.is_collapsed(&row.id) {
+                                "\u{25B6}"
                             } else {
-                                FontWeight::NORMAL
-                            }),
-                    )
-                    .children(
-                        row.draft_label
-                            .map(|label| Self::badge(label, "ink-muted", "bg-3", theme)),
-                    )
-                    .child(Self::coverage_badge(row.covered, theme)),
-            );
-        }
-        list
+                                "\u{25BC}"
+                            };
+                            div()
+                                .id(SharedString::from(format!("toggle-{}", row.id)))
+                                .flex_none()
+                                .px(size("space-1"))
+                                .cursor_pointer()
+                                .text_color(color("ink-muted", theme))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.model.toggle_collapsed(&toggle_id);
+                                    cx.stop_propagation();
+                                    cx.notify();
+                                }))
+                                .child(glyph)
+                                .into_any_element()
+                        } else {
+                            div().w(size("space-3")).flex_none().into_any_element()
+                        };
+                        layout::tree_row(SharedString::from(format!("row-{}", row.id)))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.model.select(&row_id);
+                                cx.notify();
+                            }))
+                            .on_hover(cx.listener(move |this, hovered: &bool, _, _cx| {
+                                if *hovered {
+                                    this.model.set_hovered_tree_row(Some(hover_id.clone()));
+                                } else if this.model.hovered_tree_row() == Some(hover_id.as_str()) {
+                                    this.model.set_hovered_tree_row(None);
+                                }
+                            }))
+                            .cursor_pointer()
+                            .rounded(size("radius-sm"))
+                            .bg(if is_selected {
+                                color("accent-soft", theme)
+                            } else {
+                                color("bg-1", theme)
+                            })
+                            .hover(move |s| s.bg(color("bg-2", theme)))
+                            .pl(size("space-2") + size("space-4") * row.depth as f32)
+                            .pr(size("space-2"))
+                            .text_size(size("body"))
+                            .child(toggle)
+                            .child(
+                                Self::text(TextRole::Ui, row.title)
+                                    .flex_1()
+                                    .min_w_0()
+                                    .font_weight(if is_selected {
+                                        FontWeight::SEMIBOLD
+                                    } else {
+                                        FontWeight::NORMAL
+                                    }),
+                            )
+                            .children(
+                                row.draft_label
+                                    .map(|label| Self::badge(label, "ink-muted", "bg-3", theme)),
+                            )
+                            .child(Self::coverage_badge(row.covered, theme))
+                    })
+                    .collect::<Vec<_>>()
+            }),
+        )
+        .track_scroll(&self.tree_scroll)
+        .flex_1()
+        .min_h_0()
+        .px(size("space-1"))
+        .py(size("space-1"))
     }
 
     pub(super) fn explorer(&self, cx: &mut Context<Self>, metrics: &LayoutMetrics) -> gpui::Div {
         let theme = self.theme;
         let note = (!self.model.needs_chooser() && self.model.error().is_none())
-            .then(|| format!("{} shown", self.model.visible_rows().len()));
+            .then(|| format!("{} shown", self.model.visible_row_count()));
         div()
             .flex()
             .flex_col()

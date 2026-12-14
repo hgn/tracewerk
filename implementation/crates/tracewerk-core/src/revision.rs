@@ -10,7 +10,6 @@ use crate::intermediate::IntermediateFile;
 use crate::manifest::{Manifest, SourceKind};
 use crate::model::{Link, LinkRole, Requirement};
 use crate::render::{DefinitionFields, DefinitionFormat, RenderError, link_counts, render_fields};
-use crate::walker::select_files;
 
 /// Read-only records retained from the successful workspace check.
 #[derive(Debug, Clone)]
@@ -89,18 +88,11 @@ impl RevisionWorkspace {
 
     pub fn from_check_with_manifest(
         outcome: CheckOutcome,
-        root: &Path,
-        manifest: &Manifest,
+        _root: &Path,
+        _manifest: &Manifest,
     ) -> Option<Self> {
         let records = outcome.intermediate?;
-        let mut source_kinds = BTreeMap::new();
-        for source in &manifest.sources {
-            let selection = select_files(root, source);
-            for file in selection.files {
-                source_kinds.insert(file.relative, source.kind);
-            }
-        }
-        Some(Self(Arc::new(records), Arc::new(source_kinds)))
+        Some(Self(Arc::new(records), Arc::new(outcome.source_kinds)))
     }
 
     /// Number of definitions found in the workspace for `id`.

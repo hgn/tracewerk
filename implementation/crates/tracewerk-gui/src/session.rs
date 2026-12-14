@@ -162,6 +162,8 @@ impl ViewModel {
         self.focused_category = None;
         self.focused_tree_row = None;
         self.focused_graph_node = None;
+        self.hovered_tree_row = None;
         self.focus = FocusTarget::Tree;
+        self.cache.invalidate_tree_order();
     }
 }

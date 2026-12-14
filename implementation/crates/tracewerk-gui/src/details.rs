@@ -118,7 +118,8 @@ impl ViewModel {
             label: req.title.clone(),
         }];
         for id in req.parent_ids.iter().chain(&req.child_ids) {
-            if let Some(n) = self.requirements().iter().find(|r| &r.id == id)
+            if let Some(ix) = self.cache.requirement_index(id)
+                && let Some(n) = self.requirements().get(ix)
                 && !nodes.iter().any(|g| g.id == n.id)
             {
                 nodes.push(GraphNode {
@@ -145,6 +146,8 @@ impl ViewModel {
                 }
             }
         }
+        self.cache
+            .with_state(|state| state.metrics.detail_builds += 1);
         Some(NeighborGraph {
             center: req.id.clone(),
             nodes,
@@ -182,6 +185,8 @@ impl ViewModel {
                 } else {
                     Vec::new()
                 };
+                self.cache
+                    .with_state(|state| state.metrics.detail_builds += 1);
                 return Some(Inspector {
                     id: link.id.clone(),
                     title: link.label.clone(),
@@ -211,6 +216,8 @@ impl ViewModel {
                     line: l.line,
                 }));
             }
+            self.cache
+                .with_state(|state| state.metrics.detail_builds += 1);
             return Some(Inspector {
                 id: req.id.clone(),
                 title: req.title.clone(),
@@ -236,6 +243,8 @@ impl ViewModel {
         }
         let selected_id = self.selected_id()?;
         let draft = self.drafts().iter().find(|d| d.id == selected_id)?;
+        self.cache
+            .with_state(|state| state.metrics.detail_builds += 1);
         Some(Inspector {
             id: draft.id.clone(),
             title: draft.title.clone(),
