@@ -302,7 +302,7 @@ impl TracewerkWindow {
             .relative()
             .map(
                 |d| match self.model.pane_width_override(SidePane::Explorer) {
-                    Some(w) => d.w(gpui::px(w)),
+                    Some(_) => d.w(gpui::px(self.model.layout().explorer_width)),
                     None => d
                         .w(relative(0.24))
                         .min_w(size_for("inspector-width", scale)),
