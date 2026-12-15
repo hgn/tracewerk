@@ -1,0 +1,29 @@
+# Trace repository of the product "shop".
+
+[product]
+name = "shop"
+
+[repos.shop]
+url = "https://git.example.com/bakery/shop.git"
+path = "../shop"
+
+[[sources]]
+name = "requirements"
+adapter = "markdown"
+repo = "shop"
+include = ["spec/requirements.md"]
+
+[[sources]]
+name = "code"
+adapter = "text"
+repo = "shop"
+include = ["src/*.py", "tests/*.py"]
+
+[[sources]]
+name = "test-results"
+adapter = "junit"
+repo = "shop"
+include = ["reports/junit.xml"]
+
+[gate]
+coverage_threshold = 100.0

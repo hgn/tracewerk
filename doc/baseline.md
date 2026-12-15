@@ -6,7 +6,8 @@ code and tests back each of them. Years later you can still show that state,
 prove that nothing in it was altered, and compare it with any other state.
 
 > Status: design. This page describes the target mechanism. The commands shown
-> here are the intended interface.
+> here are the intended interface. For a walk through all steps, see the
+> [minimal example](example/minimal.md).
 
 ## The problem in one story
 
@@ -38,7 +39,8 @@ baseline alone.
 |---|---|
 | Complete | Requirements, links, architecture, code and test evidence in one place, for one product state. |
 | Frozen | A baseline never changes after it is created. A new state means a new baseline. |
-| Verifiable | One command proves that the baseline still matches the sources it names, bit for bit. |
+| Verifiable | One command proves, offline, that the baseline still matches the sources it names, bit for bit. |
+| Consistent | The test results in a baseline belong to exactly the code state it pins. |
 | Comparable | Any two baselines can be compared: what was added, removed, changed, and which links became suspect. |
 | Readable without Tracewerk | Everything is plain, sorted JSON with SHA-256 hashes. An auditor can read it in ten years with any text editor. |
 | Cheap | If nothing in the chain changed, nothing new is stored. Many baselines of a slowly moving product cost almost no space. |
@@ -49,15 +51,51 @@ identified, versioned, change controlled and retrievable for a released
 configuration. None of them prescribes a format. A trace baseline is one
 concrete way to meet that demand.
 
+## One trace repository per product
+
+Every product has exactly one **trace repository**. It is a plain Git
+repository that holds the evidence, not the product:
+
+| In the trace repository | Not in the trace repository |
+|---|---|
+| `tracewerk.toml`: which sources make up the product | Source code, tests, build files |
+| Imported data in the [intermediate format](intermediate-format.md) | Requirements that authors keep next to the code |
+| Frozen copies of sources without their own history | DOORS, Jira, Confluence themselves |
+| The review ledger | |
+| All baselines | |
+
+Every source is outside the trace repository and is pinned from there, the
+code repositories as well as DOORS or a Word file. There is no special case
+for "our own repository".
+
+Why a separate repository:
+
+- **Products span repositories.** Firmware, app and backend often live in
+  different repositories. The trace repository is the neutral place that ties
+  them together.
+- **One writer.** Only `tracewerk import` writes imported data, usually in CI.
+  Nobody edits or merges generated files by hand.
+- **Access.** An auditor, QA or a customer can read the evidence without
+  access to the source code.
+- **Retention.** Evidence must be kept for 10 to 25 years. Code repositories
+  move, get renamed or archived. The trace repository stays.
+- **No self-reference.** Tracewerk never reads its own output as a source.
+
+`tracewerk init` creates the structure. Developers still run `tracewerk check`
+at any time: it computes the chain in memory from the current working copies
+and writes nothing.
+
 ## How it works at a glance
 
 ```text
-baselines/release-2.4.json            the baseline: one small manifest file in Git
+baselines/release-2.4.json            the baseline: one small manifest file
    |
    |-- per source: items file + SHA-256 ----> trace/<source>.items.jsonl
    |                                          what the chain means
-   |-- per source: pin ----------------------> exact state in the origin system
-   |                                          (Git commit, DOORS baseline, frozen file)
+   |-- per source: pin ----------------------> exact state of the source
+   |                                          (Git commit, DOORS baseline, ...)
+   |-- per source: frozen copy + SHA-256 ----> frozen/<sha256>
+   |                                          for every source that is not Git
    |-- per source: locators + SHA-256 -------> baselines/release-2.4/<source>.loc.jsonl
    |                                          where each item sits in that state
    |-- per source: results + SHA-256 --------> baselines/release-2.4/<source>.results.jsonl
@@ -72,19 +110,20 @@ Three ideas carry the design:
    is stored apart from where it happens to sit in a file.
 2. **Identify content by its hash.** Equal content always has the same
    fingerprint, so unchanged data never produces a change.
-3. **Pin every source.** Each source is referenced by an exact, immutable
-   state. Where the origin system cannot provide one, Tracewerk freezes a copy.
+3. **Pin every source.** Each source is referenced by an exact state. Every
+   source that is not a Git repository is also frozen, so a baseline never
+   depends on another system staying available.
 
 ## Meaning, location and observations
 
 Tracewerk converts every source into its [intermediate format](intermediate-format.md).
 That format keeps three kinds of data apart:
 
-| Kind | Example | Changes | In a baseline |
+| Kind | Example | Changes | In the trace repository |
 |---|---|---|---|
-| Meaning | Requirement text, attributes, links | Rarely, only by real edits | Referenced by hash, shared between baselines |
-| Location | File, line, DOORS object, Jira key | With almost every edit | Frozen once for that baseline |
-| Observation | Test outcomes | With every test run | Frozen once for that baseline |
+| Meaning | Requirement text, attributes, links | Rarely, only by real edits | Committed, shared between baselines |
+| Location | File, line, DOORS object, Jira key | With almost every edit | Frozen once per baseline |
+| Observation | Test outcomes | With every test run | Frozen once per baseline |
 
 Every item carries two fingerprints: `text_hash` for what it says and
 `link_hash` for how it links. Normalization strips formatting before hashing,
@@ -101,26 +140,53 @@ stories                1 item text changed (BAK-142), 2 links now suspect
 customer-spec          unchanged
 ```
 
+### Keeping imported data current
+
+Imported data is only useful if it matches the sources. Two rules make sure
+of that:
+
+- `tracewerk import --check` imports into memory and compares with the
+  committed files. It fails if they differ. Run it in CI of the trace
+  repository, so stale data cannot be committed unnoticed.
+- Imported files are never edited or merged by hand. On a merge conflict in
+  `trace/`, take either side and run `tracewerk import` again. The result is
+  defined by the sources alone.
+
 ## Sources and pins
 
 A baseline must name, for each source, the exact state it was built from. That
-reference is the pin. Pins differ in how strongly the origin system guarantees
-the state:
+reference is the pin. Every source that is not a Git repository is frozen as
+well: Tracewerk stores the raw export or file byte for byte under `frozen/`,
+named by its SHA-256. The pin of the origin system stays in the baseline as
+provenance.
 
-| Source | Pin | Strength |
+| Source | Pin | Frozen copy |
 |---|---|---|
-| Git repository | Commit or tree hash | Immutable |
-| IBM DOORS Next | Baseline or global configuration URI (OSLC) | Immutable |
-| IBM DOORS classic | Module and baseline number | Immutable |
-| Jama, Polarion, codebeamer | Project and baseline or revision ID | Immutable |
-| Confluence | Page ID and version number, plus frozen copy | Versioned, but old versions can be deleted |
-| Jira | Frozen export only | No baselines in the system |
-| Word file sent by e-mail | Frozen file only | Nothing to refer to |
+| Git repository | Commit hash | Not needed, Git keeps it |
+| Test results | Tested commit, CI run, report hash | The report |
+| IBM DOORS Next | Baseline or global configuration URI (OSLC) | ReqIF or OSLC export |
+| IBM DOORS classic | Module and baseline number | Export |
+| Jama, Polarion, codebeamer | Project and baseline or revision ID | Export |
+| Confluence | Page ID and version number | Page export |
+| Jira | Query and fetch time | Export, Jira has no baselines |
+| Word file sent by e-mail | None | The file, it is its only version |
 
-"Frozen" means Tracewerk stores the raw export or file byte for byte in a
-content-addressed store, named by its SHA-256. For such sources the pin is
-that hash. The same content is stored once, no matter how many baselines use
-it.
+Freezing every external source has two reasons. First, origin systems forget:
+Confluence and SharePoint retention deletes old versions, Jira has no history
+of its own, and a DOORS server may be gone in ten years. Second, Tracewerk
+works offline. Converters that talk to DOORS or Jira run before Tracewerk and
+hand it files. Tracewerk itself never opens a network connection, so verify
+must work from frozen data alone.
+
+The same content is stored once, no matter how many baselines use it.
+
+### Test results belong to one code state
+
+A baseline that says "all tests passed" must mean: passed on exactly the code
+it pins. So each results file records the commit that was tested, and whether
+the working tree was clean. `tracewerk baseline create` fails if the tested
+commit differs from the pinned commit of that repository or if the tree was
+dirty.
 
 ### The worst case: a Word file sent around by e-mail
 
@@ -129,12 +195,11 @@ takes over the job:
 
 - On import, the file is frozen. Its version is its hash, not its file name or
   date.
-- The document has a stable logical ID, set in the manifest or as a
-  `TW:DOC:<id>` token inside the document. The chain refers to "document X in
-  version `sha256:...`".
-- The import records who imported it, when, from which file name and with which
-  converter version. For e-mailed documents this is the only provenance there
-  is.
+- The document has a stable logical ID, set in `tracewerk.toml` or as a
+  `TW:DOC:<id>` token inside the document (`tracewerk id --role DOC`). The
+  chain refers to "document X in version `sha256:...`".
+- The import records who imported it, when and from which file name. For
+  e-mailed documents this is the only provenance there is.
 - Two different files with the same document ID and no clear order are
   reported as a conflict. That is the typical accident with e-mailed documents,
   and you want to know about it before a release.
@@ -143,9 +208,9 @@ takes over the job:
 
 ## The baseline manifest
 
-A baseline is one small file in the repository. It names, per source, the
-items file, the pin, the locators and the test results, each with its hash,
-and the computed report of the whole chain:
+A baseline is one small file in the trace repository. It names, per source,
+the items file, the pin, the frozen copy, the locators and the test results,
+each with its hash, and the computed report of the whole chain:
 
 ```json
 {
@@ -157,42 +222,51 @@ and the computed report of the whole chain:
   "sources": [
     {
       "name": "counter-requirements",
+      "producer": "tracewerk-markdown 1.6.0",
       "items": { "path": "trace/counter-requirements.items.jsonl", "sha256": "9f3a..." },
-      "pin": { "kind": "git", "commit": "3bf9736...", "strength": "immutable" },
+      "pin": { "kind": "git", "repo": "shop", "commit": "3bf9736..." },
       "locators": { "path": "baselines/release-2.4/counter-requirements.loc.jsonl", "sha256": "c21e..." }
     },
     {
       "name": "pickup-spec",
+      "producer": "doors-reqif-export 4.2",
       "items": { "path": "trace/pickup-spec.items.jsonl", "sha256": "77b0..." },
-      "pin": { "kind": "doors-next", "configuration": "https://doors.example/rm/cm/baseline/_8fQ...", "strength": "immutable" },
+      "pin": { "kind": "doors-next", "configuration": "https://doors.example/rm/cm/baseline/_8fQ..." },
+      "frozen": { "path": "frozen/2c9d...", "sha256": "2c9d..." },
       "locators": { "path": "baselines/release-2.4/pickup-spec.loc.jsonl", "sha256": "e04a..." }
     },
     {
       "name": "stories",
+      "producer": "jira-export 2.0",
       "items": { "path": "trace/stories.items.jsonl", "sha256": "a4c9..." },
-      "pin": { "kind": "frozen", "sha256": "e81d...", "query": "project = BAK", "fetched_at": "2026-12-15T21:04:11Z", "strength": "frozen" },
+      "pin": { "kind": "jira", "query": "project = BAK", "fetched_at": "2026-12-15T21:04:11Z" },
+      "frozen": { "path": "frozen/e81d...", "sha256": "e81d..." },
       "locators": { "path": "baselines/release-2.4/stories.loc.jsonl", "sha256": "1b77..." }
     },
     {
       "name": "customer-spec",
+      "producer": "tracewerk-docx 0.3.1",
       "items": { "path": "trace/customer-spec.items.jsonl", "sha256": "51ff..." },
-      "pin": { "kind": "frozen", "sha256": "0b7c...", "original_name": "customer-spec-pickup.docx", "imported_by": "j.doe", "strength": "frozen" },
+      "pin": { "kind": "file", "document_id": "CUST-SPEC-PICKUP", "original_name": "customer-spec-pickup.docx", "imported_by": "j.doe" },
+      "frozen": { "path": "frozen/0b7c...", "sha256": "0b7c..." },
       "locators": { "path": "baselines/release-2.4/customer-spec.loc.jsonl", "sha256": "90d2..." }
     },
     {
       "name": "test-results",
-      "pin": { "kind": "git", "commit": "3bf9736...", "strength": "immutable" },
+      "producer": "tracewerk-junit 1.6.0",
+      "pin": { "kind": "test-run", "repo": "shop", "tested_commit": "3bf9736...", "clean": true, "run": "https://ci.example/shop/runs/8812" },
       "results": { "path": "baselines/release-2.4/test-results.results.jsonl", "sha256": "d83f..." }
     }
   ]
 }
 ```
 
-Every items file names the producer and normalizer that wrote it, so the
-baseline knows exactly how its data was derived. Because files are identified
-by content, two baselines of an unchanged product point to the same items
-files. A new baseline then costs only its manifest, its locators, its results
-and its report.
+The producer and its version are recorded here, once per baseline, and not in
+the committed items files. A Tracewerk update therefore does not touch any
+committed file unless the meaning really changes. Because files are
+identified by content, two baselines of an unchanged product point to the
+same items files. A new baseline then costs only its manifest, its locators,
+its results and its report.
 
 ## Working with baselines
 
@@ -201,18 +275,19 @@ and its report.
 ```console
 $ tracewerk baseline create release-2.4
 Resolving pins
-  counter-requirements   git 3bf9736                      immutable
-  pickup-spec            doors-next baseline _8fQ...      immutable
-  stories                frozen sha256:e81d...            frozen (Jira has no baselines)
-  customer-spec          frozen sha256:0b7c...            frozen (no origin system)
+  counter-requirements   git shop@3bf9736
+  pickup-spec            doors-next baseline _8fQ...   frozen sha256:2c9d...
+  stories                jira project = BAK            frozen sha256:e81d...
+  customer-spec          file CUST-SPEC-PICKUP         frozen sha256:0b7c...
+  test-results           run 8812 on shop@3bf9736      clean, matches pin
 Writing baselines/release-2.4.json, 4 locator files, 1 results file, report.json
 Workspace hash sha256:5d1c...
 ```
 
 Creating a baseline is a deliberate act, usually as part of a release. It is
 the only moment when locations, test results and the computed report are
-written to the repository. Commit
-the result and create a signed tag on that commit.
+written to the trace repository. Commit the result and create a signed tag on
+that commit.
 
 ### Verify
 
@@ -220,19 +295,21 @@ the result and create a signed tag on that commit.
 $ tracewerk baseline verify release-2.4
 manifest                       ok
 items files (4)                ok, hashes match
+frozen copies (3)              ok, hashes match
 locator files (4)              ok, hashes match
 results files (1)              ok, hashes match
-pins                           4 of 4 resolved
+pins                           5 of 5 resolved
 re-derived items               identical to baseline
 recomputed report              identical to baseline
 anchors                        212 of 212 found
 ```
 
-Verify converts the pinned sources again and recomputes the chain from the
-frozen data. It expects the same hashes for the items and the same report. If
-they match, the chain provably came from exactly these sources, and the
-computed result is the one that was released. If an origin system is unreachable or deleted its baseline, verify
-says so per source. Frozen sources can always be verified.
+Verify works offline. It converts the pinned Git states and the frozen copies
+again, recomputes the chain and expects the same hashes for the items and the
+same report. If they match, the chain provably came from exactly these
+sources, and the computed result is the one that was released. Git sources
+need a local clone of the pinned repositories. If a pinned commit is missing
+there, verify says so per source.
 
 ### Compare
 
@@ -257,21 +334,48 @@ release-2.3   2026-09-02   41 of 48 verified   signed
 
 ## Suspect links and reviews
 
-A link is suspect when the content on either end changed since someone last
-confirmed that the link is still correct. Tracewerk detects this with the
-[`text_hash`](intermediate-format.md#fingerprints-and-normalization) of both ends.
+A link is suspect when something on it changed since someone last confirmed
+that the link is still correct. Tracewerk detects this with the
+[`text_hash`](intermediate-format.md#fingerprints-and-normalization) of the
+requirements involved:
+
+| Link | Becomes suspect when | Review key |
+|---|---|---|
+| `REF` between two requirements | The text of either requirement changes | `(REF, text_hash of child, text_hash of parent)` |
+| `ARCH`, `IMPL`, `VER` from a file to a requirement | The text of the requirement changes | `(role, file, text_hash of requirement)` |
+
+A code change alone does not make an `IMPL` or `VER` link suspect. Tests check
+code on every run. A changed requirement, however, means that someone must
+look again at whether the code and the tests still fit it.
 
 The confirmation itself is a human decision, not derived data. It is stored in
-a small review ledger in the repository, keyed by content:
+`reviews.jsonl` in the trace repository, keyed by content:
 
-```text
-(text_hash of child, link kind, text_hash of parent)  ->  reviewed by, date
+```console
+$ tracewerk suspect
+REF   0EE29B129ADF18AC -> 0EE29784957072DA   parent text changed
+IMPL  src/orders.py -> 0EE29B129ADF18AC       requirement text changed
+$ tracewerk review 0EE29B129ADF18AC --by j.doe
+2 links confirmed
 ```
 
+Tracewerk computes the state of every link from the ledger and the current
+items alone, without any extra bookkeeping:
+
+| State | Meaning |
+|---|---|
+| reviewed | A review exists for exactly the current hashes |
+| suspect | Reviews exist for this link, but only for older hashes |
+| unreviewed | No review exists for this link yet, for example a new link |
+
+In release mode, suspect and unreviewed links are errors. The ledger only
+grows: an old review is never removed, so it also shows who confirmed what
+and when.
+
 Because the key is the content and not a version number, a review stays valid
-in every baseline that contains the same two texts, and it comes back by
-itself when a change is reverted. Tracewerk can always recompute derived data.
-It can never recompute a review, so the ledger is part of every baseline.
+in every baseline that contains the same texts, and it comes back by itself
+when a change is reverted. Tracewerk can always recompute derived data. It can
+never recompute a review, so the ledger is part of every baseline.
 
 ## Integrity
 
@@ -282,23 +386,23 @@ It can never recompute a review, so the ledger is part of every baseline.
 - A signed Git tag on the commit that adds the manifest closes the chain: the
   signature covers the commit, the commit covers the manifest, the manifest
   covers every file and every pin.
-- The baseline records the Tracewerk version, and every items file records its
-  producer and normalizer version. Tool
-  qualification under DO-330 or ISO 26262 is tied to a tool version, so this belongs to
-  the evidence.
+- The baseline records the Tracewerk version and the producer of every source.
+  Tool qualification under DO-330 or ISO 26262 is tied to a tool version, so
+  this belongs to the evidence.
 
-## Where everything lives
+## Layout of the trace repository
 
-| Path | Content | In Git |
+| Path | Content | Committed |
 |---|---|---|
+| `tracewerk.toml` | Repositories and sources of the product | Yes |
 | `trace/<source>.items.jsonl` | Meaning, one file per source | Yes, changes only with meaning |
-| `trace/frozen/<sha256>` | Frozen raw exports and files | Yes, through Git LFS for large binaries |
-| `trace/reviews.jsonl` | Review ledger for suspect links | Yes |
+| `frozen/<sha256>` | Frozen exports and files | Yes, through Git LFS for large binaries |
+| `reviews.jsonl` | Review ledger for suspect links | Yes |
 | `baselines/<name>.json` | Baseline manifest | Yes |
 | `baselines/<name>/<source>.loc.jsonl` | Locators and diagnostics frozen for that baseline | Yes |
 | `baselines/<name>/<source>.results.jsonl` | Test outcomes frozen for that baseline | Yes |
 | `baselines/<name>/report.json` | Computed chain and coverage of that baseline | Yes |
-| `.tracewerk/cache/` | Live locators, results and import state | No |
+| `.tracewerk/cache/` | Live locators, results and import state | No, ignored |
 
 ## When the converter changes
 
@@ -313,8 +417,10 @@ were built with. Details are in
 
 | Question | Decision | Reason |
 |---|---|---|
+| Keep trace data in the product repository? | No, one trace repository per product. | Products span repositories, evidence outlives code repositories, and there is one writer. |
 | Commit all derived data on every import? | No. Only the items files, and only when their meaning changes. | Locations change constantly and would bury real changes in noise. |
-| Rely on the baselines of DOORS or Jama alone? | Pin them, freeze everything without guarantees. | Jira has no baselines, Confluence and SharePoint delete old versions, a mailed Word file has nothing. |
+| Rely on the baselines of DOORS or Jama alone? | No. Pin them and freeze an export. | Systems forget versions, and verify must work offline. |
+| Accept test results from any run? | No. Only from a clean run on the pinned commit. | Otherwise "all tests passed" may refer to other code. |
 | Store line numbers? | Only inside a baseline, as display data in the locators. | The `TW:` token is the stable anchor. |
 | SHA-1 or SHA-256? | SHA-256. | SHA-1 is no longer collision resistant; Git itself moved to SHA-256. |
 | Name it snapshot? | No, baseline. | Auditors, standards and requirement tools all say baseline. A snapshot sounds temporary. |

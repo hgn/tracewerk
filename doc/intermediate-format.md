@@ -1,438 +1,193 @@
 # Intermediate format
 
-The intermediate format is the one data contract between everything that
-produces trace data and everything that uses it. Converters write it,
-Tracewerk computes the trace chain from it, and [baselines](baseline.md)
-freeze it for years. This page defines it.
+Requirements, code and tests live in many places: Markdown files, source
+code, test reports, Word, DOORS, Jira. A converter reads each source and
+writes what it found into one common form, the intermediate format. Tracewerk
+computes the trace chain only from this format, and [baselines](baseline.md)
+keep it for years.
 
-> Status: design. This page describes the target format.
+> Status: design. This page describes the target format. The
+> [minimal example](example/minimal.md) shows it in a real workflow.
 
-## What the intermediate format is for
+## Three files per source
 
-Requirements and evidence live in many places: Markdown and YAML files, source
-code, JUnit reports, Word documents, DOORS modules, Jira projects, Confluence
-pages. Tracewerk does not want to know the details of each of them when it
-computes coverage. So every source is first converted into one common form:
+For each source, the converter writes up to three files in
+[JSON Lines](https://jsonlines.org/): one JSON object per line.
 
-```text
-Markdown, YAML, code ----\
-JUnit reports -----------+--> converter --> intermediate format --> Tracewerk core
-Word, DOORS, Jira, ... --/                        |                  (chain, coverage,
-                                                  |                   reports, GUI)
-                                                  '--> baselines (frozen for years)
-```
-
-| Who | Role |
-|---|---|
-| Built-in converters | Read workspace files and test reports |
-| Third-party converters | Export from DOORS, Jama, Jira, Confluence, Word, or any in-house tool |
-| CI pipelines | Gather remote data and hand Tracewerk local files |
-| Tracewerk core | Reads the format, never the original sources directly |
-| Baselines | Freeze the format together with pins to the sources |
-
-Because baselines keep these files for ten years or longer, the format is a
-long-lived contract. It must stay stable, and it must still be able to grow.
-
-## Design rules
-
-| Rule | Why |
-|---|---|
-| **Meaning is separate from location and from observations** | Location and test outcomes change all the time. Meaning changes rarely. Mixing them makes every import look like a change. |
-| **Canonical** | Equal content always gives equal bytes, so hashes and Git diffs show only real change. |
-| **One file set per source** | Each source can be converted, hashed and compared on its own, in parallel. |
-| **Line based** | One record per line, so Git diffs and merges work per requirement and large files stream. |
-| **Self-describing** | Every file says which format version, which producer and which normalizer wrote it. |
-| **Extensible without breaking** | New fields and record types can be added without invalidating any file written before. |
-| **Readable without Tracewerk** | Plain UTF-8 JSON. An auditor can open it in any text editor. |
-
-## Files and layout
-
-Every source produces up to three files, all in [JSON Lines](https://jsonlines.org/)
-(one JSON object per line):
-
-| File | Content | Changes when | Committed |
+| File | Holds | Changes | Committed |
 |---|---|---|---|
-| `trace/<source>.items.jsonl` | Meaning: items and edges | The meaning of the chain changes | Yes |
-| `trace/<source>.loc.jsonl` | Location: where each record sits, plus diagnostics | Almost every edit | No, frozen only in a baseline |
-| `trace/<source>.results.jsonl` | Observations: test outcomes | Every test run | No, frozen only in a baseline |
+| `trace/<source>.items.jsonl` | **Meaning**: requirements and links | Only when the meaning changes | Yes |
+| `.tracewerk/cache/<source>.loc.jsonl` | **Location**: file and line of each record | With almost every edit | No, copied into each baseline |
+| `.tracewerk/cache/<source>.results.jsonl` | **Observations**: test outcomes | With every test run | No, copied into each baseline |
 
-`<source>` is the source name from `tracewerk.toml`. The first line of every
-file is a header. All further lines are records, sorted by a fixed key.
+Why three files: if line numbers or test outcomes were part of the committed
+data, every edit and every test run would look like a change. Kept apart, the
+committed items file changes only when someone really changes the chain.
 
-Example for a Word source, `trace/customer-spec.items.jsonl`:
+All files live in the product's
+[trace repository](baseline.md#one-trace-repository-per-product).
 
-```jsonl
-{"type":"header","format":"tracewerk-intermediate","version":"2.0","kind":"items","producer":{"name":"tracewerk-docx","version":"0.3.1","normalizer":"2"},"source":{"name":"customer-spec","adapter":"docx","document_id":"CUST-SPEC-PICKUP"}}
-{"type":"item","id":"0EE29784957072DA","kind":"requirement","title":"Support prepaid pickup","text":"Let customers collect orders they have paid for before arrival.","attrs":{"kind":"HLR"},"text_hash":"sha256:3c1f...","link_hash":"sha256:9ab0..."}
-{"type":"item","id":"0EE296CE258AFAD6","kind":"requirement","title":"Print a pickup label","text":"Give counter staff a label that shows the bakery name and the order number.","attrs":{},"text_hash":"sha256:72e4...","link_hash":"sha256:1d09..."}
-{"type":"edge","role":"REF","from":"0EE296CE258AFAD6","to":"0EE29784957072DA"}
-```
-
-And from a code source, `trace/source-files.items.jsonl`:
+## An items file
 
 ```jsonl
-{"type":"header","format":"tracewerk-intermediate","version":"2.0","kind":"items","producer":{"name":"tracewerk-text","version":"1.6.0","normalizer":"2"},"source":{"name":"source-files","adapter":"text"}}
-{"type":"edge","role":"ARCH","from":"architecture/pickup.md","to":"0EE29B129ADF18AC"}
-{"type":"edge","role":"IMPL","from":"src/orders.py","to":"0EE29B129ADF18AC"}
-{"type":"edge","role":"VER","from":"tests/test_orders.py","to":"0EE29B129ADF18AC"}
+{"format":"tracewerk-intermediate","kind":"items","producer":{"name":"tracewerk-markdown","normalizer":"2"},"source":{"adapter":"markdown","name":"requirements"},"type":"header","version":"2.0"}
+{"id":"0EE29784957072DA","kind":"requirement","link_hash":"sha256:4f53...","text":"Customers collect orders they have paid for before arrival.","text_hash":"sha256:5927...","title":"Support prepaid pickup","type":"item"}
+{"id":"0EE29B129ADF18AC","kind":"requirement","link_hash":"sha256:1769...","text":"An order is ready for pickup once payment clears and it is not collected yet.","text_hash":"sha256:082c...","title":"Mark paid orders ready","type":"item"}
+{"from":"0EE29B129ADF18AC","role":"REF","to":"0EE29784957072DA","type":"edge"}
 ```
 
-## Header
-
-| Field | Required | Meaning |
-|---|---|---|
-| `type` | yes | Always `"header"` |
-| `format` | yes | Always `"tracewerk-intermediate"` |
-| `version` | yes | Format version `MAJOR.MINOR`, see [Versioning](#versioning-and-compatibility) |
-| `kind` | yes | `items`, `loc` or `results` |
-| `producer.name`, `producer.version` | yes | The converter that wrote the file |
-| `producer.normalizer` | yes | Version of the normalization rules, see [Fingerprints](#fingerprints-and-normalization) |
-| `source.name` | yes | Source name from `tracewerk.toml` |
-| `source.adapter` | yes | `markdown`, `yaml`, `text`, `junit`, `docx`, `reqif`, `jira`, ... |
-| `source.document_id` | no | Stable logical ID of a document that has no system of its own, such as a Word file sent by e-mail. Two files with the same `document_id` and different content are a conflict. |
-
-The header never contains timestamps, host names or absolute paths. Import
-time and provenance belong to the [baseline pin](baseline.md#sources-and-pins).
+The first line is the header. Then come the records. The complete file is
+[here](example/minimal/trace/requirements.items.jsonl).
 
 ## Records
 
+Every line has a `type`. There are six types.
+
+### `header`: who wrote the file
+
+The first line of every file. It names the format version, the converter and
+the source. Results files also name the tested commit.
+
+```jsonl
+{"format":"tracewerk-intermediate","kind":"results","producer":{"name":"tracewerk-junit","normalizer":"2","version":"1.6.0"},"run":{"clean":true,"commit":"0557...","id":"https://ci.example.com/bakery/shop/runs/1042"},"source":{"adapter":"junit","name":"test-results"},"type":"header","version":"2.0"}
+```
+
+Items files leave out `producer.version`, so a Tracewerk update does not
+rewrite them. A Word file without any system of its own gets a stable
+`source.document_id`.
+
 ### `item`: a requirement
 
-| Field | Required | Meaning |
-|---|---|---|
-| `id` | yes | 16-character uppercase hex Tracewerk ID from `TW:DEF:<id>` |
-| `kind` | yes | `requirement`. Open set: readers accept unknown kinds with a warning. |
-| `title` | yes | Normalized title |
-| `text` | no | Normalized description. `TW:` tokens are removed from it, because they are edges. |
-| `status` | no | `active`, `deprecated`, `waived`. Default `active`. |
-| `rationale`, `note` | no | Normalized text |
-| `coverage_rule` | no | `all` or `any`. Default from the manifest. |
-| `attrs` | no | Free key-value attributes, keys sorted |
-| `ext` | no | [Extensions](#extensions) |
-| `text_hash` | yes | Fingerprint of the item's content |
-| `link_hash` | yes | Fingerprint of the item's outgoing edges |
+`id`, `kind`, `title`, `text` and the two [fingerprints](#fingerprints).
+Optional: `status`, `rationale`, `note`, `coverage_rule`, `attrs`, `ext`.
 
-Sort key: `id`.
+```jsonl
+{"id":"0EE29784957072DA","kind":"requirement","link_hash":"sha256:4f53...","text":"Customers collect orders they have paid for before arrival.","text_hash":"sha256:5927...","title":"Support prepaid pickup","type":"item"}
+```
+
+`TW:` tokens are removed from `text`. They are edges, not text.
 
 ### `edge`: a link
 
-| Field | Required | Meaning |
-|---|---|---|
-| `role` | yes | `REF`, `ARCH`, `IMPL`, `VER`. Open set. |
-| `from` | yes | For `REF`: the refining item's ID. For `ARCH`, `IMPL`, `VER`: the workspace-relative path of the file that carries the token. |
-| `to` | yes | Target item ID |
-| `ext` | no | [Extensions](#extensions) |
+`role` is `REF`, `ARCH`, `IMPL` or `VER`. For `REF`, `from` is the refining
+requirement. Otherwise `from` is the file that carries the token, relative to
+its repository.
 
-Sort key: `(role, to, from)`. Several equal tokens in one file are one edge.
-How often and where they occur is location data.
+```jsonl
+{"from":"0EE29B129ADF18AC","role":"REF","to":"0EE29784957072DA","type":"edge"}
+{"from":"src/orders.py","role":"IMPL","to":"0EE29B129ADF18AC","type":"edge"}
+```
 
-For code, the file path is part of the meaning and the line is not: moving a
-function to another file is a small real change, moving it ten lines down is
-none.
+The line is never part of an edge. Moving code ten lines down changes
+nothing. Moving it to another file changes one edge.
 
 ### `loc`: where a record sits
 
-Lives in `<source>.loc.jsonl`.
+`ref` names the item or edge, `anchor` is the `TW:` token as written. File and
+line are only display data: for an old state, Tracewerk finds the anchor
+again. Optional: `native` (DOORS object, Jira key) and `policy_file`.
 
-| Field | Required | Meaning |
-|---|---|---|
-| `ref` | yes | `item:<id>` or `edge:<role>:<to>:<from>` |
-| `anchor` | yes | The `TW:` token as written in the source. It is the stable anchor. |
-| `native` | no | The origin system's own reference: DOORS object and version, Jira key, Confluence page and version, Word section |
-| `file`, `line` | no | Workspace-relative path and 1-based line, for file sources |
-
-Line, page and paragraph are display data. A reader that needs them for an old
-state finds the `anchor` again in the pinned source.
+```jsonl
+{"anchor":"TW:DEF:0EE29784957072DA","file":"spec/requirements.md","line":3,"ref":"item:0EE29784957072DA","type":"loc"}
+```
 
 ### `diagnostic`: something the converter could not use
 
-Lives in `<source>.loc.jsonl`, because it is tied to a place in the source.
+A token with a typo, an ID that is too short, a line Tracewerk cannot parse.
+It is tied to a place, so it lives in the loc file.
 
-| Field | Required | Meaning |
-|---|---|---|
-| `code` | yes | Tracewerk diagnostic code, for example `E_MALFORMED_TOKEN` |
-| `raw` | no | The text that caused it |
-| `file`, `line` | no | Where it was found |
-| `message` | yes | Plain English explanation |
+```jsonl
+{"code":"E_MALFORMED_TOKEN","file":"src/orders.py","line":12,"message":"TW:IMPL: needs a 16-digit hex ID","raw":"TW:IMPL:0EE29B12","type":"diagnostic"}
+```
 
 ### `result`: a test outcome
 
-Lives in `<source>.results.jsonl`.
+`test`, `outcome` (`passed`, `failed`, `errored`, `skipped`) and `targets`,
+the requirement IDs named in the test.
 
-| Field | Required | Meaning |
-|---|---|---|
-| `test` | yes | Test identity, for JUnit `classname` and `name` joined by `::` |
-| `outcome` | yes | `passed`, `failed`, `errored`, `skipped` |
-| `targets` | yes | Item IDs named by `TW_VER_<id>` in the test, sorted, deduplicated |
-| `message` | no | Failure or skip message |
+```jsonl
+{"outcome":"passed","targets":["0EE29B129ADF18AC"],"test":"tests.test_orders::test_paid_order_is_ready_TW_VER_0EE29B129ADF18AC","type":"result"}
+```
 
-Sort key: `test`. When the same test appears in several reports, the worst
-outcome wins: `failed` or `errored`, then `skipped`, then `passed`.
+## Fingerprints
 
-## Fingerprints and normalization
-
-Each item carries two SHA-256 fingerprints:
+Every item has two SHA-256 fingerprints:
 
 | Fingerprint | Computed over | Changes when |
 |---|---|---|
-| `text_hash` | The canonical item record without `text_hash`, `link_hash` and non-semantic extensions | Someone changes what the item says |
-| `link_hash` | The canonical, sorted list of the item's outgoing edges | The chain around the item changes |
+| `text_hash` | The item record without its two hashes | Someone changes what the requirement says |
+| `link_hash` | The sorted list of its outgoing `REF` edges | Its place in the chain changes |
 
-Before hashing, converters normalize text so that presentation never counts as
-meaning:
+Before hashing, the converter **normalizes** text: Unicode NFC, whitespace
+collapsed, markup, fonts, smart quotes and automatic numbering removed. So
+`Customers collect orders   they have **paid** for` and
+`Customers collect orders they have paid for` give the same hash. Rewrapping
+or reformatting a document changes nothing. Changing its wording does, and
+the links to that requirement become [suspect](baseline.md#suspect-links-and-reviews).
 
-| Removed or unified | Example |
-|---|---|
-| Unicode variants | Composed and decomposed umlauts become NFC |
-| Whitespace | Line wrapping, repeated spaces, trailing blanks collapse to single spaces |
-| Markup and styling | Bold, fonts, colors, Markdown emphasis |
-| Typography | Smart quotes become straight quotes, soft hyphens and non-breaking spaces go |
-| Generated text | Automatic numbering such as "2.1", fields, tables of contents |
-| Editing artifacts | Tracked changes and comments in Word |
-| `TW:` tokens | They are edges, not text |
+The `normalizer` field in the header names the version of these rules. If a
+converter changes its rules, that update is committed on its own, never mixed
+into a normal import.
 
-What an import then means:
+## Canonical form
 
-| What changed in a source | `text_hash` | `link_hash` | Effect |
-|---|---|---|---|
-| Formatting, wrapping, position | same | same | Nothing. No file is written. |
-| The wording of a requirement | new | same | Content changed. Links to it become suspect. |
-| A `TW:REF` was added or removed | same | new | The chain changed. |
-| Both | new | new | Both effects. |
+Equal content must always give equal bytes, so hashes and Git diffs show only
+real change:
 
-Item hashes roll up into a tree: the hash of an items file is the SHA-256 over
-its canonical bytes, and the workspace hash is the SHA-256 over the sorted list
-of `(source name, file hash)`. An unchanged workspace is recognized with one
-comparison, and a changed one only needs its changed sources visited.
+- Keys sorted, no extra whitespace ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)),
+  UTF-8, LF, one record per line.
+- Records sorted: items by `id`, edges by `(role, to, from)`.
+- Optional fields with their default are left out.
+- No timestamps, host names, absolute paths or tool versions in items files.
+- A file is only written if its bytes change. An import without real change
+  leaves `git status` clean.
 
-### When the normalization rules change
-
-Rules live in the converter. If a converter improves, hashes may change
-although no document changed. Therefore:
-
-- `producer.normalizer` names the rule version in every file.
-- A converter update is applied as its own step and its own commit.
-- Every converter ships golden tests: reference documents with their expected
-  normalized output.
-
-## Canonical serialization
-
-Equal content must give equal bytes, on every machine:
-
-| Rule | Detail |
-|---|---|
-| Encoding | UTF-8, Unicode NFC, LF line ends, one record per line, final newline |
-| Object members | Serialized as defined by [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) (JSON Canonicalization Scheme): sorted keys, no insignificant whitespace, one number format |
-| Record order | Header first, then by the sort key of each record type |
-| Absent values | Optional fields with their default value are omitted, never written as `null` or `""` |
-| Forbidden | Timestamps, host names, absolute paths, random values |
-
-A converter writes a file only if its canonical bytes differ from the file
-already on disk. An import without real change leaves `git status` clean, no
-matter how often it runs.
-
-## Versioning and compatibility
-
-The format version has two parts, `MAJOR.MINOR`.
-
-| Change | Version step | Old readers | Old files |
-|---|---|---|---|
-| New optional field | MINOR | Ignore it | Stay valid |
-| New record type | MINOR | Skip it with a warning | Stay valid |
-| New value in an open set (`kind`, `role`, `adapter`) | MINOR | Accept it with a warning | Stay valid |
-| New extension | none | Ignore it | Stay valid |
-| New required field, removed field, changed meaning or default | MAJOR | Reject the file with a clear error | Stay valid in their own version |
-
-Rules that keep this promise:
-
-- **Must ignore.** A reader skips unknown fields and record types. It never
-  fails on them.
-- **Meaning is permanent.** A field keeps its meaning forever. A removed field
-  name is never used again.
-- **Defaults are permanent.** A missing optional field means the same in every
-  `2.x`.
-- **Every version stays readable.** Tracewerk reads every MAJOR version that a
-  stored baseline still references.
-- **Published schemas.** Each version ships a JSON Schema under
-  `doc/schemas/intermediate-<version>.json`.
-
-## Extensions
-
-Anyone can add data without waiting for a new format version. Extensions live
-under `ext`, keyed by a reverse domain name that the author controls:
+Example: a converter that writes keys in another order or adds spaces
 
 ```json
-{"type":"item","id":"0EE29B129ADF18AC","kind":"requirement","title":"Mark paid orders ready","attrs":{},
- "ext":{"com.acme.safety":{"asil":"B","semantic":true},"com.acme.tooling":{"exported_by":"doors-sync 4.2","semantic":false}},
- "text_hash":"sha256:...","link_hash":"sha256:..."}
+{ "type": "edge", "to": "0EE29784957072DA", "role": "REF", "from": "0EE29B129ADF18AC" }
 ```
 
-Each extension says whether it is part of the meaning:
+must write it like this instead:
 
-| `semantic` | Effect |
-|---|---|
-| `true` | Included in `text_hash`. A change makes linked items suspect and shows in baseline diffs. |
-| `false` | Not hashed. Useful for tool metadata that must never trigger a change. |
+```jsonl
+{"from":"0EE29B129ADF18AC","role":"REF","to":"0EE29784957072DA","type":"edge"}
+```
 
-Tracewerk keeps extensions it does not understand and writes them back
-unchanged.
+## Growing without breaking
+
+The `version` in the header is `MAJOR.MINOR`.
+
+| Change | Version | Effect on old readers and files |
+|---|---|---|
+| New optional field, new record type, new `role` or `kind` | MINOR | Old readers skip what they do not know. Old files stay valid. |
+| Removed field, new required field, changed meaning | MAJOR | Old readers refuse the file with a clear error. |
+
+A field never changes its meaning, and a removed name is never reused.
+Tracewerk reads every MAJOR version that a stored baseline still uses.
+
+Tool-specific data goes under `ext`, keyed by a domain the author controls.
+`"semantic": true` puts it into `text_hash`, `false` keeps it out:
+
+```json
+"ext": {"com.acme.safety": {"asil": "B", "semantic": true}}
+```
 
 ## Writing a converter
 
-A converter is any program that turns a source into these files. It can be
-written in any language.
+A converter can be written in any language. It must:
 
-1. Read the source and find every `TW:` token.
-2. Emit one `item` per `TW:DEF:` and one `edge` per link, with normalized text.
-3. Compute `text_hash` and `link_hash` as defined above.
-4. Put file, line and native references into the `loc` file, never into items.
-5. Put test outcomes into the `results` file.
-6. Serialize canonically and write a file only when its bytes change.
-7. Fill the header, including `producer.normalizer`.
-8. Validate every file against the published JSON Schema.
-9. Ship golden tests that pin the normalized output of reference sources.
+1. Emit one `item` per `TW:DEF:` token and one `edge` per link, with
+   normalized text.
+2. Compute `text_hash` and `link_hash`.
+3. Put file and line into the loc file, test outcomes into the results file.
+4. Write the canonical form, and only when the bytes change.
+5. Pass `tracewerk intermediate validate` and ship golden tests that pin its
+   output for reference documents.
 
 ```console
-$ tracewerk intermediate validate trace/customer-spec.items.jsonl
-format 2.0, producer tracewerk-docx 0.3.1, normalizer 2
-42 items, 57 edges
+$ tracewerk intermediate validate trace/requirements.items.jsonl
+format 2.0, producer tracewerk-markdown, normalizer 2
+2 items, 1 edge
 hashes ok, order ok, canonical ok
 ```
-
-## A complete minimal example
-
-A small Git repository with two requirements, two source files and two tests:
-
-```text
-shop/
-├── tracewerk.toml
-├── spec/
-│   └── requirements.md
-├── src/
-│   ├── pickup.py
-│   └── orders.py
-├── tests/
-│   ├── test_pickup.py
-│   └── test_orders.py
-└── reports/
-    └── junit.xml          written by the test run in CI
-```
-
-### The sources
-
-`tracewerk.toml` names the three sources:
-
-```toml
-[[sources]]
-name = "requirements"
-kind = "markdown"
-root = "spec"
-include = ["requirements.md"]
-
-[[sources]]
-name = "code"
-kind = "text"
-root = "."
-include = ["src/*.py", "tests/*.py"]
-
-[[sources]]
-name = "test-results"
-kind = "junit"
-root = "reports"
-include = ["junit.xml"]
-```
-
-`spec/requirements.md` holds both requirements. The second one refines the
-first:
-
-```markdown
-# Pickup
-
-## TW:DEF:0EE29784957072DA Support prepaid pickup
-Customers collect orders   they have **paid** for before arrival.
-
-## TW:DEF:0EE29B129ADF18AC Mark paid orders ready
-TW:REF:0EE29784957072DA
-An order is ready for pickup once payment clears.
-```
-
-`src/pickup.py` and `src/orders.py` implement them:
-
-```python
-# TW:IMPL:0EE29784957072DA
-def pickup_code(order_number: int) -> str:
-    return f"P-{order_number:05d}"
-```
-
-```python
-# TW:IMPL:0EE29B129ADF18AC
-def ready_for_pickup(paid: bool, collected: bool) -> bool:
-    return paid and not collected
-```
-
-`tests/test_pickup.py` and `tests/test_orders.py` verify them. The ID sits in
-the test name, so it also reaches the test report:
-
-```python
-def test_pickup_code_is_padded_TW_VER_0EE29784957072DA():
-    assert pickup_code(42) == "P-00042"
-```
-
-```python
-def test_paid_order_is_ready_TW_VER_0EE29B129ADF18AC():
-    assert ready_for_pickup(paid=True, collected=False)
-```
-
-### The intermediate files
-
-`trace/requirements.items.jsonl`. The double space and the bold markup are
-gone after normalization, and the `TW:REF` token became an edge:
-
-```jsonl
-{"type":"header","format":"tracewerk-intermediate","version":"2.0","kind":"items","producer":{"name":"tracewerk-markdown","version":"1.6.0","normalizer":"2"},"source":{"name":"requirements","adapter":"markdown"}}
-{"type":"item","id":"0EE29784957072DA","kind":"requirement","title":"Support prepaid pickup","text":"Customers collect orders they have paid for before arrival.","text_hash":"sha256:3c1f...","link_hash":"sha256:e3b0..."}
-{"type":"item","id":"0EE29B129ADF18AC","kind":"requirement","title":"Mark paid orders ready","text":"An order is ready for pickup once payment clears.","text_hash":"sha256:8d4e...","link_hash":"sha256:5a17..."}
-{"type":"edge","role":"REF","from":"0EE29B129ADF18AC","to":"0EE29784957072DA"}
-```
-
-`trace/code.items.jsonl`. Code and tests produce only edges, with the file as
-origin:
-
-```jsonl
-{"type":"header","format":"tracewerk-intermediate","version":"2.0","kind":"items","producer":{"name":"tracewerk-text","version":"1.6.0","normalizer":"2"},"source":{"name":"code","adapter":"text"}}
-{"type":"edge","role":"IMPL","from":"src/pickup.py","to":"0EE29784957072DA"}
-{"type":"edge","role":"IMPL","from":"src/orders.py","to":"0EE29B129ADF18AC"}
-{"type":"edge","role":"VER","from":"tests/test_pickup.py","to":"0EE29784957072DA"}
-{"type":"edge","role":"VER","from":"tests/test_orders.py","to":"0EE29B129ADF18AC"}
-```
-
-`trace/requirements.loc.jsonl`. Lines live here, never in the items file:
-
-```jsonl
-{"type":"header","format":"tracewerk-intermediate","version":"2.0","kind":"loc","producer":{"name":"tracewerk-markdown","version":"1.6.0","normalizer":"2"},"source":{"name":"requirements","adapter":"markdown"}}
-{"type":"loc","ref":"item:0EE29784957072DA","anchor":"TW:DEF:0EE29784957072DA","file":"spec/requirements.md","line":3}
-{"type":"loc","ref":"item:0EE29B129ADF18AC","anchor":"TW:DEF:0EE29B129ADF18AC","file":"spec/requirements.md","line":6}
-{"type":"loc","ref":"edge:REF:0EE29784957072DA:0EE29B129ADF18AC","anchor":"TW:REF:0EE29784957072DA","file":"spec/requirements.md","line":7}
-```
-
-`trace/test-results.results.jsonl`. The outcomes of one test run:
-
-```jsonl
-{"type":"header","format":"tracewerk-intermediate","version":"2.0","kind":"results","producer":{"name":"tracewerk-junit","version":"1.6.0","normalizer":"2"},"source":{"name":"test-results","adapter":"junit"}}
-{"type":"result","test":"tests.test_orders::test_paid_order_is_ready_TW_VER_0EE29B129ADF18AC","outcome":"passed","targets":["0EE29B129ADF18AC"]}
-{"type":"result","test":"tests.test_pickup::test_pickup_code_is_padded_TW_VER_0EE29784957072DA","outcome":"passed","targets":["0EE29784957072DA"]}
-```
-
-### What changes when
-
-| Edit | `requirements.items.jsonl` | `code.items.jsonl` | `*.loc.jsonl` | `*.results.jsonl` |
-|---|---|---|---|---|
-| Add a blank line at the top of `spec/requirements.md` | unchanged | unchanged | lines shift | unchanged |
-| Rewrap the text of a requirement | unchanged | unchanged | maybe | unchanged |
-| Change the wording of "Mark paid orders ready" | new `text_hash` | unchanged | maybe | unchanged |
-| Move `ready_for_pickup` ten lines down | unchanged | unchanged | lines shift | unchanged |
-| Move `ready_for_pickup` to `src/ready.py` | unchanged | one edge changes | yes | unchanged |
-| A test fails in the next CI run | unchanged | unchanged | unchanged | one outcome changes |
-
-Only the two `items` files are committed. Of the six edits above, just two
-touch them, and both are real changes to the chain.

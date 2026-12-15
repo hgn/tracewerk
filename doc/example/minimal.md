@@ -1,0 +1,287 @@
+# Minimal example: from an empty repository to the first baseline
+
+This example follows a small, fictive product, `shop`, from the first commit
+to its first release. It has two requirements, two source files and two
+tests, all in one code repository. Next to it lives the trace repository,
+`shop-trace`, which holds the evidence.
+
+> Status: design. Commands such as `tracewerk init`, `import`, `review` and
+> `baseline` describe the target workflow. All files of the trace repository
+> at the end of this walk are in [`minimal/`](minimal/), with real hashes.
+
+```text
+shop/                      code repository (fictive)
+├── spec/requirements.md
+├── src/pickup.py
+├── src/orders.py
+├── tests/test_pickup.py
+└── tests/test_orders.py
+
+shop-trace/                trace repository, see minimal/
+├── tracewerk.toml
+├── trace/
+├── reviews.jsonl
+└── baselines/
+```
+
+## 1. Create the code repository
+
+```console
+$ gh repo create shop --private --clone
+$ cd shop
+```
+
+## 2. Get two IDs
+
+Every requirement needs a Tracewerk ID. `tracewerk id` makes one offline:
+
+```console
+$ tracewerk id --role DEF --title "Support prepaid pickup"
+TW:DEF:0EE29784957072DA # Support prepaid pickup
+$ tracewerk id --role DEF --title "Mark paid orders ready"
+TW:DEF:0EE29B129ADF18AC # Mark paid orders ready
+```
+
+## 3. Write requirements, code and tests
+
+`spec/requirements.md`. The second requirement refines the first with
+`TW:REF`:
+
+```markdown
+# Pickup
+
+## TW:DEF:0EE29784957072DA Support prepaid pickup
+Customers collect orders   they have **paid** for before arrival.
+
+## TW:DEF:0EE29B129ADF18AC Mark paid orders ready
+TW:REF:0EE29784957072DA
+An order is ready for pickup once payment clears.
+```
+
+`src/pickup.py` and `src/orders.py` name the requirement they implement:
+
+```python
+# TW:IMPL:0EE29784957072DA
+def pickup_code(order_number: int) -> str:
+    return f"P-{order_number:05d}"
+```
+
+```python
+# TW:IMPL:0EE29B129ADF18AC
+def ready_for_pickup(paid: bool, collected: bool) -> bool:
+    return paid and not collected
+```
+
+`tests/test_pickup.py` and `tests/test_orders.py` carry the ID in the test
+name, so it also reaches the test report:
+
+```python
+from src.pickup import pickup_code
+
+
+def test_pickup_code_is_padded_TW_VER_0EE29784957072DA():
+    assert pickup_code(42) == "P-00042"
+```
+
+```python
+from src.orders import ready_for_pickup
+
+
+def test_paid_order_is_ready_TW_VER_0EE29B129ADF18AC():
+    assert ready_for_pickup(paid=True, collected=False)
+```
+
+```console
+$ echo reports/ > .gitignore
+$ git add -A && git commit -m "Add pickup requirements, code and tests"
+$ git push
+```
+
+## 4. Create the trace repository
+
+```console
+$ cd ..
+$ gh repo create shop-trace --private --clone
+$ cd shop-trace
+$ tracewerk init --product shop
+created tracewerk.toml
+created .gitignore
+created trace/
+created baselines/
+created reviews.jsonl
+```
+
+Fill in the code repository and its three sources. The result is
+[`tracewerk.toml`](minimal/tracewerk.toml):
+
+```toml
+[repos.shop]
+url = "https://git.example.com/bakery/shop.git"
+path = "../shop"
+
+[[sources]]
+name = "requirements"
+adapter = "markdown"
+repo = "shop"
+include = ["spec/requirements.md"]
+
+[[sources]]
+name = "code"
+adapter = "text"
+repo = "shop"
+include = ["src/*.py", "tests/*.py"]
+
+[[sources]]
+name = "test-results"
+adapter = "junit"
+repo = "shop"
+include = ["reports/junit.xml"]
+```
+
+Both repositories are checked out side by side. Tracewerk never fetches
+anything itself.
+
+## 5. Check the chain
+
+```console
+$ tracewerk check
+2 requirements, 0 verified, 2 unverified (no test results)
+FAIL
+```
+
+`check` computes everything in memory and writes nothing. It is the quick
+look during development.
+
+## 6. Run the tests and import
+
+```console
+$ (cd ../shop && pytest --junitxml=reports/junit.xml)
+2 passed
+$ tracewerk import
+requirements   new, 2 items, 1 edge
+code           new, 4 edges
+test-results   2 passed, tested shop@0557294, clean
+$ tracewerk check
+2 requirements, 2 verified
+5 links unreviewed
+FAIL
+```
+
+New links are unreviewed. Someone confirms them once:
+
+```console
+$ tracewerk review --all --by j.doe
+5 links confirmed
+$ git add -A && git commit -m "Import shop" && git push
+```
+
+Only `trace/*.items.jsonl` and `reviews.jsonl` are committed. Lines and test
+outcomes stay in `.tracewerk/cache/`.
+
+## 7. Change a requirement
+
+In `shop`, the second requirement gets more precise:
+
+```markdown
+An order is ready for pickup once payment clears and it is not collected yet.
+```
+
+After the next import, Tracewerk sees that the meaning changed and marks every
+link on that requirement as suspect:
+
+```console
+$ tracewerk import
+requirements   1 item text changed (0EE29B129ADF18AC)
+code           unchanged
+$ tracewerk suspect
+REF   0EE29B129ADF18AC -> 0EE29784957072DA   requirement text changed
+IMPL  src/orders.py -> 0EE29B129ADF18AC       requirement text changed
+VER   tests/test_orders.py -> 0EE29B129ADF18AC requirement text changed
+```
+
+The reviewer looks at the code and the test, sees that both already fit the
+new wording, and confirms:
+
+```console
+$ tracewerk review 0EE29B129ADF18AC --by j.doe
+3 links confirmed
+$ git add -A && git commit -m "Import refined pickup rule" && git push
+```
+
+[`reviews.jsonl`](minimal/reviews.jsonl) now holds both rounds of review.
+
+## 8. Release: create the baseline
+
+The tests run on the commit that is released, with a clean working tree.
+Then:
+
+```console
+$ tracewerk import
+$ tracewerk baseline create release-1.0
+Resolving pins
+  requirements   git shop@0557294
+  code           git shop@0557294
+  test-results   run 1042 on shop@0557294   clean, matches pin
+Writing baselines/release-1.0.json, 2 locator files, 1 results file, report.json
+Workspace hash sha256:cb7c...
+$ git add -A && git commit -m "Baseline release-1.0"
+$ git tag -s release-1.0 -m "Baseline release-1.0"
+$ git push --follow-tags
+```
+
+The baseline consists of these files:
+
+| File | Content |
+|---|---|
+| [`baselines/release-1.0.json`](minimal/baselines/release-1.0.json) | The manifest: pins and the hash of every file below |
+| [`trace/requirements.items.jsonl`](minimal/trace/requirements.items.jsonl) | Requirements and the `REF` edge |
+| [`trace/code.items.jsonl`](minimal/trace/code.items.jsonl) | `IMPL` and `VER` edges |
+| [`reviews.jsonl`](minimal/reviews.jsonl) | Who confirmed which link |
+| [`baselines/release-1.0/requirements.loc.jsonl`](minimal/baselines/release-1.0/requirements.loc.jsonl) | Lines of the requirements |
+| [`baselines/release-1.0/code.loc.jsonl`](minimal/baselines/release-1.0/code.loc.jsonl) | Lines of code and tests |
+| [`baselines/release-1.0/test-results.results.jsonl`](minimal/baselines/release-1.0/test-results.results.jsonl) | The two passed tests and the tested commit |
+| [`baselines/release-1.0/report.json`](minimal/baselines/release-1.0/report.json) | The computed chain: 2 of 2 requirements verified |
+
+Every file hash in the manifest can be checked with plain tools:
+
+```console
+$ sha256sum trace/requirements.items.jsonl
+24b8...  trace/requirements.items.jsonl
+```
+
+## 9. Years later
+
+```console
+$ tracewerk baseline verify release-1.0
+manifest                       ok
+items files (2)                ok, hashes match
+locator files (2)              ok, hashes match
+results files (1)              ok, hashes match
+pins                           3 of 3 resolved
+re-derived items               identical to baseline
+recomputed report              identical to baseline
+anchors                        8 of 8 found
+```
+
+The auditor's question "which tests verified 'Mark paid orders ready' in
+release 1.0, and did they pass?" is answered by `report.json`, and `verify`
+proves that this answer came from exactly the pinned code.
+
+## 10. Keep it honest in CI
+
+The trace repository runs one check on every push. It fails if someone
+committed imported data that does not match the sources:
+
+```yaml
+# .github/workflows/trace.yml in shop-trace
+on: [push, pull_request]
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: shop-trace }
+      - uses: actions/checkout@v4
+        with: { repository: bakery/shop, path: shop }
+      - run: cd shop-trace && tracewerk import --check && tracewerk check
+```
