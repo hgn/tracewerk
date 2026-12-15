@@ -10,7 +10,6 @@ use tracewerk_core::MatrixOrder;
 use tracewerk_core::MatrixQuery;
 use tracewerk_core::MatrixResult;
 use tracewerk_core::MatrixRow;
-use tracewerk_core::UNCATEGORIZED_PATH;
 use tracewerk_core::format_matrix_citation;
 use tracewerk_core::query_matrix_with_workspace;
 use tracewerk_core::render_matrix_csv;
@@ -195,22 +194,22 @@ impl ViewModel {
             result.scoped_count.div_ceil(result.page_size.max(1))
         };
 
-        let mut rows_by_group: BTreeMap<String, Vec<MatrixRow>> = BTreeMap::new();
-        for row in &result.rows {
-            let key = row
-                .group
-                .clone()
-                .unwrap_or_else(|| UNCATEGORIZED_PATH.to_string());
-            rows_by_group.entry(key).or_default().push(row.clone());
-        }
-
         let groups = result
             .category_rollups
             .iter()
             .map(|rollup| {
                 let expanded = self.coverage_matrix.expanded_groups.contains(&rollup.path);
+                // An expanded group lists all of its own rows, not only those on the current page.
                 let group_rows = if expanded {
-                    rows_by_group.get(&rollup.path).cloned().unwrap_or_default()
+                    let mut group_query = self.coverage_matrix.to_unpaged_query();
+                    group_query.group = Some(rollup.path.clone());
+                    group_query.descendants = false;
+                    query_matrix_with_workspace(
+                        report,
+                        self.revision_workspace.as_ref(),
+                        &group_query,
+                    )
+                    .rows
                 } else {
                     Vec::new()
                 };
