@@ -286,18 +286,22 @@ impl TracewerkWindow {
         );
         if role == Role::Grandchild {
             if let Some((_, total, states)) = self.subtree_health(req) {
-                card = card.child(Self::caption_at(
-                    format!(
-                        "\u{25be} {total} deeper \u{b7} {}",
-                        states
-                            .iter()
-                            .map(|(state, n)| format!("{n} {state}"))
-                            .collect::<Vec<_>>()
-                            .join(" \u{b7} ")
-                    ),
-                    theme,
-                    scale,
-                ));
+                card = card.child(
+                    Self::caption_at(
+                        format!(
+                            "\u{25be} {total} deeper \u{b7} {}",
+                            states
+                                .iter()
+                                .map(|(state, n)| format!("{n} {state}"))
+                                .collect::<Vec<_>>()
+                                .join(" \u{b7} ")
+                        ),
+                        theme,
+                        scale,
+                    )
+                    .w_full()
+                    .min_w_0(),
+                );
             }
         } else if let Some((ok, total, states)) = self.subtree_health(req) {
             let share = if total == 0 {
@@ -315,11 +319,11 @@ impl TracewerkWindow {
             card = card.child(
                 div()
                     .flex()
-                    .items_center()
-                    .gap(size_for("space-2", scale))
+                    .flex_col()
+                    .gap(size_for("space-1", scale))
                     .child(
                         div()
-                            .flex_1()
+                            .w_full()
                             .h(size_for("space-1", scale))
                             .rounded_full()
                             .bg(color(soft(bar_tone), theme))
@@ -331,15 +335,19 @@ impl TracewerkWindow {
                                     .bg(color(bar_tone, theme)),
                             ),
                     )
-                    .child(Self::caption_at(
-                        states
-                            .iter()
-                            .map(|(state, n)| format!("{n} {state}"))
-                            .collect::<Vec<_>>()
-                            .join(" · "),
-                        theme,
-                        scale,
-                    )),
+                    .child(
+                        Self::caption_at(
+                            states
+                                .iter()
+                                .map(|(state, n)| format!("{n} {state}"))
+                                .collect::<Vec<_>>()
+                                .join(" · "),
+                            theme,
+                            scale,
+                        )
+                        .w_full()
+                        .min_w_0(),
+                    ),
             );
         }
         if role == Role::Focus {
@@ -416,16 +424,6 @@ impl TracewerkWindow {
             )
     }
 
-    fn rail_row(&self, items: Vec<gpui::AnyElement>) -> gpui::Div {
-        let n = items.len();
-        div().flex().items_stretch().children(
-            items
-                .into_iter()
-                .enumerate()
-                .map(|(i, el)| self.rail_cell(el, i == 0, i + 1 == n, None)),
-        )
-    }
-
     /// A row of the graph: depth caption in the left gutter, the cards in the content area.
     fn tier(&self, label: Option<String>, railed: bool, content: gpui::Div) -> gpui::Div {
         let scale = self.display_scale;
@@ -454,6 +452,39 @@ impl TracewerkWindow {
                     .items_center()
                     .child(content),
             )
+    }
+
+    /// Evidence cards hang to the right of the trunk that runs from the focus card down to the
+    /// children, each joined by a short horizontal stub, so "refined by" starts at the focus.
+    fn evidence_branch(&self, items: Vec<gpui::AnyElement>) -> gpui::Div {
+        let scale = self.display_scale;
+        let line = color("line-strong", self.theme);
+        let half = || div().flex().flex_1().min_w_0();
+        let stack = div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(size_for("space-2", scale))
+            .py(size_for("space-3", scale))
+            .children(items.into_iter().map(|el| {
+                div()
+                    .flex()
+                    .items_center()
+                    .child(
+                        div()
+                            .w(size_for("space-4", scale))
+                            .border_t_1()
+                            .border_color(line),
+                    )
+                    .child(el)
+            }));
+        div()
+            .flex()
+            .w_full()
+            .items_stretch()
+            .child(half())
+            .child(div().flex_none().border_l_1().border_color(line))
+            .child(half().child(stack))
     }
 
     fn depth_label(depth: usize) -> String {
@@ -665,9 +696,11 @@ impl TracewerkWindow {
                     self.graph_node(n, tag, false, cx).into_any_element()
                 })
                 .collect();
-            canvas = canvas
-                .child(self.tier(None, false, self.refine_edge("evidence")))
-                .child(self.tier(Some("EVIDENCE".to_string()), true, self.rail_row(items)));
+            canvas = canvas.child(self.tier(
+                Some("EVIDENCE".to_string()),
+                false,
+                self.evidence_branch(items),
+            ));
         }
 
         if !children.is_empty() {
