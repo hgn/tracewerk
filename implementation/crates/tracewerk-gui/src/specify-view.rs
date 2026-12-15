@@ -11,6 +11,8 @@ use tracewerk_gui::icons::IconName;
 use tracewerk_gui::model::{BrowseMode, WorkMode};
 use tracewerk_gui::tokens::{ArtifactKind, DisplayScale, Theme};
 
+use tracewerk_gui::model::SidePane;
+
 use super::{TracewerkWindow, color, kind_color, line_height_for, size, size_for};
 
 /// Counts of (healthy, partial, failed, other) verification states.
@@ -297,8 +299,15 @@ impl TracewerkWindow {
             .flex_col()
             .flex_none()
             .min_h_0()
-            .w(relative(0.24))
-            .min_w(size_for("inspector-width", scale))
+            .relative()
+            .map(
+                |d| match self.model.pane_width_override(SidePane::Explorer) {
+                    Some(w) => d.w(gpui::px(w)),
+                    None => d
+                        .w(relative(0.24))
+                        .min_w(size_for("inspector-width", scale)),
+                },
+            )
             .border_r_1()
             .border_color(color("line", theme))
             .bg(color("bg-0", theme))
@@ -406,6 +415,12 @@ impl TracewerkWindow {
                     .border_color(color("line", theme))
                     .children(legend),
             )
+            .child(Self::pane_resize_handle(
+                SidePane::Explorer,
+                theme,
+                scale,
+                cx,
+            ))
     }
 
     fn specify_header_card(

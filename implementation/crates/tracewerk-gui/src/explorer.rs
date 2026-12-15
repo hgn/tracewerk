@@ -720,6 +720,7 @@ impl TracewerkWindow {
             .flex_col()
             .flex_none()
             .min_h_0()
+            .relative()
             .w(gpui::px(metrics.explorer_width))
             .border_r_1()
             .border_color(color("line", theme))
@@ -727,5 +728,11 @@ impl TracewerkWindow {
             .child(Self::panel_header("Requirements", note, theme))
             .children(mode_bar)
             .child(body)
+            .child(Self::pane_resize_handle(
+                tracewerk_gui::model::SidePane::Explorer,
+                theme,
+                self.display_scale,
+                cx,
+            ))
     }
 }
