@@ -46,15 +46,6 @@ impl TracewerkWindow {
             .text_color(color("ink-muted", theme))
     }
 
-    pub(super) fn pill_button(
-        id: impl Into<ElementId>,
-        label: impl Into<SharedString>,
-        active: bool,
-        theme: Theme,
-    ) -> gpui::Stateful<gpui::Div> {
-        Self::pill_button_at(id, label, active, theme, DisplayScale::Standard)
-    }
-
     pub(super) fn pill_button_at(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,

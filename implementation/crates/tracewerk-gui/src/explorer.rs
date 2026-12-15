@@ -6,7 +6,7 @@ use tracewerk_core::CategoryBranch;
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::icons::IconName;
 use tracewerk_gui::layout::{self, LayoutMetrics};
-use tracewerk_gui::model::BrowseMode;
+use tracewerk_gui::model::{ActiveView, BrowseMode};
 use tracewerk_gui::tokens::Theme;
 
 use super::{TracewerkWindow, color, line_height_for, size, size_for};
@@ -277,11 +277,16 @@ impl TracewerkWindow {
             }))
     }
 
-    fn category_search_box(&self, cx: &mut Context<Self>, theme: Theme) -> impl IntoElement {
+    pub(super) fn category_search_box(
+        &self,
+        cx: &mut Context<Self>,
+        theme: Theme,
+    ) -> impl IntoElement {
+        let scale = self.display_scale;
         let text = self.model.category_search().to_string();
         let empty = text.is_empty();
         let shown = if empty {
-            "Filter title or OPS".to_string()
+            "Search titles, OPS code, or IDs in this category".to_string()
         } else {
             text
         };
@@ -319,9 +324,9 @@ impl TracewerkWindow {
             }))
             .flex()
             .flex_1()
-            .min_w(size("explorer-width") * 0.5)
+            .min_w(size_for("explorer-width", scale) * 0.5)
             .items_center()
-            .h(size("row-height"))
+            .h(size_for("row-height", scale))
             .bg(color("bg-0", theme))
             .border_1()
             .border_color(color("line-strong", theme))
@@ -331,7 +336,7 @@ impl TracewerkWindow {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .px(size("space-2"))
+                    .px(size_for("space-3", scale))
                     .text_color(color(ink, theme))
                     .truncate()
                     .child(shown),
@@ -624,6 +629,13 @@ impl TracewerkWindow {
 
     pub(super) fn explorer(&self, cx: &mut Context<Self>, metrics: &LayoutMetrics) -> gpui::Div {
         let theme = self.theme;
+        if self.model.workspace_view() == ActiveView::Tree
+            && metrics.panes.explorer
+            && self.model.has_categories()
+            && self.model.browse_mode() == BrowseMode::Categories
+        {
+            return self.specify_category_tree(cx);
+        }
         let has_categories = self.model.has_categories();
         let browse_mode = self.model.browse_mode();
         let note = (!self.model.needs_chooser() && self.model.error().is_none()).then(|| {
