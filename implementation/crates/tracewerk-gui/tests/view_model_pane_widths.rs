@@ -27,3 +27,18 @@ fn dragged_pane_widths_apply_within_limits_and_reset() {
     model.set_pane_width(SidePane::Inspector, None);
     assert_eq!(model.resize(3840.0, 2160.0), default);
 }
+
+#[test]
+fn default_explorer_width_fits_the_widest_tree_row() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let mut model = tracewerk_gui::model::ViewModel::open(&manifest);
+    let fit = model.fit_explorer_width();
+    model.restore_pane_widths();
+    let layout = model.resize(2560.0, 1440.0);
+    assert!(
+        fit > 300.0,
+        "fit width {fit} too small for the pickup titles"
+    );
+    assert!((layout.explorer_width - fit).abs() < 1.0 || layout.explorer_width > fit);
+}

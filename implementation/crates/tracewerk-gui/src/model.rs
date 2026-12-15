@@ -201,6 +201,7 @@ pub struct ViewModel {
     theme: Theme,
     os_reduced_motion: bool,
     explorer_width_override: Option<f32>,
+    explorer_fit_width: Option<f32>,
     inspector_width_override: Option<f32>,
     session_reduced_motion: bool,
     settings_open: bool,
@@ -287,6 +288,7 @@ impl Default for ViewModel {
             os_reduced_motion: false,
             session_reduced_motion: false,
             explorer_width_override: None,
+            explorer_fit_width: None,
             inspector_width_override: None,
             settings_open: false,
             dashboard_focus: DashboardFocus::default(),
@@ -345,9 +347,22 @@ impl Default for ViewModel {
 impl ViewModel {
     /// Recomputes window layout metrics for a new logical size without resetting UI state (`REQ-0092`).
     pub fn resize(&mut self, logical_width: f32, logical_height: f32) -> LayoutMetrics {
+        // The tree may load after the window opens, so fit the default width on first use.
+        if self.explorer_fit_width.is_none() && self.visible_row_count() > 0 {
+            self.explorer_fit_width = Some(self.fit_explorer_width());
+        }
+        let base = compute_layout(logical_width, logical_height);
+        // The fitted default takes at most 30 % of the window and half of the work surface;
+        // longer titles truncate. A dragged width is the user's choice and only bounded by
+        // the pane limits. Whole pixels keep the pane sum exact.
+        let fit = self.explorer_fit_width.map(|w| {
+            w.min(logical_width * 0.3)
+                .min(base.explorer_width + base.work_surface_width * 0.5)
+                .floor()
+        });
         self.layout = crate::layout::with_pane_widths(
-            compute_layout(logical_width, logical_height),
-            self.explorer_width_override,
+            base,
+            self.explorer_width_override.or(fit),
             self.inspector_width_override,
         );
         self.layout_mode = self.layout.mode;

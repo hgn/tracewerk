@@ -48,9 +48,17 @@ impl TracewerkWindow {
                                 .child(Self::lucide_icon(icon, "ink-muted", theme, scale))
                                 .into_any_element()
                         } else {
+                            // An invisible toggle keeps a leaf exactly one level right of its parent.
                             div()
-                                .w(size_for("space-3", scale))
                                 .flex_none()
+                                .px(size_for("space-1", scale))
+                                .opacity(0.0)
+                                .child(Self::lucide_icon(
+                                    IconName::Collapse,
+                                    "ink-muted",
+                                    theme,
+                                    scale,
+                                ))
                                 .into_any_element()
                         };
                         layout::tree_row_for(SharedString::from(format!("row-{}", row.id)), scale)
@@ -89,6 +97,7 @@ impl TracewerkWindow {
                                 Self::text(TextRole::Ui, row.title)
                                     .flex_1()
                                     .min_w_0()
+                                    .truncate()
                                     .font_weight(if is_selected {
                                         FontWeight::SEMIBOLD
                                     } else {
@@ -98,7 +107,7 @@ impl TracewerkWindow {
                             .children(row.draft_label.map(|label| {
                                 Self::badge_at(label, "ink-muted", "bg-3", theme, scale)
                             }))
-                            .child(Self::coverage_badge_at(row.covered, theme, scale))
+                            .child(Self::coverage_badge_at(row.covered, theme, scale).flex_none())
                     })
                     .collect::<Vec<_>>()
             }),

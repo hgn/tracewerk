@@ -347,6 +347,29 @@ impl ViewModel {
         self.inspector_width_override = inspector;
     }
 
+    /// Default explorer width: wide enough for the widest tree row plus a margin, so titles
+    /// and badges are not cut. The layout still caps it at its share of the window; longer
+    /// titles are then truncated with an ellipsis.
+    pub fn fit_explorer_width(&self) -> f32 {
+        let token = |name| {
+            crate::tokens::length_for(name, crate::tokens::DisplayScale::Standard).unwrap_or(0.0)
+        };
+        // Average advance of the UI font relative to its size; a slight overestimate is fine.
+        let char_width = token("body") * 0.6;
+        // Toggle, kind chip, coverage badge, their gaps and the row and list padding.
+        let row_chrome = 240.0 + token("space-2") * 2.0 + token("space-1") * 2.0;
+        let margin = token("space-6");
+        self.tree_rows()
+            .iter()
+            .map(|row| {
+                token("space-4") * row.depth as f32
+                    + row.title.chars().count() as f32 * char_width
+                    + row_chrome
+            })
+            .fold(0.0, f32::max)
+            + margin
+    }
+
     /// Stores the dragged pane widths so they survive a restart. Failures are ignored.
     pub fn save_pane_widths(&self) {
         let Some(file) = pane_widths_file() else {
