@@ -539,3 +539,34 @@ fn graph_center_node_click_and_enter_return_to_requirement_inspector() {
         req_id
     );
 }
+
+#[test]
+fn req_0158_right_and_enter_select_the_sibling_like_a_click() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut key_model = ViewModel::open(&manifest);
+    let mut click_model = ViewModel::open(&manifest);
+    let start = key_model
+        .requirements()
+        .iter()
+        .find(|r| r.title == "Show a pickup deadline")
+        .expect("deadline requirement")
+        .clone();
+    let row = key_model
+        .requirement_by_id(&start.parent_ids[0])
+        .expect("parent")
+        .child_ids
+        .clone();
+    let ix = row.iter().position(|id| *id == start.id).expect("in row");
+    let sibling = row[(ix + 1) % row.len()].clone();
+
+    key_model.select(&start.id);
+    key_model.set_focus(FocusTarget::Graph);
+    key_model.handle_shortcut(Shortcut::ArrowRight);
+    assert_eq!(key_model.focused_graph_node(), Some(sibling.as_str()));
+    key_model.handle_shortcut(Shortcut::Enter);
+
+    click_model.select(&start.id);
+    click_model.select(&sibling);
+    assert_eq!(key_model.selected_id(), click_model.selected_id());
+    assert_eq!(key_model.selected_id(), Some(sibling.as_str()));
+}
