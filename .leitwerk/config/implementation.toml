@@ -5,6 +5,13 @@ name = "tracewerk"
 languages = ["rust"]
 artifact = "implementation/target/release/tracewerk"
 
+[implementation.test_first]
+# Blind component tests are required at merge only when a slice touches the core or CLI contract.
+contract_paths = [
+  "implementation/crates/tracewerk-core/",
+  "implementation/crates/tracewerk-cli/",
+]
+
 [implementation.report]
 lcov = "implementation/coverage/lcov.info"
 junit = ["implementation/coverage/junit.xml"]
