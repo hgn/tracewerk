@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites name="pytest tests">
+  <testsuite name="pytest" errors="0" failures="1" skipped="1" tests="10" time="0.016">
+    <testcase classname="tests.test_labels" name="test_label_shows_order_number_TW_VER_0EE296CE258AFAD6" time="0.004" />
+    <testcase classname="tests.test_labels" name="test_label_shows_bakery_name_TW_VER_0EE296CE258AFAD6" time="0.003"><failure message="AssertionError: assert 'Pickup 42' == 'Sunrise Bakery #42'&#10;  &#10;  - Sunrise Bakery #42&#10;  + Pickup 42">def test_label_shows_bakery_name_TW_VER_0EE296CE258AFAD6():
+&gt;       assert pickup_label(42) == "Sunrise Bakery #42"
+E       AssertionError: assert 'Pickup 42' == 'Sunrise Bakery #42'
+E         
+E         - Sunrise Bakery #42
+E         + Pickup 42
+
+tests/test_labels.py:11: AssertionError</failure></testcase>
+    <testcase classname="tests.test_labels" name="test_long_label_wraps_TW_VER_0EE296CE258AFAD6" time="0.002"><skipped type="pytest.skip" message="The label printer is due next week.">tests/test_labels.py:14: The label printer is due next week.</skipped></testcase>
+    <testcase classname="tests.test_orders" name="test_paid_order_is_ready_TW_VER_0EE29B129ADF18AC" time="0.002" />
+    <testcase classname="tests.test_orders" name="test_unpaid_order_is_not_ready_TW_VER_0EE29B129ADF18AC" time="0.001" />
+    <testcase classname="tests.test_orders" name="test_collected_order_is_not_ready_again_TW_VER_0EE29B129ADF18AC" time="0.001" />
+    <testcase classname="tests.test_orders" name="test_new_order_starts_unpaid_TW_VER_0EE29B129ADF18AC" time="0.002" />
+    <testcase classname="tests.test_orders" name="test_paid_orders_skip_unpaid_ones_TW_VER_0EE29B129ADF18AC" time="0.001" />
+    <testcase classname="tests.test_orders" name="test_paid_orders_of_empty_list_TW_VER_0EE29B129ADF18AC" time="0.001" />
+    <testcase classname="tests.test_orders" name="test_ready_check_ignores_order_number_TW_VER_0EE29B129ADF18AC" time="0.002" />
+  </testsuite>
+</testsuites>
