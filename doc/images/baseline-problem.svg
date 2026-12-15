@@ -1,54 +1,198 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-label="Without a baseline, the sources drift for three years and the auditor&#x27;s question cannot be answered. With a baseline, the frozen chain of release 2.4 answers it." font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
-<defs><marker id="h0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f5a00"/></marker></defs>
-<rect width="1200" height="470" fill="#f4f6fa"/>
-<text x="40.0" y="48.0" font-size="12" font-weight="700" fill="#4b5c73" text-anchor="start" letter-spacing="1" xml:space="preserve">WITHOUT A BASELINE</text>
-<line x1="190.0" y1="140.0" x2="980.0" y2="140.0" stroke="#dbe2eb" stroke-width="3"/>
-<text x="980.0" y="180.0" font-size="12" font-weight="400" fill="#6e7e93" text-anchor="end" xml:space="preserve">three years later</text>
-<rect x="60.0" y="106.0" width="130.0" height="68.0" rx="10" fill="#ffffff" stroke="#0a7a55" stroke-width="1.2"/>
-<text x="125.0" y="132.0" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="middle" xml:space="preserve">Release 2.4</text>
-<text x="125.0" y="154.0" font-size="12" font-weight="600" fill="#0a7a55" text-anchor="middle" xml:space="preserve">chain complete</text>
-<circle cx="300.0" cy="140.0" r="6" fill="#b54708"/>
-<text x="300.0" y="118.0" font-size="12" font-weight="600" fill="#b54708" text-anchor="middle" xml:space="preserve">DOORS module edited</text>
-<circle cx="425.0" cy="140.0" r="6" fill="#b54708"/>
-<text x="425.0" y="170.0" font-size="12" font-weight="600" fill="#b54708" text-anchor="middle" xml:space="preserve">Jira BAK-142 closed</text>
-<circle cx="550.0" cy="140.0" r="6" fill="#b54708"/>
-<text x="550.0" y="118.0" font-size="12" font-weight="600" fill="#b54708" text-anchor="middle" xml:space="preserve">tests renamed</text>
-<circle cx="675.0" cy="140.0" r="6" fill="#b54708"/>
-<text x="675.0" y="170.0" font-size="12" font-weight="600" fill="#b54708" text-anchor="middle" xml:space="preserve">wiki page rewritten</text>
-<circle cx="800.0" cy="140.0" r="6" fill="#b54708"/>
-<text x="800.0" y="118.0" font-size="12" font-weight="600" fill="#b54708" text-anchor="middle" xml:space="preserve">4 copies of spec.docx</text>
-<rect x="1000.0" y="90.0" width="170.0" height="100.0" rx="10" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
-<text x="1014.0" y="114.0" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Auditor</text>
-<text x="1014.0" y="134.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">Which tests verified</text>
-<text x="1014.0" y="150.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">release 2.4?</text>
-<circle cx="1150.0" cy="110.0" r="11" fill="#b42318"/>
-<path d="M1145.5 105.5 l9 9 M1154.5 105.5 l-9 9" fill="none" stroke="#fff" stroke-width="2.4"/>
-<text x="1014.0" y="176.0" font-size="12" font-weight="600" fill="#b42318" text-anchor="start" xml:space="preserve">only today&#x27;s chain</text>
-<text x="40.0" y="268.0" font-size="12" font-weight="700" fill="#4b5c73" text-anchor="start" letter-spacing="1" xml:space="preserve">WITH A BASELINE</text>
-<line x1="190.0" y1="360.0" x2="980.0" y2="360.0" stroke="#dbe2eb" stroke-width="3"/>
-<text x="980.0" y="400.0" font-size="12" font-weight="400" fill="#6e7e93" text-anchor="end" xml:space="preserve">three years later</text>
-<rect x="60.0" y="326.0" width="130.0" height="68.0" rx="10" fill="#ffffff" stroke="#0a7a55" stroke-width="1.2"/>
-<text x="125.0" y="352.0" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="middle" xml:space="preserve">Release 2.4</text>
-<text x="125.0" y="374.0" font-size="12" font-weight="600" fill="#0a7a55" text-anchor="middle" xml:space="preserve">chain complete</text>
-<circle cx="300.0" cy="360.0" r="6" fill="#dbe2eb"/>
-<text x="300.0" y="338.0" font-size="12" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">DOORS module edited</text>
-<circle cx="425.0" cy="360.0" r="6" fill="#dbe2eb"/>
-<text x="425.0" y="390.0" font-size="12" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">Jira BAK-142 closed</text>
-<circle cx="550.0" cy="360.0" r="6" fill="#dbe2eb"/>
-<text x="550.0" y="338.0" font-size="12" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">tests renamed</text>
-<circle cx="675.0" cy="360.0" r="6" fill="#dbe2eb"/>
-<text x="675.0" y="390.0" font-size="12" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">wiki page rewritten</text>
-<circle cx="800.0" cy="360.0" r="6" fill="#dbe2eb"/>
-<text x="800.0" y="338.0" font-size="12" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">4 copies of spec.docx</text>
-<rect x="1000.0" y="310.0" width="170.0" height="100.0" rx="10" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
-<text x="1014.0" y="334.0" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Auditor</text>
-<text x="1014.0" y="354.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">Which tests verified</text>
-<text x="1014.0" y="370.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">release 2.4?</text>
-<circle cx="1150.0" cy="330.0" r="11" fill="#0a7a55"/>
-<path d="M1145 330 l3.5 4 l6.5 -8" fill="none" stroke="#fff" stroke-width="2.4"/>
-<text x="1014.0" y="396.0" font-size="12" font-weight="600" fill="#0a7a55" text-anchor="start" xml:space="preserve">44 of 50, proven</text>
-<rect x="60.0" y="412.0" width="130.0" height="44.0" rx="8" fill="#fbefd6" stroke="#8f5a00" stroke-width="1.2"/>
-<text x="125.0" y="439.0" font-size="12" font-weight="700" fill="#8f5a00" text-anchor="middle" xml:space="preserve">baseline frozen</text>
-<path d="M1085 410 C 1085 465, 280 465, 194 438" fill="none" stroke="#8f5a00" stroke-width="1.8" marker-end="url(#h0)"/>
-<text x="600.0" y="432.0" font-size="12" font-weight="600" fill="#8f5a00" text-anchor="middle" xml:space="preserve">verify, then answer from the baseline</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" role="img" aria-label="Each system has its own versions over time. Without a baseline nobody knows which version of each system belonged to release 2.4. With a baseline one line pins exactly one state per system." font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<defs></defs>
+<rect width="1200" height="760" fill="#f4f6fa"/>
+<text x="40.0" y="38.0" font-size="12" font-weight="700" fill="#b42318" text-anchor="start" letter-spacing="1" xml:space="preserve">WITHOUT A BASELINE</text>
+<text x="250.0" y="38.0" font-size="13" font-weight="600" fill="#4b5c73" text-anchor="start" xml:space="preserve">Which version of each system belonged to release 2.4?</text>
+<rect x="40.0" y="66.0" width="190.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="54.0" y="85.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Code</text>
+<text x="54.0" y="102.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">Git</text>
+<line x1="250.0" y1="88.0" x2="1160.0" y2="88.0" stroke="#dbe2eb" stroke-width="2.5"/>
+<circle cx="260.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="300.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="340.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="380.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="420.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="470.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="520.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="560.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="620.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="680.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="730.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="790.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="850.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="920.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="980.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="1040.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="1100.0" cy="88.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="640.0" cy="88.0" r="11" fill="#fde7e4" stroke="#b42318" stroke-width="1.5"/>
+<text x="640.0" y="93.0" font-size="14" font-weight="700" fill="#b42318" text-anchor="middle" xml:space="preserve">?</text>
+<rect x="40.0" y="122.0" width="190.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="54.0" y="141.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Requirements</text>
+<text x="54.0" y="158.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">DOORS Next</text>
+<line x1="250.0" y1="144.0" x2="1160.0" y2="144.0" stroke="#dbe2eb" stroke-width="2.5"/>
+<circle cx="300.0" cy="144.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="300.0" y="133.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">BL 5</text>
+<circle cx="470.0" cy="144.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="470.0" y="133.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">BL 6</text>
+<circle cx="610.0" cy="144.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="610.0" y="133.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">BL 7</text>
+<circle cx="860.0" cy="144.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="860.0" y="133.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">BL 8</text>
+<circle cx="1060.0" cy="144.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="1060.0" y="133.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">BL 9</text>
+<circle cx="640.0" cy="144.0" r="11" fill="#fde7e4" stroke="#b42318" stroke-width="1.5"/>
+<text x="640.0" y="149.0" font-size="14" font-weight="700" fill="#b42318" text-anchor="middle" xml:space="preserve">?</text>
+<rect x="40.0" y="178.0" width="190.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="54.0" y="197.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Stories</text>
+<text x="54.0" y="214.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">Jira</text>
+<line x1="250.0" y1="200.0" x2="1160.0" y2="200.0" stroke="#dbe2eb" stroke-width="2.5"/>
+<circle cx="270.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="330.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="380.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="450.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="560.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="590.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="700.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="760.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="900.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="980.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="1100.0" cy="200.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="640.0" cy="200.0" r="11" fill="#fde7e4" stroke="#b42318" stroke-width="1.5"/>
+<text x="640.0" y="205.0" font-size="14" font-weight="700" fill="#b42318" text-anchor="middle" xml:space="preserve">?</text>
+<rect x="40.0" y="234.0" width="190.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="54.0" y="253.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Architecture</text>
+<text x="54.0" y="270.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">Confluence</text>
+<line x1="250.0" y1="256.0" x2="1160.0" y2="256.0" stroke="#dbe2eb" stroke-width="2.5"/>
+<circle cx="280.0" cy="256.0" r="5" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.5"/>
+<text x="280.0" y="245.0" font-size="10.5" font-weight="400" fill="#dbe2eb" text-anchor="middle" xml:space="preserve">v9</text>
+<circle cx="420.0" cy="256.0" r="5" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.5"/>
+<text x="420.0" y="245.0" font-size="10.5" font-weight="400" fill="#dbe2eb" text-anchor="middle" xml:space="preserve">v10</text>
+<circle cx="520.0" cy="256.0" r="5" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.5"/>
+<text x="520.0" y="245.0" font-size="10.5" font-weight="400" fill="#dbe2eb" text-anchor="middle" xml:space="preserve">v11</text>
+<circle cx="600.0" cy="256.0" r="5" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.5"/>
+<text x="600.0" y="245.0" font-size="10.5" font-weight="400" fill="#dbe2eb" text-anchor="middle" xml:space="preserve">v12</text>
+<circle cx="820.0" cy="256.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="820.0" y="245.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">v13</text>
+<circle cx="1000.0" cy="256.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="1000.0" y="245.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">v14</text>
+<line x1="276.0" y1="270.0" x2="604.0" y2="270.0" stroke="#b42318" stroke-width="1.2"/>
+<text x="440.0" y="283.0" font-size="10.5" font-weight="600" fill="#b42318" text-anchor="middle" xml:space="preserve">old versions deleted by retention</text>
+<circle cx="640.0" cy="256.0" r="11" fill="#fde7e4" stroke="#b42318" stroke-width="1.5"/>
+<text x="640.0" y="261.0" font-size="14" font-weight="700" fill="#b42318" text-anchor="middle" xml:space="preserve">?</text>
+<rect x="40.0" y="290.0" width="190.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="54.0" y="309.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Customer spec</text>
+<text x="54.0" y="326.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">Word by e-mail</text>
+<line x1="250.0" y1="312.0" x2="1160.0" y2="312.0" stroke="#dbe2eb" stroke-width="2.5"/>
+<circle cx="330.0" cy="312.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="330.0" y="301.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">spec</text>
+<circle cx="470.0" cy="312.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="470.0" y="301.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">spec-v2</text>
+<circle cx="600.0" cy="312.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="600.0" y="301.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">spec-final</text>
+<circle cx="760.0" cy="312.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="760.0" y="301.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">final-2</text>
+<circle cx="900.0" cy="312.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="900.0" y="301.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">final-3</text>
+<circle cx="640.0" cy="312.0" r="11" fill="#fde7e4" stroke="#b42318" stroke-width="1.5"/>
+<text x="640.0" y="317.0" font-size="14" font-weight="700" fill="#b42318" text-anchor="middle" xml:space="preserve">?</text>
+<line x1="640.0" y1="56.0" x2="640.0" y2="344.0" stroke="#b42318" stroke-width="1.4" stroke-dasharray="6 4"/>
+<text x="640.0" y="362.0" font-size="12" font-weight="700" fill="#b42318" text-anchor="middle" xml:space="preserve">release 2.4</text>
+<text x="1160.0" y="362.0" font-size="12" font-weight="400" fill="#6e7e93" text-anchor="end" xml:space="preserve">three years later</text>
+<text x="40.0" y="408.0" font-size="12" font-weight="700" fill="#8f5a00" text-anchor="start" letter-spacing="1" xml:space="preserve">WITH A BASELINE</text>
+<text x="250.0" y="408.0" font-size="13" font-weight="600" fill="#4b5c73" text-anchor="start" xml:space="preserve">release-2.4 pins exactly one state per system</text>
+<rect x="40.0" y="436.0" width="190.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="54.0" y="455.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Code</text>
+<text x="54.0" y="472.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">Git</text>
+<line x1="250.0" y1="458.0" x2="1160.0" y2="458.0" stroke="#dbe2eb" stroke-width="2.5"/>
+<circle cx="260.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="300.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="340.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="380.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="420.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="470.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="520.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="560.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="620.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="680.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="730.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="790.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="850.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="920.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="980.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="1040.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="1100.0" cy="458.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="620.0" cy="458.0" r="8" fill="#8f5a00" stroke="#8f5a00" stroke-width="1.5"/>
+<rect x="634.0" y="431.0" width="91.0" height="20.0" rx="10" fill="#fbefd6" stroke="#8f5a00" stroke-width="1"/>
+<text x="679.5" y="445.0" font-size="11" font-weight="700" fill="#8f5a00" text-anchor="middle" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">commit 3bf9</text>
+<rect x="40.0" y="492.0" width="190.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="54.0" y="511.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Requirements</text>
+<text x="54.0" y="528.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">DOORS Next</text>
+<line x1="250.0" y1="514.0" x2="1160.0" y2="514.0" stroke="#dbe2eb" stroke-width="2.5"/>
+<circle cx="300.0" cy="514.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="300.0" y="503.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">BL 5</text>
+<circle cx="470.0" cy="514.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="470.0" y="503.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">BL 6</text>
+<circle cx="610.0" cy="514.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="860.0" cy="514.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="860.0" y="503.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">BL 8</text>
+<circle cx="1060.0" cy="514.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="1060.0" y="503.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">BL 9</text>
+<circle cx="610.0" cy="514.0" r="8" fill="#8f5a00" stroke="#8f5a00" stroke-width="1.5"/>
+<rect x="624.0" y="487.0" width="84.0" height="20.0" rx="10" fill="#fbefd6" stroke="#8f5a00" stroke-width="1"/>
+<text x="666.0" y="501.0" font-size="11" font-weight="700" fill="#8f5a00" text-anchor="middle" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">baseline 7</text>
+<rect x="40.0" y="548.0" width="190.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="54.0" y="567.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Stories</text>
+<text x="54.0" y="584.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">Jira</text>
+<line x1="250.0" y1="570.0" x2="1160.0" y2="570.0" stroke="#dbe2eb" stroke-width="2.5"/>
+<circle cx="270.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="330.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="380.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="450.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="560.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="590.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="700.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="760.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="900.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="980.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="1100.0" cy="570.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="630.0" cy="570.0" r="8" fill="#8f5a00" stroke="#8f5a00" stroke-width="1.5"/>
+<rect x="644.0" y="543.0" width="91.0" height="20.0" rx="10" fill="#fbefd6" stroke="#8f5a00" stroke-width="1"/>
+<text x="689.5" y="557.0" font-size="11" font-weight="700" fill="#8f5a00" text-anchor="middle" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">export e81d</text>
+<rect x="40.0" y="604.0" width="190.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="54.0" y="623.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Architecture</text>
+<text x="54.0" y="640.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">Confluence</text>
+<line x1="250.0" y1="626.0" x2="1160.0" y2="626.0" stroke="#dbe2eb" stroke-width="2.5"/>
+<circle cx="280.0" cy="626.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="280.0" y="615.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">v9</text>
+<circle cx="420.0" cy="626.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="420.0" y="615.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">v10</text>
+<circle cx="520.0" cy="626.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="520.0" y="615.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">v11</text>
+<circle cx="600.0" cy="626.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="820.0" cy="626.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="820.0" y="615.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">v13</text>
+<circle cx="1000.0" cy="626.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="1000.0" y="615.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">v14</text>
+<circle cx="600.0" cy="626.0" r="8" fill="#8f5a00" stroke="#8f5a00" stroke-width="1.5"/>
+<rect x="614.0" y="599.0" width="70.0" height="20.0" rx="10" fill="#fbefd6" stroke="#8f5a00" stroke-width="1"/>
+<text x="649.0" y="613.0" font-size="11" font-weight="700" fill="#8f5a00" text-anchor="middle" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">page v12</text>
+<rect x="40.0" y="660.0" width="190.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="54.0" y="679.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Customer spec</text>
+<text x="54.0" y="696.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">Word by e-mail</text>
+<line x1="250.0" y1="682.0" x2="1160.0" y2="682.0" stroke="#dbe2eb" stroke-width="2.5"/>
+<circle cx="330.0" cy="682.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="330.0" y="671.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">spec</text>
+<circle cx="470.0" cy="682.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="470.0" y="671.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">spec-v2</text>
+<circle cx="600.0" cy="682.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<circle cx="760.0" cy="682.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="760.0" y="671.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">final-2</text>
+<circle cx="900.0" cy="682.0" r="5" fill="#7d8ea6" stroke="#7d8ea6" stroke-width="1.5"/>
+<text x="900.0" y="671.0" font-size="10.5" font-weight="400" fill="#6e7e93" text-anchor="middle" xml:space="preserve">final-3</text>
+<circle cx="600.0" cy="682.0" r="8" fill="#8f5a00" stroke="#8f5a00" stroke-width="1.5"/>
+<rect x="614.0" y="655.0" width="77.0" height="20.0" rx="10" fill="#fbefd6" stroke="#8f5a00" stroke-width="1"/>
+<text x="652.5" y="669.0" font-size="11" font-weight="700" fill="#8f5a00" text-anchor="middle" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">file 0b7c</text>
+<path d="M620 458.0 L610 514.0 L630 570.0 L600 626.0 L600 682.0" fill="none" stroke="#8f5a00" stroke-width="3"/>
+<text x="600.0" y="732.0" font-size="12" font-weight="700" fill="#8f5a00" text-anchor="middle" xml:space="preserve">baseline release-2.4</text>
+<text x="1160.0" y="732.0" font-size="12" font-weight="400" fill="#6e7e93" text-anchor="end" xml:space="preserve">three years later</text>
 </svg>

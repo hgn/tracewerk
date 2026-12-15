@@ -28,7 +28,7 @@ Word file by e-mail exists in four slightly different copies on four laptops.
 Running Tracewerk today shows today's chain. It cannot tell you what was true
 back then.
 
-![Without a baseline the sources drift and the auditor's question stays open; with a baseline the frozen chain answers it](images/baseline-problem.svg)
+![Each system has its own versions over time. Without a baseline nobody knows which version of each system belonged to release 2.4. With a baseline one line pins exactly one state per system.](images/baseline-problem.svg)
 
 A trace baseline solves exactly this. When you release, you create one. It
 records the chain together with a precise, checkable reference to every
