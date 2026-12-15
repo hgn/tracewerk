@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" role="img" aria-label="The items file holds items and edges, the loc file holds loc and diagnostic records, the results file holds results. Edges, loc records and results refer to items by their ID." font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="h0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f5a00"/></marker><marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5e45c4"/></marker><marker id="h2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0067b5"/></marker><marker id="h3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4b5c73"/></marker><marker id="h4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0a7a55"/></marker><marker id="h5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0e1a2b"/></marker><marker id="h6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d8ea6"/></marker><marker id="h7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b54708"/></marker></defs>
+<rect width="1200" height="480" fill="#f4f6fa"/>
+<rect x="40.0" y="30.0" width="320.0" height="380.0" rx="12" fill="#ece6fd" stroke="#5e45c4" stroke-width="1.4"/>
+<text x="58.0" y="58.0" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">items.jsonl</text>
+<rect x="56.0" y="72.0" width="288.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="70.0" y="99.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">header</text>
+<text x="140.0" y="99.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">format, producer, source</text>
+<rect x="440.0" y="30.0" width="320.0" height="380.0" rx="12" fill="#e9edf3" stroke="#4b5c73" stroke-width="1.4"/>
+<text x="458.0" y="58.0" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">loc.jsonl</text>
+<rect x="456.0" y="72.0" width="288.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="470.0" y="99.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">header</text>
+<text x="540.0" y="99.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">format, producer, source</text>
+<rect x="840.0" y="30.0" width="320.0" height="380.0" rx="12" fill="#dcf3e9" stroke="#0a7a55" stroke-width="1.4"/>
+<text x="858.0" y="58.0" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">results.jsonl</text>
+<rect x="856.0" y="72.0" width="288.0" height="44.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="870.0" y="99.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">header</text>
+<text x="940.0" y="99.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">format, producer, source</text>
+<rect x="56.0" y="140.0" width="288.0" height="74.0" rx="8" fill="#ffffff" stroke="#5e45c4" stroke-width="1.4"/>
+<text x="70.0" y="166.0" font-size="13.5" font-weight="700" fill="#5e45c4" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">item</text>
+<text x="70.0" y="190.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">id, title, text, hashes</text>
+<rect x="56.0" y="300.0" width="288.0" height="74.0" rx="8" fill="#ffffff" stroke="#5e45c4" stroke-width="1.4"/>
+<text x="70.0" y="326.0" font-size="13.5" font-weight="700" fill="#5e45c4" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">edge</text>
+<text x="70.0" y="350.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">role, from, to</text>
+<rect x="456.0" y="140.0" width="288.0" height="74.0" rx="8" fill="#ffffff" stroke="#4b5c73" stroke-width="1.4"/>
+<text x="470.0" y="166.0" font-size="13.5" font-weight="700" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">loc</text>
+<text x="470.0" y="190.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">ref, anchor, file, line</text>
+<rect x="456.0" y="300.0" width="288.0" height="74.0" rx="8" fill="#ffffff" stroke="#4b5c73" stroke-width="1.4"/>
+<text x="470.0" y="326.0" font-size="13.5" font-weight="700" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">diagnostic</text>
+<text x="470.0" y="350.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">code, message, file, line</text>
+<rect x="856.0" y="140.0" width="288.0" height="74.0" rx="8" fill="#ffffff" stroke="#0a7a55" stroke-width="1.4"/>
+<text x="870.0" y="166.0" font-size="13.5" font-weight="700" fill="#0a7a55" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">result</text>
+<text x="870.0" y="190.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">test, outcome, targets</text>
+<line x1="200.0" y1="298.0" x2="200.0" y2="216.0" stroke="#5e45c4" stroke-width="1.8" marker-end="url(#h1)"/>
+<text x="212.0" y="262.0" font-size="12" font-weight="600" fill="#5e45c4" text-anchor="start" xml:space="preserve">to, from: item id</text>
+<line x1="454.0" y1="177.0" x2="346.0" y2="177.0" stroke="#4b5c73" stroke-width="1.8" marker-end="url(#h3)"/>
+<text x="400.0" y="168.0" font-size="12" font-weight="600" fill="#4b5c73" text-anchor="middle" xml:space="preserve">ref</text>
+<path d="M454 190 C 400 220, 400 330, 346 337" fill="none" stroke="#4b5c73" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#h3)"/>
+<text x="372.0" y="262.0" font-size="12" font-weight="600" fill="#4b5c73" text-anchor="end" xml:space="preserve">or edge</text>
+<path d="M1000 216 V 440 H 26 V 177 H 54" fill="none" stroke="#0a7a55" stroke-width="1.6" marker-end="url(#h4)"/>
+<text x="700.0" y="462.0" font-size="12" font-weight="600" fill="#0a7a55" text-anchor="middle" xml:space="preserve">targets: item ids</text>
+</svg>

@@ -28,6 +28,8 @@ Word file by e-mail exists in four slightly different copies on four laptops.
 Running Tracewerk today shows today's chain. It cannot tell you what was true
 back then.
 
+![Without a baseline the sources drift and the auditor's question stays open; with a baseline the frozen chain answers it](images/baseline-problem.svg)
+
 A trace baseline solves exactly this. When you release, you create one. It
 records the chain together with a precise, checkable reference to every
 source it came from. You can then answer all three questions above from the
@@ -68,6 +70,8 @@ Every source is outside the trace repository and is pinned from there, the
 code repositories as well as DOORS or a Word file. There is no special case
 for "our own repository".
 
+![Code repositories, DOORS and Jira are pinned from one trace repository that auditors can read](images/baseline-trace-repository.svg)
+
 Why a separate repository:
 
 - **Products span repositories.** Firmware, app and backend often live in
@@ -87,22 +91,7 @@ and writes nothing.
 
 ## How it works at a glance
 
-```text
-baselines/release-2.4.json            the baseline: one small manifest file
-   |
-   |-- per source: items file + SHA-256 ----> trace/<source>/items.jsonl
-   |                                          what the chain means
-   |-- per source: pin ----------------------> exact state of the source
-   |                                          (Git commit, DOORS baseline, ...)
-   |-- per source: frozen copy + SHA-256 ----> frozen/<source>/<sha256>
-   |                                          for every source that is not Git
-   |-- per source: locators + SHA-256 -------> baselines/release-2.4/<source>/loc.jsonl
-   |                                          where each item sits in that state
-   |-- per source: results + SHA-256 --------> baselines/release-2.4/<source>/results.jsonl
-   |                                          test outcomes of that state
-   '-- report + SHA-256 ---------------------> baselines/release-2.4/report.json
-                                              the computed chain and coverage
-```
+![The baseline manifest points to items, pins, frozen copies, locators, results and the report, each with its hash](images/baseline-overview.svg)
 
 Three ideas carry the design:
 
@@ -187,6 +176,8 @@ it pins. So each results file records the commit that was tested, and whether
 the working tree was clean. `tracewerk baseline create` fails if the tested
 commit differs from the pinned commit of that repository or if the tree was
 dirty.
+
+![Only the clean CI run on the pinned commit is accepted](images/baseline-test-results.svg)
 
 ### The worst case: a Word file sent around by e-mail
 
@@ -344,6 +335,8 @@ requirements involved:
 | `REF` between two requirements | The text of either requirement changes | `(REF, text_hash of child, text_hash of parent)` |
 | `ARCH`, `IMPL`, `VER` from a file to a requirement | The text of the requirement changes | `(role, file, text_hash of requirement)` |
 
+![Link states and an example where only the links of the changed requirement become suspect](images/baseline-suspect-links.svg)
+
 A code change alone does not make an `IMPL` or `VER` link suspect. Tests check
 code on every run. A changed requirement, however, means that someone must
 look again at whether the code and the tests still fit it.
@@ -389,6 +382,8 @@ never recompute a review, so the ledger is part of every baseline.
 - The baseline records the Tracewerk version and the producer of every source.
   Tool qualification under DO-330 or ISO 26262 is tied to a tool version, so
   this belongs to the evidence.
+
+![A signed tag covers the commit, the commit the manifest, the manifest every file and pin](images/baseline-integrity.svg)
 
 ## Layout of the trace repository
 
