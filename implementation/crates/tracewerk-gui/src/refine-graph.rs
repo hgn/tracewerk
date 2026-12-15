@@ -50,30 +50,39 @@ fn kind_of(req: &ReportRequirement) -> ArtifactKind {
 }
 
 impl TracewerkWindow {
-    fn subtree_health(&self, root: &ReportRequirement) -> Option<(usize, usize)> {
+    fn subtree_health(
+        &self,
+        root: &ReportRequirement,
+    ) -> Option<(
+        usize,
+        usize,
+        std::collections::BTreeMap<&'static str, usize>,
+    )> {
         if root.child_ids.is_empty() {
             return None;
         }
         let mut seen = BTreeSet::new();
         let mut stack: Vec<String> = root.child_ids.clone();
         let (mut ok, mut total) = (0, 0);
+        let mut states = std::collections::BTreeMap::new();
         while let Some(id) = stack.pop() {
             if total >= SUBTREE_LIMIT || !seen.insert(id.clone()) {
                 continue;
             }
             if let Some(r) = self.model.requirement_by_id(&id) {
                 total += 1;
+                *states.entry(r.verification_state.label()).or_insert(0) += 1;
                 if r.covered {
                     ok += 1;
                 }
                 stack.extend(r.child_ids.iter().cloned());
             }
         }
-        Some((ok, total))
+        Some((ok, total, states))
     }
 
     fn evidence_dot(
-        label: &'static str,
+        label: impl Into<SharedString>,
         tone: &str,
         scale: DisplayScale,
         theme: Theme,
@@ -224,18 +233,23 @@ impl TracewerkWindow {
                 .items_center()
                 .gap(size_for("space-3", scale))
                 .child(Self::evidence_dot(
-                    "ARCH",
+                    format!("ARCH {}", req.arch_links.len()),
                     link_tone(req.arch_links.is_empty()),
                     scale,
                     theme,
                 ))
                 .child(Self::evidence_dot(
-                    "IMPL",
+                    format!("IMPL {}", req.impl_links.len()),
                     link_tone(req.impl_links.is_empty()),
                     scale,
                     theme,
                 ))
-                .child(Self::evidence_dot("VER", ver_tone, scale, theme))
+                .child(Self::evidence_dot(
+                    format!("VER {}", req.ver_static_links.len()),
+                    ver_tone,
+                    scale,
+                    theme,
+                ))
                 .child(div().flex_1())
                 .child(Self::caption_at(
                     format!("✓ {passed}  × {failed}  ◐ {skipped}"),
@@ -243,7 +257,7 @@ impl TracewerkWindow {
                     scale,
                 )),
         );
-        if let Some((ok, total)) = self.subtree_health(req) {
+        if let Some((ok, total, states)) = self.subtree_health(req) {
             let share = if total == 0 {
                 0.0
             } else {
@@ -276,7 +290,11 @@ impl TracewerkWindow {
                             ),
                     )
                     .child(Self::caption_at(
-                        format!("{ok}/{total} below covered"),
+                        states
+                            .iter()
+                            .map(|(state, n)| format!("{n} {state}"))
+                            .collect::<Vec<_>>()
+                            .join(" · "),
                         theme,
                         scale,
                     )),
@@ -365,7 +383,7 @@ impl TracewerkWindow {
         let mut ancestors = Vec::new();
         let mut cursor = parents.first().and_then(|p| p.parent_ids.first().cloned());
         while let Some(pid) = cursor {
-            if ancestors.len() >= MAX_ANCESTORS
+            if ancestors.len() >= SUBTREE_LIMIT
                 || ancestors.iter().any(|a: &ReportRequirement| a.id == pid)
             {
                 break;
@@ -377,6 +395,13 @@ impl TracewerkWindow {
             ancestors.push(p.clone());
         }
         ancestors.reverse();
+        let ancestor_overflow = if all {
+            0
+        } else {
+            ancestors.len().saturating_sub(MAX_ANCESTORS)
+        };
+        let ancestors: Vec<ReportRequirement> =
+            ancestors.into_iter().skip(ancestor_overflow).collect();
 
         let siblings: Vec<ReportRequirement> = focus
             .parent_ids
@@ -418,6 +443,12 @@ impl TracewerkWindow {
             .p(size_for("space-6", scale))
             .bg(color("bg-0", theme));
 
+        canvas = canvas.children(self.more_note(
+            "refine-more-ancestors",
+            ancestor_overflow,
+            &focus.id,
+            cx,
+        ));
         for (ix, a) in ancestors.iter().enumerate() {
             if ix > 0 {
                 canvas = canvas.child(self.refine_edge("refines"));
