@@ -306,6 +306,8 @@ fn req_0070_session_only_zero_writes_collisions_and_revision_id_preserved() {
             "--nocapture",
         ])
         .env("TRACEWERK_STRACE_MANIFEST", &manifest)
+        // Under cargo-llvm-cov the child writes a coverage profile; keep it inside the tempdir.
+        .env("LLVM_PROFILE_FILE", dir.path().join("child-%p.profraw"))
         .status()
     {
         Ok(status) => {
@@ -314,7 +316,8 @@ fn req_0070_session_only_zero_writes_collisions_and_revision_id_preserved() {
             let tempdir_canon = fs::canonicalize(dir.path()).expect("canonical tempdir");
             let trace_text = fs::read_to_string(&trace_path).expect("read strace log");
             for line in trace_text.lines() {
-                if !is_write_syscall(line) {
+                // Failed calls (such as mkdir on an existing parent) change nothing.
+                if !is_write_syscall(line) || line.contains(" = -1 ") {
                     continue;
                 }
                 let paths = quoted_paths_in_strace_line(line);
