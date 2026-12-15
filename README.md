@@ -6,6 +6,10 @@ Software project managed by [Leitwerk](https://github.com/hgn/leitwerk) (`0.7.0`
 
 ![A requirement chain from a high-level requirement down to code and tests, with each link stored in a different tool](doc/images/trace-chain.svg)
 
+## Documentation
+- [Trace baselines](doc/baseline.md): freeze the complete trace chain of a release, prove it
+  later and compare it with any other state, even when sources live in Word, DOORS or Jira.
+
 ## Quick Start
 ```bash
 leitwerk doctor
