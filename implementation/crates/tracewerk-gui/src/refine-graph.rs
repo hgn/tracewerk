@@ -205,9 +205,6 @@ impl TracewerkWindow {
                     })
                     .when(compact, |d| d.truncate()),
             );
-        if compact {
-            return card;
-        }
         let link_tone = |empty: bool| if empty { "uncovered" } else { "covered" };
         let (passed, failed, skipped) =
             req.ver_tests
