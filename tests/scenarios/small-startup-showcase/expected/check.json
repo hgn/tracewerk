@@ -1,0 +1,359 @@
+{
+  "schema_version": 1,
+  "status": "fail",
+  "gate_mode": "strict",
+  "coverage_threshold": 40.0,
+  "summary": {
+    "total": 9,
+    "active": 9,
+    "waived": 0,
+    "deprecated": 0,
+    "covered": 4,
+    "uncovered": 5,
+    "coverage_percent": 44.44
+  },
+  "requirements": [
+    {
+      "id": "0EE2923BB5AEF289",
+      "title": "Show a pickup deadline",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": false,
+      "verification_state": "unverified",
+      "note": "The bakery sets aside paid orders for two hours.",
+      "attributes": {},
+      "file": "requirements/counter.md",
+      "line": 20,
+      "parent_ids": [
+        "0EE295012B70B775"
+      ],
+      "child_ids": [],
+      "arch_links": [],
+      "impl_links": [
+        {
+          "file": "src/pickup.py",
+          "line": 6
+        }
+      ],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EE295012B70B775",
+      "title": "Prepare paid orders for pickup",
+      "status": "active",
+      "coverage_rule": "any",
+      "covered": true,
+      "verification_state": "transitive",
+      "note": "",
+      "attributes": {},
+      "file": "requirements/counter.md",
+      "line": 9,
+      "parent_ids": [
+        "0EE29B1CAA7F0B45"
+      ],
+      "child_ids": [
+        "0EE2923BB5AEF289",
+        "0EE2959AD1099232",
+        "0EE29B129ADF18AC"
+      ],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EE2959AD1099232",
+      "title": "Show order status to the customer",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": false,
+      "verification_state": "static_only",
+      "note": "Serves both the counter workflow and the customer communication goal.",
+      "attributes": {},
+      "file": "requirements/counter.md",
+      "line": 25,
+      "parent_ids": [
+        "0EE295012B70B775",
+        "0EE2960E0F7C88C3"
+      ],
+      "child_ids": [],
+      "arch_links": [],
+      "impl_links": [
+        {
+          "file": "src/status.py",
+          "line": 4
+        }
+      ],
+      "ver_static_links": [
+        {
+          "file": "tests/test_status.py",
+          "line": 2
+        }
+      ],
+      "ver_tests": []
+    },
+    {
+      "id": "0EE2960E0F7C88C3",
+      "title": "Keep customers informed",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": false,
+      "verification_state": "transitive",
+      "note": "Support asked for this after the first pilot week.",
+      "attributes": {
+        "area": "communication",
+        "kind": "HLR"
+      },
+      "file": "requirements/pickup.yaml",
+      "line": 11,
+      "parent_ids": [],
+      "child_ids": [
+        "0EE2959AD1099232",
+        "0EE29DD82C843D94"
+      ],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EE296CE258AFAD6",
+      "title": "Print a pickup label",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": false,
+      "verification_state": "failed",
+      "note": "The pilot uses one label printer.",
+      "attributes": {
+        "area": "pickup"
+      },
+      "file": "requirements/pickup.yaml",
+      "line": 19,
+      "parent_ids": [
+        "0EE29784957072DA"
+      ],
+      "child_ids": [],
+      "arch_links": [],
+      "impl_links": [
+        {
+          "file": "src/labels.py",
+          "line": 4
+        }
+      ],
+      "ver_static_links": [
+        {
+          "file": "tests/test_labels.py",
+          "line": 6
+        },
+        {
+          "file": "tests/test_labels.py",
+          "line": 10
+        },
+        {
+          "file": "tests/test_labels.py",
+          "line": 15
+        }
+      ],
+      "ver_tests": [
+        {
+          "classname": "tests.test_labels",
+          "name": "test_label_shows_bakery_name_TW_VER_0EE296CE258AFAD6",
+          "outcome": "failed"
+        },
+        {
+          "classname": "tests.test_labels",
+          "name": "test_label_shows_order_number_TW_VER_0EE296CE258AFAD6",
+          "outcome": "passed"
+        },
+        {
+          "classname": "tests.test_labels",
+          "name": "test_long_label_wraps_TW_VER_0EE296CE258AFAD6",
+          "outcome": "skipped"
+        }
+      ]
+    },
+    {
+      "id": "0EE29784957072DA",
+      "title": "Support prepaid pickup",
+      "status": "active",
+      "coverage_rule": "any",
+      "covered": true,
+      "verification_state": "transitive",
+      "note": "The pilot starts at one bakery.",
+      "attributes": {
+        "area": "pickup",
+        "kind": "HLR"
+      },
+      "file": "requirements/pickup.yaml",
+      "line": 2,
+      "parent_ids": [],
+      "child_ids": [
+        "0EE296CE258AFAD6",
+        "0EE29B1CAA7F0B45"
+      ],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EE29B129ADF18AC",
+      "title": "Mark paid orders ready",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "verified",
+      "note": "Staff use the readiness check on the counter screen.",
+      "attributes": {},
+      "file": "requirements/counter.md",
+      "line": 15,
+      "parent_ids": [
+        "0EE295012B70B775"
+      ],
+      "child_ids": [],
+      "arch_links": [
+        {
+          "file": "architecture/pickup.md",
+          "line": 3
+        }
+      ],
+      "impl_links": [
+        {
+          "file": "src/orders.py",
+          "line": 11
+        }
+      ],
+      "ver_static_links": [
+        {
+          "file": "tests/test_orders.py",
+          "line": 4
+        },
+        {
+          "file": "tests/test_orders.py",
+          "line": 8
+        },
+        {
+          "file": "tests/test_orders.py",
+          "line": 12
+        },
+        {
+          "file": "tests/test_orders.py",
+          "line": 16
+        },
+        {
+          "file": "tests/test_orders.py",
+          "line": 20
+        },
+        {
+          "file": "tests/test_orders.py",
+          "line": 25
+        },
+        {
+          "file": "tests/test_orders.py",
+          "line": 29
+        }
+      ],
+      "ver_tests": [
+        {
+          "classname": "tests.test_orders",
+          "name": "test_collected_order_is_not_ready_again_TW_VER_0EE29B129ADF18AC",
+          "outcome": "passed"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_new_order_starts_unpaid_TW_VER_0EE29B129ADF18AC",
+          "outcome": "passed"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_paid_order_is_ready_TW_VER_0EE29B129ADF18AC",
+          "outcome": "passed"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_paid_orders_of_empty_list_TW_VER_0EE29B129ADF18AC",
+          "outcome": "passed"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_paid_orders_skip_unpaid_ones_TW_VER_0EE29B129ADF18AC",
+          "outcome": "passed"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_ready_check_ignores_order_number_TW_VER_0EE29B129ADF18AC",
+          "outcome": "passed"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_unpaid_order_is_not_ready_TW_VER_0EE29B129ADF18AC",
+          "outcome": "passed"
+        }
+      ]
+    },
+    {
+      "id": "0EE29B1CAA7F0B45",
+      "title": "Manage prepaid orders at the counter",
+      "status": "active",
+      "coverage_rule": "any",
+      "covered": true,
+      "verification_state": "transitive",
+      "note": "Covered only through its children.",
+      "attributes": {},
+      "file": "requirements/counter.md",
+      "line": 3,
+      "parent_ids": [
+        "0EE29784957072DA"
+      ],
+      "child_ids": [
+        "0EE295012B70B775"
+      ],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EE29DD82C843D94",
+      "title": "Send a pickup reminder",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": false,
+      "verification_state": "unverified",
+      "note": "Waiting for the message provider contract.",
+      "attributes": {
+        "area": "communication"
+      },
+      "file": "requirements/pickup.yaml",
+      "line": 28,
+      "parent_ids": [
+        "0EE2960E0F7C88C3"
+      ],
+      "child_ids": [],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    }
+  ],
+  "violations": [
+    {
+      "code": "E_TEST_FAILED",
+      "file": "reports/junit.xml",
+      "line": 5,
+      "target_id": "0EE296CE258AFAD6",
+      "target_title": "Print a pickup label",
+      "message": "testcase \"tests.test_labels.test_label_shows_bakery_name_TW_VER_0EE296CE258AFAD6\" failed for 0EE296CE258AFAD6 (\"Print a pickup label\")"
+    },
+    {
+      "code": "E_UNRESOLVED_REF",
+      "file": "src/reminders.py",
+      "line": 5,
+      "target_id": "0EE29F930C183E00",
+      "target_title": null,
+      "message": "IMPL LINK refers to undefined requirement 0EE29F930C183E00"
+    }
+  ],
+  "warnings": []
+}

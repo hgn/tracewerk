@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "query_ids": [
+    "0EE295012B70B775"
+  ],
+  "direction": "both",
+  "upstream": [
+    {
+      "id": "0EE29784957072DA",
+      "title": "Support prepaid pickup",
+      "status": "active",
+      "file": "requirements/pickup.yaml",
+      "line": 2
+    },
+    {
+      "id": "0EE29B1CAA7F0B45",
+      "title": "Manage prepaid orders at the counter",
+      "status": "active",
+      "file": "requirements/counter.md",
+      "line": 3
+    }
+  ],
+  "downstream": [
+    {
+      "id": "0EE2923BB5AEF289",
+      "title": "Show a pickup deadline",
+      "status": "active",
+      "file": "requirements/counter.md",
+      "line": 20
+    },
+    {
+      "id": "0EE2959AD1099232",
+      "title": "Show order status to the customer",
+      "status": "active",
+      "file": "requirements/counter.md",
+      "line": 25
+    },
+    {
+      "id": "0EE29B129ADF18AC",
+      "title": "Mark paid orders ready",
+      "status": "active",
+      "file": "requirements/counter.md",
+      "line": 15
+    }
+  ],
+  "arch_links": [
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "file": "architecture/pickup.md",
+      "line": 3
+    }
+  ],
+  "impl_links": [
+    {
+      "target_id": "0EE2923BB5AEF289",
+      "file": "src/pickup.py",
+      "line": 6
+    },
+    {
+      "target_id": "0EE2959AD1099232",
+      "file": "src/status.py",
+      "line": 4
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "file": "src/orders.py",
+      "line": 11
+    }
+  ],
+  "ver_links": [
+    {
+      "target_id": "0EE2959AD1099232",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "tests/test_status.py",
+      "line": 2
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "junit",
+      "classname": "tests.test_orders",
+      "name": "test_collected_order_is_not_ready_again_TW_VER_0EE29B129ADF18AC",
+      "outcome": "passed",
+      "file": "reports/junit.xml",
+      "line": 16
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "junit",
+      "classname": "tests.test_orders",
+      "name": "test_new_order_starts_unpaid_TW_VER_0EE29B129ADF18AC",
+      "outcome": "passed",
+      "file": "reports/junit.xml",
+      "line": 17
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "junit",
+      "classname": "tests.test_orders",
+      "name": "test_paid_order_is_ready_TW_VER_0EE29B129ADF18AC",
+      "outcome": "passed",
+      "file": "reports/junit.xml",
+      "line": 14
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "junit",
+      "classname": "tests.test_orders",
+      "name": "test_paid_orders_of_empty_list_TW_VER_0EE29B129ADF18AC",
+      "outcome": "passed",
+      "file": "reports/junit.xml",
+      "line": 19
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "junit",
+      "classname": "tests.test_orders",
+      "name": "test_paid_orders_skip_unpaid_ones_TW_VER_0EE29B129ADF18AC",
+      "outcome": "passed",
+      "file": "reports/junit.xml",
+      "line": 18
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "junit",
+      "classname": "tests.test_orders",
+      "name": "test_ready_check_ignores_order_number_TW_VER_0EE29B129ADF18AC",
+      "outcome": "passed",
+      "file": "reports/junit.xml",
+      "line": 20
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "junit",
+      "classname": "tests.test_orders",
+      "name": "test_unpaid_order_is_not_ready_TW_VER_0EE29B129ADF18AC",
+      "outcome": "passed",
+      "file": "reports/junit.xml",
+      "line": 15
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "tests/test_orders.py",
+      "line": 4
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "tests/test_orders.py",
+      "line": 8
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "tests/test_orders.py",
+      "line": 12
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "tests/test_orders.py",
+      "line": 16
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "tests/test_orders.py",
+      "line": 20
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "tests/test_orders.py",
+      "line": 25
+    },
+    {
+      "target_id": "0EE29B129ADF18AC",
+      "kind": "static",
+      "classname": null,
+      "name": null,
+      "outcome": null,
+      "file": "tests/test_orders.py",
+      "line": 29
+    }
+  ]
+}
