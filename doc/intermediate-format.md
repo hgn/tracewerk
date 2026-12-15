@@ -20,6 +20,8 @@ For each source, its importer writes up to three files in
 | `.tracewerk/cache/<source>/loc.jsonl` | **Location**: file and line of each record | With almost every edit | No, copied into each baseline |
 | `.tracewerk/cache/<source>/results.jsonl` | **Observations**: test outcomes | With every test run | No, copied into each baseline |
 
+![One requirement and one test result split into items, loc and results files](images/format-three-files.svg)
+
 Why three files: if line numbers or test outcomes were part of the committed
 data, every edit and every test run would look like a change. Kept apart, the
 committed items file changes only when someone really changes the chain.
@@ -42,6 +44,8 @@ The first line is the header. Then come the records. The complete file is
 ## Records
 
 Every line has a `type`. There are six types.
+
+![How items, edges, loc records, diagnostics and results relate](images/format-records.svg)
 
 ### `header`: who wrote the file
 
@@ -125,6 +129,8 @@ collapsed, markup, fonts, smart quotes and automatic numbering removed. So
 or reformatting a document changes nothing. Changing its wording does, and
 the links to that requirement become [suspect](baseline.md#suspect-links-and-reviews).
 
+![Three formatted versions normalize to the same hash; a new wording gives a new hash](images/format-normalization.svg)
+
 The `normalizer` field in the header names the version of these rules. If a
 source adapter changes its rules, that update is committed on its own, never mixed
 into a normal import.
@@ -162,6 +168,8 @@ The `version` in the header is `MAJOR.MINOR`.
 |---|---|---|
 | New optional field, new record type, new `role` or `kind` | MINOR | Old readers skip what they do not know. Old files stay valid. |
 | Removed field, new required field, changed meaning | MAJOR | Old readers refuse the file with a clear error. |
+
+![Which reader versions read which file versions](images/format-versions.svg)
 
 A field never changes its meaning, and a removed name is never reused.
 Tracewerk reads every MAJOR version that a stored baseline still uses.
