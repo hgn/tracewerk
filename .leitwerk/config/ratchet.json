@@ -17,6 +17,10 @@
     "mutation_score_pct": {
       "direction": "higher_is_better",
       "value": 0.0
+    },
+    "blind_component_requirements": {
+      "direction": "higher_is_better",
+      "value": 23.0
     }
   }
 }
