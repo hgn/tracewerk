@@ -1,4 +1,4 @@
-# Trace baselines
+# Baselines
 
 A trace baseline freezes the complete trace chain of a product at one moment:
 which requirements existed, how they refine each other, and which architecture,
