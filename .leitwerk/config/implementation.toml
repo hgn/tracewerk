@@ -5,6 +5,23 @@ name = "tracewerk"
 languages = ["rust"]
 artifact = "implementation/target/release/tracewerk"
 
+[implementation.report]
+lcov = "implementation/coverage/lcov.info"
+junit = ["implementation/coverage/junit.xml"]
+metrics = "implementation/coverage/metrics.json"
+loc_paths = ["implementation/crates"]
+test_globs = ["**/tests/**", "**/*-tests.rs", "**/*_test*.rs"]
+group_by = [
+  { name = "core", path = "implementation/crates/tracewerk-core/" },
+  { name = "cli", path = "implementation/crates/tracewerk-cli/" },
+  { name = "gui", path = "implementation/crates/tracewerk-gui/" },
+]
+
+[implementation.security]
+advisories = ["cargo", "deny", "--manifest-path", "implementation/Cargo.toml", "check", "advisories"]
+sbom = ["cargo", "cyclonedx", "--manifest-path", "implementation/Cargo.toml", "--format", "json", "--spec-version", "1.5"]
+sbom_file = "implementation/crates/tracewerk-cli/tracewerk-cli.cdx.json"
+
 [staging]
 exclude_dirs = []
 keep_dirs = []
@@ -26,7 +43,8 @@ lint = [
   ["cargo", "machete", "implementation"],
 ]
 build = ["cargo", "build", "--manifest-path", "implementation/Cargo.toml", "--release", "--bin", "tracewerk"]
-unit_test = ["cargo", "test", "--manifest-path", "implementation/Cargo.toml", "--workspace", "-q"]
+# One run leaves lcov, JUnit and metrics under implementation/coverage/ for the PR report.
+unit_test = ["python3", "tools/ci-test.py"]
 # Full 53-test blind component suite activates once Slices #1..#7 implement all CLI commands
 # (run slice-scoped component tests during early slices via `python3 -m unittest ...`).
 component_test = []
