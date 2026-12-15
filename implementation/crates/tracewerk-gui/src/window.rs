@@ -43,6 +43,8 @@ mod overview_drilldown;
 mod overview_violations;
 #[path = "pane-resize.rs"]
 mod pane_resize;
+#[path = "refine-graph.rs"]
+mod refine_graph;
 #[path = "repair-view.rs"]
 mod repair_view;
 #[path = "revision-view.rs"]
@@ -151,6 +153,8 @@ pub struct TracewerkWindow {
     analysis_focus: window_focus::AnalysisControlFocus,
     tree_scroll: UniformListScrollHandle,
     last_tree_scroll_offset: usize,
+    /// Focus ID whose refinement graph shows all cards instead of the capped set.
+    refine_graph_expanded: Option<String>,
     revision_error: Option<(String, String)>,
     bench: Option<bench::BenchState>,
     covered_button_bounds: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
@@ -185,6 +189,7 @@ impl TracewerkWindow {
             analysis_focus: window_focus::AnalysisControlFocus::new(cx),
             tree_scroll: UniformListScrollHandle::new(),
             last_tree_scroll_offset: 0,
+            refine_graph_expanded: None,
             revision_error: None,
             bench: bench::BenchState::from_env(launch_start),
             covered_button_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),

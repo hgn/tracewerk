@@ -209,10 +209,6 @@ impl TracewerkWindow {
             )
     }
 
-    pub(super) fn kind_legend(kinds: &[ArtifactKind], theme: Theme) -> gpui::Div {
-        Self::kind_legend_at(kinds, theme, DisplayScale::Standard)
-    }
-
     pub(super) fn kind_legend_at(
         kinds: &[ArtifactKind],
         theme: Theme,
