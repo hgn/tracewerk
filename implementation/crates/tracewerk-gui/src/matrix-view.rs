@@ -1,7 +1,7 @@
 //! Coverage matrix after reference 06: KPI header, filter bar, grouped matrix with state
 //! pills and the clicked cell evidence drawer.
 
-use gpui::{Context, FontWeight, SharedString, div, prelude::*};
+use gpui::{Context, FontWeight, SharedString, div, prelude::*, relative};
 
 use tracewerk_core::DEFAULT_MATRIX_COLUMNS;
 use tracewerk_core::MatrixOrder;
@@ -37,8 +37,8 @@ fn cell_pill(col: &str, cell: &tracewerk_core::MatrixCell) -> (String, &'static 
             ("ver_link", Some(l)) => (format!("● links:{l}"), "covered"),
             _ => ("● Linked".to_string(), "covered"),
         },
-        "missing" if col == "ver_link" => ("○ Missing VER".to_string(), "partial"),
-        "missing" => ("○ Missing".to_string(), "partial"),
+        "missing" if col == "ver_link" => ("○ Missing VER".to_string(), "uncovered"),
+        "missing" => ("○ Missing".to_string(), "uncovered"),
         "passed" => ("● Pass".to_string(), "covered"),
         "failed" => (
             line.map_or("× Failed".to_string(), |l| format!("× Failed · :{l}")),
@@ -64,6 +64,18 @@ fn readiness_pill(readiness: &str) -> (String, &'static str) {
             None => (other.to_string(), "ink-muted"),
         },
     }
+}
+
+/// Share of the table width the title column may take, so values stay close to their title.
+const TITLE_SHARE: f32 = 0.45;
+
+fn worse_tone(a: &'static str, b: &'static str) -> &'static str {
+    let rank = |t: &str| match t {
+        "uncovered" => 2,
+        "partial" => 1,
+        _ => 0,
+    };
+    if rank(b) > rank(a) { b } else { a }
 }
 
 fn soft(tone: &str) -> &'static str {
@@ -136,7 +148,7 @@ impl TracewerkWindow {
     }
 
     fn matrix_col_w(scale: DisplayScale) -> gpui::Pixels {
-        size_for("space-8", scale) * 4.0
+        size_for("space-8", scale) * 5.0
     }
 
     fn matrix_row(
@@ -160,6 +172,7 @@ impl TracewerkWindow {
             .py(size_for("space-2", scale))
             .border_b_1()
             .border_color(color("line", theme))
+            .hover(move |s| s.bg(color("bg-1", theme)))
             .when(row_selected, |d| d.bg(color("accent-soft", theme)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.model.select(&id);
@@ -182,6 +195,7 @@ impl TracewerkWindow {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
+                    .max_w(relative(TITLE_SHARE))
                     .child(Self::text(TextRole::Ui, row.title.clone()).truncate())
                     .child(
                         Self::text(TextRole::Id, row.id.clone())
@@ -523,7 +537,8 @@ impl TracewerkWindow {
             .child(
                 Self::caption_at("REQUIREMENT (GROUPED BY CATEGORY)", theme, scale)
                     .font_weight(FontWeight::SEMIBOLD)
-                    .flex_1(),
+                    .flex_1()
+                    .max_w(relative(TITLE_SHARE)),
             );
         for col in &view.columns {
             let (label, kind) = column_meta(col);
@@ -586,6 +601,7 @@ impl TracewerkWindow {
                             .flex()
                             .flex_1()
                             .min_w_0()
+                            .max_w(relative(TITLE_SHARE))
                             .pl(size_for("space-6", scale) * depth as f32)
                             .items_center()
                             .gap(size_for("space-2", scale))
@@ -618,6 +634,7 @@ impl TracewerkWindow {
                                 .text_color(color("ink-muted", theme)),
                             ),
                     );
+                let mut worst = "covered";
                 for col in &view.columns {
                     let n = group.column_totals.get(col).copied().unwrap_or(0);
                     let pct = if group.total == 0 {
@@ -632,14 +649,31 @@ impl TracewerkWindow {
                     } else {
                         "uncovered"
                     };
+                    worst = worse_tone(worst, tone);
                     group_row = group_row.child(
                         div()
                             .flex_none()
                             .w(Self::matrix_col_w(scale))
                             .flex()
-                            .justify_center()
+                            .flex_col()
+                            .items_center()
+                            .gap(size_for("space-1", scale))
                             .text_color(color(tone, theme))
-                            .child(Self::text(TextRole::Id, format!("● {pct:.1}%"))),
+                            .child(Self::text(TextRole::Id, format!("● {pct:.1}%")))
+                            .child(
+                                div()
+                                    .w(relative(0.7))
+                                    .h(size_for("space-1", scale) * 0.75)
+                                    .rounded_full()
+                                    .bg(color(soft(tone), theme))
+                                    .child(
+                                        div()
+                                            .h_full()
+                                            .rounded_full()
+                                            .w(relative((pct / 100.0) as f32))
+                                            .bg(color(tone, theme)),
+                                    ),
+                            ),
                     );
                 }
                 group_row = group_row.child(
@@ -649,7 +683,20 @@ impl TracewerkWindow {
                         .flex()
                         .items_center()
                         .gap(size_for("space-2", scale))
-                        .child(Self::caption_at(format!("{open} open"), theme, scale))
+                        .child(
+                            Self::caption_at(format!("{open} open"), theme, scale)
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(color(
+                                    if open == 0 {
+                                        "covered"
+                                    } else if group.failed_count > 0 {
+                                        "uncovered"
+                                    } else {
+                                        "partial"
+                                    },
+                                    theme,
+                                )),
+                        )
                         .child(
                             Self::matrix_chip(
                                 SharedString::from(format!("matrix-group-scope-{}", group.path)),
@@ -665,6 +712,20 @@ impl TracewerkWindow {
                                 },
                             )),
                         ),
+                );
+                let stripe = if group.failed_count > 0 {
+                    worse_tone(worst, "uncovered")
+                } else {
+                    worst
+                };
+                group_row = group_row.relative().child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top_0()
+                        .bottom_0()
+                        .w(size_for("space-1", scale))
+                        .bg(color(stripe, theme)),
                 );
                 table = table.child(group_row);
                 if group.expanded {
@@ -689,7 +750,7 @@ impl TracewerkWindow {
                 .py(size_for("space-3", scale))
                 .child(
                     Self::caption_at(
-                        "Expanded groups show paged rows; collapsed groups show category roll-ups.",
+                        "Expanded categories list all their rows; collapsed ones show roll-ups.",
                         theme,
                         scale,
                     )
