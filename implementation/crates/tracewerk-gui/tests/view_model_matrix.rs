@@ -161,6 +161,19 @@ fn req_0140_req_0141_gui_matrix_csv_export_and_core_parity() {
 
     assert_eq!(view.scoped_count, core_res.scoped_count);
     assert_eq!(view.column_totals, core_res.column_totals);
+    let all_columns = query_matrix_workspace(
+        &manifest,
+        &MatrixQuery {
+            group: Some("records:delivery".to_string()),
+            descendants: true,
+            ..Default::default()
+        },
+    )
+    .expect("core matrix, all columns");
+    assert_eq!(
+        view.header_totals, all_columns.column_totals,
+        "header KPIs must not depend on hidden table columns"
+    );
     assert_eq!(view.category_rollups, core_res.category_rollups);
     assert_eq!(view.rows, core_res.rows);
 
