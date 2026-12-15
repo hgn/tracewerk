@@ -13,8 +13,8 @@ permissions:
 
 jobs:
   verify:
-    uses: hgn/leitwerk/.github/workflows/reusable-ci.yml@1fdc0926244fd74811869a5935ec93c8a3a55007
+    uses: hgn/leitwerk/.github/workflows/reusable-ci.yml@94c07351221a6ab6758c76d76c508b969663ecf4
     with:
       leitwerk_repo: hgn/leitwerk
-      leitwerk_ref: 1fdc0926244fd74811869a5935ec93c8a3a55007
+      leitwerk_ref: 94c07351221a6ab6758c76d76c508b969663ecf4
       git_hash: sha256
