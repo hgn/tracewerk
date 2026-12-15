@@ -21,6 +21,9 @@ format = [["cargo", "fmt", "--manifest-path", "implementation/Cargo.toml", "--al
 lint = [
   ["cargo", "fmt", "--manifest-path", "implementation/Cargo.toml", "--all", "--", "--check"],
   ["cargo", "clippy", "--manifest-path", "implementation/Cargo.toml", "--workspace", "--all-targets", "--", "-D", "warnings"],
+  # Licenses, banned crates and sources on every PR; advisories run nightly.
+  ["cargo", "deny", "--manifest-path", "implementation/Cargo.toml", "check", "licenses", "bans", "sources"],
+  ["cargo", "machete", "implementation"],
 ]
 build = ["cargo", "build", "--manifest-path", "implementation/Cargo.toml", "--release", "--bin", "tracewerk"]
 unit_test = ["cargo", "test", "--manifest-path", "implementation/Cargo.toml", "--workspace", "-q"]
