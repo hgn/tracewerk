@@ -14,6 +14,16 @@ There is one importer per system.
 | **Connector** | Fetches a raw export from the system, for example ReqIF from DOORS or JSON from Jira | Yes | Anyone, in any language. Runs in CI, before Tracewerk. |
 | **Source adapter** | Converts the raw export or the files into the intermediate format | No | Part of Tracewerk, versioned, with golden tests |
 
+A connector is the transport: it decides how the data gets here. The source
+adapter decides how the data is read. Both combine freely:
+
+| Connector | Source adapter | Example |
+|---|---|---|
+| SharePoint | `docx` | Customer specification stored in SharePoint |
+| S3 | `docx` | The same document in a bucket |
+| S3 | `reqif` | ReqIF export another team drops into a bucket |
+| Jira REST | `jira` | For API systems, transport and system are the same |
+
 Systems that are plain files need no connector. A Git repository is checked
 out, a Word file is dropped into place, a JUnit report comes from CI.
 
@@ -94,7 +104,7 @@ pickup-spec   12 items changed
 |---|---|---|---|
 | Git repository | Checkout | `markdown`, `yaml`, `text` | Commit |
 | CI test run | Download the JUnit artifact | `junit` | Tested commit and run |
-| Word | None, the file is dropped into place | `docx` | The file's hash |
+| Word | SharePoint, S3, file share, or none when the file is dropped into place | `docx` | The file's hash |
 | IBM DOORS Next | ReqIF or OSLC export | `reqif` | Baseline URI |
 | Polarion, Jama, codebeamer | ReqIF export | `reqif` | Baseline or revision ID |
 | Jira | REST export | `jira` | Query and fetch time |
