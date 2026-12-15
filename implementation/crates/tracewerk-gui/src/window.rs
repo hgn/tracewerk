@@ -41,6 +41,8 @@ mod overview_baseline4;
 mod overview_drilldown;
 #[path = "overview-violations.rs"]
 mod overview_violations;
+#[path = "refine-graph.rs"]
+mod refine_graph;
 #[path = "repair-view.rs"]
 mod repair_view;
 #[path = "revision-view.rs"]

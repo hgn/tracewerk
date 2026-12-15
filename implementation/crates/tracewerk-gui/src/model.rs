@@ -12,6 +12,7 @@ use tracewerk_core::report::CheckReport;
 use crate::layout::{DisplayConfig, LayoutMetrics, LayoutMode, SUPPORTED_DISPLAYS, compute_layout};
 pub use crate::tokens::ArtifactKind;
 use crate::tokens::Theme;
+pub use tracewerk_core::report::ReportRequirement;
 
 #[path = "analysis.rs"]
 mod analysis;
