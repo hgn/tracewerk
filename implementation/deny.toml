@@ -1,0 +1,49 @@
+# cargo-deny policy for Tracewerk: licenses, bans and sources run on every PR,
+# advisories run nightly because new RustSec entries appear without code changes.
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+ignore = [
+  # quick-xml 0.38 comes in through zbus-lockstep (GPUI accessibility stack). It only
+  # parses the D-Bus interface XML shipped with those crates at compile time, which is
+  # trusted input; no runtime path parses foreign XML with it. Drop once GPUI updates.
+  { id = "RUSTSEC-2026-0194", reason = "build-time parse of trusted D-Bus XML via zbus-lockstep" },
+  { id = "RUSTSEC-2026-0195", reason = "build-time parse of trusted D-Bus XML via zbus-lockstep" },
+]
+
+[licenses]
+version = 2
+# Permissive licenses only. GPL/LGPL appear solely as an alternative in OR
+# expressions of our dependencies; MPL-2.0 is file-level copyleft and fine for
+# distributing an unmodified dependency inside an MIT binary.
+allow = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "0BSD",
+  "BSL-1.0",
+  "CC0-1.0",
+  "Unlicense",
+  "Unicode-3.0",
+  "MPL-2.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+# GPUI pulls many duplicate versions we cannot influence; not actionable.
+multiple-versions = "allow"
+wildcards = "deny"
+# Workspace crates depend on each other by path only.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

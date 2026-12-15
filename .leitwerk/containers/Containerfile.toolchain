@@ -14,7 +14,15 @@ COPY --from=docker.io/library/rust:1-slim-bookworm /usr/local/rustup /usr/local/
 ENV CARGO_HOME=/usr/local/cargo \
     RUSTUP_HOME=/usr/local/rustup \
     PATH=/usr/local/cargo/bin:${PATH}
-RUN rustup component add clippy rustfmt
+RUN rustup component add clippy rustfmt llvm-tools-preview
+# Quality tools as prebuilt binaries, so CI does not compile them on every image build:
+# coverage (llvm-cov), test runner with JUnit output (nextest), license/advisory policy
+# (deny), unused dependencies (machete) and the release SBOM (cyclonedx).
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash \
+    && cargo binstall -y --locked --disable-telemetry \
+         cargo-llvm-cov cargo-nextest cargo-deny cargo-machete cargo-cyclonedx
 # Implementation checks run as the calling non-root user, so the root-owned CARGO_HOME is read-only.
 # Keep the crate registry cache in a location every user can write.
 ENV CARGO_HOME=/tmp/cargo-home
