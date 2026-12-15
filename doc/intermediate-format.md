@@ -1,7 +1,7 @@
 # Intermediate format
 
 Requirements, code and tests live in many places: Markdown files, source
-code, test reports, Word, DOORS, Jira. A converter reads each source and
+code, test reports, Word, DOORS, Jira. An [importer](importers.md) reads each source and
 writes what it found into one common form, the intermediate format. Tracewerk
 computes the trace chain only from this format, and [baselines](baseline.md)
 keep it for years.
@@ -11,14 +11,14 @@ keep it for years.
 
 ## Three files per source
 
-For each source, the converter writes up to three files in
+For each source, its importer writes up to three files in
 [JSON Lines](https://jsonlines.org/): one JSON object per line.
 
 | File | Holds | Changes | Committed |
 |---|---|---|---|
-| `trace/<source>.items.jsonl` | **Meaning**: requirements and links | Only when the meaning changes | Yes |
-| `.tracewerk/cache/<source>.loc.jsonl` | **Location**: file and line of each record | With almost every edit | No, copied into each baseline |
-| `.tracewerk/cache/<source>.results.jsonl` | **Observations**: test outcomes | With every test run | No, copied into each baseline |
+| `trace/<source>/items.jsonl` | **Meaning**: requirements and links | Only when the meaning changes | Yes |
+| `.tracewerk/cache/<source>/loc.jsonl` | **Location**: file and line of each record | With almost every edit | No, copied into each baseline |
+| `.tracewerk/cache/<source>/results.jsonl` | **Observations**: test outcomes | With every test run | No, copied into each baseline |
 
 Why three files: if line numbers or test outcomes were part of the committed
 data, every edit and every test run would look like a change. Kept apart, the
@@ -37,7 +37,7 @@ All files live in the product's
 ```
 
 The first line is the header. Then come the records. The complete file is
-[here](example/minimal/trace/requirements.items.jsonl).
+[here](example/minimal/trace/requirements/items.jsonl).
 
 ## Records
 
@@ -45,7 +45,7 @@ Every line has a `type`. There are six types.
 
 ### `header`: who wrote the file
 
-The first line of every file. It names the format version, the converter and
+The first line of every file. It names the format version, the source adapter and
 the source. Results files also name the tested commit.
 
 ```jsonl
@@ -91,7 +91,7 @@ again. Optional: `native` (DOORS object, Jira key) and `policy_file`.
 {"anchor":"TW:DEF:0EE29784957072DA","file":"spec/requirements.md","line":3,"ref":"item:0EE29784957072DA","type":"loc"}
 ```
 
-### `diagnostic`: something the converter could not use
+### `diagnostic`: something the importer could not use
 
 A token with a typo, an ID that is too short, a line Tracewerk cannot parse.
 It is tied to a place, so it lives in the loc file.
@@ -118,7 +118,7 @@ Every item has two SHA-256 fingerprints:
 | `text_hash` | The item record without its two hashes | Someone changes what the requirement says |
 | `link_hash` | The sorted list of its outgoing `REF` edges | Its place in the chain changes |
 
-Before hashing, the converter **normalizes** text: Unicode NFC, whitespace
+Before hashing, the source adapter **normalizes** text: Unicode NFC, whitespace
 collapsed, markup, fonts, smart quotes and automatic numbering removed. So
 `Customers collect orders   they have **paid** for` and
 `Customers collect orders they have paid for` give the same hash. Rewrapping
@@ -126,7 +126,7 @@ or reformatting a document changes nothing. Changing its wording does, and
 the links to that requirement become [suspect](baseline.md#suspect-links-and-reviews).
 
 The `normalizer` field in the header names the version of these rules. If a
-converter changes its rules, that update is committed on its own, never mixed
+source adapter changes its rules, that update is committed on its own, never mixed
 into a normal import.
 
 ## Canonical form
@@ -142,7 +142,7 @@ real change:
 - A file is only written if its bytes change. An import without real change
   leaves `git status` clean.
 
-Example: a converter that writes keys in another order or adds spaces
+Example: a source adapter that writes keys in another order or adds spaces
 
 ```json
 { "type": "edge", "to": "0EE29784957072DA", "role": "REF", "from": "0EE29B129ADF18AC" }
@@ -173,9 +173,9 @@ Tool-specific data goes under `ext`, keyed by a domain the author controls.
 "ext": {"com.acme.safety": {"asil": "B", "semantic": true}}
 ```
 
-## Writing a converter
+## Writing a source adapter
 
-A converter can be written in any language. It must:
+A source adapter can be written in any language. It must:
 
 1. Emit one `item` per `TW:DEF:` token and one `edge` per link, with
    normalized text.
@@ -186,7 +186,7 @@ A converter can be written in any language. It must:
    output for reference documents.
 
 ```console
-$ tracewerk intermediate validate trace/requirements.items.jsonl
+$ tracewerk intermediate validate trace/requirements/items.jsonl
 format 2.0, producer tracewerk-markdown, normalizer 2
 2 items, 1 edge
 hashes ok, order ok, canonical ok

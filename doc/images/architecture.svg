@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" width="1600" height="800" role="img" aria-label="Tracewerk architecture: systems such as Word, DOORS Next, Jira, Confluence, GitLab, GitHub and CI feed one importer each. Connectors fetch raw exports, source adapters convert them offline into the intermediate format, one directory per source in the trace repository. tracewerk-core computes the chain for the CLI, the GUI and the MCP server. Baselines freeze the chain of a release." font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d8ea6"/></marker></defs>
+<rect width="1600" height="800" fill="#f4f6fa"/>
+<text x="24" y="58" font-size="11" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1.2">SYSTEMS</text>
+<rect x="150" y="40" width="140" height="104" rx="10" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<rect x="164" y="54" width="28" height="28" rx="6" fill="#2b579a"/>
+<text x="178.0" y="73.76" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">W</text>
+<text x="164" y="106" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Microsoft Word</text>
+<text x="164" y="126" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">.docx documents</text>
+<rect x="302" y="40" width="140" height="104" rx="10" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<rect x="316" y="54" width="28" height="28" rx="6" fill="#0f62fe"/>
+<text x="330.0" y="70.7" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle">DOORS</text>
+<text x="316" y="106" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">IBM DOORS Next</text>
+<text x="316" y="126" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">modules</text>
+<rect x="454" y="40" width="140" height="104" rx="10" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<path transform="translate(468 54) scale(1.1666666666666667)" fill="#0052cc" d="M11.571 11.513H0a5.218 5.218 0 0 0 5.232 5.215h2.13v2.057A5.215 5.215 0 0 0 12.575 24V12.518a1.005 1.005 0 0 0-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 0 0 5.215 5.214h2.129v2.058a5.218 5.218 0 0 0 5.215 5.214V6.758a1.001 1.001 0 0 0-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 0 0 5.215 5.215h2.129v2.057A5.215 5.215 0 0 0 24 12.483V1.005A1.001 1.001 0 0 0 23.013 0Z"/>
+<text x="468" y="106" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Jira</text>
+<text x="468" y="126" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">issues</text>
+<rect x="606" y="40" width="140" height="104" rx="10" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<path transform="translate(620 54) scale(1.1666666666666667)" fill="#1868db" d="M.87 18.257c-.248.382-.53.875-.763 1.245a.764.764 0 0 0 .255 1.04l4.965 3.054a.764.764 0 0 0 1.058-.26c.199-.332.454-.763.733-1.221 1.967-3.247 3.945-2.853 7.508-1.146l4.957 2.337a.764.764 0 0 0 1.028-.382l2.364-5.346a.764.764 0 0 0-.382-1 599.851 599.851 0 0 1-4.965-2.361C10.911 10.97 5.224 11.185.87 18.257zM23.131 5.743c.249-.405.531-.875.764-1.25a.764.764 0 0 0-.256-1.034L18.675.404a.764.764 0 0 0-1.058.26c-.195.335-.451.763-.734 1.225-1.966 3.246-3.945 2.85-7.508 1.146L4.437.694a.764.764 0 0 0-1.027.382L1.046 6.422a.764.764 0 0 0 .382 1c1.039.49 3.105 1.467 4.965 2.361 6.698 3.246 12.392 3.029 16.738-4.04z"/>
+<text x="620" y="106" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Confluence</text>
+<text x="620" y="126" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">pages</text>
+<rect x="758" y="40" width="140" height="104" rx="10" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<path transform="translate(772 54) scale(1.1666666666666667)" fill="#fc6d26" d="m23.6004 9.5927-.0337-.0862L20.3.9814a.851.851 0 0 0-.3362-.405.8748.8748 0 0 0-.9997.0539.8748.8748 0 0 0-.29.4399l-2.2055 6.748H7.5375l-2.2057-6.748a.8573.8573 0 0 0-.29-.4412.8748.8748 0 0 0-.9997-.0537.8585.8585 0 0 0-.3362.4049L.4332 9.5015l-.0325.0862a6.0657 6.0657 0 0 0 2.0119 7.0105l.0113.0087.03.0213 4.976 3.7264 2.462 1.8633 1.4995 1.1321a1.0085 1.0085 0 0 0 1.2197 0l1.4995-1.1321 2.4619-1.8633 5.006-3.7489.0125-.01a6.0682 6.0682 0 0 0 2.0094-7.003z"/>
+<path transform="translate(808 54) scale(1.1666666666666667)" fill="#181717" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+<text x="772" y="106" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">GitLab, GitHub</text>
+<text x="772" y="126" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">Markdown and code</text>
+<rect x="910" y="40" width="140" height="104" rx="10" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<path transform="translate(924 54) scale(1.1666666666666667)" fill="#25a162" d="M11.886 9.769c1.647 0 2.95.436 3.912 1.307.961.872 1.442 2.06 1.442 3.566 0 1.744-.548 3.107-1.643 4.09-1.088.977-2.638 1.465-4.65 1.465-1.826 0-3.26-.294-4.303-.883v-2.38a7.89 7.89 0 002.079.793c.782.186 1.509.28 2.18.28 1.184 0 2.086-.265 2.704-.794.619-.53.928-1.304.928-2.325 0-1.952-1.245-2.929-3.733-2.929-.35 0-.783.038-1.297.112-.514.067-.965.145-1.352.235l-1.174-.693.626-7.98H16.1v2.335H9.919l-.37 4.046c.262-.044.578-.096.95-.156.38-.06.843-.09 1.387-.09zM12 0C5.373 0 0 5.373 0 12a11.998 11.998 0 006.65 10.738v-3.675h.138c.01.004 4.86 2.466 8.021 0 3.163-2.468 1.62-5.785 1.08-6.557-.54-.771-3.317-2.083-5.708-1.851-2.391.231-2.391.308-2.391.308l.617-7.096 7.687-.074V.744A12 12 0 0011.999 0zm4.095.744V3.793l-7.688.074-.617 7.096s0-.077 2.391-.308c2.392-.232 5.169 1.08 5.708 1.851.54.772 2.083 4.089-1.08 6.557-3.16 2.467-8.013.004-8.02 0h-.14v3.675A12 12 0 0012 24c6.628 0 12-5.373 12-12A12.007 12.007 0 0016.35.83c-.085-.03-.17-.059-.255-.086zM6.299 22.556z"/>
+<text x="924" y="106" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">CI test runs</text>
+<text x="924" y="126" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">JUnit reports</text>
+<rect x="1062" y="40" width="140" height="104" rx="10" fill="none" stroke="#7d8ea6" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="1076" y="80" font-size="26" font-weight="300" fill="#6e7e93" text-anchor="start">+</text>
+<text x="1076" y="106" font-size="13.5" font-weight="600" fill="#4b5c73" text-anchor="start">Any other system</text>
+<text x="1076" y="126" font-size="11.5" font-weight="400" fill="#6e7e93" text-anchor="start">Polarion, Jama, ...</text>
+<text x="24" y="202" font-size="11" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1.2">IMPORTERS</text>
+<line x1="220.0" y1="144" x2="220.0" y2="182" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="150" y="184" width="140" height="150" rx="10" fill="#dbecfa" stroke="#0067b5" stroke-width="1"/>
+<text x="162" y="206" font-size="13" font-weight="700" fill="#0067b5" text-anchor="start">Word</text>
+<rect x="158" y="218" width="124" height="40" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="166" y="233" font-size="9" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="0.8">ARRIVES BY</text>
+<text x="166" y="250" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">file drop</text>
+<rect x="158" y="282" width="124" height="40" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1"/>
+<text x="166" y="297" font-size="9" font-weight="700" fill="#0067b5" text-anchor="start" letter-spacing="0.8">SOURCE ADAPTER</text>
+<text x="166" y="314" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">docx</text>
+<line x1="372.0" y1="144" x2="372.0" y2="182" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="302" y="184" width="140" height="150" rx="10" fill="#dbecfa" stroke="#0067b5" stroke-width="1"/>
+<text x="314" y="206" font-size="13" font-weight="700" fill="#0067b5" text-anchor="start">DOORS</text>
+<rect x="310" y="218" width="124" height="40" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1"/>
+<text x="318" y="233" font-size="9" font-weight="700" fill="#0067b5" text-anchor="start" letter-spacing="0.8">CONNECTOR</text>
+<text x="318" y="250" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">ReqIF export</text>
+<rect x="310" y="282" width="124" height="40" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1"/>
+<text x="318" y="297" font-size="9" font-weight="700" fill="#0067b5" text-anchor="start" letter-spacing="0.8">SOURCE ADAPTER</text>
+<text x="318" y="314" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">reqif</text>
+<line x1="524.0" y1="144" x2="524.0" y2="182" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="454" y="184" width="140" height="150" rx="10" fill="#dbecfa" stroke="#0067b5" stroke-width="1"/>
+<text x="466" y="206" font-size="13" font-weight="700" fill="#0067b5" text-anchor="start">Jira</text>
+<rect x="462" y="218" width="124" height="40" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1"/>
+<text x="470" y="233" font-size="9" font-weight="700" fill="#0067b5" text-anchor="start" letter-spacing="0.8">CONNECTOR</text>
+<text x="470" y="250" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">REST export</text>
+<rect x="462" y="282" width="124" height="40" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1"/>
+<text x="470" y="297" font-size="9" font-weight="700" fill="#0067b5" text-anchor="start" letter-spacing="0.8">SOURCE ADAPTER</text>
+<text x="470" y="314" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">jira</text>
+<line x1="676.0" y1="144" x2="676.0" y2="182" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="606" y="184" width="140" height="150" rx="10" fill="#dbecfa" stroke="#0067b5" stroke-width="1"/>
+<text x="618" y="206" font-size="13" font-weight="700" fill="#0067b5" text-anchor="start">Confluence</text>
+<rect x="614" y="218" width="124" height="40" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1"/>
+<text x="622" y="233" font-size="9" font-weight="700" fill="#0067b5" text-anchor="start" letter-spacing="0.8">CONNECTOR</text>
+<text x="622" y="250" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">REST export</text>
+<rect x="614" y="282" width="124" height="40" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1"/>
+<text x="622" y="297" font-size="9" font-weight="700" fill="#0067b5" text-anchor="start" letter-spacing="0.8">SOURCE ADAPTER</text>
+<text x="622" y="314" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">confluence</text>
+<line x1="828.0" y1="144" x2="828.0" y2="182" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="758" y="184" width="140" height="150" rx="10" fill="#dbecfa" stroke="#0067b5" stroke-width="1"/>
+<text x="770" y="206" font-size="13" font-weight="700" fill="#0067b5" text-anchor="start">Git</text>
+<rect x="766" y="218" width="124" height="40" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="774" y="233" font-size="9" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="0.8">ARRIVES BY</text>
+<text x="774" y="250" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">checkout</text>
+<rect x="766" y="282" width="124" height="40" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1"/>
+<text x="774" y="297" font-size="9" font-weight="700" fill="#0067b5" text-anchor="start" letter-spacing="0.8">SOURCE ADAPTER</text>
+<text x="774" y="314" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">md, yaml, text</text>
+<line x1="980.0" y1="144" x2="980.0" y2="182" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="910" y="184" width="140" height="150" rx="10" fill="#dbecfa" stroke="#0067b5" stroke-width="1"/>
+<text x="922" y="206" font-size="13" font-weight="700" fill="#0067b5" text-anchor="start">CI</text>
+<rect x="918" y="218" width="124" height="40" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="926" y="233" font-size="9" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="0.8">ARRIVES BY</text>
+<text x="926" y="250" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">artifact</text>
+<rect x="918" y="282" width="124" height="40" rx="6" fill="#ffffff" stroke="#0067b5" stroke-width="1"/>
+<text x="926" y="297" font-size="9" font-weight="700" fill="#0067b5" text-anchor="start" letter-spacing="0.8">SOURCE ADAPTER</text>
+<text x="926" y="314" font-size="12" font-weight="600" fill="#0e1a2b" text-anchor="start">junit</text>
+<line x1="1132.0" y1="144" x2="1132.0" y2="182" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="1062" y="184" width="140" height="150" rx="10" fill="none" stroke="#0067b5" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="1074" y="206" font-size="13" font-weight="700" fill="#0067b5" text-anchor="start">One importer</text>
+<text x="1074" y="224" font-size="13" font-weight="700" fill="#0067b5" text-anchor="start">per system</text>
+<text x="1074" y="250" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start">connector</text>
+<text x="1074" y="304" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start">source adapter</text>
+<line x1="20" y1="270" x2="1218" y2="270" stroke="#0067b5" stroke-width="1.2" stroke-dasharray="6 5"/>
+<text x="24" y="262" font-size="11" font-weight="600" fill="#0067b5" text-anchor="start">network</text>
+<text x="24" y="288" font-size="11" font-weight="600" fill="#0067b5" text-anchor="start">offline</text>
+<text x="1226" y="262" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">Only connectors talk to other systems.</text>
+<text x="1226" y="288" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">Everything below runs offline.</text>
+<text x="24" y="392" font-size="11" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1.2">TRACE</text>
+<text x="24" y="408" font-size="11" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1.2">REPOSITORY</text>
+<rect x="140" y="364" width="1072" height="168" rx="10" fill="#ece6fd" stroke="#5e45c4" stroke-width="1"/>
+<text x="152" y="386" font-size="13" font-weight="700" fill="#5e45c4" text-anchor="start">Intermediate format</text>
+<text x="306" y="386" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start">one directory per source, in Git</text>
+<line x1="220.0" y1="334" x2="220.0" y2="362" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="150" y="398" width="140" height="50" rx="6" fill="#ffffff" stroke="#5e45c4" stroke-width="1"/>
+<text x="162" y="419" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">customer-spec/</text>
+<text x="162" y="437" font-size="11" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">items.jsonl</text>
+<line x1="372.0" y1="334" x2="372.0" y2="362" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="302" y="398" width="140" height="50" rx="6" fill="#ffffff" stroke="#5e45c4" stroke-width="1"/>
+<text x="314" y="419" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">pickup-spec/</text>
+<text x="314" y="437" font-size="11" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">items.jsonl</text>
+<line x1="524.0" y1="334" x2="524.0" y2="362" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="454" y="398" width="140" height="50" rx="6" fill="#ffffff" stroke="#5e45c4" stroke-width="1"/>
+<text x="466" y="419" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">stories/</text>
+<text x="466" y="437" font-size="11" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">items.jsonl</text>
+<line x1="676.0" y1="334" x2="676.0" y2="362" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="606" y="398" width="140" height="50" rx="6" fill="#ffffff" stroke="#5e45c4" stroke-width="1"/>
+<text x="618" y="419" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">architecture/</text>
+<text x="618" y="437" font-size="11" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">items.jsonl</text>
+<line x1="828.0" y1="334" x2="828.0" y2="362" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="758" y="398" width="140" height="50" rx="6" fill="#ffffff" stroke="#5e45c4" stroke-width="1"/>
+<text x="770" y="419" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">code/</text>
+<text x="770" y="437" font-size="11" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">items.jsonl</text>
+<line x1="980.0" y1="334" x2="980.0" y2="362" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="910" y="398" width="140" height="50" rx="6" fill="#ffffff" stroke="#5e45c4" stroke-width="1"/>
+<text x="922" y="419" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">test-results/</text>
+<text x="922" y="437" font-size="11" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">results.jsonl</text>
+<line x1="1132.0" y1="334" x2="1132.0" y2="362" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="1062" y="398" width="140" height="50" rx="6" fill="none" stroke="#5e45c4" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="1074" y="419" font-size="11.5" font-weight="700" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">&lt;source&gt;/</text>
+<text x="1074" y="437" font-size="11" font-weight="400" fill="#6e7e93" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">items.jsonl</text>
+<rect x="150" y="460" width="520.0" height="56" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="162" y="482" font-size="12" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">tracewerk.toml</text>
+<text x="162" y="502" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">which systems and repositories make up the product</text>
+<rect x="682.0" y="460" width="520.0" height="56" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="694.0" y="482" font-size="12" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">reviews.jsonl</text>
+<text x="694.0" y="502" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">who confirmed which link, after a requirement changed</text>
+<text x="24" y="598" font-size="11" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1.2">TRACEWERK</text>
+<line x1="676.0" y1="532" x2="676.0" y2="578" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="150" y="580" width="1052" height="64" rx="10" fill="#0e1a2b"/>
+<text x="168" y="607" font-size="15" font-weight="700" fill="#fff" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">tracewerk-core</text>
+<text x="168" y="629" font-size="12.5" font-weight="400" fill="#c9d4e3" text-anchor="start">trace chain, coverage, suspect links, impact, IDs. Reads only the intermediate format.</text>
+<line x1="318.66666666666663" y1="644" x2="318.66666666666663" y2="678" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="150.0" y="680" width="337.3333333333333" height="76" rx="10" fill="#ffffff" stroke="#0e1a2b" stroke-width="1.4"/>
+<text x="166.0" y="706" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="start">CLI</text>
+<text x="166.0" y="726" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start">tracewerk id, check, import, baseline</text>
+<text x="166.0" y="744" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start">CI gate and reports</text>
+<line x1="676.0" y1="644" x2="676.0" y2="678" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="507.3333333333333" y="680" width="337.3333333333333" height="76" rx="10" fill="#ffffff" stroke="#0e1a2b" stroke-width="1.4"/>
+<text x="523.3333333333333" y="706" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="start">GUI</text>
+<text x="523.3333333333333" y="726" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start">desktop app</text>
+<text x="523.3333333333333" y="744" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start">browse the chain, review links</text>
+<line x1="1033.3333333333333" y1="644" x2="1033.3333333333333" y2="678" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="864.6666666666666" y="680" width="337.3333333333333" height="76" rx="10" fill="#ffffff" stroke="#0e1a2b" stroke-width="1.4"/>
+<text x="880.6666666666666" y="706" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="start">MCP server</text>
+<text x="880.6666666666666" y="726" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start">for AI agents</text>
+<text x="880.6666666666666" y="744" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start">ask the chain, prepare IDs</text>
+<rect x="1292" y="364" width="284" height="392" rx="10" fill="#fbefd6" stroke="#8f5a00" stroke-width="1"/>
+<text x="1308" y="392" font-size="15" font-weight="700" fill="#8f5a00" text-anchor="start">Baselines</text>
+<text x="1308" y="411" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start">the frozen chain of a release</text>
+<rect x="1304" y="430" width="260" height="46" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="1316" y="449" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">baselines/&lt;name&gt;.json</text>
+<text x="1316" y="466" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">manifest: pins and hashes</text>
+<rect x="1304" y="486" width="260" height="46" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="1316" y="505" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">frozen/&lt;source&gt;/</text>
+<text x="1316" y="522" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">raw exports, kept for years</text>
+<rect x="1304" y="542" width="260" height="46" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="1316" y="561" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">locators, results</text>
+<text x="1316" y="578" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">lines and test outcomes</text>
+<rect x="1304" y="598" width="260" height="46" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="1316" y="617" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">report.json</text>
+<text x="1316" y="634" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">the computed chain</text>
+<rect x="1304" y="654" width="260" height="46" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="1316" y="673" font-size="11.5" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">signed tag</text>
+<text x="1316" y="690" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">proves nothing changed</text>
+<text x="1308" y="738" font-size="12" font-weight="700" fill="#8f5a00" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">create, verify, diff, list</text>
+<line x1="1212" y1="434" x2="1290" y2="434" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="1252.0" y="424" font-size="11.5" font-weight="600" fill="#4b5c73" text-anchor="middle">freeze</text>
+<line x1="1292" y1="612" x2="1204" y2="612" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="1247.0" y="604" font-size="11.5" font-weight="600" fill="#4b5c73" text-anchor="middle">verify, diff</text>
+</svg>
