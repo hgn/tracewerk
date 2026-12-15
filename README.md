@@ -9,6 +9,8 @@ Software project managed by [Leitwerk](https://github.com/hgn/leitwerk) (`0.7.0`
 ## Documentation
 - [Baselines](doc/baseline.md): freeze the complete trace chain of a release, prove it
   later and compare it with any other state, even when sources live in Word, DOORS or Jira.
+- [Intermediate format](doc/intermediate-format.md): the data contract between converters,
+  the Tracewerk core and baselines, and how it stays stable while it grows.
 
 ## Quick Start
 ```bash

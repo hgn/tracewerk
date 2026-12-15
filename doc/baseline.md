@@ -52,14 +52,18 @@ concrete way to meet that demand.
 ## How it works at a glance
 
 ```text
-baselines/release-2.4.json          the baseline: one small manifest file in Git
+baselines/release-2.4.json            the baseline: one small manifest file in Git
    |
-   |-- per source: semantic file + SHA-256 ----> trace/<source>.json
-   |                                              what the chain means
-   |-- per source: pin -------------------------> exact state in the origin system
-   |                                              (Git commit, DOORS baseline, frozen file)
-   '-- per source: locators + SHA-256 ---------> baselines/release-2.4/<source>.loc.json
-                                                  where each item sits in that state
+   |-- per source: items file + SHA-256 ----> trace/<source>.items.jsonl
+   |                                          what the chain means
+   |-- per source: pin ----------------------> exact state in the origin system
+   |                                          (Git commit, DOORS baseline, frozen file)
+   |-- per source: locators + SHA-256 -------> baselines/release-2.4/<source>.loc.jsonl
+   |                                          where each item sits in that state
+   |-- per source: results + SHA-256 --------> baselines/release-2.4/<source>.results.jsonl
+   |                                          test outcomes of that state
+   '-- report + SHA-256 ---------------------> baselines/release-2.4/report.json
+                                              the computed chain and coverage
 ```
 
 Three ideas carry the design:
@@ -71,84 +75,23 @@ Three ideas carry the design:
 3. **Pin every source.** Each source is referenced by an exact, immutable
    state. Where the origin system cannot provide one, Tracewerk freezes a copy.
 
-## Two layers: meaning and location
+## Meaning, location and observations
 
-Tracewerk reads every source (Markdown, YAML, code, test reports, and through
-adapters Word, DOORS, Jira, Confluence) into an internal intermediate format.
-That format is split into two layers.
+Tracewerk converts every source into its [intermediate format](intermediate-format.md).
+That format keeps three kinds of data apart:
 
-| | Semantic layer | Location layer |
-|---|---|---|
-| Holds | ID, kind, title, normalized text, attributes, links (REF, ARCH, IMPL, VER) | File, line, paragraph, page, source revision, import time |
-| Changes when | The meaning of the chain changes | Almost always: someone adds a line above, a page is reflowed |
-| Stored | Committed in Git as `trace/<source>.json` | Local cache, not committed. Frozen once per baseline. |
-| Used for | Coverage, diffs, suspect links, baselines | Showing you where to look, opening the editor |
-
-Why the split matters: if line numbers were part of the committed data, adding
-one comment at the top of a file would change the data of every requirement
-below it. Every import would produce a diff, and real changes would drown in
-noise.
-
-### The anchor is the token, not the line
-
-Every traced item carries a `TW:` token in its source: `TW:DEF:` in a
-requirement, `TW:IMPL:` in code, `TW_VER_` in a test name. That token is
-already unique. So a location does not need a line number to be reliable. It
-needs the pinned source state and the token as anchor:
-
-```text
-0EE29B129ADF18AC  ->  git   src/orders.py          anchor TW:IMPL:0EE29B129ADF18AC
-0EE29B1CAA7F0B45  ->  doors object 12, version 7   attribute TW-Def
-0EE29B129ADF18AC  ->  jira  BAK-142                field Description
-```
-
-Line, page and paragraph are computed when you look, by finding the anchor in
-the pinned state. They are display data, never identity.
-
-## Fingerprints
-
-Each item in the semantic layer gets two fingerprints, both SHA-256:
-
-| Fingerprint | Computed over | Changes when |
-|---|---|---|
-| `text_hash` | The normalized text and attributes of the item | Someone changes what the item says |
-| `link_hash` | The sorted set of the item's links | The chain around the item changes |
-
-Normalization removes everything that is presentation, not meaning:
-
-| Removed or unified | Example |
-|---|---|
-| Unicode variants | Composed and decomposed umlauts become one form (NFC) |
-| Whitespace | Line wrapping, double spaces, trailing blanks |
-| Markup and styling | Bold, fonts, colors, Markdown emphasis |
-| Typography | Smart quotes, soft hyphens, non-breaking spaces |
-| Generated text | Automatic numbering such as "2.1", fields, tables of contents |
-| Editing artifacts | Tracked changes and comments in Word |
-
-The result decides what an import means:
-
-| What changed in a source | `text_hash` | `link_hash` | Effect |
+| Kind | Example | Changes | In a baseline |
 |---|---|---|---|
-| Formatting, wrapping, position | same | same | Nothing. No file is written. |
-| The wording of a requirement | new | same | Content changed. Links to it become suspect. |
-| A `TW:REF` was added or removed | same | new | The chain changed. |
-| Both | new | new | Both effects. |
+| Meaning | Requirement text, attributes, links | Rarely, only by real edits | Referenced by hash, shared between baselines |
+| Location | File, line, DOORS object, Jira key | With almost every edit | Frozen once for that baseline |
+| Observation | Test outcomes | With every test run | Frozen once for that baseline |
 
-## Import as often as you like
-
-Imports are meant to run all the time, on every save, every CI run, every
-hour. They must not create noise in Git. Four rules guarantee that:
-
-1. **Canonical output.** Keys and lists are sorted, numbers and strings have one
-   spelling, there are no timestamps. Equal content gives equal bytes.
-2. **Write only on change.** A semantic file is rewritten only when its canonical
-   content differs. After an import without real change, `git status` is clean.
-3. **Hash tree.** Item hashes roll up into one hash per source and one per
-   workspace. Equal workspace hash means nothing changed, answered in one
-   comparison even for tens of thousands of requirements. Otherwise only the
-   changed branches are visited.
-4. **Skip unchanged sources.** A source whose raw bytes, Git blob, Jira
-   version or HTTP ETag did not change is not converted again.
+Every item carries two fingerprints: `text_hash` for what it says and
+`link_hash` for how it links. Normalization strips formatting before hashing,
+and the `TW:` token, not the line number, anchors each item in its source. So
+imports can run as often as you like: if nothing in the meaning changed, no
+file changes. The [intermediate format](intermediate-format.md) page defines
+records, fingerprints, normalization and canonical serialization in detail.
 
 ```console
 $ tracewerk import
@@ -201,47 +144,55 @@ takes over the job:
 ## The baseline manifest
 
 A baseline is one small file in the repository. It names, per source, the
-semantic file with its hash, the pin and the locator file:
+items file, the pin, the locators and the test results, each with its hash,
+and the computed report of the whole chain:
 
 ```json
 {
   "format": "tracewerk-baseline/1",
   "name": "release-2.4",
   "created_by": "tracewerk 1.6.0",
-  "normalizer": "2",
   "workspace_hash": "sha256:5d1c...",
+  "report": { "path": "baselines/release-2.4/report.json", "sha256": "4e2a..." },
   "sources": [
     {
       "name": "counter-requirements",
-      "semantic": { "path": "trace/counter-requirements.json", "sha256": "9f3a..." },
+      "items": { "path": "trace/counter-requirements.items.jsonl", "sha256": "9f3a..." },
       "pin": { "kind": "git", "commit": "3bf9736...", "strength": "immutable" },
-      "locators": { "path": "baselines/release-2.4/counter-requirements.loc.json", "sha256": "c21e..." }
+      "locators": { "path": "baselines/release-2.4/counter-requirements.loc.jsonl", "sha256": "c21e..." }
     },
     {
       "name": "pickup-spec",
-      "semantic": { "path": "trace/pickup-spec.json", "sha256": "77b0..." },
+      "items": { "path": "trace/pickup-spec.items.jsonl", "sha256": "77b0..." },
       "pin": { "kind": "doors-next", "configuration": "https://doors.example/rm/cm/baseline/_8fQ...", "strength": "immutable" },
-      "locators": { "path": "baselines/release-2.4/pickup-spec.loc.json", "sha256": "e04a..." }
+      "locators": { "path": "baselines/release-2.4/pickup-spec.loc.jsonl", "sha256": "e04a..." }
     },
     {
       "name": "stories",
-      "semantic": { "path": "trace/stories.json", "sha256": "a4c9..." },
+      "items": { "path": "trace/stories.items.jsonl", "sha256": "a4c9..." },
       "pin": { "kind": "frozen", "sha256": "e81d...", "query": "project = BAK", "fetched_at": "2026-12-15T21:04:11Z", "strength": "frozen" },
-      "locators": { "path": "baselines/release-2.4/stories.loc.json", "sha256": "1b77..." }
+      "locators": { "path": "baselines/release-2.4/stories.loc.jsonl", "sha256": "1b77..." }
     },
     {
       "name": "customer-spec",
-      "semantic": { "path": "trace/customer-spec.json", "sha256": "51ff..." },
-      "pin": { "kind": "frozen", "sha256": "0b7c...", "original_name": "customer-spec-pickup.docx", "strength": "frozen" },
-      "locators": { "path": "baselines/release-2.4/customer-spec.loc.json", "sha256": "90d2..." }
+      "items": { "path": "trace/customer-spec.items.jsonl", "sha256": "51ff..." },
+      "pin": { "kind": "frozen", "sha256": "0b7c...", "original_name": "customer-spec-pickup.docx", "imported_by": "j.doe", "strength": "frozen" },
+      "locators": { "path": "baselines/release-2.4/customer-spec.loc.jsonl", "sha256": "90d2..." }
+    },
+    {
+      "name": "test-results",
+      "pin": { "kind": "git", "commit": "3bf9736...", "strength": "immutable" },
+      "results": { "path": "baselines/release-2.4/test-results.results.jsonl", "sha256": "d83f..." }
     }
   ]
 }
 ```
 
-Because files are identified by content, two baselines of an unchanged
-product point to the same semantic files. A new baseline then costs only its
-manifest and its locator files.
+Every items file names the producer and normalizer that wrote it, so the
+baseline knows exactly how its data was derived. Because files are identified
+by content, two baselines of an unchanged product point to the same items
+files. A new baseline then costs only its manifest, its locators, its results
+and its report.
 
 ## Working with baselines
 
@@ -254,12 +205,13 @@ Resolving pins
   pickup-spec            doors-next baseline _8fQ...      immutable
   stories                frozen sha256:e81d...            frozen (Jira has no baselines)
   customer-spec          frozen sha256:0b7c...            frozen (no origin system)
-Writing baselines/release-2.4.json and 4 locator files
+Writing baselines/release-2.4.json, 4 locator files, 1 results file, report.json
 Workspace hash sha256:5d1c...
 ```
 
 Creating a baseline is a deliberate act, usually as part of a release. It is
-the only moment when the location layer is written to the repository. Commit
+the only moment when locations, test results and the computed report are
+written to the repository. Commit
 the result and create a signed tag on that commit.
 
 ### Verify
@@ -267,16 +219,19 @@ the result and create a signed tag on that commit.
 ```console
 $ tracewerk baseline verify release-2.4
 manifest                       ok
-semantic files (4)             ok, hashes match
+items files (4)                ok, hashes match
 locator files (4)              ok, hashes match
+results files (1)              ok, hashes match
 pins                           4 of 4 resolved
-re-derived semantic layer      identical to baseline
+re-derived items               identical to baseline
+recomputed report              identical to baseline
 anchors                        212 of 212 found
 ```
 
-Verify recomputes the semantic layer from the pinned sources and expects the
-same hashes. If they match, the chain provably came from exactly these
-sources. If an origin system is unreachable or deleted its baseline, verify
+Verify converts the pinned sources again and recomputes the chain from the
+frozen data. It expects the same hashes for the items and the same report. If
+they match, the chain provably came from exactly these sources, and the
+computed result is the one that was released. If an origin system is unreachable or deleted its baseline, verify
 says so per source. Frozen sources can always be verified.
 
 ### Compare
@@ -304,7 +259,7 @@ release-2.3   2026-09-02   41 of 48 verified   signed
 
 A link is suspect when the content on either end changed since someone last
 confirmed that the link is still correct. Tracewerk detects this with the
-`text_hash` of both ends.
+[`text_hash`](intermediate-format.md#fingerprints-and-normalization) of both ends.
 
 The confirmation itself is a human decision, not derived data. It is stored in
 a small review ledger in the repository, keyed by content:
@@ -327,42 +282,39 @@ It can never recompute a review, so the ledger is part of every baseline.
 - A signed Git tag on the commit that adds the manifest closes the chain: the
   signature covers the commit, the commit covers the manifest, the manifest
   covers every file and every pin.
-- The baseline records the Tracewerk version and the normalizer version. Tool
-  qualification under DO-330 or ISO 26262 is tied to a tool version, so this
-  belongs to the evidence.
+- The baseline records the Tracewerk version, and every items file records its
+  producer and normalizer version. Tool
+  qualification under DO-330 or ISO 26262 is tied to a tool version, so this belongs to
+  the evidence.
 
 ## Where everything lives
 
 | Path | Content | In Git |
 |---|---|---|
-| `trace/<source>.json` | Semantic layer, one file per source | Yes, changes only with meaning |
+| `trace/<source>.items.jsonl` | Meaning, one file per source | Yes, changes only with meaning |
 | `trace/frozen/<sha256>` | Frozen raw exports and files | Yes, through Git LFS for large binaries |
-| `trace/reviews.json` | Review ledger for suspect links | Yes |
+| `trace/reviews.jsonl` | Review ledger for suspect links | Yes |
 | `baselines/<name>.json` | Baseline manifest | Yes |
-| `baselines/<name>/<source>.loc.json` | Locators frozen for that baseline | Yes |
-| `.tracewerk/cache/` | Live location layer, import state | No |
+| `baselines/<name>/<source>.loc.jsonl` | Locators and diagnostics frozen for that baseline | Yes |
+| `baselines/<name>/<source>.results.jsonl` | Test outcomes frozen for that baseline | Yes |
+| `baselines/<name>/report.json` | Computed chain and coverage of that baseline | Yes |
+| `.tracewerk/cache/` | Live locators, results and import state | No |
 
 ## When the converter changes
 
-Normalization rules live in code. If a converter improves, for example the
-Word adapter reads tables better, hashes may change although no document
-changed. That must never hide inside a normal import:
-
-- Every semantic file records the normalizer version that produced it.
-- A converter update is applied as its own step and its own commit, for
-  example "re-baseline semantic layer for normalizer 3".
-- Golden tests per adapter pin the normalized output of reference documents,
-  so a rule change is always visible in review.
-
-Old baselines stay valid: their manifest names the normalizer version they
-were built with.
+If a converter improves its normalization, hashes may change although no
+source changed. Every items file records its normalizer version, and a
+converter update is applied as its own commit, never hidden in a normal
+import. Old baselines stay valid because their files name the versions they
+were built with. Details are in
+[the intermediate format](intermediate-format.md#when-the-normalization-rules-change).
 
 ## Design decisions
 
 | Question | Decision | Reason |
 |---|---|---|
-| Commit all derived data on every import? | No. Only the semantic layer, and only when it changes. | Locations change constantly and would bury real changes in noise. |
+| Commit all derived data on every import? | No. Only the items files, and only when their meaning changes. | Locations change constantly and would bury real changes in noise. |
 | Rely on the baselines of DOORS or Jama alone? | Pin them, freeze everything without guarantees. | Jira has no baselines, Confluence and SharePoint delete old versions, a mailed Word file has nothing. |
-| Store line numbers? | Only inside a baseline, as display data. | The `TW:` token is the stable anchor. |
+| Store line numbers? | Only inside a baseline, as display data in the locators. | The `TW:` token is the stable anchor. |
 | SHA-1 or SHA-256? | SHA-256. | SHA-1 is no longer collision resistant; Git itself moved to SHA-256. |
 | Name it snapshot? | No, baseline. | Auditors, standards and requirement tools all say baseline. A snapshot sounds temporary. |
