@@ -40,13 +40,18 @@ and an adaptive layout. It still writes nothing to the workspace. Baseline 4 add
    at least 1.5 times speedup with all cores and bit-identical JSON and
    Markdown reports with one worker thread and with all cores.
 
-6. **Explore a Workspace on the Desktop (`REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0041`, `REQ-0042`, `REQ-0043`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`, `REQ-0063`, `ADR-0009`):**
+6. **Explore a Workspace on the Desktop (`REQ-0038`, `REQ-0039`, `REQ-0040`, `REQ-0041`, `REQ-0042`, `REQ-0043`, `REQ-0044`, `REQ-0045`, `REQ-0046`, `REQ-0047`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0052`, `REQ-0053`, `REQ-0054`, `REQ-0055`, `REQ-0056`, `REQ-0057`, `REQ-0058`, `REQ-0059`, `REQ-0060`, `REQ-0061`, `REQ-0062`, `REQ-0063`, `REQ-0158`, `ADR-0009`):**
    A user starts `tracewerk-gui`, chooses `tracewerk.toml` with Open, and sees
    the dashboard. Explore requirements opens the requirement tree. Search by
    title or Tracewerk ID filters the tree.
    Selecting a requirement shows the inspector (coverage, source locations,
    test outcomes) and the neighbor graph. Clicking a parent or child in the
    graph selects it; if search hides that neighbor, the search is cleared first.
+   The Specify center panel shows the refinement view: the neighbor graph plus
+   context cards for parents, the first parent's ancestors (up to 6), siblings
+   (up to 4), children (up to 12) and grandchildren (up to 4 per child). Each
+   "+N more" card shows its hidden cards on click. A context card selects its
+   requirement on click (`REQ-0158`). `REQ-0058` limits only the graph data set.
    A search by full Tracewerk ID finds the requirement. Back returns to the
    previous selection and its exact search text. Reload analyzes
    the workspace again. After violations (exit code 1) the tree stays usable.

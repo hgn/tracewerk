@@ -201,6 +201,11 @@ terms:
     forbidden_aliases:
       - full graph
 
+  - term: refinement view
+    definition: "Desktop app view in the Specify work mode that draws the neighbor graph plus context cards for parents, ancestors, siblings, children and grandchildren of the selection."
+    forbidden_aliases:
+      - tree canvas
+
   - term: inspector
     definition: Desktop app view of the selected requirement showing its coverage, source locations, and test outcomes.
     forbidden_aliases:

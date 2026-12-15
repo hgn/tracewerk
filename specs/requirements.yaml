@@ -13,6 +13,9 @@
 
 # Baseline 4.2 starts at REQ-0155 and identifies the app logo used by REQ-0127.
 
+# REQ-0158 adds the refinement view in the Specify center panel. REQ-0058 still
+# governs the neighbor graph data set only, not the context cards of REQ-0158.
+
 requirements:
   - id: REQ-0001
     parent_id: HLR-0001
@@ -809,7 +812,10 @@ requirements:
     statement: >-
       The neighbor graph shows the selected requirement with its direct
       parents, direct children, architecture links, implementation links, and
-      verification links, and shows no node at distance 2 or more.
+      verification links, and shows no node at distance 2 or more. This rule
+      governs the neighbor graph data set that REQ-0059 navigation and
+      REQ-0111 hit-tests use. It does not limit the context cards that the
+      refinement view of REQ-0158 draws.
     verification: component
     criterion: >-
       The graph node set equals the selected requirement plus parent_ids,
@@ -1993,3 +1999,31 @@ requirements:
       Render the root README.md. The mark appears before the first paragraph, above or
       alongside the project title. It is at least 24 px wide and its image source resolves
       to specs/design/logo/tracewerk-logo.svg.
+
+  - id: REQ-0158
+    parent_id: HLR-0009
+    title: Show the refinement view in the Specify center panel
+    statement: >-
+      The Specify center panel shows the refinement view. It draws the neighbor
+      graph of REQ-0058 and adds context cards: all direct parents, the ancestor
+      chain of the first parent up to 6 requirements, up to 4 sibling
+      requirements, up to 12 direct children, and up to 4 children of each
+      shown child. Each group with more requirements than its limit shows a
+      "+N more" card, where N is the hidden count; a click on it shows the
+      hidden cards. A click on a context card selects its requirement. Each
+      card shows the artifact kind, Tracewerk ID, verification state, ARCH,
+      IMPL and VER evidence counts, and passed, failed and skipped JUnit
+      testcase counts. A card for a parent requirement also shows subtree
+      health: the count of each verification state in all its refining
+      descendants.
+    verification: component
+    criterion: >-
+      In a test workspace, select a requirement with 2 parents, 7 ancestors
+      above the first parent, 5 siblings, 13 children and a child with 5
+      children. The view shows 2 parents, 6 ancestors, 4 siblings, 12 children
+      and 4 children of that child, and each of these 4 limited groups shows a
+      "+1 more" card. 1 click on each "+1 more" card shows the hidden card.
+      1 click on a context card makes its ID the selection in the tree, graph
+      and inspector. Each card's kind, ID, state, evidence counts,
+      testcase counts and subtree health equal the CLI check JSON report. The
+      neighbor graph node set still passes the REQ-0058 criterion.
