@@ -397,3 +397,25 @@ fn req_0053_req_0054_specify_find_focuses_tree_filter_and_filters_rows() {
 
     assert!(verified.load(std::sync::atomic::Ordering::SeqCst));
 }
+
+#[test]
+fn dark_theme_switches_gpui_kit_components_to_dark() {
+    let checked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let checked_in_app = checked.clone();
+
+    gpui_kit::platform::headless().run(move |cx: &mut App| {
+        gpui_kit::init(cx);
+        cx.spawn(async move |cx| {
+            cx.update(|cx| {
+                TracewerkWindow::sync_kit_theme(tokens::Theme::Dark, cx);
+                assert!(gpui_kit::component::Theme::global(cx).mode.is_dark());
+                TracewerkWindow::sync_kit_theme(tokens::Theme::Light, cx);
+                assert!(!gpui_kit::component::Theme::global(cx).mode.is_dark());
+                checked_in_app.store(true, std::sync::atomic::Ordering::SeqCst);
+                cx.quit();
+            });
+        })
+        .detach();
+    });
+    assert!(checked.load(std::sync::atomic::Ordering::SeqCst));
+}
