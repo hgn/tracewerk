@@ -917,6 +917,17 @@ impl TracewerkWindow {
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_size(size_for("body", scale))
         };
+        let identity_text = if is_revision || draft.mode == NewIdMode::Requirement {
+            format!("TW:DEF:{}", draft.id)
+        } else if draft.mode == NewIdMode::Evidence {
+            let role = draft
+                .evidence_role
+                .map_or("Pick a role", Self::link_role_label);
+            let target = draft.evidence_target_id.as_deref().unwrap_or("no target");
+            format!("{role} → {target}")
+        } else {
+            format!("{} IDs reserved", draft.batch_count)
+        };
         let identity = div()
             .relative()
             .flex()
@@ -949,7 +960,7 @@ impl TracewerkWindow {
                         scale,
                     ))
                     .child(
-                        Self::text(TextRole::Id, format!("TW:DEF:{}", draft.id))
+                        Self::text(TextRole::Id, identity_text)
                             .text_size(size_for("display", scale))
                             .line_height(line_height_for("display", scale)),
                     ),
@@ -972,14 +983,12 @@ impl TracewerkWindow {
             )
             .children(self.revision_impact_panel())
             .children(stale_panel);
-        if draft.mode != NewIdMode::Batch || is_revision {
-            left = left
-                .child(label("Requirement title *"))
-                .child(title_input)
-                .children(title_matches_box)
-                .child(label("Description (optional, multiline)"))
-                .child(desc_input);
-        }
+        left = left
+            .child(label("Requirement title *"))
+            .child(title_input)
+            .children(title_matches_box)
+            .child(label("Description (optional, multiline)"))
+            .child(desc_input);
         let format_row = div()
             .flex()
             .items_center()
