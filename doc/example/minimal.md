@@ -175,7 +175,7 @@ $ tracewerk review --all --by j.doe
 $ git add -A && git commit -m "Import shop" && git push
 ```
 
-Only `trace/*.items.jsonl` and `reviews.jsonl` are committed. Lines and test
+Only `trace/<source>/items.jsonl` and `reviews.jsonl` are committed. Lines and test
 outcomes stay in `.tracewerk/cache/`.
 
 ## 7. Change a requirement
@@ -234,19 +234,19 @@ The baseline consists of these files:
 | File | Content |
 |---|---|
 | [`baselines/release-1.0.json`](minimal/baselines/release-1.0.json) | The manifest: pins and the hash of every file below |
-| [`trace/requirements.items.jsonl`](minimal/trace/requirements.items.jsonl) | Requirements and the `REF` edge |
-| [`trace/code.items.jsonl`](minimal/trace/code.items.jsonl) | `IMPL` and `VER` edges |
+| [`trace/requirements/items.jsonl`](minimal/trace/requirements/items.jsonl) | Requirements and the `REF` edge |
+| [`trace/code/items.jsonl`](minimal/trace/code/items.jsonl) | `IMPL` and `VER` edges |
 | [`reviews.jsonl`](minimal/reviews.jsonl) | Who confirmed which link |
-| [`baselines/release-1.0/requirements.loc.jsonl`](minimal/baselines/release-1.0/requirements.loc.jsonl) | Lines of the requirements |
-| [`baselines/release-1.0/code.loc.jsonl`](minimal/baselines/release-1.0/code.loc.jsonl) | Lines of code and tests |
-| [`baselines/release-1.0/test-results.results.jsonl`](minimal/baselines/release-1.0/test-results.results.jsonl) | The two passed tests and the tested commit |
+| [`baselines/release-1.0/requirements/loc.jsonl`](minimal/baselines/release-1.0/requirements/loc.jsonl) | Lines of the requirements |
+| [`baselines/release-1.0/code/loc.jsonl`](minimal/baselines/release-1.0/code/loc.jsonl) | Lines of code and tests |
+| [`baselines/release-1.0/test-results/results.jsonl`](minimal/baselines/release-1.0/test-results/results.jsonl) | The two passed tests and the tested commit |
 | [`baselines/release-1.0/report.json`](minimal/baselines/release-1.0/report.json) | The computed chain: 2 of 2 requirements verified |
 
 Every file hash in the manifest can be checked with plain tools:
 
 ```console
-$ sha256sum trace/requirements.items.jsonl
-24b8...  trace/requirements.items.jsonl
+$ sha256sum trace/requirements/items.jsonl
+24b8...  trace/requirements/items.jsonl
 ```
 
 ## 9. Years later

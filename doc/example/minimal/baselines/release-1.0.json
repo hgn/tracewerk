@@ -18,11 +18,11 @@
   "sources": [
     {
       "items": {
-        "path": "trace/code.items.jsonl",
+        "path": "trace/code/items.jsonl",
         "sha256": "50852ba392fb1491baaae81645dbfda267e3b0d546733cd641f4ac04edea9d1e"
       },
       "locators": {
-        "path": "baselines/release-1.0/code.loc.jsonl",
+        "path": "baselines/release-1.0/code/loc.jsonl",
         "sha256": "6c48751f43f03910f3017961b1865d4e1909990c70e2dd2a0c1fee120d63a13c"
       },
       "name": "code",
@@ -35,11 +35,11 @@
     },
     {
       "items": {
-        "path": "trace/requirements.items.jsonl",
+        "path": "trace/requirements/items.jsonl",
         "sha256": "24b86b9bdaafc8bbc349fd9b2b0ed4da19226f9466cacd1a8fda75c288ada273"
       },
       "locators": {
-        "path": "baselines/release-1.0/requirements.loc.jsonl",
+        "path": "baselines/release-1.0/requirements/loc.jsonl",
         "sha256": "d0599ebdd61126f7cde9495df6ea2c84513d583b6a25ec05bf33a0f8599fbd07"
       },
       "name": "requirements",
@@ -61,7 +61,7 @@
       },
       "producer": "tracewerk-junit 1.6.0",
       "results": {
-        "path": "baselines/release-1.0/test-results.results.jsonl",
+        "path": "baselines/release-1.0/test-results/results.jsonl",
         "sha256": "9ade2df8453c07d2d0e50632d85a4479de8e1acb3ec93c675c57e598f460aae9"
       }
     }

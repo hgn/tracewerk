@@ -90,15 +90,15 @@ and writes nothing.
 ```text
 baselines/release-2.4.json            the baseline: one small manifest file
    |
-   |-- per source: items file + SHA-256 ----> trace/<source>.items.jsonl
+   |-- per source: items file + SHA-256 ----> trace/<source>/items.jsonl
    |                                          what the chain means
    |-- per source: pin ----------------------> exact state of the source
    |                                          (Git commit, DOORS baseline, ...)
-   |-- per source: frozen copy + SHA-256 ----> frozen/<sha256>
+   |-- per source: frozen copy + SHA-256 ----> frozen/<source>/<sha256>
    |                                          for every source that is not Git
-   |-- per source: locators + SHA-256 -------> baselines/release-2.4/<source>.loc.jsonl
+   |-- per source: locators + SHA-256 -------> baselines/release-2.4/<source>/loc.jsonl
    |                                          where each item sits in that state
-   |-- per source: results + SHA-256 --------> baselines/release-2.4/<source>.results.jsonl
+   |-- per source: results + SHA-256 --------> baselines/release-2.4/<source>/results.jsonl
    |                                          test outcomes of that state
    '-- report + SHA-256 ---------------------> baselines/release-2.4/report.json
                                               the computed chain and coverage
@@ -156,9 +156,9 @@ of that:
 
 A baseline must name, for each source, the exact state it was built from. That
 reference is the pin. Every source that is not a Git repository is frozen as
-well: Tracewerk stores the raw export or file byte for byte under `frozen/`,
-named by its SHA-256. The pin of the origin system stays in the baseline as
-provenance.
+well: Tracewerk stores the raw export or file byte for byte under
+`frozen/<source>/`, named by its SHA-256. The pin of the origin system stays
+in the baseline as provenance.
 
 | Source | Pin | Frozen copy |
 |---|---|---|
@@ -174,7 +174,7 @@ provenance.
 Freezing every external source has two reasons. First, origin systems forget:
 Confluence and SharePoint retention deletes old versions, Jira has no history
 of its own, and a DOORS server may be gone in ten years. Second, Tracewerk
-works offline. Converters that talk to DOORS or Jira run before Tracewerk and
+works offline. [Importers](importers.md) fetch from DOORS or Jira before Tracewerk runs and
 hand it files. Tracewerk itself never opens a network connection, so verify
 must work from frozen data alone.
 
@@ -223,39 +223,39 @@ each with its hash, and the computed report of the whole chain:
     {
       "name": "counter-requirements",
       "producer": "tracewerk-markdown 1.6.0",
-      "items": { "path": "trace/counter-requirements.items.jsonl", "sha256": "9f3a..." },
+      "items": { "path": "trace/counter-requirements/items.jsonl", "sha256": "9f3a..." },
       "pin": { "kind": "git", "repo": "shop", "commit": "3bf9736..." },
-      "locators": { "path": "baselines/release-2.4/counter-requirements.loc.jsonl", "sha256": "c21e..." }
+      "locators": { "path": "baselines/release-2.4/counter-requirements/loc.jsonl", "sha256": "c21e..." }
     },
     {
       "name": "pickup-spec",
       "producer": "doors-reqif-export 4.2",
-      "items": { "path": "trace/pickup-spec.items.jsonl", "sha256": "77b0..." },
+      "items": { "path": "trace/pickup-spec/items.jsonl", "sha256": "77b0..." },
       "pin": { "kind": "doors-next", "configuration": "https://doors.example/rm/cm/baseline/_8fQ..." },
-      "frozen": { "path": "frozen/2c9d...", "sha256": "2c9d..." },
-      "locators": { "path": "baselines/release-2.4/pickup-spec.loc.jsonl", "sha256": "e04a..." }
+      "frozen": { "path": "frozen/pickup-spec/2c9d...", "sha256": "2c9d..." },
+      "locators": { "path": "baselines/release-2.4/pickup-spec/loc.jsonl", "sha256": "e04a..." }
     },
     {
       "name": "stories",
       "producer": "jira-export 2.0",
-      "items": { "path": "trace/stories.items.jsonl", "sha256": "a4c9..." },
+      "items": { "path": "trace/stories/items.jsonl", "sha256": "a4c9..." },
       "pin": { "kind": "jira", "query": "project = BAK", "fetched_at": "2026-12-15T21:04:11Z" },
-      "frozen": { "path": "frozen/e81d...", "sha256": "e81d..." },
-      "locators": { "path": "baselines/release-2.4/stories.loc.jsonl", "sha256": "1b77..." }
+      "frozen": { "path": "frozen/stories/e81d...", "sha256": "e81d..." },
+      "locators": { "path": "baselines/release-2.4/stories/loc.jsonl", "sha256": "1b77..." }
     },
     {
       "name": "customer-spec",
       "producer": "tracewerk-docx 0.3.1",
-      "items": { "path": "trace/customer-spec.items.jsonl", "sha256": "51ff..." },
+      "items": { "path": "trace/customer-spec/items.jsonl", "sha256": "51ff..." },
       "pin": { "kind": "file", "document_id": "CUST-SPEC-PICKUP", "original_name": "customer-spec-pickup.docx", "imported_by": "j.doe" },
-      "frozen": { "path": "frozen/0b7c...", "sha256": "0b7c..." },
-      "locators": { "path": "baselines/release-2.4/customer-spec.loc.jsonl", "sha256": "90d2..." }
+      "frozen": { "path": "frozen/customer-spec/0b7c...", "sha256": "0b7c..." },
+      "locators": { "path": "baselines/release-2.4/customer-spec/loc.jsonl", "sha256": "90d2..." }
     },
     {
       "name": "test-results",
       "producer": "tracewerk-junit 1.6.0",
       "pin": { "kind": "test-run", "repo": "shop", "tested_commit": "3bf9736...", "clean": true, "run": "https://ci.example/shop/runs/8812" },
-      "results": { "path": "baselines/release-2.4/test-results.results.jsonl", "sha256": "d83f..." }
+      "results": { "path": "baselines/release-2.4/test-results/results.jsonl", "sha256": "d83f..." }
     }
   ]
 }
@@ -395,20 +395,21 @@ never recompute a review, so the ledger is part of every baseline.
 | Path | Content | Committed |
 |---|---|---|
 | `tracewerk.toml` | Repositories and sources of the product | Yes |
-| `trace/<source>.items.jsonl` | Meaning, one file per source | Yes, changes only with meaning |
-| `frozen/<sha256>` | Frozen exports and files | Yes, through Git LFS for large binaries |
+| `trace/<source>/items.jsonl` | Meaning, one file per source | Yes, changes only with meaning |
+| `exports/<source>/` | Latest raw export of each [importer](importers.md) | No, ignored |
+| `frozen/<source>/<sha256>` | Frozen raw exports and files | Yes, through Git LFS for large binaries |
 | `reviews.jsonl` | Review ledger for suspect links | Yes |
 | `baselines/<name>.json` | Baseline manifest | Yes |
-| `baselines/<name>/<source>.loc.jsonl` | Locators and diagnostics frozen for that baseline | Yes |
-| `baselines/<name>/<source>.results.jsonl` | Test outcomes frozen for that baseline | Yes |
+| `baselines/<name>/<source>/loc.jsonl` | Locators and diagnostics frozen for that baseline | Yes |
+| `baselines/<name>/<source>/results.jsonl` | Test outcomes frozen for that baseline | Yes |
 | `baselines/<name>/report.json` | Computed chain and coverage of that baseline | Yes |
 | `.tracewerk/cache/` | Live locators, results and import state | No, ignored |
 
-## When the converter changes
+## When a source adapter changes
 
-If a converter improves its normalization, hashes may change although no
+If a source adapter improves its normalization, hashes may change although no
 source changed. Every items file records its normalizer version, and a
-converter update is applied as its own commit, never hidden in a normal
+adapter update is applied as its own commit, never hidden in a normal
 import. Old baselines stay valid because their files name the versions they
 were built with. Details are in
 [the intermediate format](intermediate-format.md#when-the-normalization-rules-change).
