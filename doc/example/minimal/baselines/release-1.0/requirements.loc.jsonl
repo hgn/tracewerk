@@ -1,0 +1,4 @@
+{"format":"tracewerk-intermediate","kind":"loc","producer":{"name":"tracewerk-markdown","normalizer":"2","version":"1.6.0"},"source":{"adapter":"markdown","name":"requirements"},"type":"header","version":"2.0"}
+{"anchor":"TW:DEF:0EE29784957072DA","file":"spec/requirements.md","line":3,"ref":"item:0EE29784957072DA","type":"loc"}
+{"anchor":"TW:DEF:0EE29B129ADF18AC","file":"spec/requirements.md","line":6,"ref":"item:0EE29B129ADF18AC","type":"loc"}
+{"anchor":"TW:REF:0EE29784957072DA","file":"spec/requirements.md","line":7,"ref":"edge:REF:0EE29784957072DA:0EE29B129ADF18AC","type":"loc"}

@@ -11,6 +11,8 @@ Software project managed by [Leitwerk](https://github.com/hgn/leitwerk) (`0.7.0`
   later and compare it with any other state, even when sources live in Word, DOORS or Jira.
 - [Intermediate format](doc/intermediate-format.md): the data contract between converters,
   the Tracewerk core and baselines, and how it stays stable while it grows.
+- [Minimal example](doc/example/minimal.md): one product from `gh repo create` to its
+  first baseline, with every file of its trace repository.
 
 ## Quick Start
 ```bash
