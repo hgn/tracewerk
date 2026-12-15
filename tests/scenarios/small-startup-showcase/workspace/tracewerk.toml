@@ -1,0 +1,26 @@
+coverage_threshold = 40.0
+gate_mode = "strict"
+
+[[sources]]
+name = "counter-requirements"
+kind = "markdown"
+root = "requirements"
+include = ["counter.md"]
+
+[[sources]]
+name = "pickup-requirements"
+kind = "yaml"
+root = "requirements"
+include = ["pickup.yaml"]
+
+[[sources]]
+name = "source-files"
+kind = "text"
+root = "."
+include = ["architecture/pickup.md", "src/*.py", "tests/*.py"]
+
+[[sources]]
+name = "test-results"
+kind = "junit"
+root = "reports"
+include = ["junit.xml"]
