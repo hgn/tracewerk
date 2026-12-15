@@ -1,5 +1,5 @@
 {
-  "leitwerk_version": "0.19.8",
+  "leitwerk_version": "0.20.1",
   "files": {
     ".agents/roles/component-test-author.md": "6d15b0086d22a79b451118b035e0a7556812029b9934ded448ec1ad378d00003",
     ".agents/roles/defect-analyst.md": "31d452e8f7bbeabedb464b08c099381ce7ed3ad6cce8aeb5d43e03876db1dee3",
@@ -61,11 +61,11 @@
     ".github/ISSUE_TEMPLATE/defect.yml": "4795eafe7079a1b24206db9571f8e5c4a7174827719f70cc7ddf745aff0808d7",
     ".github/ISSUE_TEMPLATE/slice.yml": "cca4a5e88b3016abec7d94f4352457c32ae30e20b1b9d210374a2492649494a7",
     ".github/PULL_REQUEST_TEMPLATE.md": "e276f48ca8b5996e18d78a041188c182c4a2e1702c4ada3744a81fb181727e46",
-    ".github/workflows/ci.yml": "f55578eb03ba5dbf92c288b0042cd187e9f5413e4f3f01cb315b8e9f17e88783",
-    ".github/workflows/dispatch.yml": "b513f920c01a283986f1de949255e5700ee356f8ba9ebe9cbba34ab0df9bca87",
-    ".github/workflows/nightly.yml": "5ca6b9d2b3cf44be3d0481689773dcbfd7caf53ad0bada535ef5aaea2ae90b71",
-    ".github/workflows/pr-gate.yml": "4b18d4a14259484b403aca63e256f973a42619b22d01b878bd4837d964b5abab",
-    ".github/workflows/release.yml": "53375a585a950f9827f1936a13afcc919e6f8bb78ed5a2183cf7820fa295e303",
+    ".github/workflows/ci.yml": "b6bcab4fb6d0991766018325d42ee82f28d8f929d20c9a055a9a50f666661962",
+    ".github/workflows/dispatch.yml": "a3a17529e5b217b4c749b60dd50741d80cb2d7be29933c076ffdca62ff68a37f",
+    ".github/workflows/nightly.yml": "ff86239ca66593db6e5880e02e0f9fb9ee0907cda60329a60990c101ee35f614",
+    ".github/workflows/pr-gate.yml": "38c12f030644cd8665c48043abb8b8604b24175dfdbc7a1fb8fe2d9e5324e33d",
+    ".github/workflows/release.yml": "82624f756f000006446ccbbdf19eea73d29eb8af57f5880a12ef2e8e1549cf17",
     ".leitwerk/config/diagram-palette.yaml": "684156a2a53c72ef5336cb96c4d410ad70e6ba80c3809927d862880412b32dde",
     ".leitwerk/containers/Containerfile.agent": "fe8b245855e3f7ea0cb47b020ad41b2c2eb244b2856d63180f68260fc7491ded",
     ".leitwerk/containers/Containerfile.verify": "1ea94361cb3fd0fc5fc4478c86d4eaef9b98b51e0a2f6589dd88028079abb79d",
