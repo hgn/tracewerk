@@ -155,12 +155,19 @@ impl TracewerkWindow {
                 .flex_col()
                 .flex_none()
                 .min_h_0()
+                .relative()
                 .w(gpui::px(metrics.inspector_width))
                 .border_l_1()
                 .border_color(color("line", theme))
                 .bg(color("bg-1", theme))
                 .child(Self::panel_header_at("Inspector", None, theme, scale))
-                .child(body),
+                .child(body)
+                .child(Self::pane_resize_handle(
+                    tracewerk_gui::model::SidePane::Inspector,
+                    theme,
+                    scale,
+                    cx,
+                )),
         )
     }
 }

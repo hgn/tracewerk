@@ -287,3 +287,81 @@ impl ViewModel {
         self.cache.invalidate_tree_order();
     }
 }
+
+/// Side panes the user can resize with the mouse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SidePane {
+    Explorer,
+    Inspector,
+}
+
+fn pane_widths_file() -> Option<PathBuf> {
+    os_config_dir().map(|d| d.join("tracewerk").join("pane-widths"))
+}
+
+pub(crate) fn load_pane_widths() -> (Option<f32>, Option<f32>) {
+    let Some(text) = pane_widths_file().and_then(|f| std::fs::read_to_string(f).ok()) else {
+        return (None, None);
+    };
+    let mut explorer = None;
+    let mut inspector = None;
+    for line in text.lines() {
+        if let Some((key, value)) = line.split_once('=') {
+            let value = value.trim().parse::<f32>().ok().filter(|v| v.is_finite());
+            match key.trim() {
+                "explorer" => explorer = value,
+                "inspector" => inspector = value,
+                _ => {}
+            }
+        }
+    }
+    (explorer, inspector)
+}
+
+impl ViewModel {
+    /// Sets a side pane width from a mouse drag; `None` restores the default.
+    pub fn set_pane_width(&mut self, pane: SidePane, width: Option<f32>) {
+        match pane {
+            SidePane::Explorer => self.explorer_width_override = width,
+            SidePane::Inspector => self.inspector_width_override = width,
+        }
+        self.layout = crate::layout::with_pane_widths(
+            crate::layout::compute_layout(self.layout.logical_width, self.layout.logical_height),
+            self.explorer_width_override,
+            self.inspector_width_override,
+        );
+    }
+
+    /// The width the user dragged a side pane to, if any.
+    pub fn pane_width_override(&self, pane: SidePane) -> Option<f32> {
+        match pane {
+            SidePane::Explorer => self.explorer_width_override,
+            SidePane::Inspector => self.inspector_width_override,
+        }
+    }
+
+    /// Restores the pane widths saved by an earlier session.
+    pub fn restore_pane_widths(&mut self) {
+        let (explorer, inspector) = load_pane_widths();
+        self.explorer_width_override = explorer;
+        self.inspector_width_override = inspector;
+    }
+
+    /// Stores the dragged pane widths so they survive a restart. Failures are ignored.
+    pub fn save_pane_widths(&self) {
+        let Some(file) = pane_widths_file() else {
+            return;
+        };
+        let mut text = String::new();
+        if let Some(w) = self.explorer_width_override {
+            text.push_str(&format!("explorer={w}\n"));
+        }
+        if let Some(w) = self.inspector_width_override {
+            text.push_str(&format!("inspector={w}\n"));
+        }
+        if let Some(dir) = file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(file, text);
+    }
+}

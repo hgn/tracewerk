@@ -270,3 +270,32 @@ mod tests {
 #[cfg(test)]
 #[path = "layout-tests.rs"]
 mod layout_tests;
+
+/// Largest share of the window one side pane may take when the user drags it.
+pub const PANE_MAX_SHARE: f32 = 0.45;
+
+/// Applies user-dragged side pane widths to computed metrics and re-derives the work surface.
+pub fn with_pane_widths(
+    mut m: LayoutMetrics,
+    explorer: Option<f32>,
+    inspector: Option<f32>,
+) -> LayoutMetrics {
+    let max = m.logical_width * PANE_MAX_SHARE;
+    if m.panes.explorer
+        && let Some(w) = explorer
+    {
+        m.explorer_width = w.clamp(EXPLORER_MIN_WIDTH, max.max(EXPLORER_MIN_WIDTH));
+    }
+    if m.panes.inspector
+        && let Some(w) = inspector
+    {
+        m.inspector_width = w.clamp(INSPECTOR_MIN_WIDTH, max.max(INSPECTOR_MIN_WIDTH));
+    }
+    m.work_surface_width =
+        (m.logical_width - m.rail_width - m.explorer_width - m.inspector_width).max(0.0);
+    m.dashboard_width = m.work_surface_width.min(MAX_DASHBOARD_WIDTH);
+    m.dashboard_margins = centered_margins(m.logical_width, m.dashboard_width);
+    m.form_width = m.work_surface_width.min(MAX_FORM_WIDTH);
+    m.form_margins = centered_margins(m.logical_width, m.form_width);
+    m
+}
