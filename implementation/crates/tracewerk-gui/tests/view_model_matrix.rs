@@ -298,3 +298,34 @@ fn req_0140_matrix_view_exposes_available_sites_for_selection_and_clearing() {
     assert_eq!(cleared.site_filter, None);
     assert_eq!(cleared.scoped_count, view.scoped_count);
 }
+
+#[test]
+fn expanded_leaf_group_lists_all_its_rows_beyond_the_current_page() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Release));
+    let leaf = "assurance:delivery-review:airport-hub";
+    model.expand_matrix_group(leaf);
+
+    let view = model.coverage_matrix_view().expect("matrix view");
+    let group = view
+        .groups
+        .iter()
+        .find(|g| g.path == leaf)
+        .expect("leaf group");
+    assert!(group.total > 0);
+    assert_eq!(
+        group.rows.len(),
+        group.total,
+        "an expanded leaf shows every row"
+    );
+
+    model.expand_matrix_group("Uncategorized");
+    let view = model.coverage_matrix_view().expect("matrix view");
+    let uncategorized = view
+        .groups
+        .iter()
+        .find(|g| g.path == "Uncategorized")
+        .expect("uncategorized group");
+    assert_eq!(uncategorized.rows.len(), uncategorized.total);
+}
