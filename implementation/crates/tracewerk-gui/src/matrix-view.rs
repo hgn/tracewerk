@@ -228,8 +228,16 @@ impl TracewerkWindow {
         row_div.child(
             div()
                 .flex_none()
+                .flex()
+                .flex_col()
+                .gap(size_for("space-1", scale))
                 .w(Self::matrix_col_w(scale))
-                .child(Self::matrix_pill(ready, tone, scale, theme).rounded_full()),
+                .child(Self::matrix_pill(ready, tone, scale, theme).rounded_full())
+                .child(Self::caption_at(
+                    if row.covered { "Covered" } else { "Uncovered" },
+                    theme,
+                    scale,
+                )),
         )
     }
 
@@ -553,7 +561,7 @@ impl TracewerkWindow {
             for group in &view.groups {
                 let path = group.path.clone();
                 let scope_path = group.path.clone();
-                let open = group.gap_count + group.failed_count;
+                let open = group.total.saturating_sub(group.ready_count);
                 let depth = group.path.matches(':').count();
                 let mut group_row = div()
                     .id(SharedString::from(format!("matrix-group-{}", group.path)))
