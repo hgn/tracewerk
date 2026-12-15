@@ -162,6 +162,22 @@ pub struct TracewerkWindow {
 }
 
 impl TracewerkWindow {
+    /// GPUI-Kit components (menus, key chips, buttons) read the kit theme, not our tokens,
+    /// so its mode follows ours. Only switch on a change: switching refreshes every window.
+    fn sync_kit_theme(theme: tokens::Theme, cx: &mut App) {
+        use gpui_kit::component::theme::{Theme as KitTheme, ThemeMode};
+        let dark = matches!(theme, tokens::Theme::Dark);
+        if cx.has_global::<KitTheme>() && KitTheme::global(cx).mode.is_dark() == dark {
+            return;
+        }
+        let mode = if dark {
+            ThemeMode::Dark
+        } else {
+            ThemeMode::Light
+        };
+        KitTheme::change(mode, None, cx);
+    }
+
     pub fn new(
         mut model: ViewModel,
         initial_manifest: Option<std::path::PathBuf>,
@@ -283,6 +299,7 @@ impl Render for TracewerkWindow {
         }
         self.maybe_drive_bench(window, cx);
         self.theme = self.model.theme();
+        Self::sync_kit_theme(self.theme, cx);
         let viewport = window.viewport_size();
         let metrics = self
             .model
