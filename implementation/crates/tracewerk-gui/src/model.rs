@@ -123,6 +123,7 @@ pub use sankey::{BindingClass, SankeyColumn, SankeyEdge, SankeyFlow, SankeyNode}
 
 #[path = "session.rs"]
 mod session;
+pub use session::SidePane;
 
 #[path = "settings.rs"]
 mod settings;
@@ -198,6 +199,8 @@ pub struct ViewModel {
     tree_viewport_rows: usize,
     theme: Theme,
     os_reduced_motion: bool,
+    explorer_width_override: Option<f32>,
+    inspector_width_override: Option<f32>,
     session_reduced_motion: bool,
     settings_open: bool,
     dashboard_focus: DashboardFocus,
@@ -282,6 +285,8 @@ impl Default for ViewModel {
             theme: Theme::Light,
             os_reduced_motion: false,
             session_reduced_motion: false,
+            explorer_width_override: None,
+            inspector_width_override: None,
             settings_open: false,
             dashboard_focus: DashboardFocus::default(),
             settings_focused_dashboard_focus: DashboardFocus::default(),
@@ -339,7 +344,11 @@ impl Default for ViewModel {
 impl ViewModel {
     /// Recomputes window layout metrics for a new logical size without resetting UI state (`REQ-0092`).
     pub fn resize(&mut self, logical_width: f32, logical_height: f32) -> LayoutMetrics {
-        self.layout = compute_layout(logical_width, logical_height);
+        self.layout = crate::layout::with_pane_widths(
+            compute_layout(logical_width, logical_height),
+            self.explorer_width_override,
+            self.inspector_width_override,
+        );
         self.layout_mode = self.layout.mode;
         self.layout
     }

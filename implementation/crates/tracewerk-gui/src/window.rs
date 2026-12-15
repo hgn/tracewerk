@@ -41,6 +41,8 @@ mod overview_baseline4;
 mod overview_drilldown;
 #[path = "overview-violations.rs"]
 mod overview_violations;
+#[path = "pane-resize.rs"]
+mod pane_resize;
 #[path = "repair-view.rs"]
 mod repair_view;
 #[path = "revision-view.rs"]
@@ -165,6 +167,7 @@ impl TracewerkWindow {
         if ViewModel::detect_os_reduced_motion() {
             model.set_os_reduced_motion(true);
         }
+        model.restore_pane_widths();
         let theme = model.theme();
         Self::sync_app_menus(&model, cx);
         let mut window = Self {
@@ -295,6 +298,12 @@ impl Render for TracewerkWindow {
         }
         let root = fonts::with_role(div(), TextRole::Ui)
             .track_focus(&self.root_focus)
+            .on_drag_move(cx.listener(Self::on_pane_drag_move))
+            .on_drop(
+                cx.listener(|this, _: &tracewerk_gui::model::SidePane, _, _| {
+                    this.model.save_pane_widths();
+                }),
+            )
             .on_action(cx.listener(|this, _: &OpenSettings, window, cx| {
                 this.dispatch_command(AppCommand::OpenSettings, window, cx);
             }))
