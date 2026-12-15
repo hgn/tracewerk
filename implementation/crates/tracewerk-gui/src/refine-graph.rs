@@ -5,7 +5,9 @@
 //! reads without the Inspector. Evidence links (ARCH/IMPL/VER) stay clickable below the focus.
 use std::collections::BTreeSet;
 
-use gpui::{Context, FontWeight, SharedString, div, prelude::*, relative};
+use std::time::Duration;
+
+use gpui::{Animation, AnimationExt, Context, FontWeight, SharedString, div, prelude::*, relative};
 use gpui_kit::component::tag::Tag;
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::model::{GraphNodeKind, ReportRequirement};
@@ -13,6 +15,7 @@ use tracewerk_gui::tokens::{ArtifactKind, DisplayScale, Theme};
 
 use super::{TracewerkWindow, color, kind_color, line_height_for, size, size_for};
 
+const FOCUS_ANIMATION_MS: u64 = 200;
 const MAX_ANCESTORS: usize = 6;
 const MAX_SIBLINGS: usize = 4;
 const MAX_CHILDREN: usize = 12;
@@ -50,6 +53,23 @@ fn kind_of(req: &ReportRequirement) -> ArtifactKind {
 }
 
 impl TracewerkWindow {
+    /// Slides the graph in when the focus changes, unless the user asked for reduced motion.
+    fn animate_focus_change(&self, content: gpui::Div, focus_id: &str) -> gpui::AnyElement {
+        if self.model.effective_reduced_motion() {
+            return content.into_any_element();
+        }
+        let shift = size_for("space-8", self.display_scale);
+        content
+            .relative()
+            .with_animation(
+                SharedString::from(format!("refine-focus-{focus_id}")),
+                Animation::new(Duration::from_millis(FOCUS_ANIMATION_MS))
+                    .with_easing(gpui::ease_out_quint()),
+                move |el, delta| el.opacity(0.35 + 0.65 * delta).top(shift * (1.0 - delta)),
+            )
+            .into_any_element()
+    }
+
     fn subtree_health(
         &self,
         root: &ReportRequirement,
@@ -129,8 +149,16 @@ impl TracewerkWindow {
             .px(size_for("space-3", scale))
             .py(size_for("space-2", scale))
             .rounded(size("radius-md"))
-            .border_1()
-            .border_color(if role == Role::Focus {
+            .map(|d| {
+                if self.model.graph_node_has_focus_ring(&req.id) {
+                    d.border_2().border_color(color("focus", theme))
+                } else {
+                    d.border_1()
+                }
+            })
+            .border_color(if self.model.graph_node_has_focus_ring(&req.id) {
+                color("focus", theme)
+            } else if role == Role::Focus {
                 color("accent", theme)
             } else {
                 kind_color(kind, theme)
@@ -400,27 +428,28 @@ impl TracewerkWindow {
         let ancestors: Vec<ReportRequirement> =
             ancestors.into_iter().skip(ancestor_overflow).collect();
 
-        let siblings: Vec<ReportRequirement> = focus
+        // Siblings keep their order in the parent so the row matches Left/Right navigation:
+        // those before the focus stand left of it, those after stand right.
+        let row: Vec<ReportRequirement> = focus
             .parent_ids
             .first()
             .and_then(|pid| self.model.requirement_by_id(pid))
             .map(|p| {
                 p.child_ids
                     .iter()
-                    .filter(|id| **id != focus.id)
                     .filter_map(|id| self.model.requirement_by_id(id).cloned())
                     .collect()
             })
             .unwrap_or_default();
-        let sibling_overflow = siblings.len().saturating_sub(max_siblings);
-        let half = siblings.len().min(max_siblings) / 2;
-        let left: Vec<_> = siblings.iter().take(half).cloned().collect();
-        let right: Vec<_> = siblings
-            .iter()
-            .skip(half)
-            .take(siblings.len().min(max_siblings) - half)
-            .cloned()
-            .collect();
+        let focus_ix = row.iter().position(|r| r.id == focus.id).unwrap_or(0);
+        let siblings: Vec<ReportRequirement> =
+            row.iter().filter(|r| r.id != focus.id).cloned().collect();
+        let side = max_siblings / 2;
+        let before = &row[..focus_ix.min(row.len())];
+        let after = row.get(focus_ix + 1..).unwrap_or(&[]);
+        let left: Vec<_> = before[before.len().saturating_sub(side)..].to_vec();
+        let right: Vec<_> = after.iter().take(max_siblings - side).cloned().collect();
+        let sibling_overflow = siblings.len().saturating_sub(left.len() + right.len());
 
         let children: Vec<ReportRequirement> = focus
             .child_ids
@@ -428,17 +457,7 @@ impl TracewerkWindow {
             .filter_map(|id| self.model.requirement_by_id(id).cloned())
             .collect();
 
-        let mut canvas = div()
-            .id("graph")
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .overflow_y_scroll()
-            .items_center()
-            .p(size_for("space-6", scale))
-            .bg(color("bg-0", theme));
+        let mut canvas = div().flex().flex_col().items_center().w_full();
 
         canvas = canvas.children(self.more_note(
             "refine-more-ancestors",
@@ -607,7 +626,19 @@ impl TracewerkWindow {
                     theme,
                     scale,
                 ))
-                .child(canvas)
+                .child(
+                    div()
+                        .id("graph")
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .p(size_for("space-6", scale))
+                        .bg(color("bg-0", theme))
+                        .child(self.animate_focus_change(canvas, &focus.id)),
+                )
                 .child(legend),
         )
     }

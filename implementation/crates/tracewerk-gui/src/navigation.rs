@@ -220,7 +220,15 @@ impl ViewModel {
                 let Some(id) = self.focused_graph_node.clone() else {
                     return false;
                 };
-                self.activate_graph_node(&id);
+                let in_neighbor_graph = self
+                    .graph()
+                    .is_some_and(|g| g.nodes.iter().any(|n| n.id == id));
+                if in_neighbor_graph {
+                    self.activate_graph_node(&id);
+                } else {
+                    // Sibling cards of the refinement view (REQ-0158) are not graph neighbors.
+                    self.select(&id);
+                }
                 true
             }
             _ => false,
@@ -246,6 +254,10 @@ impl ViewModel {
 
     /// Moves focus between the selected node and its neighbors in the graph (`REQ-0102`).
     pub fn handle_graph_arrow(&mut self, dir: ArrowDirection) -> bool {
+        if let Some(sibling) = self.sibling_step(dir) {
+            self.focused_graph_node = Some(sibling);
+            return true;
+        }
         let Some(layout) = self.graph_layout(2560.0, 1600.0) else {
             return false;
         };
@@ -293,6 +305,31 @@ impl ViewModel {
 
         self.focused_graph_node = Some(layout.nodes[next_idx].id.clone());
         true
+    }
+
+    /// Left/Right from the selected card or a sibling card walk the sibling row that the
+    /// refinement view draws beside the selection (REQ-0158).
+    fn sibling_step(&self, dir: ArrowDirection) -> Option<String> {
+        if !matches!(dir, ArrowDirection::Left | ArrowDirection::Right) {
+            return None;
+        }
+        let selected = self.selected_requirement()?;
+        let parent_id = selected.parent_ids.first()?;
+        let row = &self.requirement_by_id(parent_id)?.child_ids;
+        if row.len() < 2 {
+            return None;
+        }
+        let current = self
+            .focused_graph_node
+            .clone()
+            .unwrap_or_else(|| selected.id.clone());
+        let ix = row.iter().position(|id| *id == current)?;
+        // No wrap-around: at either end of the row the focus stays on the current card.
+        let next = match dir {
+            ArrowDirection::Right => (ix + 1).min(row.len() - 1),
+            _ => ix.saturating_sub(1),
+        };
+        Some(row[next].clone())
     }
 
     /// Computes exact logical bounds for every node in the neighbor graph (`REQ-0111`).
