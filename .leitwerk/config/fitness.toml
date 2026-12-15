@@ -10,7 +10,7 @@ max_file_lines = 600
 # Phase pilot: soft target (warning, guidance for agents) and hard cap.
 pilot_target_file_lines = 2000
 pilot_max_file_lines = 2500
-exclude_globs = ["*.lock", "*.min.js", "*.svg", "*.json"]
+exclude_globs = ["*.lock", "*.min.js", "*.svg", "*.json", "implementation/coverage/*"]
 
 [security]
 block_secrets = true
