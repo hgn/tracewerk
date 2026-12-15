@@ -28,6 +28,7 @@ enum Role {
     Focus,
     Sibling,
     Child,
+    Grandchild,
 }
 
 fn state_tone(state_label: &str) -> &'static str {
@@ -130,13 +131,14 @@ impl TracewerkWindow {
         let scale = self.display_scale;
         let kind = kind_of(req);
         let tone = state_tone(req.verification_state.label());
-        let compact = role == Role::Ancestor || role == Role::Sibling;
+        let compact = matches!(role, Role::Ancestor | Role::Sibling | Role::Grandchild);
         let id = req.id.clone();
         let tag = match role {
             Role::Ancestor => "parent",
             Role::Focus => "selected",
             Role::Sibling => "sibling",
             Role::Child => "child",
+            Role::Grandchild => "grandchild",
         };
         let mut card = div()
             .id(SharedString::from(format!("graph-{tag}-{}", req.id)))
@@ -282,7 +284,22 @@ impl TracewerkWindow {
                     scale,
                 )),
         );
-        if let Some((ok, total, states)) = self.subtree_health(req) {
+        if role == Role::Grandchild {
+            if let Some((_, total, states)) = self.subtree_health(req) {
+                card = card.child(Self::caption_at(
+                    format!(
+                        "\u{25be} {total} deeper \u{b7} {}",
+                        states
+                            .iter()
+                            .map(|(state, n)| format!("{n} {state}"))
+                            .collect::<Vec<_>>()
+                            .join(" \u{b7} ")
+                    ),
+                    theme,
+                    scale,
+                ));
+            }
+        } else if let Some((ok, total, states)) = self.subtree_health(req) {
             let share = if total == 0 {
                 0.0
             } else {
@@ -335,26 +352,116 @@ impl TracewerkWindow {
         card
     }
 
+    fn vline(&self, height: &str) -> gpui::Div {
+        div()
+            .h(size_for(height, self.display_scale))
+            .border_l_1()
+            .border_color(color("line-strong", self.theme))
+    }
+
     fn refine_edge(&self, label: &'static str) -> gpui::Div {
-        let theme = self.theme;
-        let scale = self.display_scale;
         div()
             .flex()
             .flex_col()
             .items_center()
+            .child(self.vline("space-4"))
+            .child(Self::caption_at(label, self.theme, self.display_scale))
+            .child(self.vline("space-4"))
+    }
+
+    /// One child of an org-chart rail: the top connector (two rail halves and a stub) over the
+    /// content. Cells sit edge to edge, so the halves join into one rail from the first to the
+    /// last center. A fixed `width` keeps rows of different tiers aligned column by column.
+    fn rail_cell(
+        &self,
+        content: gpui::AnyElement,
+        first: bool,
+        last: bool,
+        width: Option<gpui::Pixels>,
+    ) -> gpui::Div {
+        let scale = self.display_scale;
+        let rail = color("line-strong", self.theme);
+        let half = |draw: bool| {
+            let h = div().flex_1().h_full();
+            if draw {
+                h.border_t_1().border_color(rail)
+            } else {
+                h
+            }
+        };
+        let connector = div()
+            .flex()
+            .w_full()
+            .h(size_for("space-4", scale))
+            .child(half(!first))
+            .child(div().h_full().border_l_1().border_color(rail))
+            .child(half(!last));
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .map(|d| match width {
+                Some(w) => d.w(w),
+                None => d,
+            })
+            .child(connector)
             .child(
                 div()
-                    .w(size_for("space-1", scale) * 0.5)
-                    .h(size_for("space-4", scale))
-                    .bg(color("line-strong", theme)),
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .items_center()
+                    .px(size_for("space-2", scale))
+                    .child(content),
             )
-            .child(Self::caption_at(label, theme, scale))
+    }
+
+    fn rail_row(&self, items: Vec<gpui::AnyElement>) -> gpui::Div {
+        let n = items.len();
+        div().flex().items_stretch().children(
+            items
+                .into_iter()
+                .enumerate()
+                .map(|(i, el)| self.rail_cell(el, i == 0, i + 1 == n, None)),
+        )
+    }
+
+    /// A row of the graph: depth caption in the left gutter, the cards in the content area.
+    fn tier(&self, label: Option<String>, railed: bool, content: gpui::Div) -> gpui::Div {
+        let scale = self.display_scale;
+        let lift = size_for("space-3", scale)
+            + if railed {
+                size_for("space-4", scale)
+            } else {
+                gpui::Pixels::ZERO
+            };
+        div()
+            .flex()
+            .w_full()
             .child(
                 div()
-                    .w(size_for("space-1", scale) * 0.5)
-                    .h(size_for("space-4", scale))
-                    .bg(color("line-strong", theme)),
+                    .flex_none()
+                    .w(size_for("space-8", scale) * 2.0)
+                    .pt(lift)
+                    .children(label.map(|l| Self::caption_at(l, self.theme, scale))),
             )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_grow(1.0)
+                    .flex_shrink_0()
+                    .items_center()
+                    .child(content),
+            )
+    }
+
+    fn depth_label(depth: usize) -> String {
+        if depth == 0 {
+            "L0 HLR".to_string()
+        } else {
+            format!("L{depth}")
+        }
     }
 
     fn more_note(
@@ -420,6 +527,7 @@ impl TracewerkWindow {
             ancestors.push(p.clone());
         }
         ancestors.reverse();
+        let ancestor_total = ancestors.len();
         let ancestor_overflow = if all {
             0
         } else {
@@ -457,53 +565,88 @@ impl TracewerkWindow {
             .filter_map(|id| self.model.requirement_by_id(id).cloned())
             .collect();
 
-        let mut canvas = div().flex().flex_col().items_center().w_full();
+        let card_w = size_for("inspector-width", scale);
+        let pad = size_for("space-2", scale);
+        let cell_w = card_w + pad * 2.0;
+        let parent_depth = ancestor_total;
+        let focus_depth = ancestor_total + usize::from(!parents.is_empty());
 
-        canvas = canvas.children(self.more_note(
-            "refine-more-ancestors",
-            ancestor_overflow,
-            &focus.id,
-            cx,
-        ));
+        let mut canvas = div()
+            .flex()
+            .flex_col()
+            .self_start()
+            .min_w_full()
+            .flex_none();
+
+        if let Some(note) =
+            self.more_note("refine-more-ancestors", ancestor_overflow, &focus.id, cx)
+        {
+            canvas = canvas.child(self.tier(None, false, div().child(note)));
+        }
         for (ix, a) in ancestors.iter().enumerate() {
+            let depth = ancestor_overflow + ix;
             if ix > 0 {
-                canvas = canvas.child(self.refine_edge("refines"));
+                canvas = canvas.child(self.tier(None, false, self.refine_edge("refines")));
             }
-            canvas = canvas.child(self.refine_card(a, Role::Ancestor, cx));
+            canvas = canvas.child(self.tier(
+                Some(Self::depth_label(depth)),
+                false,
+                div().child(self.refine_card(a, Role::Ancestor, cx)),
+            ));
         }
         if !ancestors.is_empty() {
-            canvas = canvas.child(self.refine_edge("refines"));
+            canvas = canvas.child(self.tier(None, false, self.refine_edge("refines")));
         }
         if !parents.is_empty() {
-            let mut row = div()
-                .flex()
-                .flex_wrap()
-                .justify_center()
-                .gap(size_for("space-4", scale));
+            let mut row = div().flex().gap(size_for("space-4", scale));
             for p in &parents {
                 row = row.child(self.refine_card(p, Role::Ancestor, cx));
             }
-            canvas = canvas.child(row).child(self.refine_edge("refines"));
+            canvas = canvas
+                .child(self.tier(Some(Self::depth_label(parent_depth)), false, row))
+                .child(self.tier(None, false, self.refine_edge("refines")));
         }
 
-        let mut focus_row = div()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(size_for("space-4", scale));
+        // The focus card stays centered: the shorter side is padded with empty slots.
+        let slots = left.len().max(right.len());
+        let spacer = |n: usize| div().flex_none().w(cell_w * n as f32);
+        let mut cards: Vec<gpui::AnyElement> = Vec::new();
+        let mut focus_pos = 0;
         for s in &left {
-            focus_row = focus_row.child(self.refine_card(s, Role::Sibling, cx));
+            cards.push(self.refine_card(s, Role::Sibling, cx).into_any_element());
         }
-        focus_row = focus_row.child(self.refine_card(&focus, Role::Focus, cx));
+        focus_pos += left.len();
+        cards.push(self.refine_card(&focus, Role::Focus, cx).into_any_element());
         for s in &right {
-            focus_row = focus_row.child(self.refine_card(s, Role::Sibling, cx));
+            cards.push(self.refine_card(s, Role::Sibling, cx).into_any_element());
         }
-        canvas = canvas.child(focus_row).children(self.more_note(
-            "refine-more-siblings",
-            sibling_overflow,
-            &focus.id,
-            cx,
+        let n = cards.len();
+        let focus_row = div()
+            .flex()
+            .items_stretch()
+            .child(spacer(slots - left.len()))
+            .children(cards.into_iter().enumerate().map(|(i, el)| {
+                let width = (i != focus_pos).then_some(cell_w);
+                if parents.is_empty() {
+                    let cell = div().flex().justify_center().flex_none().px(pad);
+                    match width {
+                        Some(w) => cell.w(w).child(el),
+                        None => cell.child(el),
+                    }
+                } else {
+                    self.rail_cell(el, i == 0, i + 1 == n, width)
+                }
+            }))
+            .child(spacer(slots - right.len()));
+        canvas = canvas.child(self.tier(
+            Some(Self::depth_label(focus_depth)),
+            !parents.is_empty(),
+            focus_row,
         ));
+        if let Some(note) = self.more_note("refine-more-siblings", sibling_overflow, &focus.id, cx)
+        {
+            canvas = canvas.child(self.tier(None, false, div().child(note)));
+        }
 
         let links: Vec<_> = graph
             .nodes
@@ -511,67 +654,114 @@ impl TracewerkWindow {
             .filter(|n| n.kind != GraphNodeKind::Requirement)
             .collect();
         if !links.is_empty() {
-            let mut row = div()
-                .flex()
-                .flex_wrap()
-                .justify_center()
-                .gap(size_for("space-3", scale))
-                .mt(size_for("space-4", scale));
-            for n in links {
-                let tag = match n.kind {
-                    GraphNodeKind::Arch => "architecture",
-                    GraphNodeKind::Impl => "implementation",
-                    _ => "verification",
-                };
-                row = row.child(self.graph_node(n, tag, false, cx));
-            }
+            let items = links
+                .into_iter()
+                .map(|n| {
+                    let tag = match n.kind {
+                        GraphNodeKind::Arch => "architecture",
+                        GraphNodeKind::Impl => "implementation",
+                        _ => "verification",
+                    };
+                    self.graph_node(n, tag, false, cx).into_any_element()
+                })
+                .collect();
             canvas = canvas
-                .child(
-                    Self::caption_at("EVIDENCE LINKS", theme, scale).mt(size_for("space-4", scale)),
-                )
-                .child(row);
+                .child(self.tier(None, false, self.refine_edge("evidence")))
+                .child(self.tier(Some("EVIDENCE".to_string()), true, self.rail_row(items)));
         }
 
         if !children.is_empty() {
-            canvas = canvas.child(self.refine_edge("refined by"));
-            let mut row = div()
-                .flex()
-                .flex_wrap()
-                .justify_center()
-                .items_start()
-                .gap(size_for("space-4", scale))
-                .pt(size_for("space-3", scale))
-                .border_t_2()
-                .border_color(color("line-strong", theme));
-            for child in children.iter().take(max_children) {
-                let mut column = div()
+            let shown: Vec<&ReportRequirement> = children.iter().take(max_children).collect();
+            let grand: Vec<Vec<ReportRequirement>> = shown
+                .iter()
+                .map(|c| {
+                    c.child_ids
+                        .iter()
+                        .filter_map(|id| self.model.requirement_by_id(id).cloned())
+                        .collect()
+                })
+                .collect();
+            let widths: Vec<gpui::Pixels> = grand
+                .iter()
+                .map(|g| cell_w * g.len().min(max_grandchildren).max(1) as f32)
+                .collect();
+            let count = shown.len();
+            let mut child_cells = Vec::new();
+            for (i, child) in shown.iter().enumerate() {
+                let mut body = div()
                     .flex()
                     .flex_col()
                     .items_center()
-                    .gap(size_for("space-2", scale))
+                    .flex_1()
                     .child(self.refine_card(child, Role::Child, cx));
-                let grandchildren: Vec<_> = child
-                    .child_ids
-                    .iter()
-                    .filter_map(|id| self.model.requirement_by_id(id).cloned())
-                    .collect();
-                for g in grandchildren.iter().take(max_grandchildren) {
-                    column = column.child(self.refine_card(g, Role::Sibling, cx));
+                if !grand[i].is_empty() {
+                    body = body.child(
+                        div()
+                            .flex_1()
+                            .border_l_1()
+                            .border_color(color("line-strong", theme)),
+                    );
                 }
-                column = column.children(self.more_note(
-                    "refine-more-grandchildren",
-                    grandchildren.len().saturating_sub(max_grandchildren),
-                    &focus.id,
-                    cx,
+                child_cells.push(self.rail_cell(
+                    body.into_any_element(),
+                    i == 0,
+                    i + 1 == count,
+                    Some(widths[i]),
                 ));
-                row = row.child(column);
             }
-            canvas = canvas.child(row).children(self.more_note(
+            canvas = canvas
+                .child(self.tier(None, false, self.refine_edge("refined by")))
+                .child(self.tier(
+                    Some(Self::depth_label(focus_depth + 1)),
+                    true,
+                    div().flex().items_stretch().children(child_cells),
+                ));
+            if let Some(note) = self.more_note(
                 "refine-more-children",
                 children.len().saturating_sub(max_children),
                 &focus.id,
                 cx,
-            ));
+            ) {
+                canvas = canvas.child(self.tier(None, false, div().child(note)));
+            }
+            if grand.iter().any(|g| !g.is_empty()) {
+                let mut columns = Vec::new();
+                for (i, g) in grand.iter().enumerate() {
+                    let mut column = div()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .flex_none()
+                        .w(widths[i]);
+                    if !g.is_empty() {
+                        let shown_g: Vec<_> = g.iter().take(max_grandchildren).collect();
+                        let m = shown_g.len();
+                        column = column.child(div().flex().children(
+                            shown_g.into_iter().enumerate().map(|(j, gc)| {
+                                self.rail_cell(
+                                    self.refine_card(gc, Role::Grandchild, cx)
+                                        .into_any_element(),
+                                    j == 0,
+                                    j + 1 == m,
+                                    Some(cell_w),
+                                )
+                            }),
+                        ));
+                        column = column.children(self.more_note(
+                            "refine-more-grandchildren",
+                            g.len().saturating_sub(max_grandchildren),
+                            &focus.id,
+                            cx,
+                        ));
+                    }
+                    columns.push(column);
+                }
+                canvas = canvas.child(self.tier(
+                    Some(Self::depth_label(focus_depth + 2)),
+                    false,
+                    div().flex().items_start().children(columns),
+                ));
+            }
         }
 
         let kinds: Vec<ArtifactKind> = ancestors
@@ -634,7 +824,7 @@ impl TracewerkWindow {
                         .flex_1()
                         .min_w_0()
                         .min_h_0()
-                        .overflow_y_scroll()
+                        .overflow_scroll()
                         .p(size_for("space-6", scale))
                         .bg(color("bg-0", theme))
                         .child(self.animate_focus_change(canvas, &focus.id)),
