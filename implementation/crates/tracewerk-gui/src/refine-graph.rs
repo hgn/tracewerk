@@ -142,7 +142,15 @@ impl TracewerkWindow {
                     .hover(move |s| s.border_color(color("accent", theme)))
             })
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.model.select(&id);
+                let direct = this
+                    .model
+                    .graph()
+                    .is_some_and(|g| g.nodes.iter().any(|n| n.id == id));
+                if direct {
+                    this.model.activate_graph_node(&id);
+                } else {
+                    this.model.select(&id);
+                }
                 cx.notify();
             }))
             .child(
@@ -306,8 +314,32 @@ impl TracewerkWindow {
             )
     }
 
-    fn more_note(n: usize, theme: Theme, scale: DisplayScale) -> Option<gpui::Div> {
-        (n > 0).then(|| Self::caption_at(format!("+{n} more"), theme, scale))
+    fn more_note(
+        &self,
+        id: &'static str,
+        n: usize,
+        focus_id: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Stateful<gpui::Div>> {
+        let theme = self.theme;
+        let scale = self.display_scale;
+        let focus_id = focus_id.to_string();
+        (n > 0).then(|| {
+            div()
+                .id(id)
+                .px(size_for("space-2", scale))
+                .py(size_for("space-1", scale))
+                .rounded(size("radius-sm"))
+                .border_1()
+                .border_color(color("line", theme))
+                .cursor_pointer()
+                .hover(move |s| s.border_color(color("accent", theme)))
+                .child(Self::caption_at(format!("+{n} more"), theme, scale))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.refine_graph_expanded = Some(focus_id.clone());
+                    cx.notify();
+                }))
+        })
     }
 
     pub(super) fn graph_panel(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
@@ -318,9 +350,20 @@ impl TracewerkWindow {
         let scale = self.display_scale;
         let graph = self.model.graph()?;
         let focus = self.model.requirement_by_id(&graph.center)?.clone();
+        let all = self.refine_graph_expanded.as_deref() == Some(focus.id.as_str());
+        let (max_siblings, max_children, max_grandchildren) = if all {
+            (usize::MAX, usize::MAX, usize::MAX)
+        } else {
+            (MAX_SIBLINGS, MAX_CHILDREN, MAX_GRANDCHILDREN)
+        };
 
+        let parents: Vec<ReportRequirement> = focus
+            .parent_ids
+            .iter()
+            .filter_map(|id| self.model.requirement_by_id(id).cloned())
+            .collect();
         let mut ancestors = Vec::new();
-        let mut cursor = focus.parent_ids.first().cloned();
+        let mut cursor = parents.first().and_then(|p| p.parent_ids.first().cloned());
         while let Some(pid) = cursor {
             if ancestors.len() >= MAX_ANCESTORS
                 || ancestors.iter().any(|a: &ReportRequirement| a.id == pid)
@@ -347,13 +390,13 @@ impl TracewerkWindow {
                     .collect()
             })
             .unwrap_or_default();
-        let sibling_overflow = siblings.len().saturating_sub(MAX_SIBLINGS);
-        let half = MAX_SIBLINGS / 2;
+        let sibling_overflow = siblings.len().saturating_sub(max_siblings);
+        let half = siblings.len().min(max_siblings) / 2;
         let left: Vec<_> = siblings.iter().take(half).cloned().collect();
         let right: Vec<_> = siblings
             .iter()
             .skip(half)
-            .take(MAX_SIBLINGS - half)
+            .take(siblings.len().min(max_siblings) - half)
             .cloned()
             .collect();
 
@@ -384,6 +427,17 @@ impl TracewerkWindow {
         if !ancestors.is_empty() {
             canvas = canvas.child(self.refine_edge("refines"));
         }
+        if !parents.is_empty() {
+            let mut row = div()
+                .flex()
+                .flex_wrap()
+                .justify_center()
+                .gap(size_for("space-4", scale));
+            for p in &parents {
+                row = row.child(self.refine_card(p, Role::Ancestor, cx));
+            }
+            canvas = canvas.child(row).child(self.refine_edge("refines"));
+        }
 
         let mut focus_row = div()
             .flex()
@@ -397,10 +451,12 @@ impl TracewerkWindow {
         for s in &right {
             focus_row = focus_row.child(self.refine_card(s, Role::Sibling, cx));
         }
-        canvas = canvas.child(focus_row).children(
-            Self::more_note(sibling_overflow, theme, scale)
-                .map(|n| n.mt(size_for("space-1", scale))),
-        );
+        canvas = canvas.child(focus_row).children(self.more_note(
+            "refine-more-siblings",
+            sibling_overflow,
+            &focus.id,
+            cx,
+        ));
 
         let links: Vec<_> = graph
             .nodes
@@ -440,7 +496,7 @@ impl TracewerkWindow {
                 .pt(size_for("space-3", scale))
                 .border_t_2()
                 .border_color(color("line-strong", theme));
-            for child in children.iter().take(MAX_CHILDREN) {
+            for child in children.iter().take(max_children) {
                 let mut column = div()
                     .flex()
                     .flex_col()
@@ -452,25 +508,28 @@ impl TracewerkWindow {
                     .iter()
                     .filter_map(|id| self.model.requirement_by_id(id).cloned())
                     .collect();
-                for g in grandchildren.iter().take(MAX_GRANDCHILDREN) {
+                for g in grandchildren.iter().take(max_grandchildren) {
                     column = column.child(self.refine_card(g, Role::Sibling, cx));
                 }
-                column = column.children(Self::more_note(
-                    grandchildren.len().saturating_sub(MAX_GRANDCHILDREN),
-                    theme,
-                    scale,
+                column = column.children(self.more_note(
+                    "refine-more-grandchildren",
+                    grandchildren.len().saturating_sub(max_grandchildren),
+                    &focus.id,
+                    cx,
                 ));
                 row = row.child(column);
             }
-            canvas = canvas.child(row).children(Self::more_note(
-                children.len().saturating_sub(MAX_CHILDREN),
-                theme,
-                scale,
+            canvas = canvas.child(row).children(self.more_note(
+                "refine-more-children",
+                children.len().saturating_sub(max_children),
+                &focus.id,
+                cx,
             ));
         }
 
         let kinds: Vec<ArtifactKind> = ancestors
             .iter()
+            .chain(&parents)
             .chain(std::iter::once(&focus))
             .chain(&siblings)
             .chain(&children)
