@@ -4,6 +4,8 @@
 
 Software project managed by [Leitwerk](https://github.com/hgn/leitwerk) (`0.7.0`).
 
+![A requirement chain from a high-level requirement down to code and tests, with each link stored in a different tool](doc/images/trace-chain.svg)
+
 ## Quick Start
 ```bash
 leitwerk doctor
