@@ -29,6 +29,8 @@ mod explorer;
 mod graph;
 #[path = "inspector.rs"]
 mod inspector;
+#[path = "matrix-view.rs"]
+mod matrix_view;
 #[path = "mode-views.rs"]
 mod mode_views;
 #[path = "overview.rs"]
