@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 24 1400 800" role="img" aria-label="A requirement chain over four levels with architecture, implementation and tests. Each link lives in a different tool: the high-level requirement in Word, two requirements in DOORS, the lowest one in Jira, the architecture in Confluence, code and tests on GitHub." font-family="Inter,'Segoe UI',Helvetica,Arial,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 24 1400 836" role="img" aria-label="A requirement chain over four levels with architecture, implementation and tests. Each link lives in a different tool: the high-level requirement in Word, two requirements in DOORS, the lowest one in Jira, the architecture in Confluence, code and tests on GitHub." font-family="Inter,'Segoe UI',Helvetica,Arial,sans-serif">
 <defs>
 <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7d8ea6"/></marker>
 </defs>
@@ -17,10 +17,11 @@
 <text x="242" y="383">refines</text>
 </g>
 <g stroke="#7d8ea6" stroke-width="1.5" fill="none">
-<path d="M70 468 V758"/>
+<path d="M70 468 V808"/>
 <path d="M70 566 H98" marker-end="url(#ah)"/>
 <path d="M70 678 H98" marker-end="url(#ah)"/>
-<path d="M70 758 H98" marker-end="url(#ah)"/>
+<path d="M70 750 H98" marker-end="url(#ah)"/>
+<path d="M70 808 H98" marker-end="url(#ah)"/>
 </g>
 
 <!--chain nodes-->
@@ -54,11 +55,17 @@
 <text x="116" y="671" font-size="11" font-weight="600" fill="#8f5a00">IMPL · implements</text>
 <text x="116" y="692" font-size="14" font-weight="600" fill="#0e1a2b" font-family="'JetBrains Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace">ready_for_pickup()</text>
 
-<rect x="100" y="730" width="320" height="56" rx="10" fill="#dcf3e9" stroke="#0a7a55"/>
-<text x="116" y="751" font-size="11" font-weight="600" fill="#0a7a55">VER · verifies</text>
-<text x="116" y="772" font-size="14" font-weight="600" fill="#0e1a2b">7 unit tests</text>
-<rect x="304" y="744" width="104" height="22" rx="11" fill="#ffffff" stroke="#0a7a55"/>
-<text x="356" y="759" font-size="11" font-weight="600" text-anchor="middle" fill="#0a7a55">7 of 7 passed</text>
+<rect x="100" y="726" width="320" height="48" rx="10" fill="#dcf3e9" stroke="#0a7a55"/>
+<text x="116" y="744" font-size="11" font-weight="600" fill="#0a7a55">VER · verifies</text>
+<text x="116" y="763" font-size="13" font-weight="600" fill="#0e1a2b" font-family="'JetBrains Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace">test_paid_order_is_ready</text>
+<rect x="350" y="732" width="58" height="18" rx="9" fill="#ffffff" stroke="#0a7a55"/>
+<text x="379" y="745" font-size="11" font-weight="600" text-anchor="middle" fill="#0a7a55">passed</text>
+
+<rect x="100" y="784" width="320" height="48" rx="10" fill="#dcf3e9" stroke="#0a7a55"/>
+<text x="116" y="802" font-size="11" font-weight="600" fill="#0a7a55">VER · verifies</text>
+<text x="116" y="821" font-size="13" font-weight="600" fill="#0e1a2b" font-family="'JetBrains Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace">test_unpaid_order_is_not_ready</text>
+<rect x="350" y="790" width="58" height="18" rx="9" fill="#ffffff" stroke="#0a7a55"/>
+<text x="379" y="803" font-size="11" font-weight="600" text-anchor="middle" fill="#0a7a55">passed</text>
 
 <!--system cards-->
 <g font-size="12">
@@ -112,18 +119,20 @@
 <text x="634" y="601" fill="#0e1a2b">The order service is the only place that decides readiness.<tspan dx="16" font-family="'JetBrains Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" fill="#5e45c4" font-weight="600">TW:ARCH:0EE29B129ADF18AC</tspan></text>
 
 <!--GitHub-->
-<rect x="600" y="640" width="760" height="168" rx="12" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="600" y="640" width="760" height="204" rx="12" fill="#ffffff" stroke="#dbe2eb"/>
 <svg xmlns="http://www.w3.org/2000/svg" x="626" y="658" width="24" height="24" viewBox="0 0 24 24"><path fill="#181717" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
 <text x="670" y="666" font-size="15" font-weight="600" fill="#0e1a2b">GitHub</text>
 <text x="670" y="684" fill="#4b5c73">Repository bakery/pickup-service, branch main</text>
-<rect x="620" y="696" width="720" height="100" rx="6" fill="#eef2f7"/>
+<rect x="620" y="696" width="720" height="136" rx="6" fill="#eef2f7"/>
 <g font-family="'JetBrains Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="12">
 <text x="634" y="716" fill="#4b5c73" font-weight="600">src/orders.py:11</text>
 <text x="800" y="716" fill="#8f5a00" font-weight="600"># TW:IMPL:0EE29B129ADF18AC</text>
 <text x="800" y="734" fill="#6e7e93">def ready_for_pickup(order: Order) -&gt; bool:</text>
 <text x="634" y="764" fill="#4b5c73" font-weight="600">tests/test_orders.py</text>
 <text x="800" y="764" fill="#6e7e93">def test_paid_order_is_ready_<tspan fill="#0a7a55" font-weight="600">TW_VER_0EE29B129ADF18AC</tspan>()</text>
-<text x="800" y="782" fill="#6e7e93">… and 6 more tests with the same ID</text>
+<text x="832" y="782" fill="#6e7e93">assert ready_for_pickup(Order(number=1, paid=True))</text>
+<text x="800" y="808" fill="#6e7e93">def test_unpaid_order_is_not_ready_<tspan fill="#0a7a55" font-weight="600">TW_VER_0EE29B129ADF18AC</tspan>()</text>
+<text x="832" y="826" fill="#6e7e93">assert not ready_for_pickup(Order(number=2, paid=False))</text>
 </g>
 
 </g>
@@ -146,12 +155,13 @@
 <path d="M420 434 C520 434 520 474 620 474" stroke="#0067b5"/>
 <path d="M420 566 C520 566 520 596 620 596" stroke="#5e45c4"/>
 <path d="M420 678 C520 678 520 712 620 712" stroke="#8f5a00"/>
-<path d="M420 758 C520 758 520 760 620 760" stroke="#0a7a55"/>
+<path d="M420 750 C520 750 520 760 620 760" stroke="#0a7a55"/>
+<path d="M420 808 C520 808 520 804 620 804" stroke="#0a7a55"/>
 </g>
 <g fill="#f4f6fa" stroke-width="1.6">
 <circle cx="420" cy="96" r="3.5" stroke="#0067b5"/><circle cx="420" cy="220" r="3.5" stroke="#0067b5"/>
 <circle cx="420" cy="324" r="3.5" stroke="#0067b5"/><circle cx="420" cy="434" r="3.5" stroke="#0067b5"/>
 <circle cx="420" cy="566" r="3.5" stroke="#5e45c4"/><circle cx="420" cy="678" r="3.5" stroke="#8f5a00"/>
-<circle cx="420" cy="758" r="3.5" stroke="#0a7a55"/>
+<circle cx="420" cy="750" r="3.5" stroke="#0a7a55"/><circle cx="420" cy="808" r="3.5" stroke="#0a7a55"/>
 </g>
 </svg>
