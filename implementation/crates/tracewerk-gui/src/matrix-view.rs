@@ -241,7 +241,7 @@ impl TracewerkWindow {
         let theme = self.theme;
         let scale = self.display_scale;
         let pct = |col: &str| {
-            let n = view.column_totals.get(col).copied().unwrap_or(0);
+            let n = view.header_totals.get(col).copied().unwrap_or(0);
             if view.scoped_count == 0 {
                 0.0
             } else {
@@ -877,11 +877,15 @@ impl TracewerkWindow {
         ] {
             let (label, kind) = column_meta(col_key);
             let (pill, tone) = cell_pill(col_key, cell);
-            let loc = cell
-                .locations
-                .first()
-                .map(|l| format!("{}:{}", l.file, l.line))
-                .unwrap_or_else(|| "—".to_string());
+            let loc = if cell.locations.is_empty() {
+                "—".to_string()
+            } else {
+                cell.locations
+                    .iter()
+                    .map(|l| format!("{}:{}", l.file, l.line))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
             let selected = drawer.column == col_key;
             panel =
                 panel.child(

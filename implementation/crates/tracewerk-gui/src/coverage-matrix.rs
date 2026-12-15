@@ -118,6 +118,8 @@ pub struct CoverageMatrixView {
     pub total_pages: usize,
     pub columns: Vec<String>,
     pub column_totals: BTreeMap<String, usize>,
+    /// Totals over all columns, independent of which table columns are shown.
+    pub header_totals: BTreeMap<String, usize>,
     pub category_rollups: Vec<MatrixCategoryRollup>,
     pub groups: Vec<CoverageMatrixGroup>,
     pub rows: Vec<MatrixRow>,
@@ -165,6 +167,12 @@ impl ViewModel {
     pub fn coverage_matrix_view(&self) -> Option<CoverageMatrixView> {
         let report = self.report.as_ref()?;
         let result = self.current_matrix_result()?;
+        let mut header_query = self.coverage_matrix.to_query();
+        header_query.columns = None;
+        header_query.page = Some(1);
+        let header_totals =
+            query_matrix_with_workspace(report, self.revision_workspace.as_ref(), &header_query)
+                .column_totals;
         let mut available_sites = BTreeSet::new();
         for req in &report.requirements {
             if let Some(group) = req
@@ -227,6 +235,7 @@ impl ViewModel {
             total_pages,
             columns: result.columns,
             column_totals: result.column_totals,
+            header_totals,
             category_rollups: result.category_rollups,
             groups,
             rows: result.rows,
