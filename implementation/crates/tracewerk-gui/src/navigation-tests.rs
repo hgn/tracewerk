@@ -557,7 +557,11 @@ fn req_0158_right_and_enter_select_the_sibling_like_a_click() {
         .child_ids
         .clone();
     let ix = row.iter().position(|id| *id == start.id).expect("in row");
-    let sibling = row[(ix + 1) % row.len()].clone();
+    assert!(
+        ix + 1 < row.len(),
+        "the deadline card has a sibling to its right"
+    );
+    let sibling = row[ix + 1].clone();
 
     key_model.select(&start.id);
     key_model.set_focus(FocusTarget::Graph);

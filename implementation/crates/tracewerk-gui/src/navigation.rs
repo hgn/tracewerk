@@ -324,11 +324,12 @@ impl ViewModel {
             .clone()
             .unwrap_or_else(|| selected.id.clone());
         let ix = row.iter().position(|id| *id == current)?;
+        // No wrap-around: the row on screen ends at its first and last sibling.
         let next = match dir {
-            ArrowDirection::Right => (ix + 1) % row.len(),
-            _ => (ix + row.len() - 1) % row.len(),
+            ArrowDirection::Right => ix + 1,
+            _ => ix.checked_sub(1)?,
         };
-        Some(row[next].clone())
+        row.get(next).cloned()
     }
 
     /// Computes exact logical bounds for every node in the neighbor graph (`REQ-0111`).

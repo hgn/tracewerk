@@ -428,27 +428,28 @@ impl TracewerkWindow {
         let ancestors: Vec<ReportRequirement> =
             ancestors.into_iter().skip(ancestor_overflow).collect();
 
-        let siblings: Vec<ReportRequirement> = focus
+        // Siblings keep their order in the parent so the row matches Left/Right navigation:
+        // those before the focus stand left of it, those after stand right.
+        let row: Vec<ReportRequirement> = focus
             .parent_ids
             .first()
             .and_then(|pid| self.model.requirement_by_id(pid))
             .map(|p| {
                 p.child_ids
                     .iter()
-                    .filter(|id| **id != focus.id)
                     .filter_map(|id| self.model.requirement_by_id(id).cloned())
                     .collect()
             })
             .unwrap_or_default();
-        let sibling_overflow = siblings.len().saturating_sub(max_siblings);
-        let half = siblings.len().min(max_siblings) / 2;
-        let left: Vec<_> = siblings.iter().take(half).cloned().collect();
-        let right: Vec<_> = siblings
-            .iter()
-            .skip(half)
-            .take(siblings.len().min(max_siblings) - half)
-            .cloned()
-            .collect();
+        let focus_ix = row.iter().position(|r| r.id == focus.id).unwrap_or(0);
+        let siblings: Vec<ReportRequirement> =
+            row.iter().filter(|r| r.id != focus.id).cloned().collect();
+        let side = max_siblings / 2;
+        let before = &row[..focus_ix.min(row.len())];
+        let after = row.get(focus_ix + 1..).unwrap_or(&[]);
+        let left: Vec<_> = before[before.len().saturating_sub(side)..].to_vec();
+        let right: Vec<_> = after.iter().take(max_siblings - side).cloned().collect();
+        let sibling_overflow = siblings.len().saturating_sub(left.len() + right.len());
 
         let children: Vec<ReportRequirement> = focus
             .child_ids
