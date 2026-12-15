@@ -298,3 +298,141 @@ format 2.0, producer tracewerk-docx 0.3.1, normalizer 2
 42 items, 57 edges
 hashes ok, order ok, canonical ok
 ```
+
+## A complete minimal example
+
+A small Git repository with two requirements, two source files and two tests:
+
+```text
+shop/
+├── tracewerk.toml
+├── spec/
+│   └── requirements.md
+├── src/
+│   ├── pickup.py
+│   └── orders.py
+├── tests/
+│   ├── test_pickup.py
+│   └── test_orders.py
+└── reports/
+    └── junit.xml          written by the test run in CI
+```
+
+### The sources
+
+`tracewerk.toml` names the three sources:
+
+```toml
+[[sources]]
+name = "requirements"
+kind = "markdown"
+root = "spec"
+include = ["requirements.md"]
+
+[[sources]]
+name = "code"
+kind = "text"
+root = "."
+include = ["src/*.py", "tests/*.py"]
+
+[[sources]]
+name = "test-results"
+kind = "junit"
+root = "reports"
+include = ["junit.xml"]
+```
+
+`spec/requirements.md` holds both requirements. The second one refines the
+first:
+
+```markdown
+# Pickup
+
+## TW:DEF:0EE29784957072DA Support prepaid pickup
+Customers collect orders   they have **paid** for before arrival.
+
+## TW:DEF:0EE29B129ADF18AC Mark paid orders ready
+TW:REF:0EE29784957072DA
+An order is ready for pickup once payment clears.
+```
+
+`src/pickup.py` and `src/orders.py` implement them:
+
+```python
+# TW:IMPL:0EE29784957072DA
+def pickup_code(order_number: int) -> str:
+    return f"P-{order_number:05d}"
+```
+
+```python
+# TW:IMPL:0EE29B129ADF18AC
+def ready_for_pickup(paid: bool, collected: bool) -> bool:
+    return paid and not collected
+```
+
+`tests/test_pickup.py` and `tests/test_orders.py` verify them. The ID sits in
+the test name, so it also reaches the test report:
+
+```python
+def test_pickup_code_is_padded_TW_VER_0EE29784957072DA():
+    assert pickup_code(42) == "P-00042"
+```
+
+```python
+def test_paid_order_is_ready_TW_VER_0EE29B129ADF18AC():
+    assert ready_for_pickup(paid=True, collected=False)
+```
+
+### The intermediate files
+
+`trace/requirements.items.jsonl`. The double space and the bold markup are
+gone after normalization, and the `TW:REF` token became an edge:
+
+```jsonl
+{"type":"header","format":"tracewerk-intermediate","version":"2.0","kind":"items","producer":{"name":"tracewerk-markdown","version":"1.6.0","normalizer":"2"},"source":{"name":"requirements","adapter":"markdown"}}
+{"type":"item","id":"0EE29784957072DA","kind":"requirement","title":"Support prepaid pickup","text":"Customers collect orders they have paid for before arrival.","text_hash":"sha256:3c1f...","link_hash":"sha256:e3b0..."}
+{"type":"item","id":"0EE29B129ADF18AC","kind":"requirement","title":"Mark paid orders ready","text":"An order is ready for pickup once payment clears.","text_hash":"sha256:8d4e...","link_hash":"sha256:5a17..."}
+{"type":"edge","role":"REF","from":"0EE29B129ADF18AC","to":"0EE29784957072DA"}
+```
+
+`trace/code.items.jsonl`. Code and tests produce only edges, with the file as
+origin:
+
+```jsonl
+{"type":"header","format":"tracewerk-intermediate","version":"2.0","kind":"items","producer":{"name":"tracewerk-text","version":"1.6.0","normalizer":"2"},"source":{"name":"code","adapter":"text"}}
+{"type":"edge","role":"IMPL","from":"src/pickup.py","to":"0EE29784957072DA"}
+{"type":"edge","role":"IMPL","from":"src/orders.py","to":"0EE29B129ADF18AC"}
+{"type":"edge","role":"VER","from":"tests/test_pickup.py","to":"0EE29784957072DA"}
+{"type":"edge","role":"VER","from":"tests/test_orders.py","to":"0EE29B129ADF18AC"}
+```
+
+`trace/requirements.loc.jsonl`. Lines live here, never in the items file:
+
+```jsonl
+{"type":"header","format":"tracewerk-intermediate","version":"2.0","kind":"loc","producer":{"name":"tracewerk-markdown","version":"1.6.0","normalizer":"2"},"source":{"name":"requirements","adapter":"markdown"}}
+{"type":"loc","ref":"item:0EE29784957072DA","anchor":"TW:DEF:0EE29784957072DA","file":"spec/requirements.md","line":3}
+{"type":"loc","ref":"item:0EE29B129ADF18AC","anchor":"TW:DEF:0EE29B129ADF18AC","file":"spec/requirements.md","line":6}
+{"type":"loc","ref":"edge:REF:0EE29784957072DA:0EE29B129ADF18AC","anchor":"TW:REF:0EE29784957072DA","file":"spec/requirements.md","line":7}
+```
+
+`trace/test-results.results.jsonl`. The outcomes of one test run:
+
+```jsonl
+{"type":"header","format":"tracewerk-intermediate","version":"2.0","kind":"results","producer":{"name":"tracewerk-junit","version":"1.6.0","normalizer":"2"},"source":{"name":"test-results","adapter":"junit"}}
+{"type":"result","test":"tests.test_orders::test_paid_order_is_ready_TW_VER_0EE29B129ADF18AC","outcome":"passed","targets":["0EE29B129ADF18AC"]}
+{"type":"result","test":"tests.test_pickup::test_pickup_code_is_padded_TW_VER_0EE29784957072DA","outcome":"passed","targets":["0EE29784957072DA"]}
+```
+
+### What changes when
+
+| Edit | `requirements.items.jsonl` | `code.items.jsonl` | `*.loc.jsonl` | `*.results.jsonl` |
+|---|---|---|---|---|
+| Add a blank line at the top of `spec/requirements.md` | unchanged | unchanged | lines shift | unchanged |
+| Rewrap the text of a requirement | unchanged | unchanged | maybe | unchanged |
+| Change the wording of "Mark paid orders ready" | new `text_hash` | unchanged | maybe | unchanged |
+| Move `ready_for_pickup` ten lines down | unchanged | unchanged | lines shift | unchanged |
+| Move `ready_for_pickup` to `src/ready.py` | unchanged | one edge changes | yes | unchanged |
+| A test fails in the next CI run | unchanged | unchanged | unchanged | one outcome changes |
+
+Only the two `items` files are committed. Of the six edits above, just two
+touch them, and both are real changes to the chain.
