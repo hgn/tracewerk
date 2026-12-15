@@ -250,6 +250,9 @@ pub fn tree_row_for(id: impl Into<ElementId>, scale: tokens::DisplayScale) -> St
         .id(id)
         .flex()
         .flex_none()
+        // Full pane width, so a long title shrinks and truncates instead of pushing the
+        // badge out of view.
+        .w_full()
         .items_center()
         .gap(size_for("space-2", scale))
         .h(size_for("row-height", scale))

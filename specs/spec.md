@@ -364,7 +364,10 @@ These baseline 3 flows run offline on Linux x86_64 and write nothing to the work
 - **Dashboard Sankey flow (`REQ-0115`):** when a workspace is open, the dashboard shows a `gpui-kit` `SankeyChart` traceability flow counting every requirement exactly once across three columns: lexicographically smallest root ancestor ID -> mutually exclusive binding (`deprecated`, `waived`, `transitive_parent`, `impl_and_ver`, `impl_only`, `ver_only`, `unlinked`) -> exact `tracewerk-core` `verification_state` (`verified`, `transitive`, `waived`, `deprecated`, `failed`, `unverified`, `skipped`, `static_only`). Every weight comes directly from `tracewerk-core`.
 - **Visual (`REQ-0105`, `REQ-0106`, `REQ-0108`):** tokens only, in light and dark; only Regular 400 and Semibold 600; one icon family.
 - **Layout checks (`REQ-0109`..`REQ-0111`):** real 4K check at 100% including maximum widths; dashboard and form centered within 1 px; a click hits exactly the node it draws.
-- **Layout function (`ADR-0013`):** `layout(logical_width, logical_height) -> {mode, panes, widths, gaps}`; logical = physical / scale.
+- **Layout function (`ADR-0013`)** computes the base layout with
+  `layout(logical_width, logical_height) -> {mode, panes, widths, gaps}`. Logical size is
+  physical size divided by the scale factor. Side pane widths also use the requirement tree
+  content and saved widths as specified in `ADR-0015`.
 
 | Physical | Scale | Logical | Mode |
 |---|---|---|---|
@@ -373,7 +376,18 @@ These baseline 3 flows run offline on Linux x86_64 and write nothing to the work
 | 3840x2160 | 100% | 3840x2160 | wide |
 
 - **Modes (`REQ-0093`):** Use actual window width after desktop decorations. Smaller windows do not change the minimum monitor size. Use compact below 1080 logical width (1 pane), 2 panes from 1080 to 1279, 3 panes from 1280, wide from 1920.
-- **Limits (`REQ-0094`):** dashboard centered, at most 1440; form at most 720; prose at most 72ch; group gaps at most 24; explorer 280 to 400; inspector 360 to 480; graph neighbor edge gap at most 96. No clipping and no horizontal shell scroll (`REQ-0091`). A resize keeps focus, selection, search, and drafts (`REQ-0092`).
+- **Limits (`REQ-0094`, `ADR-0015`)** use logical pixels for fixed widths and gaps. Center
+  the dashboard and header controls within a grid of at most 1440. Limit the draft form to
+  720, prose to 72ch, group gaps to 24, and the graph neighbor edge gap to 96. In modes with
+  side panes, the default explorer width fits the widest requirement tree row plus a margin.
+  Include the full title and coverage badge in the row width. The default has a minimum of
+  280 and a maximum of 30 percent of the logical window width. Use an ellipsis when a title
+  does not fit and keep its coverage badge fully visible. The inspector default is 360 to
+  480. The user can drag either pane with the mouse from its minimum (280 for the explorer
+  and 360 for the inspector) up to 45 percent of the logical window width. Save each dragged
+  width across app restarts and apply the same limits on restore.
+  No clipping and no horizontal shell scroll (`REQ-0091`). A resize keeps focus, selection,
+  search, and drafts (`REQ-0092`).
 - **Contrast (`REQ-0089`):** text at least 4.5:1; large text and UI parts at least 3:1, in light and dark themes. Values come from the baseline 3 design extension (`specs/design/baseline-3/README.md`, `tokens.json`), which extends `specs/design/tokens.json`.
 - **Failure cases:** ID generation failure (`REQ-0098`), clipboard write failure (`REQ-0068`), blocked draft (`REQ-0069`), ID collision (`REQ-0070`), stale or missing revision and input errors (`REQ-0076`, `REQ-0078`), no workspace (`REQ-0081`), Revise with no selection (`REQ-0082`).
 
@@ -421,6 +435,7 @@ These marks use the weights and three columns of REQ-0115.
 Use the [baseline 4 design and scenario contract](design/baseline-4/README.md)
 for all seven reference states. Its layout, flow columns, mode choices, dashboard preview
 and 4K metrics replace the corresponding baseline 3 presentation limits on these views.
+Apply the side pane rules of `ADR-0015` to these views where the panes are shown.
 The dashboard loads only the visible priority preview before a drilldown. The core provides its summary, band weights and priority rows in the repairs query alongside the full repair list. Its flow groups
 requirements, architecture and implementation links, verification links and JUnit outcomes.
 Each band opens its contributing items. Every New ID entry opens the modal in flow 7.
@@ -440,7 +455,9 @@ Baseline 4.2 fixes the artwork for the app logo and application icons in the
 - `ADR-0010` supersedes only the Rust minimum of `ADR-0007` and `ADR-0008` decision 3: latest Rust stable and latest compatible `gpui-kit` with matching `gpui-pre` throughout development, including the entire beta (decision 2), exact pair in manifest and `Cargo.lock`, no network in the app. Stabilization branches (decision 7) start only after beta, when the human explicitly elects stabilization. No date or beta milestone starts them automatically.
 - `ADR-0011` (proposed): session-only drafts, clipboard transfer, core render and impact entry points, revision states.
 - `ADR-0012` (proposed): dashboard, tasks, task context, keyboard map, progress and feedback timing.
-- `ADR-0013` (proposed): logical-size layout function, supported resolutions, layout modes, width limits, and contrast.
+- `ADR-0013` (proposed) defines the logical-size layout function, display sizes, modes, and
+  contrast.
+- `ADR-0015` supersedes only `ADR-0013` decision 4 and defines width limits and pane resizing.
 - `ADR-0009` supersedes only `ADR-0008` decision 4: Inter for general UI, JetBrains Mono for IDs, paths, and hashes, and OS fallback only for glyphs missing from both embedded fonts.
 
 ## Test Seams and Verification Plan

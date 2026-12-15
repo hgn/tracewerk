@@ -356,7 +356,10 @@ fn req_0095_daily_flow_market_bell_and_northline_preserves_workspace_digests() {
         for display in layout::SUPPORTED_DISPLAYS {
             let (w, h) = display.logical_size();
             let metrics = model.resize(w, h);
-            assert!(metrics.content_width() <= metrics.logical_width);
+            assert!(
+                metrics.content_width() <= metrics.logical_width,
+                "{display:?} {metrics:?}"
+            );
             assert!(!metrics.has_horizontal_shell_scroll());
         }
 
