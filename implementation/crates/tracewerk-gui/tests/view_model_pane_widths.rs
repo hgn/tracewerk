@@ -34,11 +34,14 @@ fn default_explorer_width_fits_the_widest_tree_row() {
         .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
     let mut model = tracewerk_gui::model::ViewModel::open(&manifest);
     let fit = model.fit_explorer_width();
-    model.restore_pane_widths();
-    let layout = model.resize(2560.0, 1440.0);
     assert!(
         fit > 300.0,
         "fit width {fit} too small for the pickup titles"
     );
-    assert!((layout.explorer_width - fit).abs() < 1.0 || layout.explorer_width > fit);
+    // REQ-0094 / ADR-0015: the default fits the widest row, capped at 30 % of the window.
+    let wide = model.resize(2560.0, 1440.0);
+    assert!((wide.explorer_width - fit.min(2560.0 * 0.3).floor()).abs() < 1.0);
+    let narrow = model.resize(1280.0, 800.0);
+    assert!(narrow.explorer_width <= 1280.0 * 0.3 + 0.5);
+    assert!(narrow.explorer_width >= 280.0);
 }

@@ -25,9 +25,11 @@ Never edit an accepted ADR (`status: accepted`). Create a new ADR with `supersed
 - [ADR-0012: Dashboard, Task Navigation, and Keyboard Map][adr-0012]
   (proposed; supersedes no ADR)
 - [ADR-0013: Adaptive Layout, Resolutions, and Contrast][adr-0013]
-  (proposed; supersedes no ADR)
+  (proposed; decision 4 superseded by ADR-0015)
 
 - [ADR-0014: Headless workspace queries](0014-headless-workspace-queries.md)
+- [ADR-0015: Content-Fitted Side Panes][adr-0015]
+  (supersedes only ADR-0013 decision 4)
 
 [adr-0001]: 0001-rust-workspace-and-engine-first-architecture.md
 [adr-0002]: 0002-trace-token-grammar-and-hex-ids.md
@@ -42,3 +44,4 @@ Never edit an accepted ADR (`status: accepted`). Create a new ADR with `supersed
 [adr-0011]: 0011-clipboard-drafts.md
 [adr-0012]: 0012-task-navigation.md
 [adr-0013]: 0013-adaptive-layout.md
+[adr-0015]: 0015-content-fitted-side-panes.md

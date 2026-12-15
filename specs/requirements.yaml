@@ -3,6 +3,7 @@
 # For the redesigned views, REQ-0125 and REQ-0126 replace the old dashboard/header
 # width, gap and pane limits in REQ-0094 and REQ-0109. Measure centering in REQ-0110
 # inside the content area beside the rail. Draft form and prose limits still apply.
+# The side pane rules from ADR-0015 in REQ-0094 apply to the redesigned views too.
 # REQ-0128 and REQ-0129 replace the four dashboard focus choices in REQ-0124,
 # the three-column grouping in REQ-0115 and the zero-row preview limit in REQ-0117.
 # The editor preference in REQ-0137 persists separately from REQ-0114 session settings.
@@ -1274,18 +1275,35 @@ requirements:
     title: Limit content widths and gaps
     statement: >-
       The dashboard and header controls each stay within a centered grid of at
-      most 1440 logical pixels. The draft form has
-      a maximum width of 720. Prose has a maximum line length of 72ch. Gaps
-      between groups are at most 24. The explorer is 280 to 400 wide and the
-      inspector is 360 to 480 wide, in modes that show them. In the neighbor
-      graph, the gap between the edges of an immediate neighbor and the selected
-      node is at most 96.
+      most 1440 logical pixels. The draft form has a maximum width of 720 logical
+      pixels. Prose has a maximum line length of 72ch. Gaps between groups are at
+      most 24 logical pixels. In the neighbor graph, the gap between the edges of
+      an immediate neighbor and the selected node is at most 96 logical pixels.
+      In modes that show the side panes, ADR-0015 sets their width rules. With no
+      saved width, the explorer fits the widest requirement tree row plus a margin.
+      Measure each row with its full title and coverage badge.
+      The explorer default is at least 280 logical pixels and at most 30 percent
+      of the logical window width. If a title does not fit, end it with an ellipsis
+      and keep its coverage badge fully visible. The inspector default is 360 to
+      480 logical pixels. The user can drag either pane with the mouse. The drag
+      minimum is 280 logical pixels for the explorer and 360 for the inspector.
+      The drag maximum for each is 45 percent of the logical window width. Save
+      each dragged width across app restarts and apply the same limits on restore.
     verification: component
     criterion: >-
-      At the 3 display configurations, the layout model gives dashboard width at most
-      1440 and centered, header control span at most 1440, form width at most 720, prose at most 72ch, group gaps
-      at most 24, explorer within 280 to 400, inspector within 360 to 480, and
-      graph neighbor gap at most 96. 0 values are outside the limits.
+      At the 3 display configurations in REQ-0090, the layout model gives a
+      centered dashboard at most 1440 wide, a header control span at most 1440,
+      a form width at most 720, prose at most 72ch, group gaps at most 24, and
+      a graph neighbor gap at most 96. With no saved widths, use trees whose
+      widest row plus the margin falls below, within, and above the default
+      range. The explorer opens at 280 logical pixels, at the row width plus
+      the margin, and at 30 percent of the logical window width, respectively.
+      A title that does not fit ends with an ellipsis and its coverage badge
+      is fully visible. The inspector opens at 360 to 480 logical pixels. Drag
+      each pane below its minimum and beyond 45 percent of the logical window
+      width. Each stops at its applicable limit. Set each pane to a width within
+      its drag range and restart at the same window width. Both dragged widths
+      are restored. 0 values are outside the limits.
 
   - id: REQ-0095
     parent_id: HLR-0012

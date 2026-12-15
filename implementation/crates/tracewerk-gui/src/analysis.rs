@@ -290,6 +290,8 @@ impl ViewModel {
     }
 
     fn analyze(&mut self, path: &Path) {
+        // A new or reloaded tree is measured again on the next resize.
+        self.explorer_fit_width = None;
         self.cache
             .with_state(|state| state.metrics.workspace_scans += 1);
         let (outcome, sources) = analyze_path(path);
