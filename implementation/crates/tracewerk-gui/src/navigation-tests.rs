@@ -573,4 +573,16 @@ fn req_0158_right_and_enter_select_the_sibling_like_a_click() {
     click_model.select(&sibling);
     assert_eq!(key_model.selected_id(), click_model.selected_id());
     assert_eq!(key_model.selected_id(), Some(sibling.as_str()));
+
+    // Past the last sibling the focus stays put, and Enter selects that last card.
+    let last = row.last().expect("row").clone();
+    let mut edge_model = ViewModel::open(&manifest);
+    edge_model.select(&start.id);
+    edge_model.set_focus(FocusTarget::Graph);
+    for _ in 0..=row.len() {
+        edge_model.handle_shortcut(Shortcut::ArrowRight);
+    }
+    assert_eq!(edge_model.focused_graph_node(), Some(last.as_str()));
+    edge_model.handle_shortcut(Shortcut::Enter);
+    assert_eq!(edge_model.selected_id(), Some(last.as_str()));
 }
