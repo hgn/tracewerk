@@ -75,6 +75,19 @@ show the same result.
 A baseline freezes the chain of a release. It pins the exact version of every source and
 keeps a copy of every source that has no history of its own.
 
+## A GUI, for when you would rather click
+
+Tracewerk runs completely from the command line, in CI and in scripts. Not everyone dreams in
+JSON, though. So there is also a desktop app, and we think it looks rather good. It shows the
+same chain the CLI computes. Click an image to enlarge it.
+
+| | |
+|---|---|
+| [<img src="doc/images/gui-specify.png" alt="Specify mode: requirement tree, refinement graph and inspector" width="420">](doc/images/gui-specify.png) | **Specify.** The requirement tree on the left, the refinement graph in the middle: from the top requirement down to the one in focus, with the code and tests that back it. The inspector on the right shows coverage and sources of the selected requirement. |
+| [<img src="doc/images/gui-trace.png" alt="Trace mode: lanes from parent requirements to implementation and tests" width="420">](doc/images/gui-trace.png) | **Trace.** One requirement as a path through lanes: parent requirements, the requirement itself, architecture, implementation and verification. Each card opens its source in the editor. |
+| [<img src="doc/images/gui-repair.png" alt="Repair mode: queue of failed tests and missing evidence with a fix hint" width="420">](doc/images/gui-repair.png) | **Repair.** Everything that needs work in one queue: failed tests, missing evidence, broken references. Each item explains what it means for the requirement, how to fix it, and opens the right file. |
+| [<img src="doc/images/gui-release.png" alt="Release mode: coverage matrix of requirements against ARCH, IMPL, VER and JUnit" width="420">](doc/images/gui-release.png) | **Release.** The coverage matrix before a release: every requirement against architecture, implementation, verification links and test runs, with readiness per row and an audit export as CSV. |
+
 ## How Tracewerk compares
 
 Tracewerk does not replace your requirement tools. It connects them. This is how it differs
