@@ -51,3 +51,9 @@ maintain_review_rounds = 4
 [usage]
 # Dashboard: show runs of the last N days per task; older runs become one summary row.
 days = 30
+
+[discovery]
+# Contract changes need an accepted proposal. warn becomes enforce two weeks after the
+# day below; the maintain phase always enforces.
+proposal_gate = "warn"
+proposal_gate_since = "2026-12-16"

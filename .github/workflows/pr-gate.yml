@@ -3,17 +3,18 @@ name: PR Governance Gate
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 permissions:
   contents: read
+  issues: read
   pull-requests: read
   statuses: write
 
 jobs:
   governance:
-    uses: hgn/leitwerk/.github/workflows/reusable-pr-gate.yml@d6ac1f951b9a5f1493034589552fdb021a1bdb8a
+    uses: hgn/leitwerk/.github/workflows/reusable-pr-gate.yml@bd874d572841a0bc4f03ece63c67d9c87151755c
     with:
       leitwerk_repo: hgn/leitwerk
-      leitwerk_ref: d6ac1f951b9a5f1493034589552fdb021a1bdb8a
+      leitwerk_ref: bd874d572841a0bc4f03ece63c67d9c87151755c
       git_hash: sha256
