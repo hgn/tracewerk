@@ -104,26 +104,15 @@ from the usual alternatives.
 
 ## Development
 
-Software project managed by [Leitwerk](https://github.com/hgn/leitwerk).
-
 Tracewerk is built by [Leitwerk](https://github.com/hgn/leitwerk), an agent factory: AI agents
 do the engineering work, from tests to code to review, while people set the goals and make the
 decisions. Leitwerk runs the agents in separate roles and keeps them to the rules of the
 project.
 
-Tracewerk follows its own rules: its requirements live in `specs/`, and the tests name the
-requirements they verify.
-
-```bash
-leitwerk doctor
-leitwerk selftest
-leitwerk status
-```
-
 Layout of this repository:
 
 - `specs/`: Product contract (high-level requirements, derived requirements, glossary, ADRs,
-  spec).
+  spec, GUI design) and the lock of the frozen baseline.
 - `implementation/`: Application source code and unit tests.
 - `tests/component/`: Independent black-box component tests.
 - `tests/scenarios/<name>/`: Fictive company workspaces (for example `small-startup-minimal`)
@@ -133,6 +122,7 @@ Layout of this repository:
   `ratchet.json`, registries).
 - `.agents/`: Rules, role cards, and core plus project-specific skills.
 - `doc/`: User documentation and its figures.
+- `tools/`: Helper scripts for CI.
 - Branch `holdout/main`: Isolated end-to-end acceptance tests.
 
 ## License
