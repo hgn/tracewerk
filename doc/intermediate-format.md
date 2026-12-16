@@ -6,8 +6,7 @@ writes what it found into one common form, the intermediate format. Tracewerk
 computes the trace chain only from this format, and [baselines](baseline.md)
 keep it for years.
 
-> Status: design. This page describes the target format. The
-> [minimal example](example/minimal.md) shows it in a real workflow.
+The [minimal example](example/minimal.md) shows the format in a real workflow.
 
 ## Three files per source
 

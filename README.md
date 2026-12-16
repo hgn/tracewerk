@@ -1,37 +1,140 @@
-<img src="specs/design/logo/tracewerk-logo.svg" width="96" alt="Tracewerk logo">
+<div align="center">
+
+<img src="specs/design/logo/tracewerk-logo.svg" width="120" alt="Tracewerk logo">
 
 # Tracewerk
 
-Software project managed by [Leitwerk](https://github.com/hgn/leitwerk) (`0.7.0`).
+**Trace every requirement to the code and the test that proves it, wherever it lives:
+Word, DOORS, Jira, Git or any other tool.**
+
+Git-native and offline, with an open data format, a CLI, a desktop app and an MCP server for
+AI agents.
+
+[Quick Start](#quick-start) · [How it works](#how-it-works) ·
+[How it compares](#how-tracewerk-compares) · [Documentation](#documentation)
+
+</div>
 
 ![A requirement chain from a high-level requirement down to code and tests, with each link stored in a different tool](doc/images/trace-chain.svg)
 
-## Architecture
+## Highlights
+
+- **Connect every tool to the chain.** One importer per system brings requirements,
+  architecture, code and test results from Word, DOORS, Jira, Confluence, Git or CI into one
+  trace chain. → [Importers](doc/importers.md)
+- **An open format, not a black box.** Everything Tracewerk knows lives in plain, versioned
+  JSON Lines with a published schema. No lock-in: any tool can read it, and you can audit it
+  with a text editor. → [Intermediate format](doc/intermediate-format.md)
+- **Baselines that hold up in an audit.** Freeze the complete chain of a release, pin every
+  source, and prove years later with one command that nothing changed.
+  → [Baselines](doc/baseline.md)
+- **Git-native and offline.** No server, no database, no license daemon. Tracewerk runs on
+  your machine and in any CI, and only importers talk to other systems.
+- **CLI, desktop app and AI agents on one core.** The same core powers the CLI for CI gates,
+  a fast desktop app for reviews, and an MCP server so AI agents can ask the chain.
+- **Open source and free.** Tracewerk is open source under the MIT license. There is no paid
+  edition and no license fee. You can use it in commercial projects.
+
+## Quick Start
+
+Install a release binary from the
+[releases page](https://github.com/hgn/tracewerk/releases), or build it with Cargo:
+
+```console
+$ cargo install tracewerk
+```
+
+Give a requirement an ID, set up the trace repository and check the chain:
+
+```console
+$ tracewerk id --role DEF --title "Support prepaid pickup"
+TW:DEF:0EE29784957072DA # Support prepaid pickup
+$ tracewerk init --product shop
+$ tracewerk import
+$ tracewerk check
+```
+
+Put the `TW:DEF:` token in front of the requirement, `TW:IMPL:` in the code that implements
+it, and `TW_VER_` in the name of the test that verifies it. Walk through a complete product in
+the [minimal example](doc/example/minimal.md).
+
+## How it works
 
 ![Systems such as Word, DOORS, Jira, Confluence, Git and CI feed one importer each. Importers write the intermediate format into the trace repository. tracewerk-core computes the chain for CLI, GUI and MCP server. Baselines freeze the chain of a release.](doc/images/architecture.svg)
 
+Each system has one importer. Its connector fetches the data, for example a ReqIF export from
+DOORS or a Word file from SharePoint. Its source adapter converts the data into the
+intermediate format. This is the only step that talks to other systems.
+
+The intermediate format lives in a trace repository, a plain Git repository with one
+directory per source. The Tracewerk core reads only this format and computes the chain:
+coverage, gaps, suspect links and impact. The CLI, the desktop app and the MCP server all
+show the same result.
+
+A baseline freezes the chain of a release. It pins the exact version of every source and
+keeps a copy of every source that has no history of its own.
+
+## How Tracewerk compares
+
+Tracewerk does not replace your requirement tools. It connects them. This is how it differs
+from the usual alternatives.
+
+| | Tracewerk | Reqtify | ALM suites (DOORS, Polarion, Jama, codebeamer) | Docs-as-code (OpenFastTrace, sphinx-needs, StrictDoc) |
+|---|---|---|---|---|
+| Where requirements live | Where they are today | Where they are today | In the suite's database | In text files in Git |
+| How links are made | A `TW:` token in any text | Parsing rules per document type | Links inside the suite | Tags or directives in the files |
+| Other systems | One importer per system | Many connectors, mature | Integrations to other tools | Few or none |
+| Data format | Open JSON Lines, published schema | Tool project and snapshot files | Database, export through ReqIF or API | Open text, tool-specific |
+| Release baselines | Pins every source, verifiable offline | Snapshot of the analysis result | Strong inside the suite | Git tags |
+| Runs | Offline, from Git, in any CI | Desktop, batch mode | Server | Offline, from Git |
+| License | MIT, free | Commercial | Commercial | Open source |
+
+*Reqtify, DOORS, Polarion, Jama Connect and codebeamer are trademarks of their owners.*
+
 ## Documentation
-- [Baselines](doc/baseline.md): freeze the complete trace chain of a release, prove it
-  later and compare it with any other state, even when sources live in Word, DOORS or Jira.
-- [Importers](doc/importers.md): how data from DOORS, Jira, Word and other systems
-  reaches the intermediate format, one importer per system.
+
+- [Baselines](doc/baseline.md): freeze the complete trace chain of a release, prove it later
+  and compare it with any other state, even when sources live in Word, DOORS or Jira.
+- [Importers](doc/importers.md): how data from DOORS, Jira, Word and other systems reaches
+  the intermediate format, one importer per system.
 - [Intermediate format](doc/intermediate-format.md): the data contract between importers,
   the Tracewerk core and baselines, and how it stays stable while it grows.
-- [Minimal example](doc/example/minimal.md): one product from `gh repo create` to its
-  first baseline, with every file of its trace repository.
+- [Minimal example](doc/example/minimal.md): one product from `gh repo create` to its first
+  baseline, with every file of its trace repository.
 
-## Quick Start
+## Development
+
+Software project managed by [Leitwerk](https://github.com/hgn/leitwerk).
+
+Tracewerk is built by [Leitwerk](https://github.com/hgn/leitwerk), an agent factory: AI agents
+do the engineering work, from tests to code to review, while people set the goals and make the
+decisions. Leitwerk runs the agents in separate roles and keeps them to the rules of the
+project.
+
+Tracewerk follows its own rules: its requirements live in `specs/`, and the tests name the
+requirements they verify.
+
 ```bash
 leitwerk doctor
 leitwerk selftest
 leitwerk status
 ```
 
-## Layout
-- `specs/`: Product contract (high-level requirements, derived requirements, glossary, ADRs, spec).
+Layout of this repository:
+
+- `specs/`: Product contract (high-level requirements, derived requirements, glossary, ADRs,
+  spec).
 - `implementation/`: Application source code and unit tests.
 - `tests/component/`: Independent black-box component tests.
-- `tests/scenarios/<name>/`: Fictive company workspaces (for example `small-startup-minimal`) run end to end against the `tracewerk` binary. They are regression tests and showcase examples at once.
-- `.leitwerk/`: Project configuration (`implementation.toml`, `roles.toml`, `budgets.toml`, `ratchet.json`, registries).
+- `tests/scenarios/<name>/`: Fictive company workspaces (for example `small-startup-minimal`)
+  run end to end against the `tracewerk` binary. They are regression tests and showcase
+  examples at once.
+- `.leitwerk/`: Project configuration (`implementation.toml`, `roles.toml`, `budgets.toml`,
+  `ratchet.json`, registries).
 - `.agents/`: Rules, role cards, and core plus project-specific skills.
+- `doc/`: User documentation and its figures.
 - Branch `holdout/main`: Isolated end-to-end acceptance tests.
+
+## License
+
+Tracewerk is open source under the [MIT license](LICENSE).

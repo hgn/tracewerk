@@ -5,8 +5,6 @@ requirements, links and test results from Word, DOORS, Jira, Git or any other
 system and writes them in the [intermediate format](intermediate-format.md).
 There is one importer per system.
 
-> Status: design. This page describes the target mechanism.
-
 ## Two parts: connector and source adapter
 
 | Part | Job | Network | Written by |
