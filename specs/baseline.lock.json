@@ -1,6 +1,6 @@
 {
-  "baseline": "baseline-4.4",
-  "frozen_at": "2026-12-15T09:27:38Z",
+  "baseline": "baseline-4.5",
+  "frozen_at": "2026-12-16T09:22:55Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
@@ -58,7 +58,7 @@
     "specs/design/tracewerk-theme.json": "bd74f2b2dafabee83814c590736dcc5aad0923da53bb906668546a48c0e31eec",
     "specs/glossary.yaml": "066ba077478fa30c14a3559ae432a4773aded739136a405239f0a4d1dff01b9e",
     "specs/hlr.yaml": "5e7bccd1382decc2c8919eab9407550b14bafdd3c8f32f643a7c50588fc9f74b",
-    "specs/requirements.yaml": "2bfc4fc867a277a7cf8bae137c3917612058dd8ff4876d1ba524ce5a37c660f8",
-    "specs/spec.md": "cedf847189e43fd27a446ca8fb1bfa3be28fef8070a5bcc1ad5e873986a62bea"
+    "specs/requirements.yaml": "591d88827c3e3be5bffa0e4e4e9fd2156108ac8b31d0776255507945fa08f7bd",
+    "specs/spec.md": "bc804f67569614a75324a5c152e4e792f7676d3efc4501d89bd1108e9d7ca175"
   }
 }

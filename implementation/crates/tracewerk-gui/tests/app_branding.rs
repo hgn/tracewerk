@@ -1,4 +1,4 @@
-//! REQ-0156 & REQ-0157: approved desktop app icons, Linux .desktop launcher, and root README.
+//! REQ-0156: approved desktop app icons and the Linux .desktop launcher.
 mod common;
 
 use std::fs;
@@ -92,57 +92,4 @@ fn req_0156_linux_install_places_both_svgs_and_resolves_desktop_icon() {
         script_resolved_bytes == spec_light || script_resolved_bytes == spec_dark,
         "installed Icon={script_icon_name} must match an approved app icon byte for byte"
     );
-}
-
-#[test]
-fn req_0157_root_readme_displays_approved_logo_at_top() {
-    let readme_path = common::repo_root().join("README.md");
-    let readme = fs::read_to_string(&readme_path).expect("read root README.md");
-    let spec_logo_path = common::repo_root().join("specs/design/logo/tracewerk-logo.svg");
-    assert!(spec_logo_path.is_file(), "approved logo spec must exist");
-
-    let img_pos = readme
-        .find("specs/design/logo/tracewerk-logo.svg")
-        .expect("README must reference specs/design/logo/tracewerk-logo.svg");
-    let title_pos = readme
-        .find("# Tracewerk")
-        .expect("README must have # Tracewerk title");
-
-    // Logo must appear before the first paragraph and above or alongside the title.
-    let first_paragraph_pos = readme
-        .lines()
-        .scan(0usize, |offset, line| {
-            let start = *offset;
-            *offset += line.len() + 1;
-            Some((start, line.trim()))
-        })
-        .find(|(_, line)| {
-            !line.is_empty()
-                && !line.starts_with('#')
-                && !line.starts_with("<img")
-                && !line.starts_with("![")
-        })
-        .map(|(start, _)| start)
-        .unwrap_or(usize::MAX);
-
-    assert!(
-        img_pos < first_paragraph_pos,
-        "logo must appear before first paragraph"
-    );
-    assert!(
-        img_pos <= title_pos + 120,
-        "logo must appear above or alongside # Tracewerk"
-    );
-
-    let img_tag_end = readme[img_pos..]
-        .find('>')
-        .map(|offset| img_pos + offset + 1)
-        .unwrap_or_else(|| readme.len().min(img_pos + 120));
-    let width_attr = readme[..img_tag_end]
-        .split("width=\"")
-        .nth(1)
-        .and_then(|rest| rest.split('"').next())
-        .and_then(|val| val.parse::<u32>().ok())
-        .expect("logo <img> must specify numeric width >= 24");
-    assert!(width_attr >= 24, "logo width {width_attr} must be >= 24");
 }
