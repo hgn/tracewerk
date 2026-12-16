@@ -12,8 +12,8 @@ permissions:
 
 jobs:
   governance:
-    uses: hgn/leitwerk/.github/workflows/reusable-pr-gate.yml@0fa1898f6f2b5b513061e6edd4f36442bbc9afec
+    uses: hgn/leitwerk/.github/workflows/reusable-pr-gate.yml@d6ac1f951b9a5f1493034589552fdb021a1bdb8a
     with:
       leitwerk_repo: hgn/leitwerk
-      leitwerk_ref: 0fa1898f6f2b5b513061e6edd4f36442bbc9afec
+      leitwerk_ref: d6ac1f951b9a5f1493034589552fdb021a1bdb8a
       git_hash: sha256

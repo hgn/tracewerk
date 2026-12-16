@@ -14,6 +14,9 @@
 
 # Baseline 4.2 starts at REQ-0155 and identifies the app logo used by REQ-0127.
 
+# Baseline 4.5 withdraws REQ-0157. The repository README is documentation, not app
+# behavior, so the app logo requirement no longer covers it. Its ID is not reused.
+
 # REQ-0158 adds the refinement view in the Specify center panel. REQ-0058 still
 # governs the neighbor graph data set only, not the context cards of REQ-0158.
 
@@ -2006,17 +2009,6 @@ requirements:
       Compare both installed SVGs byte for byte with their approved files. Resolve the
       installed .desktop entry's Icon and the running window's icon. Each matches one of
       the two SVGs by file content or by pixels rendered at the same size.
-
-  - id: REQ-0157
-    parent_id: HLR-0012
-    title: Show the approved app logo at the top of the repository README
-    statement: >-
-      Display the app logo from specs/design/logo/ at the top of the repository README.
-    verification: acceptance
-    criterion: >-
-      Render the root README.md. The mark appears before the first paragraph, above or
-      alongside the project title. It is at least 24 px wide and its image source resolves
-      to specs/design/logo/tracewerk-logo.svg.
 
   - id: REQ-0158
     parent_id: HLR-0009

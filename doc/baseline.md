@@ -5,9 +5,7 @@ which requirements existed, how they refine each other, and which architecture,
 code and tests back each of them. Years later you can still show that state,
 prove that nothing in it was altered, and compare it with any other state.
 
-> Status: design. This page describes the target mechanism. The commands shown
-> here are the intended interface. For a walk through all steps, see the
-> [minimal example](example/minimal.md).
+For a walk through all steps, see the [minimal example](example/minimal.md).
 
 ## The problem in one story
 

@@ -99,8 +99,7 @@ and an adaptive layout. It still writes nothing to the workspace. Baseline 4 add
 12. **Work from the redesigned desktop shell** (`REQ-0125`, `REQ-0126`, `REQ-0127`,
     `REQ-0128`, `REQ-0129`). Open the dashboard and select a mode or a priority item.
     The app logo beside File returns to the dashboard (`REQ-0155`). The window and desktop
-    launcher use the application icons (`REQ-0156`). The same mark appears at the top of the
-    repository README (`REQ-0157`).
+    launcher use the application icons (`REQ-0156`).
 13. **Find a requirement by subject** (`REQ-0130`, `REQ-0131`, `REQ-0132`,
     `REQ-0142`, `REQ-0143`). Browse the Northline category tree or the ungrouped
     Market Bell hierarchy. Filter the rows and open the selected requirement.
@@ -471,8 +470,7 @@ Baseline 4.2 fixes the artwork for the app logo and application icons in the
 - Compare release views to all seven SVGs and inspect the 4K type and spacing on screen
   (`REQ-0125`, `REQ-0126`). Inspect icon assets and theme bindings (`REQ-0127`).
 - Compare the menu bar mark in both themes and activate it from Trace & Link (`REQ-0155`).
-  Check the installed icons against the approved SVGs (`REQ-0156`) and inspect the image
-  at the top of the repository README (`REQ-0157`).
+  Check the installed icons against the approved SVGs (`REQ-0156`).
 - Drive mode, overview and category actions through the model (`REQ-0128`, `REQ-0129`,
   `REQ-0132`). Read Markdown and YAML group data and compare branch totals (`REQ-0130`, `REQ-0131`).
 - Compare trace and repair queries with source edges, testcase identities and report lines

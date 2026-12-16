@@ -5,9 +5,8 @@ to its first release. It has two requirements, two source files and two
 tests, all in one code repository. Next to it lives the trace repository,
 `shop-trace`, which holds the evidence.
 
-> Status: design. Commands such as `tracewerk init`, `import`, `review` and
-> `baseline` describe the target workflow. All files of the trace repository
-> at the end of this walk are in [`minimal/`](minimal/), with real hashes.
+All files of the trace repository at the end of this walk are in
+[`minimal/`](minimal/), with real hashes.
 
 ```text
 shop/                      code repository (fictive)

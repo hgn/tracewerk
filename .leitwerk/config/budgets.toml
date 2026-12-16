@@ -17,7 +17,6 @@ pids_limit = 256
 
 [line_limits]
 agents_md = 80
-readme_md = 50
 rule_md = 50
 role_md = 40
 skill_md = 150
