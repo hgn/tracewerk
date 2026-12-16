@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-label="Two colleagues work at the same time. Tracewerk merges imported data, reviews and configuration each by its own rule." font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="h0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d8ea6"/></marker></defs>
+<rect width="1200" height="470" fill="#f4f6fa"/>
+<text x="210.0" y="40.0" font-size="11" font-weight="700" fill="#0067b5" text-anchor="middle" letter-spacing="1" xml:space="preserve">ANNA, LOCAL</text>
+<text x="520.0" y="40.0" font-size="11" font-weight="700" fill="#5e45c4" text-anchor="middle" letter-spacing="1" xml:space="preserve">BEN, LOCAL</text>
+<text x="940.0" y="40.0" font-size="11" font-weight="700" fill="#0a7a55" text-anchor="middle" letter-spacing="1" xml:space="preserve">AFTER TRACEWERK SYNC</text>
+<text x="80.0" y="72.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">trace/requirements/</text>
+<rect x="80.0" y="88.0" width="260.0" height="48.0" rx="9" fill="#dbecfa" stroke="#0067b5" stroke-width="1.2"/>
+<text x="210.0" y="117.0" font-size="13" font-weight="600" fill="#0067b5" text-anchor="middle" xml:space="preserve">imported DOORS baseline 12</text>
+<rect x="390.0" y="88.0" width="260.0" height="48.0" rx="9" fill="#ece6fd" stroke="#5e45c4" stroke-width="1.2"/>
+<text x="520.0" y="117.0" font-size="13" font-weight="600" fill="#5e45c4" text-anchor="middle" xml:space="preserve">imported DOORS baseline 13</text>
+<rect x="810.0" y="82.0" width="260.0" height="60.0" rx="9" fill="#dcf3e9" stroke="#0a7a55" stroke-width="1.6"/>
+<text x="940.0" y="108.0" font-size="14" font-weight="700" fill="#0a7a55" text-anchor="middle" xml:space="preserve">DOORS baseline 13</text>
+<text x="940.0" y="128.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="middle" xml:space="preserve">newer state wins as a whole</text>
+<path d="M342 112 C 370 112, 370 152, 400 152 L 700 152 C 760 152, 760 122, 806 122" fill="none" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h0)"/>
+<line x1="652.0" y1="106.0" x2="806.0" y2="106.0" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h0)"/>
+<text x="80.0" y="200.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">reviews.jsonl</text>
+<rect x="80.0" y="216.0" width="260.0" height="48.0" rx="9" fill="#dbecfa" stroke="#0067b5" stroke-width="1.2"/>
+<text x="210.0" y="245.0" font-size="13" font-weight="600" fill="#0067b5" text-anchor="middle" xml:space="preserve">+3 reviews</text>
+<rect x="390.0" y="216.0" width="260.0" height="48.0" rx="9" fill="#ece6fd" stroke="#5e45c4" stroke-width="1.2"/>
+<text x="520.0" y="245.0" font-size="13" font-weight="600" fill="#5e45c4" text-anchor="middle" xml:space="preserve">+2 reviews</text>
+<rect x="810.0" y="210.0" width="260.0" height="60.0" rx="9" fill="#dcf3e9" stroke="#0a7a55" stroke-width="1.6"/>
+<text x="940.0" y="236.0" font-size="14" font-weight="700" fill="#0a7a55" text-anchor="middle" xml:space="preserve">all 5 reviews</text>
+<text x="940.0" y="256.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="middle" xml:space="preserve">both kept, never conflicts</text>
+<path d="M342 240 C 370 240, 370 280, 400 280 L 700 280 C 760 280, 760 250, 806 250" fill="none" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h0)"/>
+<line x1="652.0" y1="234.0" x2="806.0" y2="234.0" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h0)"/>
+<text x="80.0" y="328.0" font-size="13" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">tracewerk.toml</text>
+<rect x="80.0" y="344.0" width="260.0" height="48.0" rx="9" fill="#dbecfa" stroke="#0067b5" stroke-width="1.2"/>
+<text x="210.0" y="373.0" font-size="13" font-weight="600" fill="#0067b5" text-anchor="middle" xml:space="preserve">changed code.include</text>
+<rect x="390.0" y="344.0" width="260.0" height="48.0" rx="9" fill="#ece6fd" stroke="#5e45c4" stroke-width="1.2"/>
+<text x="520.0" y="373.0" font-size="13" font-weight="600" fill="#5e45c4" text-anchor="middle" xml:space="preserve">added source stories</text>
+<rect x="810.0" y="338.0" width="260.0" height="60.0" rx="9" fill="#dcf3e9" stroke="#0a7a55" stroke-width="1.6"/>
+<text x="940.0" y="364.0" font-size="14" font-weight="700" fill="#0a7a55" text-anchor="middle" xml:space="preserve">both changes</text>
+<text x="940.0" y="384.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="middle" xml:space="preserve">merged key by key</text>
+<path d="M342 368 C 370 368, 370 408, 400 408 L 700 408 C 760 408, 760 378, 806 378" fill="none" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h0)"/>
+<line x1="652.0" y1="362.0" x2="806.0" y2="362.0" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h0)"/>
+<text x="600.0" y="452.0" font-size="12.5" font-weight="600" fill="#4b5c73" text-anchor="middle" xml:space="preserve">No Git conflict markers. Nobody runs git pull, merge or push.</text>
+</svg>

@@ -103,12 +103,13 @@ $ cd ..
 $ gh repo create shop-trace --private --clone
 $ cd shop-trace
 $ tracewerk init --product shop
-created tracewerk.toml
-created .gitignore
-created trace/
-created baselines/
-created reviews.jsonl
+created tracewerk.toml, .gitignore, trace/, baselines/, reviews.jsonl
+committed  init: product shop
+pushed     origin/main
 ```
+
+From here on Tracewerk commits and pushes every change itself. Nobody runs
+Git in the trace repository ([how it works](../database-synchronization.md)).
 
 Fill in the code repository and its three sources. The result is
 [`tracewerk.toml`](minimal/tracewerk.toml):
@@ -160,6 +161,8 @@ $ tracewerk import
 requirements   new, 2 items, 1 edge
 code           new, 4 edges
 test-results   2 passed, tested shop@0557294, clean
+committed  import(requirements), import(code)
+pushed     origin/main
 $ tracewerk check
 2 requirements, 2 verified
 5 links unreviewed
@@ -171,7 +174,8 @@ New links are unreviewed. Someone confirms them once:
 ```console
 $ tracewerk review --all --by j.doe
 5 links confirmed
-$ git add -A && git commit -m "Import shop" && git push
+committed  review: 5 links
+pushed     origin/main
 ```
 
 Only `trace/<source>/items.jsonl` and `reviews.jsonl` are committed. Lines and test
@@ -192,6 +196,8 @@ link on that requirement as suspect:
 $ tracewerk import
 requirements   1 item text changed (0EE29B129ADF18AC)
 code           unchanged
+committed  import(requirements)
+pushed     origin/main
 $ tracewerk suspect
 REF   0EE29B129ADF18AC -> 0EE29784957072DA   requirement text changed
 IMPL  src/orders.py -> 0EE29B129ADF18AC       requirement text changed
@@ -204,7 +210,8 @@ new wording, and confirms:
 ```console
 $ tracewerk review 0EE29B129ADF18AC --by j.doe
 3 links confirmed
-$ git add -A && git commit -m "Import refined pickup rule" && git push
+committed  review: 3 links
+pushed     origin/main
 ```
 
 [`reviews.jsonl`](minimal/reviews.jsonl) now holds both rounds of review.
@@ -223,9 +230,9 @@ Resolving pins
   test-results   run 1042 on shop@0557294   clean, matches pin
 Writing baselines/release-1.0.json, 2 locator files, 1 results file, report.json
 Workspace hash sha256:cb7c...
-$ git add -A && git commit -m "Baseline release-1.0"
-$ git tag -s release-1.0 -m "Baseline release-1.0"
-$ git push --follow-tags
+committed  baseline: release-1.0
+tagged     release-1.0
+pushed     origin/main, release-1.0
 ```
 
 The baseline consists of these files:

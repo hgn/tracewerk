@@ -26,7 +26,9 @@ data, every edit and every test run would look like a change. Kept apart, the
 committed items file changes only when someone really changes the chain.
 
 All files live in the product's
-[trace repository](baseline.md#one-trace-repository-per-product).
+[trace repository](baseline.md#one-trace-repository-per-product). Tracewerk
+commits them and merges the work of colleagues itself, see
+[database synchronization](database-synchronization.md).
 
 ## An items file
 
