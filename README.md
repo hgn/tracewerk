@@ -75,7 +75,7 @@ show the same result.
 A baseline freezes the chain of a release. It pins the exact version of every source and
 keeps a copy of every source that has no history of its own.
 
-## A GUI, for when you would rather click
+## Desktop app
 
 Tracewerk runs completely from the command line, in CI and in scripts. Not everyone dreams in
 JSON, though. So there is also a desktop app, and we think it looks rather good. It shows the
