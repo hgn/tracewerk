@@ -12,6 +12,8 @@ command that changes something commits it and synchronizes with the server,
 and Tracewerk merges the work of colleagues by the meaning of the data, not
 line by line.
 
+![Anna and Ben work on the same trace repository. Tracewerk commits, fetches, merges and pushes at every step, also after Ben was offline and when both changed the same setting.](images/sync-story.svg)
+
 ## The rules at a glance
 
 | Topic | Rule |
@@ -110,6 +112,8 @@ The trailers also mark the commit as made by Tracewerk, which matters for
 Together these commits form an audit trail: who imported which state of which
 source, who confirmed which link, and when.
 
+![The history of a trace repository as git log shows it, every commit made by Tracewerk with trailers](images/sync-git-log.svg)
+
 ## When Tracewerk synchronizes
 
 Synchronization is never a separate step that someone can forget.
@@ -134,6 +138,8 @@ Synchronization is never a separate step that someone can forget.
   its window gets focus. It shows when colleagues changed something and
   merges when the user is not in the middle of an action.
 
+![Every command that changes something takes the lock, fetches and merges, does its work, commits and pushes. Offline, the commit stays local. A refused push fetches and merges again.](images/sync-command.svg)
+
 Without a network, Tracewerk keeps working. Commits stay local, and the next
 command that reaches the server pushes them. `tracewerk check` shows how many
 commits wait.
@@ -149,8 +155,6 @@ of data by what it means:
 | `reviews.jsonl` | Two people confirmed links | Both sets of reviews are kept |
 | `tracewerk.toml` | Two people changed the configuration | Merged key by key |
 | `baselines/` | Two people created a baseline | Both are kept, a name exists once |
-
-![Two colleagues work at the same time. Tracewerk merges imported data, reviews and configuration each by its own rule.](images/sync-merge.svg)
 
 ### Imported data: the newer state wins
 
@@ -170,6 +174,8 @@ DOORS, the newer state wins as a whole. Lines of two imports are never mixed.
 The import that lost stays in the history, and the merge commit names both
 states.
 
+![Anna imported DOORS baseline 12, Ben baseline 13. The higher revision wins as a whole, baseline 12 stays in the history.](images/sync-import.svg)
+
 ### Reviews: only appended
 
 A review confirms that one link is still correct for exactly the current
@@ -179,11 +185,15 @@ removing exact duplicates and writing them in canonical order. This always
 works, without any question to the user. If two people confirm the same link,
 both reviews are kept, and the history shows both.
 
+![Both sides appended reviews. Tracewerk keeps all of them, removes the exact duplicate and writes them in canonical order.](images/sync-reviews.svg)
+
 ### `tracewerk.toml`: merged key by key
 
 Tracewerk reads both sides and their common ancestor and merges them key by
 key. Changes to different keys or different sources merge without a question.
 Comments and the order of the file stay as they are.
+
+![tracewerk.toml merged key by key: keys changed on one side merge silently, a key changed differently on both sides needs a choice](images/sync-config.svg)
 
 Only when both sides changed the same key to different values does Tracewerk
 ask:
@@ -234,6 +244,8 @@ before every command:
 | A commit without Tracewerk trailers, only `tracewerk.toml` | Continue | Warns |
 | A commit without Tracewerk trailers, other files | Stop | Reports it as an error |
 
+![The trace repository tree with a hand-edited tracewerk.toml, a hand-edited items file and a foreign notes.txt, and what Tracewerk does with each](images/sync-foreign.svg)
+
 ```console
 $ tracewerk import
 error: the trace repository holds content Tracewerk did not write
@@ -267,6 +279,8 @@ consistent:
    interrupted, or a lock whose process is gone, it aborts the rebase, frees
    the lock and synchronizes again from the start. Every step can be repeated
    safely, so this always ends in the same state.
+
+![A crash during the rebase loses no work. The next start aborts the rebase, frees the lock and synchronizes again.](images/sync-interrupted.svg)
 
 The user never has to run `git rebase --abort` or remove a lock by hand.
 
