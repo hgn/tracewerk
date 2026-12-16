@@ -75,8 +75,9 @@ Why a separate repository:
 - **Products span repositories.** Firmware, app and backend often live in
   different repositories. The trace repository is the neutral place that ties
   them together.
-- **One writer.** Only `tracewerk import` writes imported data, usually in CI.
-  Nobody edits or merges generated files by hand.
+- **One writer.** Only Tracewerk writes, commits and pushes, usually in CI.
+  Nobody edits or merges generated files by hand. See
+  [database synchronization](database-synchronization.md).
 - **Access.** An auditor, QA or a customer can read the evidence without
   access to the source code.
 - **Retention.** Evidence must be kept for 10 to 25 years. Code repositories
@@ -135,9 +136,9 @@ of that:
 - `tracewerk import --check` imports into memory and compares with the
   committed files. It fails if they differ. Run it in CI of the trace
   repository, so stale data cannot be committed unnoticed.
-- Imported files are never edited or merged by hand. On a merge conflict in
-  `trace/`, take either side and run `tracewerk import` again. The result is
-  defined by the sources alone.
+- Imported files are never edited or merged by hand. When two colleagues
+  import the same source at the same time, the newer state of the source wins
+  as a whole ([details](database-synchronization.md#imported-data-the-newer-state-wins)).
 
 ## Sources and pins
 
@@ -275,8 +276,8 @@ Workspace hash sha256:5d1c...
 
 Creating a baseline is a deliberate act, usually as part of a release. It is
 the only moment when locations, test results and the computed report are
-written to the trace repository. Commit the result and create a signed tag on
-that commit.
+written to the trace repository. Tracewerk commits the result, tags the commit
+with the name of the baseline and pushes both.
 
 ### Verify
 
@@ -317,8 +318,8 @@ difference between two released states and its effect.
 
 ```console
 $ tracewerk baseline list
-release-2.4   2026-12-15   44 of 50 verified   signed
-release-2.3   2026-09-02   41 of 48 verified   signed
+release-2.4   2026-12-15   44 of 50 verified
+release-2.3   2026-09-02   41 of 48 verified
 ```
 
 ## Suspect links and reviews
@@ -361,7 +362,8 @@ items alone, without any extra bookkeeping:
 
 In release mode, suspect and unreviewed links are errors. The ledger only
 grows: an old review is never removed, so it also shows who confirmed what
-and when.
+and when. Because reviews are only appended, the reviews of several
+colleagues always merge without a conflict.
 
 Because the key is the content and not a version number, a review stays valid
 in every baseline that contains the same texts, and it comes back by itself
@@ -374,14 +376,14 @@ never recompute a review, so the ledger is part of every baseline.
   object format) can be used directly, so the content can still be fetched with
   `git cat-file` after a file was moved.
 - The manifest is written in canonical form and has its own hash.
-- A signed Git tag on the commit that adds the manifest closes the chain: the
-  signature covers the commit, the commit covers the manifest, the manifest
-  covers every file and every pin.
+- The Git tag of the baseline names the commit that adds the manifest: the
+  commit covers the manifest, and the manifest covers every file and every
+  pin.
 - The baseline records the Tracewerk version and the producer of every source.
   Tool qualification under DO-330 or ISO 26262 is tied to a tool version, so
   this belongs to the evidence.
 
-![A signed tag covers the commit, the commit the manifest, the manifest every file and pin](images/baseline-integrity.svg)
+![The tag names the commit, the commit covers the manifest, the manifest every file and pin](images/baseline-integrity.svg)
 
 ## Layout of the trace repository
 
@@ -417,4 +419,5 @@ were built with. Details are in
 | Accept test results from any run? | No. Only from a clean run on the pinned commit. | Otherwise "all tests passed" may refer to other code. |
 | Store line numbers? | Only inside a baseline, as display data in the locators. | The `TW:` token is the stable anchor. |
 | SHA-1 or SHA-256? | SHA-256. | SHA-1 is no longer collision resistant; Git itself moved to SHA-256. |
+| Who commits, pulls and pushes? | Tracewerk, around every command that changes something. | See [database synchronization](database-synchronization.md). |
 | Name it snapshot? | No, baseline. | Auditors, standards and requirement tools all say baseline. A snapshot sounds temporary. |

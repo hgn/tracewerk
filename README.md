@@ -99,6 +99,9 @@ from the usual alternatives.
   the intermediate format, one importer per system.
 - [Intermediate format](doc/intermediate-format.md): the data contract between importers,
   the Tracewerk core and baselines, and how it stays stable while it grows.
+- [Database synchronization](doc/database-synchronization.md): how Tracewerk commits, pulls
+  and pushes the trace repository itself and merges the work of colleagues without
+  conflicts.
 - [Minimal example](doc/example/minimal.md): one product from `gh repo create` to its first
   baseline, with every file of its trace repository.
 

@@ -1,36 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" width="1200" height="330" role="img" aria-label="A signed tag covers the commit, the commit covers the manifest, and the manifest covers every file and every pin by its hash." font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
-<defs><marker id="h0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f5a00"/></marker><marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5e45c4"/></marker><marker id="h2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0067b5"/></marker><marker id="h3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4b5c73"/></marker><marker id="h4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0a7a55"/></marker><marker id="h5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0e1a2b"/></marker><marker id="h6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d8ea6"/></marker><marker id="h7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b54708"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" width="1200" height="330" role="img" aria-label="The baseline tag names one commit, the commit covers the manifest, and the manifest covers every file and every pin by its hash." font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="h0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d8ea6"/></marker><marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f5a00"/></marker></defs>
 <rect width="1200" height="330" fill="#f4f6fa"/>
 <rect x="40.0" y="120.0" width="250.0" height="80.0" rx="10" fill="#dcf3e9" stroke="#0a7a55" stroke-width="1.6"/>
-<text x="58.0" y="152.0" font-size="15" font-weight="700" fill="#0a7a55" text-anchor="start" xml:space="preserve">Signed tag</text>
-<text x="58.0" y="176.0" font-size="12.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">release-2.4, GPG or SSH signature</text>
-<line x1="292.0" y1="160.0" x2="338.0" y2="160.0" stroke="#7d8ea6" stroke-width="1.8" marker-end="url(#h6)"/>
-<text x="315.0" y="148.0" font-size="11.5" font-weight="600" fill="#4b5c73" text-anchor="middle" xml:space="preserve">covers</text>
+<text x="58.0" y="152.0" font-size="15" font-weight="700" fill="#0a7a55" text-anchor="start" xml:space="preserve">Tag</text>
+<text x="58.0" y="176.0" font-size="12.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">release-2.4, names one commit</text>
+<line x1="292.0" y1="160.0" x2="338.0" y2="160.0" stroke="#7d8ea6" stroke-width="1.8" marker-end="url(#h0)"/>
+<text x="315.0" y="148.0" font-size="11.5" font-weight="600" fill="#4b5c73" text-anchor="middle" xml:space="preserve">names</text>
 <rect x="340.0" y="120.0" width="250.0" height="80.0" rx="10" fill="#eef2f7" stroke="#0e1a2b" stroke-width="1.6"/>
 <text x="358.0" y="152.0" font-size="15" font-weight="700" fill="#0e1a2b" text-anchor="start" xml:space="preserve">Commit</text>
 <text x="358.0" y="176.0" font-size="12.5" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">SHA-256 of the whole tree</text>
-<line x1="592.0" y1="160.0" x2="638.0" y2="160.0" stroke="#7d8ea6" stroke-width="1.8" marker-end="url(#h6)"/>
+<line x1="592.0" y1="160.0" x2="638.0" y2="160.0" stroke="#7d8ea6" stroke-width="1.8" marker-end="url(#h0)"/>
 <text x="615.0" y="148.0" font-size="11.5" font-weight="600" fill="#4b5c73" text-anchor="middle" xml:space="preserve">covers</text>
 <rect x="640.0" y="120.0" width="250.0" height="80.0" rx="10" fill="#fbefd6" stroke="#8f5a00" stroke-width="1.6"/>
 <text x="658.0" y="152.0" font-size="15" font-weight="700" fill="#8f5a00" text-anchor="start" xml:space="preserve">Manifest</text>
 <text x="658.0" y="176.0" font-size="12.5" font-weight="400" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">baselines/release-2.4.json</text>
 <rect x="1000.0" y="26.0" width="160.0" height="38.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
 <text x="1016.0" y="50.0" font-size="13" font-weight="600" fill="#0e1a2b" text-anchor="start" xml:space="preserve">items files</text>
-<path d="M892 160 C 960 160, 940 45, 998 45" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h0)"/>
+<path d="M892 160 C 960 160, 940 45, 998 45" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h1)"/>
 <rect x="1000.0" y="74.0" width="160.0" height="38.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
 <text x="1016.0" y="98.0" font-size="13" font-weight="600" fill="#0e1a2b" text-anchor="start" xml:space="preserve">frozen copies</text>
-<path d="M892 160 C 960 160, 940 93, 998 93" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h0)"/>
+<path d="M892 160 C 960 160, 940 93, 998 93" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h1)"/>
 <rect x="1000.0" y="122.0" width="160.0" height="38.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
 <text x="1016.0" y="146.0" font-size="13" font-weight="600" fill="#0e1a2b" text-anchor="start" xml:space="preserve">locators</text>
-<path d="M892 160 C 960 160, 940 141, 998 141" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h0)"/>
+<path d="M892 160 C 960 160, 940 141, 998 141" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h1)"/>
 <rect x="1000.0" y="170.0" width="160.0" height="38.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
 <text x="1016.0" y="194.0" font-size="13" font-weight="600" fill="#0e1a2b" text-anchor="start" xml:space="preserve">test results</text>
-<path d="M892 160 C 960 160, 940 189, 998 189" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h0)"/>
+<path d="M892 160 C 960 160, 940 189, 998 189" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h1)"/>
 <rect x="1000.0" y="218.0" width="160.0" height="38.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
 <text x="1016.0" y="242.0" font-size="13" font-weight="600" fill="#0e1a2b" text-anchor="start" xml:space="preserve">report.json</text>
-<path d="M892 160 C 960 160, 940 237, 998 237" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h0)"/>
+<path d="M892 160 C 960 160, 940 237, 998 237" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h1)"/>
 <rect x="1000.0" y="266.0" width="160.0" height="38.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
 <text x="1016.0" y="290.0" font-size="13" font-weight="600" fill="#0e1a2b" text-anchor="start" xml:space="preserve">pins</text>
-<path d="M892 160 C 960 160, 940 285, 998 285" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h0)"/>
+<path d="M892 160 C 960 160, 940 285, 998 285" fill="none" stroke="#8f5a00" stroke-width="1.4" marker-end="url(#h1)"/>
 <text x="870.0" y="312.0" font-size="12.5" font-weight="600" fill="#8f5a00" text-anchor="middle" xml:space="preserve">every one by its SHA-256</text>
 </svg>
