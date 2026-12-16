@@ -88,6 +88,8 @@ same chain the CLI computes. Click an image to enlarge it.
 | [<img src="doc/images/gui-repair.png" alt="Repair mode: queue of failed tests and missing evidence with a fix hint" width="420">](doc/images/gui-repair.png) | **Repair.** Everything that needs work in one queue: failed tests, missing evidence, broken references. Each item explains what it means for the requirement, how to fix it, and opens the right file. |
 | [<img src="doc/images/gui-release.png" alt="Release mode: coverage matrix of requirements against ARCH, IMPL, VER and JUnit" width="420">](doc/images/gui-release.png) | **Release.** The coverage matrix before a release: every requirement against architecture, implementation, verification links and test runs, with readiness per row and an audit export as CSV. |
 
+> Desktop/GUI application, as well as CLI application, is currently available for Linux. Microsoft Windows/MacOS version are on his way (Rust/GPUI base was intentionally selected to support all major platform).
+
 ## How Tracewerk compares
 
 Tracewerk does not replace your requirement tools. It connects them. This is how it differs
