@@ -60,6 +60,7 @@ repository that holds the evidence, not the product:
 |---|---|
 | `tracewerk.toml`: which sources make up the product | Source code, tests, build files |
 | Imported data in the [intermediate format](intermediate-format.md) | Requirements that authors keep next to the code |
+| Title and description of every ID in [`id-data/`](intermediate-format.md#id-data-one-file-per-id) | |
 | Frozen copies of sources without their own history | DOORS, Jira, Confluence themselves |
 | The review ledger | |
 | All baselines | |
@@ -109,7 +110,7 @@ That format keeps three kinds of data apart:
 
 | Kind | Example | Changes | In the trace repository |
 |---|---|---|---|
-| Meaning | Requirement text, attributes, links | Rarely, only by real edits | Committed, shared between baselines |
+| Meaning | Requirement text, attributes, links | Rarely, only by real edits | Committed in `trace/` and `id-data/`, shared between baselines |
 | Location | File, line, DOORS object, Jira key | With almost every edit | Frozen once per baseline |
 | Observation | Test outcomes | With every test run | Frozen once per baseline |
 
@@ -200,7 +201,9 @@ takes over the job:
 
 A baseline is one small file in the trace repository. It names, per source,
 the items file, the pin, the frozen copy, the locators and the test results,
-each with its hash, and the computed report of the whole chain:
+each with its hash. It also names the Git tree of `id-data/`, which covers title
+and description of every ID byte for byte, and the computed report of the
+whole chain:
 
 ```json
 {
@@ -209,6 +212,7 @@ each with its hash, and the computed report of the whole chain:
   "created_by": "tracewerk 1.6.0",
   "workspace_hash": "sha256:5d1c...",
   "report": { "path": "baselines/release-2.4/report.json", "sha256": "4e2a..." },
+  "id_data": { "path": "id-data/", "git_tree": "8e1f..." },
   "sources": [
     {
       "source": "git/shop",
@@ -285,6 +289,7 @@ with the name of the baseline and pushes both.
 $ tracewerk baseline verify release-2.4
 manifest                       ok
 items files (4)                ok, hashes match
+id-data tree                   ok, git tree matches
 frozen copies (3)              ok, hashes match
 locator files (4)              ok, hashes match
 results files (1)              ok, hashes match
@@ -377,8 +382,8 @@ never recompute a review, so the ledger is part of every baseline.
   `git cat-file` after a file was moved.
 - The manifest is written in canonical form and has its own hash.
 - The Git tag of the baseline names the commit that adds the manifest: the
-  commit covers the manifest, and the manifest covers every file and every
-  pin.
+  commit covers the manifest, and the manifest covers every file, the
+  `id-data/` tree and every pin.
 - The baseline records the Tracewerk version and the producer of every source.
   Tool qualification under DO-330 or ISO 26262 is tied to a tool version, so
   this belongs to the evidence.
@@ -393,6 +398,7 @@ never recompute a review, so the ledger is part of every baseline.
 | `trace/<system>/<name>/items.jsonl` | Meaning, one file per source ([why two levels](intermediate-format.md#one-directory-per-system)) | Yes, changes only with meaning |
 | `exports/<system>/<name>/` | Latest raw export of each [importer](importers.md) | No, ignored |
 | `frozen/<system>/<name>/<sha256>` | Frozen raw exports and files | Yes, through Git LFS for large binaries |
+| `id-data/<first two>/<ID>.md` | Title, description and creation of every ID ([details](intermediate-format.md#id-data-one-file-per-id)) | Yes |
 | `reviews.jsonl` | Review ledger for suspect links | Yes |
 | `baselines/<baseline>.json` | Baseline manifest | Yes |
 | `baselines/<baseline>/<system>/<name>/loc.jsonl` | Locators and diagnostics frozen for that baseline | Yes |
@@ -417,6 +423,7 @@ were built with. Details are in
 | Commit all derived data on every import? | No. Only the items files, and only when their meaning changes. | Locations change constantly and would bury real changes in noise. |
 | Rely on the baselines of DOORS or Jama alone? | No. Pin them and freeze an export. | Systems forget versions, and verify must work offline. |
 | Accept test results from any run? | No. Only from a clean run on the pinned commit. | Otherwise "all tests passed" may refer to other code. |
+| Where do title and description live? | In `id-data/`, one Markdown file per ID, outside the source directories. | One place per ID that survives moves between systems, readable diffs, formatting kept. |
 | Store line numbers? | Only inside a baseline, as display data in the locators. | The `TW:` token is the stable anchor. |
 | SHA-1 or SHA-256? | SHA-256. | SHA-1 is no longer collision resistant; Git itself moved to SHA-256. |
 | Who commits, pulls and pushes? | Tracewerk, around every command that changes something. | See [database synchronization](database-synchronization.md). |

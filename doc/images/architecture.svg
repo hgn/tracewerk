@@ -132,12 +132,15 @@
 <rect x="1062" y="398" width="140" height="50" rx="6" fill="none" stroke="#5e45c4" stroke-width="1" stroke-dasharray="5 4"/>
 <text x="1074" y="419" font-size="11.5" font-weight="700" fill="#4b5c73" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">&lt;system&gt;/&lt;name&gt;/</text>
 <text x="1074" y="437" font-size="11" font-weight="400" fill="#6e7e93" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">items.jsonl</text>
-<rect x="150" y="460" width="520.0" height="56" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
-<text x="162" y="482" font-size="12" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">tracewerk.toml</text>
-<text x="162" y="502" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">which systems and repositories make up the product</text>
-<rect x="682.0" y="460" width="520.0" height="56" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
-<text x="694.0" y="482" font-size="12" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">reviews.jsonl</text>
-<text x="694.0" y="502" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">who confirmed which link, after a requirement changed</text>
+<rect x="150.0" y="460" width="342.6666666666667" height="56" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="162.0" y="482" font-size="12" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">tracewerk.toml</text>
+<text x="162.0" y="502" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">which systems make up the product</text>
+<rect x="504.6666666666667" y="460" width="342.6666666666667" height="56" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="516.6666666666667" y="482" font-size="12" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">id-data/</text>
+<text x="516.6666666666667" y="502" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">title and description, one file per ID</text>
+<rect x="859.3333333333334" y="460" width="342.6666666666667" height="56" rx="6" fill="#ffffff" stroke="#dbe2eb" stroke-width="1"/>
+<text x="871.3333333333334" y="482" font-size="12" font-weight="700" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace">reviews.jsonl</text>
+<text x="871.3333333333334" y="502" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="start">who confirmed which link</text>
 <text x="24" y="598" font-size="11" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1.2">TRACEWERK</text>
 <line x1="676.0" y1="532" x2="676.0" y2="578" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#ah)"/>
 <rect x="150" y="580" width="1052" height="64" rx="10" fill="#0e1a2b"/>
