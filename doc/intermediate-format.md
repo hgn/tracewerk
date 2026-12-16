@@ -8,6 +8,40 @@ keep it for years.
 
 The [minimal example](example/minimal.md) shows the format in a real workflow.
 
+## One directory per system
+
+A source is one instance of one technical system: a Git repository, a DOORS
+module, a Jira project, a Word document, the test results of a CI pipeline.
+Its data lives in a directory with exactly two levels, `<system>/<name>`:
+
+| Source | Directory |
+|---|---|
+| Git repository `shop` with requirements, code and tests | `git/shop/` |
+| Git repository `firmware` of a subproject | `git/firmware/` |
+| CI test results of `shop` | `ci/shop/` |
+| DOORS module with the pickup specification | `doors/pickup-spec/` |
+| Jira project `BAK` | `jira/BAK/` |
+| Word document of the customer | `word/customer-spec/` |
+
+- **`<system>`** comes from a fixed list: `git`, `ci`, `doors`, `jama`,
+  `polarion`, `codebeamer`, `jira`, `confluence`, `word`. A new
+  [importer](importers.md) adds a new entry.
+- **`<name>`** is the key of the source in `tracewerk.toml`. Keys are unique per
+  system, so two sources can never collide. A duplicate is a configuration
+  error.
+- **Never deeper.** Groups and subgroups on a Git server change. The key in
+  `tracewerk.toml` stays.
+- **The kind of system, not the provider.** A repository on GitHub and one on
+  GitLab are both `git`. Tracewerk reads a checkout, and repositories move
+  between providers. With `github/shop/`, such a move would rename the
+  directory and change every hash of future baselines.
+- **Test results are their own system.** They come from a CI run with its own
+  pin, the tested commit and the run, not from the repository itself.
+  `ci/shop/` names the repository it tests in `tracewerk.toml`.
+- **One source, several adapters.** A repository often holds Markdown
+  requirements and `TW:` tokens in code. Both adapters write into the same
+  `git/shop/` directory, because both describe the same commit.
+
 ## Three files per source
 
 For each source, its importer writes up to three files in
@@ -15,9 +49,9 @@ For each source, its importer writes up to three files in
 
 | File | Holds | Changes | Committed |
 |---|---|---|---|
-| `trace/<source>/items.jsonl` | **Meaning**: requirements and links | Only when the meaning changes | Yes |
-| `.tracewerk/cache/<source>/loc.jsonl` | **Location**: file and line of each record | With almost every edit | No, copied into each baseline |
-| `.tracewerk/cache/<source>/results.jsonl` | **Observations**: test outcomes | With every test run | No, copied into each baseline |
+| `trace/<system>/<name>/items.jsonl` | **Meaning**: requirements and links | Only when the meaning changes | Yes |
+| `.tracewerk/cache/<system>/<name>/loc.jsonl` | **Location**: file and line of each record | With almost every edit | No, copied into each baseline |
+| `.tracewerk/cache/<system>/<name>/results.jsonl` | **Observations**: test outcomes | With every test run | No, copied into each baseline |
 
 ![One requirement and one test result split into items, loc and results files](images/format-three-files.svg)
 
@@ -33,14 +67,17 @@ commits them and merges the work of colleagues itself, see
 ## An items file
 
 ```jsonl
-{"format":"tracewerk-intermediate","kind":"items","producer":{"name":"tracewerk-markdown","normalizer":"2"},"source":{"adapter":"markdown","name":"requirements"},"type":"header","version":"2.0"}
+{"adapters":[{"name":"markdown","normalizer":"2"},{"name":"text","normalizer":"2"}],"format":"tracewerk-intermediate","kind":"items","source":{"name":"shop","system":"git"},"type":"header","version":"2.0"}
 {"id":"0EE29784957072DA","kind":"requirement","link_hash":"sha256:4f53...","text":"Customers collect orders they have paid for before arrival.","text_hash":"sha256:5927...","title":"Support prepaid pickup","type":"item"}
 {"id":"0EE29B129ADF18AC","kind":"requirement","link_hash":"sha256:1769...","text":"An order is ready for pickup once payment clears and it is not collected yet.","text_hash":"sha256:082c...","title":"Mark paid orders ready","type":"item"}
 {"from":"0EE29B129ADF18AC","role":"REF","to":"0EE29784957072DA","type":"edge"}
+{"from":"src/orders.py","role":"IMPL","to":"0EE29B129ADF18AC","type":"edge"}
 ```
 
-The first line is the header. Then come the records. The complete file is
-[here](example/minimal/trace/requirements/items.jsonl).
+The first line is the header. Then come the records: the two requirements
+from Markdown, the `REF` edge between them and the code edges from `TW:`
+tokens, all from one commit of `shop`. The complete file is
+[here](example/minimal/trace/git/shop/items.jsonl).
 
 ## Records
 
@@ -50,14 +87,15 @@ Every line has a `type`. There are six types.
 
 ### `header`: who wrote the file
 
-The first line of every file. It names the format version, the source adapter and
-the source. Results files also name the tested commit.
+The first line of every file. It names the format version, the source as
+`system` and `name`, and every source adapter that wrote to the file. Results
+files also name the repository they test and the tested commit.
 
 ```jsonl
-{"format":"tracewerk-intermediate","kind":"results","producer":{"name":"tracewerk-junit","normalizer":"2","version":"1.6.0"},"run":{"clean":true,"commit":"0557...","id":"https://ci.example.com/bakery/shop/runs/1042"},"source":{"adapter":"junit","name":"test-results"},"type":"header","version":"2.0"}
+{"adapters":[{"name":"junit","normalizer":"2","version":"1.6.0"}],"format":"tracewerk-intermediate","kind":"results","run":{"clean":true,"commit":"0557...","id":"https://ci.example.com/bakery/shop/runs/1042"},"source":{"name":"shop","system":"ci","tests":"git/shop"},"type":"header","version":"2.0"}
 ```
 
-Items files leave out `producer.version`, so a Tracewerk update does not
+Items files leave out the adapter `version`, so a Tracewerk update does not
 rewrite them. A Word file without any system of its own gets a stable
 `source.document_id`.
 
@@ -132,7 +170,7 @@ the links to that requirement become [suspect](baseline.md#suspect-links-and-rev
 
 ![Three formatted versions normalize to the same hash; a new wording gives a new hash](images/format-normalization.svg)
 
-The `normalizer` field in the header names the version of these rules. If a
+The `normalizer` field of each adapter in the header names the version of these rules. If a
 source adapter changes its rules, that update is committed on its own, never mixed
 into a normal import.
 
@@ -195,8 +233,8 @@ A source adapter can be written in any language. It must:
    output for reference documents.
 
 ```console
-$ tracewerk intermediate validate trace/requirements/items.jsonl
-format 2.0, producer tracewerk-markdown, normalizer 2
-2 items, 1 edge
+$ tracewerk intermediate validate trace/git/shop/items.jsonl
+format 2.0, source git/shop, adapters markdown (normalizer 2), text (normalizer 2)
+2 items, 5 edges
 hashes ok, order ok, canonical ok
 ```

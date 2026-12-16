@@ -67,7 +67,7 @@ DOORS or a Word file from SharePoint. Its source adapter converts the data into 
 intermediate format. This is the only step that talks to other systems.
 
 The intermediate format lives in a trace repository, a plain Git repository with one
-directory per source. The Tracewerk core reads only this format and computes the chain:
+directory per system and name, such as `git/shop/` or `doors/pickup-spec/`. The Tracewerk core reads only this format and computes the chain:
 coverage, gaps, suspect links and impact. The CLI, the desktop app and the MCP server all
 show the same result.
 

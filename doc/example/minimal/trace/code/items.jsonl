@@ -1,5 +1,0 @@
-{"format":"tracewerk-intermediate","kind":"items","producer":{"name":"tracewerk-text","normalizer":"2"},"source":{"adapter":"text","name":"code"},"type":"header","version":"2.0"}
-{"from":"src/pickup.py","role":"IMPL","to":"0EE29784957072DA","type":"edge"}
-{"from":"src/orders.py","role":"IMPL","to":"0EE29B129ADF18AC","type":"edge"}
-{"from":"tests/test_pickup.py","role":"VER","to":"0EE29784957072DA","type":"edge"}
-{"from":"tests/test_orders.py","role":"VER","to":"0EE29B129ADF18AC","type":"edge"}

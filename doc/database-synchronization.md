@@ -86,7 +86,7 @@ Every command that changes the trace repository ends with a commit:
 | A changed `tracewerk.toml` | One commit at the next synchronization |
 
 One commit per source keeps the history of each source apart:
-`git log -- trace/requirements/` shows every import of the requirements and
+`git log -- trace/doors/pickup-spec/` shows every import of that DOORS module and
 nothing else.
 
 Tracewerk writes the commit message. The subject names what happened, the
@@ -94,17 +94,17 @@ body counts the changes, and trailers carry the details in a form a program
 can read:
 
 ```text
-import(requirements): DOORS baseline 12 -> 13
+import(doors/pickup-spec): DOORS baseline 12 -> 13
 
 3 items added, 5 changed, 1 removed. 2 links became suspect.
 
-Tracewerk-Command: import requirements
+Tracewerk-Command: import doors/pickup-spec
 Tracewerk-Version: 1.2.0
-Tracewerk-Source: requirements
+Tracewerk-Source: doors/pickup-spec
 Tracewerk-Source-Revision: doors-baseline-13
 ```
 
-The subject starts with one of `init`, `import(<source>)`, `review`,
+The subject starts with one of `init`, `import(<system>/<name>)`, `review`,
 `baseline`, `config` or `repair`. The author is the Git identity of the user.
 The trailers also mark the commit as made by Tracewerk, which matters for
 [foreign content](#only-trace-data).
@@ -151,7 +151,7 @@ of data by what it means:
 
 | Data | When both sides changed it | Result |
 |---|---|---|
-| `trace/<source>/` | Two people imported the same source | The newer state of the source wins as a whole |
+| `trace/<system>/<name>/` | Two people imported the same source | The newer state of the source wins as a whole |
 | `reviews.jsonl` | Two people confirmed links | Both sets of reviews are kept |
 | `tracewerk.toml` | Two people changed the configuration | Merged key by key |
 | `baselines/` | Two people created a baseline | Both are kept, a name exists once |
@@ -200,10 +200,10 @@ ask:
 
 ```console
 $ tracewerk sync
-conflict in tracewerk.toml: sources.requirements.include
-  mine     ["spec/requirements.md"]
-  theirs   ["spec/requirements.md", "spec/pickup.md"]
-$ tracewerk sync --take theirs sources.requirements.include
+conflict in tracewerk.toml: doors.pickup-spec.module
+  mine     "Pickup v2"
+  theirs   "Pickup 2027"
+$ tracewerk sync --take theirs doors.pickup-spec.module
 merged     tracewerk.toml
 pushed     origin/main
 ```
@@ -250,7 +250,7 @@ before every command:
 $ tracewerk import
 error: the trace repository holds content Tracewerk did not write
   notes.txt                            foreign file, remove it
-  trace/requirements/items.jsonl       edited by hand, run tracewerk repair
+  trace/git/shop/items.jsonl           edited by hand, run tracewerk repair
 ```
 
 `tracewerk repair` restores every file that Tracewerk writes and commits the

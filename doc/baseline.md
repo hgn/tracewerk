@@ -122,10 +122,10 @@ records, fingerprints, normalization and canonical serialization in detail.
 
 ```console
 $ tracewerk import
-counter-requirements   unchanged
-pickup-spec            unchanged
-stories                1 item text changed (BAK-142), 2 links now suspect
-customer-spec          unchanged
+git/shop             unchanged
+doors/pickup-spec    unchanged
+jira/BAK             1 item text changed (BAK-142), 2 links now suspect
+word/customer-spec   unchanged
 ```
 
 ### Keeping imported data current
@@ -145,7 +145,7 @@ of that:
 A baseline must name, for each source, the exact state it was built from. That
 reference is the pin. Every source that is not a Git repository is frozen as
 well: Tracewerk stores the raw export or file byte for byte under
-`frozen/<source>/`, named by its SHA-256. The pin of the origin system stays
+`frozen/<system>/<name>/`, named by its SHA-256. The pin of the origin system stays
 in the baseline as provenance.
 
 | Source | Pin | Frozen copy |
@@ -211,47 +211,47 @@ each with its hash, and the computed report of the whole chain:
   "report": { "path": "baselines/release-2.4/report.json", "sha256": "4e2a..." },
   "sources": [
     {
-      "name": "counter-requirements",
-      "producer": "tracewerk-markdown 1.6.0",
-      "items": { "path": "trace/counter-requirements/items.jsonl", "sha256": "9f3a..." },
-      "pin": { "kind": "git", "repo": "shop", "commit": "3bf9736..." },
-      "locators": { "path": "baselines/release-2.4/counter-requirements/loc.jsonl", "sha256": "c21e..." }
+      "source": "git/shop",
+      "producers": ["tracewerk-markdown 1.6.0", "tracewerk-text 1.6.0"],
+      "items": { "path": "trace/git/shop/items.jsonl", "sha256": "9f3a..." },
+      "pin": { "kind": "git", "url": "https://git.example.com/bakery/shop.git", "commit": "3bf9736..." },
+      "locators": { "path": "baselines/release-2.4/git/shop/loc.jsonl", "sha256": "c21e..." }
     },
     {
-      "name": "pickup-spec",
-      "producer": "doors-reqif-export 4.2",
-      "items": { "path": "trace/pickup-spec/items.jsonl", "sha256": "77b0..." },
+      "source": "doors/pickup-spec",
+      "producers": ["doors-reqif-export 4.2"],
+      "items": { "path": "trace/doors/pickup-spec/items.jsonl", "sha256": "77b0..." },
       "pin": { "kind": "doors-next", "configuration": "https://doors.example/rm/cm/baseline/_8fQ..." },
-      "frozen": { "path": "frozen/pickup-spec/2c9d...", "sha256": "2c9d..." },
-      "locators": { "path": "baselines/release-2.4/pickup-spec/loc.jsonl", "sha256": "e04a..." }
+      "frozen": { "path": "frozen/doors/pickup-spec/2c9d...", "sha256": "2c9d..." },
+      "locators": { "path": "baselines/release-2.4/doors/pickup-spec/loc.jsonl", "sha256": "e04a..." }
     },
     {
-      "name": "stories",
-      "producer": "jira-export 2.0",
-      "items": { "path": "trace/stories/items.jsonl", "sha256": "a4c9..." },
+      "source": "jira/BAK",
+      "producers": ["jira-export 2.0"],
+      "items": { "path": "trace/jira/BAK/items.jsonl", "sha256": "a4c9..." },
       "pin": { "kind": "jira", "query": "project = BAK", "fetched_at": "2026-12-15T21:04:11Z" },
-      "frozen": { "path": "frozen/stories/e81d...", "sha256": "e81d..." },
-      "locators": { "path": "baselines/release-2.4/stories/loc.jsonl", "sha256": "1b77..." }
+      "frozen": { "path": "frozen/jira/BAK/e81d...", "sha256": "e81d..." },
+      "locators": { "path": "baselines/release-2.4/jira/BAK/loc.jsonl", "sha256": "1b77..." }
     },
     {
-      "name": "customer-spec",
-      "producer": "tracewerk-docx 0.3.1",
-      "items": { "path": "trace/customer-spec/items.jsonl", "sha256": "51ff..." },
+      "source": "word/customer-spec",
+      "producers": ["tracewerk-docx 0.3.1"],
+      "items": { "path": "trace/word/customer-spec/items.jsonl", "sha256": "51ff..." },
       "pin": { "kind": "file", "document_id": "CUST-SPEC-PICKUP", "original_name": "customer-spec-pickup.docx", "imported_by": "j.doe" },
-      "frozen": { "path": "frozen/customer-spec/0b7c...", "sha256": "0b7c..." },
-      "locators": { "path": "baselines/release-2.4/customer-spec/loc.jsonl", "sha256": "90d2..." }
+      "frozen": { "path": "frozen/word/customer-spec/0b7c...", "sha256": "0b7c..." },
+      "locators": { "path": "baselines/release-2.4/word/customer-spec/loc.jsonl", "sha256": "90d2..." }
     },
     {
-      "name": "test-results",
-      "producer": "tracewerk-junit 1.6.0",
-      "pin": { "kind": "test-run", "repo": "shop", "tested_commit": "3bf9736...", "clean": true, "run": "https://ci.example/shop/runs/8812" },
-      "results": { "path": "baselines/release-2.4/test-results/results.jsonl", "sha256": "d83f..." }
+      "source": "ci/shop",
+      "producers": ["tracewerk-junit 1.6.0"],
+      "pin": { "kind": "test-run", "tests": "git/shop", "tested_commit": "3bf9736...", "clean": true, "run": "https://ci.example/shop/runs/8812" },
+      "results": { "path": "baselines/release-2.4/ci/shop/results.jsonl", "sha256": "d83f..." }
     }
   ]
 }
 ```
 
-The producer and its version are recorded here, once per baseline, and not in
+The producers and their versions are recorded here, once per baseline, and not in
 the committed items files. A Tracewerk update therefore does not touch any
 committed file unless the meaning really changes. Because files are
 identified by content, two baselines of an unchanged product point to the
@@ -265,11 +265,11 @@ its results and its report.
 ```console
 $ tracewerk baseline create release-2.4
 Resolving pins
-  counter-requirements   git shop@3bf9736
-  pickup-spec            doors-next baseline _8fQ...   frozen sha256:2c9d...
-  stories                jira project = BAK            frozen sha256:e81d...
-  customer-spec          file CUST-SPEC-PICKUP         frozen sha256:0b7c...
-  test-results           run 8812 on shop@3bf9736      clean, matches pin
+  git/shop             commit 3bf9736
+  doors/pickup-spec    doors-next baseline _8fQ...      frozen sha256:2c9d...
+  jira/BAK             jira project = BAK               frozen sha256:e81d...
+  word/customer-spec   file CUST-SPEC-PICKUP            frozen sha256:0b7c...
+  ci/shop              run 8812 on git/shop@3bf9736     clean, matches pin
 Writing baselines/release-2.4.json, 4 locator files, 1 results file, report.json
 Workspace hash sha256:5d1c...
 ```
@@ -389,15 +389,15 @@ never recompute a review, so the ledger is part of every baseline.
 
 | Path | Content | Committed |
 |---|---|---|
-| `tracewerk.toml` | Repositories and sources of the product | Yes |
-| `trace/<source>/items.jsonl` | Meaning, one file per source | Yes, changes only with meaning |
-| `exports/<source>/` | Latest raw export of each [importer](importers.md) | No, ignored |
-| `frozen/<source>/<sha256>` | Frozen raw exports and files | Yes, through Git LFS for large binaries |
+| `tracewerk.toml` | The sources of the product, one table per system and name | Yes |
+| `trace/<system>/<name>/items.jsonl` | Meaning, one file per source ([why two levels](intermediate-format.md#one-directory-per-system)) | Yes, changes only with meaning |
+| `exports/<system>/<name>/` | Latest raw export of each [importer](importers.md) | No, ignored |
+| `frozen/<system>/<name>/<sha256>` | Frozen raw exports and files | Yes, through Git LFS for large binaries |
 | `reviews.jsonl` | Review ledger for suspect links | Yes |
-| `baselines/<name>.json` | Baseline manifest | Yes |
-| `baselines/<name>/<source>/loc.jsonl` | Locators and diagnostics frozen for that baseline | Yes |
-| `baselines/<name>/<source>/results.jsonl` | Test outcomes frozen for that baseline | Yes |
-| `baselines/<name>/report.json` | Computed chain and coverage of that baseline | Yes |
+| `baselines/<baseline>.json` | Baseline manifest | Yes |
+| `baselines/<baseline>/<system>/<name>/loc.jsonl` | Locators and diagnostics frozen for that baseline | Yes |
+| `baselines/<baseline>/<system>/<name>/results.jsonl` | Test outcomes frozen for that baseline | Yes |
+| `baselines/<baseline>/report.json` | Computed chain and coverage of that baseline | Yes |
 | `.tracewerk/cache/` | Live locators, results and import state | No, ignored |
 
 ## When a source adapter changes
