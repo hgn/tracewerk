@@ -1,5 +1,0 @@
-{"format":"tracewerk-intermediate","kind":"loc","producer":{"name":"tracewerk-text","normalizer":"2","version":"1.6.0"},"source":{"adapter":"text","name":"code"},"type":"header","version":"2.0"}
-{"anchor":"TW:IMPL:0EE29784957072DA","file":"src/pickup.py","line":1,"ref":"edge:IMPL:0EE29784957072DA:src/pickup.py","type":"loc"}
-{"anchor":"TW:IMPL:0EE29B129ADF18AC","file":"src/orders.py","line":1,"ref":"edge:IMPL:0EE29B129ADF18AC:src/orders.py","type":"loc"}
-{"anchor":"TW_VER_0EE29784957072DA","file":"tests/test_pickup.py","line":4,"ref":"edge:VER:0EE29784957072DA:tests/test_pickup.py","type":"loc"}
-{"anchor":"TW_VER_0EE29B129ADF18AC","file":"tests/test_orders.py","line":4,"ref":"edge:VER:0EE29B129ADF18AC:tests/test_orders.py","type":"loc"}

@@ -18,7 +18,7 @@ shop/                      code repository (fictive)
 
 shop-trace/                trace repository, see minimal/
 ├── tracewerk.toml
-├── trace/
+├── trace/git/shop/
 ├── reviews.jsonl
 └── baselines/
 ```
@@ -111,31 +111,34 @@ pushed     origin/main
 From here on Tracewerk commits and pushes every change itself. Nobody runs
 Git in the trace repository ([how it works](../database-synchronization.md)).
 
-Fill in the code repository and its three sources. The result is
+Add the two sources of `shop`: the repository itself, which holds the
+requirements, the code and the tests, and the test results of its CI. Each is a
+table `[<system>.<name>]`, and its data lands in `trace/<system>/<name>/`
+([why](../intermediate-format.md#one-directory-per-system)). The result is
 [`tracewerk.toml`](minimal/tracewerk.toml):
 
 ```toml
-[repos.shop]
+# One table per system and name. The directory in trace/ is git/shop/.
+[git.shop]
 url = "https://git.example.com/bakery/shop.git"
 path = "../shop"
 
-[[sources]]
-name = "requirements"
+[[git.shop.read]]
 adapter = "markdown"
-repo = "shop"
 include = ["spec/requirements.md"]
 
-[[sources]]
-name = "code"
+[[git.shop.read]]
 adapter = "text"
-repo = "shop"
 include = ["src/*.py", "tests/*.py"]
 
-[[sources]]
-name = "test-results"
+# Test results are their own system: they come from a CI run, not from the repository.
+[ci.shop]
+tests = "git/shop"
+path = "../shop/reports"
+
+[[ci.shop.read]]
 adapter = "junit"
-repo = "shop"
-include = ["reports/junit.xml"]
+include = ["junit.xml"]
 ```
 
 Both repositories are checked out side by side. Tracewerk never fetches
@@ -158,10 +161,9 @@ look during development.
 $ (cd ../shop && pytest --junitxml=reports/junit.xml)
 2 passed
 $ tracewerk import
-requirements   new, 2 items, 1 edge
-code           new, 4 edges
-test-results   2 passed, tested shop@0557294, clean
-committed  import(requirements), import(code)
+git/shop   new, 2 items, 5 edges
+ci/shop    2 passed, tested git/shop@0557294, clean
+committed  import(git/shop)
 pushed     origin/main
 $ tracewerk check
 2 requirements, 2 verified
@@ -178,7 +180,7 @@ committed  review: 5 links
 pushed     origin/main
 ```
 
-Only `trace/<source>/items.jsonl` and `reviews.jsonl` are committed. Lines and test
+Only `trace/git/shop/items.jsonl` and `reviews.jsonl` are committed. Lines and test
 outcomes stay in `.tracewerk/cache/`.
 
 ## 7. Change a requirement
@@ -194,9 +196,8 @@ link on that requirement as suspect:
 
 ```console
 $ tracewerk import
-requirements   1 item text changed (0EE29B129ADF18AC)
-code           unchanged
-committed  import(requirements)
+git/shop   1 item text changed (0EE29B129ADF18AC)
+committed  import(git/shop)
 pushed     origin/main
 $ tracewerk suspect
 REF   0EE29B129ADF18AC -> 0EE29784957072DA   requirement text changed
@@ -225,11 +226,10 @@ Then:
 $ tracewerk import
 $ tracewerk baseline create release-1.0
 Resolving pins
-  requirements   git shop@0557294
-  code           git shop@0557294
-  test-results   run 1042 on shop@0557294   clean, matches pin
-Writing baselines/release-1.0.json, 2 locator files, 1 results file, report.json
-Workspace hash sha256:cb7c...
+  git/shop   commit 0557294
+  ci/shop    run 1042 on git/shop@0557294   clean, matches pin
+Writing baselines/release-1.0.json, 1 locator file, 1 results file, report.json
+Workspace hash sha256:5b1c...
 committed  baseline: release-1.0
 tagged     release-1.0
 pushed     origin/main, release-1.0
@@ -240,19 +240,17 @@ The baseline consists of these files:
 | File | Content |
 |---|---|
 | [`baselines/release-1.0.json`](minimal/baselines/release-1.0.json) | The manifest: pins and the hash of every file below |
-| [`trace/requirements/items.jsonl`](minimal/trace/requirements/items.jsonl) | Requirements and the `REF` edge |
-| [`trace/code/items.jsonl`](minimal/trace/code/items.jsonl) | `IMPL` and `VER` edges |
+| [`trace/git/shop/items.jsonl`](minimal/trace/git/shop/items.jsonl) | Requirements, the `REF` edge and the `IMPL` and `VER` edges |
 | [`reviews.jsonl`](minimal/reviews.jsonl) | Who confirmed which link |
-| [`baselines/release-1.0/requirements/loc.jsonl`](minimal/baselines/release-1.0/requirements/loc.jsonl) | Lines of the requirements |
-| [`baselines/release-1.0/code/loc.jsonl`](minimal/baselines/release-1.0/code/loc.jsonl) | Lines of code and tests |
-| [`baselines/release-1.0/test-results/results.jsonl`](minimal/baselines/release-1.0/test-results/results.jsonl) | The two passed tests and the tested commit |
+| [`baselines/release-1.0/git/shop/loc.jsonl`](minimal/baselines/release-1.0/git/shop/loc.jsonl) | Lines of requirements, code and tests |
+| [`baselines/release-1.0/ci/shop/results.jsonl`](minimal/baselines/release-1.0/ci/shop/results.jsonl) | The two passed tests and the tested commit |
 | [`baselines/release-1.0/report.json`](minimal/baselines/release-1.0/report.json) | The computed chain: 2 of 2 requirements verified |
 
 Every file hash in the manifest can be checked with plain tools:
 
 ```console
-$ sha256sum trace/requirements/items.jsonl
-24b8...  trace/requirements/items.jsonl
+$ sha256sum trace/git/shop/items.jsonl
+34fd...  trace/git/shop/items.jsonl
 ```
 
 ## 9. Years later
@@ -260,10 +258,10 @@ $ sha256sum trace/requirements/items.jsonl
 ```console
 $ tracewerk baseline verify release-1.0
 manifest                       ok
-items files (2)                ok, hashes match
-locator files (2)              ok, hashes match
+items files (1)                ok, hashes match
+locator files (1)              ok, hashes match
 results files (1)              ok, hashes match
-pins                           3 of 3 resolved
+pins                           2 of 2 resolved
 re-derived items               identical to baseline
 recomputed report              identical to baseline
 anchors                        8 of 8 found
