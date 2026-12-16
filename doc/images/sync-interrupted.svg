@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="A crash during the rebase loses no work. The commit was made before the network step, and the next start cleans up and synchronizes again." font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="h0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0067b5"/></marker><marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d8ea6"/></marker><marker id="h2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5e45c4"/></marker><marker id="h3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b54708"/></marker><marker id="h4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4b5c73"/></marker><marker id="h5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#dbe2eb"/></marker><marker id="h6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0a7a55"/></marker><marker id="h7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e7e93"/></marker><marker id="h8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b42318"/></marker></defs>
+<rect width="1200" height="300" fill="#f4f6fa"/>
+<text x="40.0" y="40.0" font-size="11" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1" xml:space="preserve">FIRST RUN</text>
+<rect x="40.0" y="56.0" width="150.0" height="56.0" rx="9" fill="#dcf3e9" stroke="#0a7a55" stroke-width="1.2"/>
+<text x="115.0" y="82.0" font-size="14" font-weight="700" fill="#0a7a55" text-anchor="middle" xml:space="preserve">commit</text>
+<text x="115.0" y="100.0" font-size="11" font-weight="400" fill="#4b5c73" text-anchor="middle" xml:space="preserve">work is safe</text>
+<line x1="192.0" y1="84.0" x2="216.0" y2="84.0" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h1)"/>
+<rect x="220.0" y="56.0" width="150.0" height="56.0" rx="9" fill="#dcf3e9" stroke="#0a7a55" stroke-width="1.2"/>
+<text x="295.0" y="82.0" font-size="14" font-weight="700" fill="#0a7a55" text-anchor="middle" xml:space="preserve">fetch</text>
+<line x1="372.0" y1="84.0" x2="396.0" y2="84.0" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h1)"/>
+<rect x="400.0" y="56.0" width="150.0" height="56.0" rx="9" fill="#fdead7" stroke="#b54708" stroke-width="1.2"/>
+<text x="475.0" y="82.0" font-size="14" font-weight="700" fill="#b54708" text-anchor="middle" xml:space="preserve">rebase</text>
+<path d="M560 60 L590 84 L574 86 L600 112 L566 92 L582 90 Z" fill="#b42318" stroke="#b42318" stroke-width="1.2"/>
+<text x="620.0" y="82.0" font-size="13" font-weight="700" fill="#b42318" text-anchor="start" xml:space="preserve">crash, Ctrl+C or lost network</text>
+<text x="620.0" y="100.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">rebase half done, lock left behind</text>
+<text x="40.0" y="170.0" font-size="11" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1" xml:space="preserve">NEXT START</text>
+<rect x="40.0" y="186.0" width="190.0" height="56.0" rx="9" fill="#dbecfa" stroke="#0067b5" stroke-width="1.2"/>
+<text x="135.0" y="212.0" font-size="14" font-weight="700" fill="#0067b5" text-anchor="middle" xml:space="preserve">abort rebase</text>
+<text x="135.0" y="230.0" font-size="11" font-weight="400" fill="#4b5c73" text-anchor="middle" xml:space="preserve">back to own commits</text>
+<line x1="232.0" y1="214.0" x2="256.0" y2="214.0" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h1)"/>
+<rect x="260.0" y="186.0" width="190.0" height="56.0" rx="9" fill="#dbecfa" stroke="#0067b5" stroke-width="1.2"/>
+<text x="355.0" y="212.0" font-size="14" font-weight="700" fill="#0067b5" text-anchor="middle" xml:space="preserve">free lock</text>
+<text x="355.0" y="230.0" font-size="11" font-weight="400" fill="#4b5c73" text-anchor="middle" xml:space="preserve">its process is gone</text>
+<line x1="452.0" y1="214.0" x2="476.0" y2="214.0" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h1)"/>
+<rect x="480.0" y="186.0" width="190.0" height="56.0" rx="9" fill="#dbecfa" stroke="#0067b5" stroke-width="1.2"/>
+<text x="575.0" y="212.0" font-size="14" font-weight="700" fill="#0067b5" text-anchor="middle" xml:space="preserve">sync again</text>
+<text x="575.0" y="230.0" font-size="11" font-weight="400" fill="#4b5c73" text-anchor="middle" xml:space="preserve">from the start</text>
+<line x1="672.0" y1="214.0" x2="696.0" y2="214.0" stroke="#7d8ea6" stroke-width="1.4" marker-end="url(#h1)"/>
+<circle cx="712.0" cy="214.0" r="11" fill="#0a7a55"/>
+<path d="M707 214 l3.5 4 l6.5 -8" fill="none" stroke="#fff" stroke-width="2.4"/>
+<text x="734.0" y="210.0" font-size="13" font-weight="700" fill="#0a7a55" text-anchor="start" xml:space="preserve">same state as without the crash</text>
+<text x="734.0" y="228.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">every step can be repeated safely</text>
+<text x="40.0" y="284.0" font-size="12" font-weight="400" fill="#4b5c73" text-anchor="start" xml:space="preserve">The user never runs git rebase --abort or removes a lock by hand.</text>
+</svg>
