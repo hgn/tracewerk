@@ -45,11 +45,13 @@ Its data lives in a directory with exactly two levels, `<system>/<name>`:
 ## Three files per source
 
 For each source, its importer writes up to three files in
-[JSON Lines](https://jsonlines.org/): one JSON object per line.
+[JSON Lines](https://jsonlines.org/), one JSON object per line, and the
+[`id-data/` entries](#id-data-one-file-per-id) of the IDs it defines.
 
 | File | Holds | Changes | Committed |
 |---|---|---|---|
-| `trace/<system>/<name>/items.jsonl` | **Meaning**: requirements and links | Only when the meaning changes | Yes |
+| `trace/<system>/<name>/items.jsonl` | **Meaning**: requirements, their hashes and links | Only when the meaning changes | Yes |
+| `id-data/<first two>/<ID>.md` | **Wording**: title and description of each ID the source defines | Only when the wording changes | Yes |
 | `.tracewerk/cache/<system>/<name>/loc.jsonl` | **Location**: file and line of each record | With almost every edit | No, copied into each baseline |
 | `.tracewerk/cache/<system>/<name>/results.jsonl` | **Observations**: test outcomes | With every test run | No, copied into each baseline |
 
@@ -64,19 +66,96 @@ All files live in the product's
 commits them and merges the work of colleagues itself, see
 [database synchronization](database-synchronization.md).
 
+## `id-data/`: one file per ID
+
+Title and description of every ID live in one Markdown file per ID, outside the
+source directories:
+
+```text
+id-data/
+└── 0E/
+    ├── 0EE29784957072DA.md
+    └── 0EE29B129ADF18AC.md
+```
+
+```markdown
++++
+title = "Mark paid orders ready"
+created_by = "J. Doe <j.doe@example.com>"
+created_at = 2026-12-01T09:01:00Z
+created_via = "tracewerk id"
++++
+An order is ready for pickup once payment clears and it is not collected yet.
+```
+
+The head between the `+++` lines is TOML. Everything after it is the
+description, in Markdown, so lists, tables and emphasis of the source survive.
+The complete files are in the [minimal example](example/minimal/id-data/0E/).
+
+Why one global file per ID:
+
+- **One place per ID.** The desktop app, the MCP server or an auditor open
+  `id-data/0E/0EE29B129ADF18AC.md` directly, without knowing which source
+  defines the requirement. A search for the ID finds the file by its name.
+- **Moves change nothing.** If a requirement moves from DOORS to Polarion, or
+  from `git/shop` to `git/shop-v2`, its file stays where it is, and its
+  `git log` tells the whole story of that requirement.
+- **Readable diffs.** A changed sentence is a changed line in Markdown, not a
+  changed line of JSON.
+- **A file per ID** needs no escaping. A description may hold its own headings
+  or code blocks.
+
+The directory level is made of the first two characters of the ID, like the
+object store of Git, so no directory grows too large. The file name keeps the
+full ID.
+
+### Fields
+
+| Field | Written by | In `text_hash` |
+|---|---|---|
+| `title` | The source on every import. Before the first import, optional from `tracewerk id --title` | Yes |
+| Description, the Markdown after the head | The source on every import. Before the first import, optional from `tracewerk id --description` | Yes, normalized |
+| `status`, `rationale`, `coverage_rule`, `attrs` | The source, if it has them | Yes |
+| `note` | The source | No |
+| `ext.<domain>` | The source or another tool | Only with `semantic = true` |
+| `created_by` | Git identity of whoever created the ID: `Name <email>` | No |
+| `created_at` | When the ID was created, UTC | No |
+| `created_via` | `tracewerk id`, or `import` for an ID first seen in a source | No |
+
+Each field has one owner:
+
+- `created_by`, `created_at` and `created_via` are written once, by whoever
+  creates the file, and never change.
+- All other fields belong to the source. Every import writes them again from
+  the source and replaces the values given to `tracewerk id`.
+
+`tracewerk id` always creates the entry, even without a title. An ID that no
+source defines yet is **reserved**: `tracewerk check` lists it as information,
+not as an error. If an import finds an ID that was never created with
+`tracewerk id`, for example a token typed into DOORS by hand, it creates the
+entry with `created_via = "import"`, the importing user and the time of the
+import.
+
+Which source defines an ID is not stored in the file. It follows from the items
+files: the source whose `items.jsonl` holds an `item` with that ID. An ID that
+two sources define is an error that `tracewerk check` reports with both
+sources. Tracewerk never deletes an entry. An ID that disappears from its
+source becomes reserved again, and its history stays.
+
 ## An items file
 
 ```jsonl
 {"adapters":[{"name":"markdown","normalizer":"2"},{"name":"text","normalizer":"2"}],"format":"tracewerk-intermediate","kind":"items","source":{"name":"shop","system":"git"},"type":"header","version":"2.0"}
-{"id":"0EE29784957072DA","kind":"requirement","link_hash":"sha256:4f53...","text":"Customers collect orders they have paid for before arrival.","text_hash":"sha256:5927...","title":"Support prepaid pickup","type":"item"}
-{"id":"0EE29B129ADF18AC","kind":"requirement","link_hash":"sha256:1769...","text":"An order is ready for pickup once payment clears and it is not collected yet.","text_hash":"sha256:082c...","title":"Mark paid orders ready","type":"item"}
+{"id":"0EE29784957072DA","kind":"requirement","link_hash":"sha256:4f53...","text_hash":"sha256:5927...","type":"item"}
+{"id":"0EE29B129ADF18AC","kind":"requirement","link_hash":"sha256:1769...","text_hash":"sha256:082c...","type":"item"}
 {"from":"0EE29B129ADF18AC","role":"REF","to":"0EE29784957072DA","type":"edge"}
 {"from":"src/orders.py","role":"IMPL","to":"0EE29B129ADF18AC","type":"edge"}
 ```
 
 The first line is the header. Then come the records: the two requirements
 from Markdown, the `REF` edge between them and the code edges from `TW:`
-tokens, all from one commit of `shop`. The complete file is
+tokens, all from one commit of `shop`. Title and description of each
+requirement are not here, they are in its [`id-data/` entry](#id-data-one-file-per-id). The complete file is
 [here](example/minimal/trace/git/shop/items.jsonl).
 
 ## Records
@@ -101,14 +180,15 @@ rewrite them. A Word file without any system of its own gets a stable
 
 ### `item`: a requirement
 
-`id`, `kind`, `title`, `text` and the two [fingerprints](#fingerprints).
-Optional: `status`, `rationale`, `note`, `coverage_rule`, `attrs`, `ext`.
+`id`, `kind` and the two [fingerprints](#fingerprints). Title, description and
+all other fields are in the [`id-data/` entry](#id-data-one-file-per-id) of the
+ID.
 
 ```jsonl
-{"id":"0EE29784957072DA","kind":"requirement","link_hash":"sha256:4f53...","text":"Customers collect orders they have paid for before arrival.","text_hash":"sha256:5927...","title":"Support prepaid pickup","type":"item"}
+{"id":"0EE29784957072DA","kind":"requirement","link_hash":"sha256:4f53...","text_hash":"sha256:5927...","type":"item"}
 ```
 
-`TW:` tokens are removed from `text`. They are edges, not text.
+`TW:` tokens are removed from the description. They are edges, not text.
 
 ### `edge`: a link
 
@@ -158,7 +238,7 @@ Every item has two SHA-256 fingerprints:
 
 | Fingerprint | Computed over | Changes when |
 |---|---|---|
-| `text_hash` | The item record without its two hashes | Someone changes what the requirement says |
+| `text_hash` | `id`, `kind`, title, normalized description and the other fields marked "in `text_hash`" in [`id-data/`](#fields) | Someone changes what the requirement says |
 | `link_hash` | The sorted list of its outgoing `REF` edges | Its place in the chain changes |
 
 Before hashing, the source adapter **normalizes** text: Unicode NFC, whitespace
@@ -184,6 +264,9 @@ real change:
 - Records sorted: items by `id`, edges by `(role, to, from)`.
 - Optional fields with their default are left out.
 - No timestamps, host names, absolute paths or tool versions in items files.
+- `id-data/` entries: the head keys in the order of the [field table](#fields),
+  `+++` on their own lines, the description as canonical CommonMark with
+  whitespace collapsed, LF, one final newline.
 - A file is only written if its bytes change. An import without real change
   leaves `git status` clean.
 
@@ -224,12 +307,13 @@ Tool-specific data goes under `ext`, keyed by a domain the author controls.
 
 A source adapter can be written in any language. It must:
 
-1. Emit one `item` per `TW:DEF:` token and one `edge` per link, with
-   normalized text.
-2. Compute `text_hash` and `link_hash`.
-3. Put file and line into the loc file, test outcomes into the results file.
-4. Write the canonical form, and only when the bytes change.
-5. Pass `tracewerk intermediate validate` and ship golden tests that pin its
+1. Emit one `item` per `TW:DEF:` token and one `edge` per link.
+2. Write title, description and the other fields of every ID it defines into
+   the `id-data/` entry of that ID, keeping the `created_*` fields.
+3. Compute `text_hash` and `link_hash`.
+4. Put file and line into the loc file, test outcomes into the results file.
+5. Write the canonical form, and only when the bytes change.
+6. Pass `tracewerk intermediate validate` and ship golden tests that pin its
    output for reference documents.
 
 ```console

@@ -1,6 +1,10 @@
 {
   "created_by": "tracewerk 1.6.0",
   "format": "tracewerk-baseline/1",
+  "id_data": {
+    "git_tree": "165fdb6283af978bcfdef05bdeb2a84b78e2b3387955695a3c8169cd040b25cf",
+    "path": "id-data/"
+  },
   "name": "release-1.0",
   "report": {
     "path": "baselines/release-1.0/report.json",
@@ -31,7 +35,7 @@
     {
       "items": {
         "path": "trace/git/shop/items.jsonl",
-        "sha256": "34fd7134ed7747b4f6985043978081c08773fb95dd64649029338ec6c0146926"
+        "sha256": "853c7bc1ebea00f182a1737c3e6a98e484e8dd9dec29d4d6f91c1935fd7de84c"
       },
       "locators": {
         "path": "baselines/release-1.0/git/shop/loc.jsonl",
@@ -49,5 +53,5 @@
       "source": "git/shop"
     }
   ],
-  "workspace_hash": "sha256:5b1cbc1c6904c1ed9c76d5f80ffb4613fcb0a56daeb212ae70e6306c380c9a0d"
+  "workspace_hash": "sha256:09175a23c8741d1e6853be8520d83c37038d5a9ad8cf168ace31c5d7ee360c7a"
 }

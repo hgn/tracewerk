@@ -18,6 +18,7 @@ shop/                      code repository (fictive)
 
 shop-trace/                trace repository, see minimal/
 ├── tracewerk.toml
+├── id-data/0E/
 ├── trace/git/shop/
 ├── reviews.jsonl
 └── baselines/
@@ -30,18 +31,77 @@ $ gh repo create shop --private --clone
 $ cd shop
 ```
 
-## 2. Get two IDs
-
-Every requirement needs a Tracewerk ID. `tracewerk id` makes one offline:
+## 2. Create the trace repository
 
 ```console
-$ tracewerk id --role DEF --title "Support prepaid pickup"
-TW:DEF:0EE29784957072DA # Support prepaid pickup
-$ tracewerk id --role DEF --title "Mark paid orders ready"
-TW:DEF:0EE29B129ADF18AC # Mark paid orders ready
+$ cd ..
+$ gh repo create shop-trace --private --clone
+$ cd shop-trace
+$ tracewerk init --product shop
+created tracewerk.toml, .gitignore, id-data/, trace/, baselines/, reviews.jsonl
+committed  init: product shop
+pushed     origin/main
 ```
 
-## 3. Write requirements, code and tests
+From here on Tracewerk commits and pushes every change itself. Nobody runs
+Git in the trace repository ([how it works](../database-synchronization.md)).
+
+Add the two sources of `shop`: the repository itself, which holds the
+requirements, the code and the tests, and the test results of its CI. Each is a
+table `[<system>.<name>]`, and its data lands in `trace/<system>/<name>/`
+([why](../intermediate-format.md#one-directory-per-system)). The result is
+[`tracewerk.toml`](minimal/tracewerk.toml):
+
+```toml
+# One table per system and name. The directory in trace/ is git/shop/.
+[git.shop]
+url = "https://git.example.com/bakery/shop.git"
+path = "../shop"
+
+[[git.shop.read]]
+adapter = "markdown"
+include = ["spec/requirements.md"]
+
+[[git.shop.read]]
+adapter = "text"
+include = ["src/*.py", "tests/*.py"]
+
+# Test results are their own system: they come from a CI run, not from the repository.
+[ci.shop]
+tests = "git/shop"
+path = "../shop/reports"
+
+[[ci.shop.read]]
+adapter = "junit"
+include = ["junit.xml"]
+```
+
+Both repositories are checked out side by side. Tracewerk never fetches
+anything itself.
+
+## 3. Get two IDs
+
+Every requirement needs a Tracewerk ID. `tracewerk id` makes one and creates
+its entry in [`id-data/`](../intermediate-format.md#id-data-one-file-per-id) of
+the trace repository. Title and description are optional here. The import fills
+them in from the source later. Run it inside the trace repository, or anywhere
+else with `--root`:
+
+```console
+$ cd ../shop
+$ tracewerk id --root ../shop-trace --role DEF --title "Support prepaid pickup"
+TW:DEF:0EE29784957072DA # Support prepaid pickup
+created    id-data/0E/0EE29784957072DA.md
+committed  id: 0EE29784957072DA
+pushed     origin/main
+$ tracewerk id --root ../shop-trace --role DEF --title "Mark paid orders ready"
+TW:DEF:0EE29B129ADF18AC # Mark paid orders ready
+created    id-data/0E/0EE29B129ADF18AC.md
+committed  id: 0EE29B129ADF18AC
+pushed     origin/main
+```
+
+## 4. Write requirements, code and tests
 
 `spec/requirements.md`. The second requirement refines the first with
 `TW:REF`:
@@ -96,57 +156,10 @@ $ git add -A && git commit -m "Add pickup requirements, code and tests"
 $ git push
 ```
 
-## 4. Create the trace repository
-
-```console
-$ cd ..
-$ gh repo create shop-trace --private --clone
-$ cd shop-trace
-$ tracewerk init --product shop
-created tracewerk.toml, .gitignore, trace/, baselines/, reviews.jsonl
-committed  init: product shop
-pushed     origin/main
-```
-
-From here on Tracewerk commits and pushes every change itself. Nobody runs
-Git in the trace repository ([how it works](../database-synchronization.md)).
-
-Add the two sources of `shop`: the repository itself, which holds the
-requirements, the code and the tests, and the test results of its CI. Each is a
-table `[<system>.<name>]`, and its data lands in `trace/<system>/<name>/`
-([why](../intermediate-format.md#one-directory-per-system)). The result is
-[`tracewerk.toml`](minimal/tracewerk.toml):
-
-```toml
-# One table per system and name. The directory in trace/ is git/shop/.
-[git.shop]
-url = "https://git.example.com/bakery/shop.git"
-path = "../shop"
-
-[[git.shop.read]]
-adapter = "markdown"
-include = ["spec/requirements.md"]
-
-[[git.shop.read]]
-adapter = "text"
-include = ["src/*.py", "tests/*.py"]
-
-# Test results are their own system: they come from a CI run, not from the repository.
-[ci.shop]
-tests = "git/shop"
-path = "../shop/reports"
-
-[[ci.shop.read]]
-adapter = "junit"
-include = ["junit.xml"]
-```
-
-Both repositories are checked out side by side. Tracewerk never fetches
-anything itself.
-
 ## 5. Check the chain
 
 ```console
+$ cd ../shop-trace
 $ tracewerk check
 2 requirements, 0 verified, 2 unverified (no test results)
 FAIL
@@ -162,6 +175,7 @@ $ (cd ../shop && pytest --junitxml=reports/junit.xml)
 2 passed
 $ tracewerk import
 git/shop   new, 2 items, 5 edges
+id-data    2 entries filled from git/shop
 ci/shop    2 passed, tested git/shop@0557294, clean
 committed  import(git/shop)
 pushed     origin/main
@@ -180,7 +194,8 @@ committed  review: 5 links
 pushed     origin/main
 ```
 
-Only `trace/git/shop/items.jsonl` and `reviews.jsonl` are committed. Lines and test
+Only `trace/git/shop/items.jsonl`, the two `id-data/` entries and `reviews.jsonl`
+are committed. Lines and test
 outcomes stay in `.tracewerk/cache/`.
 
 ## 7. Change a requirement
@@ -197,6 +212,7 @@ link on that requirement as suspect:
 ```console
 $ tracewerk import
 git/shop   1 item text changed (0EE29B129ADF18AC)
+id-data    1 entry updated
 committed  import(git/shop)
 pushed     origin/main
 $ tracewerk suspect
@@ -229,7 +245,7 @@ Resolving pins
   git/shop   commit 0557294
   ci/shop    run 1042 on git/shop@0557294   clean, matches pin
 Writing baselines/release-1.0.json, 1 locator file, 1 results file, report.json
-Workspace hash sha256:5b1c...
+Workspace hash sha256:0917...
 committed  baseline: release-1.0
 tagged     release-1.0
 pushed     origin/main, release-1.0
@@ -240,7 +256,8 @@ The baseline consists of these files:
 | File | Content |
 |---|---|
 | [`baselines/release-1.0.json`](minimal/baselines/release-1.0.json) | The manifest: pins and the hash of every file below |
-| [`trace/git/shop/items.jsonl`](minimal/trace/git/shop/items.jsonl) | Requirements, the `REF` edge and the `IMPL` and `VER` edges |
+| [`trace/git/shop/items.jsonl`](minimal/trace/git/shop/items.jsonl) | Both requirements with their hashes, the `REF` edge and the `IMPL` and `VER` edges |
+| [`id-data/0E/0EE29784957072DA.md`](minimal/id-data/0E/0EE29784957072DA.md), [`id-data/0E/0EE29B129ADF18AC.md`](minimal/id-data/0E/0EE29B129ADF18AC.md) | Title and description of each requirement, who created the ID and when |
 | [`reviews.jsonl`](minimal/reviews.jsonl) | Who confirmed which link |
 | [`baselines/release-1.0/git/shop/loc.jsonl`](minimal/baselines/release-1.0/git/shop/loc.jsonl) | Lines of requirements, code and tests |
 | [`baselines/release-1.0/ci/shop/results.jsonl`](minimal/baselines/release-1.0/ci/shop/results.jsonl) | The two passed tests and the tested commit |
@@ -250,7 +267,7 @@ Every file hash in the manifest can be checked with plain tools:
 
 ```console
 $ sha256sum trace/git/shop/items.jsonl
-34fd...  trace/git/shop/items.jsonl
+853c...  trace/git/shop/items.jsonl
 ```
 
 ## 9. Years later
@@ -259,6 +276,7 @@ $ sha256sum trace/git/shop/items.jsonl
 $ tracewerk baseline verify release-1.0
 manifest                       ok
 items files (1)                ok, hashes match
+id-data tree                   ok, git tree matches
 locator files (1)              ok, hashes match
 results files (1)              ok, hashes match
 pins                           2 of 2 resolved

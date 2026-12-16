@@ -23,6 +23,7 @@ line by line.
 | Synchronization | Before and after every command that changes something |
 | Reading commands | Fetch and warn, never change the working copy |
 | Imported data | The newer state of the source wins as a whole |
+| `id-data/` entries | Merged file by file, the newer state of the defining source wins |
 | Reviews | Only appended, so they always merge |
 | `tracewerk.toml` | Merged key by key, Tracewerk asks only if both sides changed the same key |
 | Baselines | Never change, a name exists once |
@@ -80,6 +81,7 @@ Every command that changes the trace repository ends with a commit:
 |---|---|
 | `tracewerk init` | One commit |
 | `tracewerk import` | One commit per source that changed, none if nothing changed |
+| `tracewerk id` | One commit for all IDs created in that run |
 | `tracewerk review` | One commit for all links confirmed in that run |
 | `tracewerk baseline create` | One commit and one tag |
 | `tracewerk repair` | One commit |
@@ -104,7 +106,7 @@ Tracewerk-Source: doors/pickup-spec
 Tracewerk-Source-Revision: doors-baseline-13
 ```
 
-The subject starts with one of `init`, `import(<system>/<name>)`, `review`,
+The subject starts with one of `init`, `id`, `import(<system>/<name>)`, `review`,
 `baseline`, `config` or `repair`. The author is the Git identity of the user.
 The trailers also mark the commit as made by Tracewerk, which matters for
 [foreign content](#only-trace-data).
@@ -152,6 +154,7 @@ of data by what it means:
 | Data | When both sides changed it | Result |
 |---|---|---|
 | `trace/<system>/<name>/` | Two people imported the same source | The newer state of the source wins as a whole |
+| `id-data/` | Two people changed entries | Merged file by file |
 | `reviews.jsonl` | Two people confirmed links | Both sets of reviews are kept |
 | `tracewerk.toml` | Two people changed the configuration | Merged key by key |
 | `baselines/` | Two people created a baseline | Both are kept, a name exists once |
@@ -212,6 +215,21 @@ The desktop app shows the same choice in a dialog. Until the question is
 answered, the own commits stay local. All other commands keep working, they
 only do not push.
 
+### `id-data/`: merged file by file
+
+Every ID has its own file, so two colleagues only meet in the same file when
+both touched the same ID. That happens in two ways, and both have a clear
+answer:
+
+- Both imported the source that defines the ID: the newer state of that source
+  wins, as for its items file. The `created_*` fields never change, so they are
+  the same on both sides.
+- Both created IDs with `tracewerk id`: IDs are random, so the files differ and
+  merge without a question.
+
+Two sources that define the same ID never fight over the file silently.
+`tracewerk check` reports such an ID as an error with both sources.
+
 ### Baselines: never changed
 
 A baseline never changes after it is created, and its name exists once. Two
@@ -239,7 +257,7 @@ before every command:
 | Found | Commands that change something | `tracewerk check` |
 |---|---|---|
 | A foreign file, for example `notes.txt` | Stop and list it | Reports it as an error |
-| A file Tracewerk writes, edited by hand | Stop and list it | Reports it as an error |
+| A file Tracewerk writes, edited by hand, including `id-data/` entries | Stop and list it | Reports it as an error |
 | `tracewerk.toml`, edited by hand | Validate it and commit it as `config` | Validates it |
 | A commit without Tracewerk trailers, only `tracewerk.toml` | Continue | Warns |
 | A commit without Tracewerk trailers, other files | Stop | Reports it as an error |
@@ -284,6 +302,37 @@ consistent:
 
 The user never has to run `git rebase --abort` or remove a lock by hand.
 
+## Finding the trace repository
+
+Every command that works on a trace repository needs to know which one. Like
+Git, Tracewerk looks for it from the current directory upwards: the first
+directory with a `tracewerk.toml` is the trace repository. Inside it, or in any
+subdirectory, nothing has to be given.
+
+From anywhere else, name it with the global option `--root`, or set
+`TRACEWERK_ROOT` once:
+
+```console
+$ cd ../shop
+$ tracewerk id --root ../shop-trace --role DEF --title "Mark paid orders ready"
+TW:DEF:0EE29B129ADF18AC # Mark paid orders ready
+created    id-data/0E/0EE29B129ADF18AC.md
+$ export TRACEWERK_ROOT=$HOME/work/shop-trace
+$ tracewerk check
+```
+
+`--root` wins over `TRACEWERK_ROOT`, and both win over the search. If none of
+them finds a trace repository, the command stops:
+
+```console
+$ tracewerk id --role DEF
+error: No trace repository found. Run inside one or pass --root.
+```
+
+This also holds for `tracewerk id`. It always creates the
+[`id-data/` entry](intermediate-format.md#id-data-one-file-per-id) of a new ID,
+so every entry records who created the ID and when.
+
 ## Git under the hood
 
 Tracewerk runs the installed `git` program as a separate process. Everything
@@ -323,4 +372,6 @@ reports branches other than `main` on the server.
 | Store reviews as current state? | No. Only append them. | Appended reviews always merge, and they are the audit trail. |
 | Signed tags? | No. Plain annotated tags. | The commit hash already covers every file. Keys add setup without adding protection inside the repository. |
 | Library or `git` program? | The installed `git` program. | Credentials, proxy and identity work as the user set them up. |
+| How is the trace repository found? | Upwards from the current directory, else `--root` or `TRACEWERK_ROOT`, else an error. | The same rule for every command, like Git. No silent fallback that would create IDs without an entry. |
+| Merge `id-data/` how? | File by file, the newer state of the defining source wins. | One file per ID keeps conflicts rare and local. |
 | One branch or several? | One, `main`. | Every colleague sees the same state. Maintenance branches are an open question. |

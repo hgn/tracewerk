@@ -39,6 +39,9 @@ exports/doors/pickup-spec/      written by the connector, nothing else writes he
 
 trace/doors/pickup-spec/        written by the source adapter
 └── items.jsonl
+
+id-data/4A/4A7C...md            title and description of each ID the module defines,
+                                also written by the source adapter
 ```
 
 The rules:

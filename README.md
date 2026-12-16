@@ -44,12 +44,13 @@ Install a release binary from the
 $ cargo install tracewerk
 ```
 
-Give a requirement an ID, set up the trace repository and check the chain:
+Set up the trace repository, give a requirement an ID and check the chain:
 
 ```console
+$ tracewerk init --product shop
 $ tracewerk id --role DEF --title "Support prepaid pickup"
 TW:DEF:0EE29784957072DA # Support prepaid pickup
-$ tracewerk init --product shop
+created    id-data/0E/0EE29784957072DA.md
 $ tracewerk import
 $ tracewerk check
 ```
