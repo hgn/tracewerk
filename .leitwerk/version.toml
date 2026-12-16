@@ -1,7 +1,7 @@
 # Managed by leitwerk init / upgrade.
-leitwerk_version = "0.22.0"
+leitwerk_version = "0.22.2"
 leitwerk_repo = "hgn/leitwerk"
-leitwerk_ref = "bd874d572841a0bc4f03ece63c67d9c87151755c"
+leitwerk_ref = "41f60e3aad2c550c632bd80c17022ca0871e5fa5"
 git_hash = "sha256"
 project_name = "tracewerk"
 codeowner = "@hgn"
