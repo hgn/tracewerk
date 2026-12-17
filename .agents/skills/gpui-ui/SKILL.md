@@ -51,5 +51,5 @@ as pending for the operator. A passing model test cannot verify the rendered vie
 ## Review
 
 Check the ticket criteria and the normal flow above. Identify the exact step
-and visible effect of a failure. In pilot, keep cosmetic preferences and unusual
+and visible effect of a failure. In phase develop, keep cosmetic preferences and unusual
 layouts as minor feedback. Avoid pixel comparisons and requests for future views.

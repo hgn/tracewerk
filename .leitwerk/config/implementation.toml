@@ -55,3 +55,12 @@ unit_test = ["python3", "tools/ci-test.py"]
 # Blind black-box component tests from specs/, run against the release binary on every PR.
 component_test = ["python3", "-m", "unittest", "discover", "-s", "tests/component", "-p", "test*.py"]
 holdout_test = []
+
+[cache]
+env = { CARGO_TARGET_DIR = ".cache/cargo-target" }
+
+[runtime]
+bwrap_binds = ["~/.rustup", "~/.cargo/bin"]
+bwrap_rw_binds = ["~/.cargo/registry", "~/.cargo/git"]
+path_prepend = ["~/.cargo/bin"]
+env = { RUSTUP_HOME = "~/.rustup" }
