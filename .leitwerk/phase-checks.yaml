@@ -1,0 +1,256 @@
+concept:
+  ADR-0001: {hash: 5a6538e48c249e72, checked: 2026-12-17}
+  ADR-0002: {hash: 771b4dd14f60c66e, checked: 2026-12-17}
+  ADR-0003: {hash: dde3951c9044aa73, checked: 2026-12-17}
+  ADR-0004: {hash: 10bee0874254c4a4, checked: 2026-12-17}
+  ADR-0005: {hash: 0e1687e4b3a112fa, checked: 2026-12-17}
+  ADR-0006: {hash: aaa2f9923dda0f79, checked: 2026-12-17}
+  ADR-0007: {hash: 8e8c807472341011, checked: 2026-12-17}
+  ADR-0008: {hash: 861c42a35bbcbc6d, checked: 2026-12-17}
+  ADR-0009: {hash: aa0f351a75c284b6, checked: 2026-12-17}
+  ADR-0010: {hash: e1755923dec5c7ed, checked: 2026-12-17}
+  ADR-0011: {hash: 85d42360927e58be, checked: 2026-12-17}
+  ADR-0012: {hash: 05687c293fd72296, checked: 2026-12-17}
+  ADR-0013: {hash: 34eabfef1124bba3, checked: 2026-12-17}
+  ADR-0014: {hash: fc4aebce1735608b, checked: 2026-12-17}
+  ADR-0015: {hash: 5aa59ac097762f7a, checked: 2026-12-17}
+  DISCOVERY: {hash: 98d646a4556176ea0ec6d3696556fc9ec5a56ab90705b9d6e6f92e82f280871c, checked: 2026-12-17}
+  HLR-0001: {hash: a120b15481c91005, checked: 2026-12-17}
+  HLR-0002: {hash: 6b6865a1d87ae4fa, checked: 2026-12-17}
+  HLR-0003: {hash: 0c59e36e8c92a679, checked: 2026-12-17}
+  HLR-0004: {hash: 720d2e13712a776b, checked: 2026-12-17}
+  HLR-0005: {hash: cd0634c9a9eacba7, checked: 2026-12-17}
+  HLR-0006: {hash: ee4829d834ee9b7e, checked: 2026-12-17}
+  HLR-0007: {hash: 39bd2cf59d679d43, checked: 2026-12-17}
+  HLR-0008: {hash: 7f7b6fc4c5bcea7d, checked: 2026-12-17}
+  HLR-0009: {hash: faf05057830db382, checked: 2026-12-17}
+  HLR-0010: {hash: 929118baa98a2c4c, checked: 2026-12-17}
+  HLR-0011: {hash: 710e6bd29fc5e059, checked: 2026-12-17}
+  HLR-0012: {hash: f3870140e7d962fa, checked: 2026-12-17}
+  REQ-0001: {hash: e241eb703270dffc, checked: 2026-12-17}
+  REQ-0002: {hash: 95a042d9b6c805e5, checked: 2026-12-17}
+  REQ-0003: {hash: 1a7b0a108a8cc892, checked: 2026-12-17}
+  REQ-0004: {hash: 63e5de8c97f0b25a, checked: 2026-12-17}
+  REQ-0005: {hash: f8aae3abf20b9493, checked: 2026-12-17}
+  REQ-0006: {hash: 656a76c79d18705b, checked: 2026-12-17}
+  REQ-0007: {hash: 6283deee28cad0a2, checked: 2026-12-17}
+  REQ-0008: {hash: b8fffac82a012f02, checked: 2026-12-17}
+  REQ-0009: {hash: 267f9980e616e9fd, checked: 2026-12-17}
+  REQ-0010: {hash: fcedb660664498a6, checked: 2026-12-17}
+  REQ-0011: {hash: 143a3fe2aee19689, checked: 2026-12-17}
+  REQ-0012: {hash: eb413c8b0075a93a, checked: 2026-12-17}
+  REQ-0013: {hash: c7bab7059dcddae0, checked: 2026-12-17}
+  REQ-0014: {hash: 7a4b234691c0458a, checked: 2026-12-17}
+  REQ-0015: {hash: a5bb5c7b51f662fa, checked: 2026-12-17}
+  REQ-0016: {hash: 07ba9767f5d254bb, checked: 2026-12-17}
+  REQ-0017: {hash: 52e92c53021107fc, checked: 2026-12-17}
+  REQ-0018: {hash: 4fb2068e36a537d6, checked: 2026-12-17}
+  REQ-0019: {hash: cc877f461c857ccf, checked: 2026-12-17}
+  REQ-0020: {hash: b7bcc72218484496, checked: 2026-12-17}
+  REQ-0021: {hash: 12049edfc29108d2, checked: 2026-12-17}
+  REQ-0022: {hash: e79e9b9656a9fdfd, checked: 2026-12-17}
+  REQ-0023: {hash: 8428a99aa702f38f, checked: 2026-12-17}
+  REQ-0024: {hash: 5f93ad951df6eb2a, checked: 2026-12-17}
+  REQ-0025: {hash: 493457e4e60f32f8, checked: 2026-12-17}
+  REQ-0026: {hash: 429107d28632cc82, checked: 2026-12-17}
+  REQ-0027: {hash: b6fb2a7ef4027ad0, checked: 2026-12-17}
+  REQ-0028: {hash: 1ab35b5c6b0e0fff, checked: 2026-12-17}
+  REQ-0029: {hash: 40310c4d6b38942a, checked: 2026-12-17}
+  REQ-0030: {hash: 62ddd7b19d25449e, checked: 2026-12-17}
+  REQ-0031: {hash: b8f3e0e977382a60, checked: 2026-12-17}
+  REQ-0032: {hash: 12b62f4e1dd6a2c8, checked: 2026-12-17}
+  REQ-0033: {hash: 2976210491198a86, checked: 2026-12-17}
+  REQ-0034: {hash: c2cd82eed10a1791, checked: 2026-12-17}
+  REQ-0035: {hash: 9fabe080e4191943, checked: 2026-12-17}
+  REQ-0036: {hash: 6c2727a3ece14f0a, checked: 2026-12-17}
+  REQ-0037: {hash: 4e84aaa601cd3a4c, checked: 2026-12-17}
+  REQ-0038: {hash: 249a4d4e18cbb134, checked: 2026-12-17}
+  REQ-0039: {hash: 79dabd8b04bd535b, checked: 2026-12-17}
+  REQ-0040: {hash: c205888a551acfb2, checked: 2026-12-17}
+  REQ-0041: {hash: 706b37245213bae6, checked: 2026-12-17}
+  REQ-0042: {hash: 1d26685b76d5ba26, checked: 2026-12-17}
+  REQ-0043: {hash: 6a7c59313cea66d4, checked: 2026-12-17}
+  REQ-0044: {hash: 3f8ddfe53f9f8c94, checked: 2026-12-17}
+  REQ-0045: {hash: d4751009152b639e, checked: 2026-12-17}
+  REQ-0046: {hash: e9080f0ebf6c01fb, checked: 2026-12-17}
+  REQ-0047: {hash: 6daefd89ff4850e7, checked: 2026-12-17}
+  REQ-0048: {hash: 5ed76f855fda9626, checked: 2026-12-17}
+  REQ-0049: {hash: d7953f5cf0b43a2d, checked: 2026-12-17}
+  REQ-0050: {hash: fc5195a30ca6bdf5, checked: 2026-12-17}
+  REQ-0051: {hash: 2e9378e162632046, checked: 2026-12-17}
+  REQ-0052: {hash: 4df9a5a5d3051662, checked: 2026-12-17}
+  REQ-0053: {hash: d47f354518b750fa, checked: 2026-12-17}
+  REQ-0054: {hash: 83ff0627f64fd72a, checked: 2026-12-17}
+  REQ-0055: {hash: 9ee5ab9acdc58c48, checked: 2026-12-17}
+  REQ-0056: {hash: c0cdc8a54a9139cd, checked: 2026-12-17}
+  REQ-0057: {hash: 3082c004c391e404, checked: 2026-12-17}
+  REQ-0058: {hash: 0c364ea600ab7e61, checked: 2026-12-17}
+  REQ-0059: {hash: 5866b3948ef73868, checked: 2026-12-17}
+  REQ-0060: {hash: 79dabb68efd9c575, checked: 2026-12-17}
+  REQ-0061: {hash: 55428f473ad90098, checked: 2026-12-17}
+  REQ-0062: {hash: 180622e304c1379b, checked: 2026-12-17}
+  REQ-0063: {hash: 763aeaa2ed3dac7e, checked: 2026-12-17}
+  REQ-0064: {hash: 8234f00cac305f60, checked: 2026-12-17}
+  REQ-0065: {hash: f742124998b54663, checked: 2026-12-17}
+  REQ-0066: {hash: e12ab1efd1157245, checked: 2026-12-17}
+  REQ-0067: {hash: 96158e5ce2b5a748, checked: 2026-12-17}
+  REQ-0068: {hash: 68b590f6570820aa, checked: 2026-12-17}
+  REQ-0069: {hash: 8d7edc64b4077eef, checked: 2026-12-17}
+  REQ-0070: {hash: 70debd4df56b5ae2, checked: 2026-12-17}
+  REQ-0071: {hash: fef74f62af567149, checked: 2026-12-17}
+  REQ-0072: {hash: 8cbab2c82e6fe413, checked: 2026-12-17}
+  REQ-0073: {hash: ad7ad9fb9ae1ca93, checked: 2026-12-17}
+  REQ-0074: {hash: 35fc0552106cd527, checked: 2026-12-17}
+  REQ-0075: {hash: 9642a12fa84ca5f4, checked: 2026-12-17}
+  REQ-0076: {hash: 78999cb61a1dec76, checked: 2026-12-17}
+  REQ-0077: {hash: 37832afe5e71dea1, checked: 2026-12-17}
+  REQ-0078: {hash: 21c32e371ea08268, checked: 2026-12-17}
+  REQ-0079: {hash: 46e4ba0eb277611d, checked: 2026-12-17}
+  REQ-0080: {hash: aeb68a6c6217f01f, checked: 2026-12-17}
+  REQ-0081: {hash: a1f0696a3a0bcc97, checked: 2026-12-17}
+  REQ-0082: {hash: c09f626a8bc16067, checked: 2026-12-17}
+  REQ-0083: {hash: 3daa6d4d4584bcee, checked: 2026-12-17}
+  REQ-0084: {hash: 30bab9004a1a2d4c, checked: 2026-12-17}
+  REQ-0085: {hash: 249d817ba3460b35, checked: 2026-12-17}
+  REQ-0086: {hash: 698e4e1e7fbae36f, checked: 2026-12-17}
+  REQ-0087: {hash: cc42a0fd5ca1c13e, checked: 2026-12-17}
+  REQ-0088: {hash: 612b4fc6f0b40ff5, checked: 2026-12-17}
+  REQ-0089: {hash: 87322da43f614889, checked: 2026-12-17}
+  REQ-0090: {hash: 0faf7f2f5768d951, checked: 2026-12-17}
+  REQ-0091: {hash: 053205fa543adbb3, checked: 2026-12-17}
+  REQ-0092: {hash: 86b10c376e88526c, checked: 2026-12-17}
+  REQ-0093: {hash: ad9ffbfe38b8f022, checked: 2026-12-17}
+  REQ-0094: {hash: b0d708517eabb21a, checked: 2026-12-17}
+  REQ-0095: {hash: b91625e8aa8b4619, checked: 2026-12-17}
+  REQ-0096: {hash: bea766a1cf0f9cb3, checked: 2026-12-17}
+  REQ-0097: {hash: a2c8bdb28f7530f3, checked: 2026-12-17}
+  REQ-0098: {hash: 4607dad7cdded63e, checked: 2026-12-17}
+  REQ-0099: {hash: 43e633fe1ecaf86e, checked: 2026-12-17}
+  REQ-0100: {hash: c757d45a1dd0c70d, checked: 2026-12-17}
+  REQ-0101: {hash: 5ad24ace2bc03dd9, checked: 2026-12-17}
+  REQ-0102: {hash: 2c20998e5033c7c2, checked: 2026-12-17}
+  REQ-0103: {hash: 5c2006f914dd69e1, checked: 2026-12-17}
+  REQ-0104: {hash: b79de3fd6802a6bc, checked: 2026-12-17}
+  REQ-0105: {hash: 9c2d070379f4e679, checked: 2026-12-17}
+  REQ-0106: {hash: 752ae18c636de12e, checked: 2026-12-17}
+  REQ-0107: {hash: c89f8710b86d040c, checked: 2026-12-17}
+  REQ-0108: {hash: b66679d637476522, checked: 2026-12-17}
+  REQ-0109: {hash: e2a6da726f2e32e3, checked: 2026-12-17}
+  REQ-0110: {hash: f74dc4140bb8cbed, checked: 2026-12-17}
+  REQ-0111: {hash: f69a16bf16eebe57, checked: 2026-12-17}
+  REQ-0112: {hash: 7f27fb83a06553a4, checked: 2026-12-17}
+  REQ-0113: {hash: 49b5de5fcad8711c, checked: 2026-12-17}
+  REQ-0114: {hash: 0d9a98366af6d0ea, checked: 2026-12-17}
+  REQ-0115: {hash: 41b1413251ff7320, checked: 2026-12-17}
+  REQ-0116: {hash: cbb935eed5e7257b, checked: 2026-12-17}
+  REQ-0117: {hash: 7c59e358265d8dd2, checked: 2026-12-17}
+  REQ-0118: {hash: 3ad16679a4f01430, checked: 2026-12-17}
+  REQ-0119: {hash: 7e2e5e94e30a61d4, checked: 2026-12-17}
+  REQ-0120: {hash: 657b7d8dcc24a77f, checked: 2026-12-17}
+  REQ-0121: {hash: f18787e2eed23c46, checked: 2026-12-17}
+  REQ-0122: {hash: a821fad48f590173, checked: 2026-12-17}
+  REQ-0123: {hash: d79a0faa9189f336, checked: 2026-12-17}
+  REQ-0124: {hash: 21d3e080f3542cf3, checked: 2026-12-17}
+  REQ-0125: {hash: 184f94b56a28888d, checked: 2026-12-17}
+  REQ-0126: {hash: 0d26f46da6c44e88, checked: 2026-12-17}
+  REQ-0127: {hash: c2196a977e65288f, checked: 2026-12-17}
+  REQ-0128: {hash: b3f004abc9a0c6dd, checked: 2026-12-17}
+  REQ-0129: {hash: 845dea072da71b75, checked: 2026-12-17}
+  REQ-0130: {hash: 7b60b8f4d157eb7b, checked: 2026-12-17}
+  REQ-0131: {hash: 94f872409a40da3c, checked: 2026-12-17}
+  REQ-0132: {hash: 6f96aee38c657a48, checked: 2026-12-17}
+  REQ-0133: {hash: f4dab0ab6656af5a, checked: 2026-12-17}
+  REQ-0134: {hash: 8b18d70e397e615a, checked: 2026-12-17}
+  REQ-0135: {hash: 4cfd761d80297288, checked: 2026-12-17}
+  REQ-0136: {hash: df91b7175b0ecf5d, checked: 2026-12-17}
+  REQ-0137: {hash: e3507311bf3fdc70, checked: 2026-12-17}
+  REQ-0138: {hash: 5beba99990e33c5b, checked: 2026-12-17}
+  REQ-0139: {hash: 9d0a400d494d1e46, checked: 2026-12-17}
+  REQ-0140: {hash: ada7657929ebb70e, checked: 2026-12-17}
+  REQ-0141: {hash: 25e9785d32445808, checked: 2026-12-17}
+  REQ-0142: {hash: 227e0d7ab1c460ed, checked: 2026-12-17}
+  REQ-0143: {hash: 25a0c5dec85369de, checked: 2026-12-17}
+  REQ-0144: {hash: 401bff8ed576a80d, checked: 2026-12-17}
+  REQ-0145: {hash: fcb28bd588f8fee5, checked: 2026-12-17}
+  REQ-0146: {hash: da1787933201fe8a, checked: 2026-12-17}
+  REQ-0147: {hash: b99b1fda0bbcccb3, checked: 2026-12-17}
+  REQ-0148: {hash: 38ae895f7045d412, checked: 2026-12-17}
+  REQ-0149: {hash: 450c54c97d199540, checked: 2026-12-17}
+  REQ-0150: {hash: 8bf13b588d6b56dc, checked: 2026-12-17}
+  REQ-0151: {hash: 9252e3721fba286b, checked: 2026-12-17}
+  REQ-0152: {hash: c038eb541d737990, checked: 2026-12-17}
+  REQ-0153: {hash: be86668e8740c4dc, checked: 2026-12-17}
+  REQ-0154: {hash: c6e6371ca12083ce, checked: 2026-12-17}
+  REQ-0155: {hash: 885802a8c777aff9, checked: 2026-12-17}
+  REQ-0156: {hash: 5805483f00b083a9, checked: 2026-12-17}
+  REQ-0158: {hash: 083eb0bc91acd97c, checked: 2026-12-17}
+  "TERM:Copy link": {hash: 56bdeacc9d8ccf04, checked: 2026-12-17}
+  "TERM:JUnit report": {hash: 760e2b708d8ec5fa, checked: 2026-12-17}
+  "TERM:New ID": {hash: c84863e335d5c85f, checked: 2026-12-17}
+  "TERM:Northline": {hash: 4b7ce81ac1cfb249, checked: 2026-12-17}
+  "TERM:Tracewerk ID": {hash: 488b8542e7a10764, checked: 2026-12-17}
+  "TERM:Tracewerk-owned files": {hash: b969aa4d61c34060, checked: 2026-12-17}
+  "TERM:Uncategorized": {hash: 44580c648c9618cb, checked: 2026-12-17}
+  "TERM:active": {hash: 0479a03a357dfdc3, checked: 2026-12-17}
+  "TERM:app logo": {hash: 66fd3ca92ae09f25, checked: 2026-12-17}
+  "TERM:architecture link": {hash: a24d0686b703e56d, checked: 2026-12-17}
+  "TERM:artifact kind": {hash: 94e97357ec96cffc, checked: 2026-12-17}
+  "TERM:baseline 3 design extension": {hash: 5692b96852f966a9, checked: 2026-12-17}
+  "TERM:category drilldown": {hash: 5f469115fe40f9fc, checked: 2026-12-17}
+  "TERM:category path": {hash: 80218a6f55adb512, checked: 2026-12-17}
+  "TERM:clipboard transfer": {hash: ae1e03936bd80120, checked: 2026-12-17}
+  "TERM:coverage": {hash: 3386a4c4093c79c1, checked: 2026-12-17}
+  "TERM:coverage matrix": {hash: 79b52e7fe8342deb, checked: 2026-12-17}
+  "TERM:coverage rule": {hash: 38e790e081ef13c5, checked: 2026-12-17}
+  "TERM:coverage threshold": {hash: 72513414a97094c3, checked: 2026-12-17}
+  "TERM:dashboard": {hash: 5881e160a15e9b54, checked: 2026-12-17}
+  "TERM:dashboard focus": {hash: 224f510575434da5, checked: 2026-12-17}
+  "TERM:deprecated": {hash: 2916817c997e60aa, checked: 2026-12-17}
+  "TERM:design pack": {hash: fc25fe6efbd2effb, checked: 2026-12-17}
+  "TERM:desktop app": {hash: c7740ce596fac751, checked: 2026-12-17}
+  "TERM:diagnostics view": {hash: 1285b5d976aa90b6, checked: 2026-12-17}
+  "TERM:draft": {hash: 4e1cd651d5e59493, checked: 2026-12-17}
+  "TERM:editable source": {hash: 68475da1594da8e8, checked: 2026-12-17}
+  "TERM:gate mode": {hash: e77de03afdfc82dc, checked: 2026-12-17}
+  "TERM:generated evidence": {hash: 8951921dcfe14e02, checked: 2026-12-17}
+  "TERM:impact": {hash: 178f28b2d5839e33, checked: 2026-12-17}
+  "TERM:implementation link": {hash: a881f00056769bb2, checked: 2026-12-17}
+  "TERM:inspector": {hash: ebf65d602f8084a4, checked: 2026-12-17}
+  "TERM:intermediate file": {hash: 01c2ed29011ef206, checked: 2026-12-17}
+  "TERM:last change": {hash: 71f6694248987da3, checked: 2026-12-17}
+  "TERM:layout mode": {hash: a82f15be1035d61b, checked: 2026-12-17}
+  "TERM:leaf requirement": {hash: 52e2e2e74e2871b1, checked: 2026-12-17}
+  "TERM:link role": {hash: 2fd1ccd7e6fe1d0e, checked: 2026-12-17}
+  "TERM:logical size": {hash: ce3b8d94a4c08b3c, checked: 2026-12-17}
+  "TERM:malformed token": {hash: 20476e0742ded889, checked: 2026-12-17}
+  "TERM:manifest": {hash: d996dafe847ec9f4, checked: 2026-12-17}
+  "TERM:neighbor graph": {hash: 1385df35eaa97aa0, checked: 2026-12-17}
+  "TERM:parent requirement": {hash: 20c3c101335c3f2a, checked: 2026-12-17}
+  "TERM:policy file": {hash: 877dfd22f8db394c, checked: 2026-12-17}
+  "TERM:refinement": {hash: 649e017c4b1e25e4, checked: 2026-12-17}
+  "TERM:refinement view": {hash: 64ceb81bdb57d001, checked: 2026-12-17}
+  "TERM:refining child": {hash: ac3060f3ef450b99, checked: 2026-12-17}
+  "TERM:repair queue": {hash: 991767583d7dae9c, checked: 2026-12-17}
+  "TERM:requirement": {hash: 28a8cf376deda8d9, checked: 2026-12-17}
+  "TERM:requirement tree": {hash: b4021f9558269629, checked: 2026-12-17}
+  "TERM:selection": {hash: ec677df21db54795, checked: 2026-12-17}
+  "TERM:selection history": {hash: f9c2b201d5e77bf4, checked: 2026-12-17}
+  "TERM:source adapter": {hash: 0241f9740ff42c08, checked: 2026-12-17}
+  "TERM:source file": {hash: 307e4257be7723b4, checked: 2026-12-17}
+  "TERM:source root": {hash: 7afd39a38bdd5c59, checked: 2026-12-17}
+  "TERM:stale conflict": {hash: dd5dabe353b41094, checked: 2026-12-17}
+  "TERM:static verification link": {hash: 5fa1e60a56476bfb, checked: 2026-12-17}
+  "TERM:task": {hash: 515b5dc135417e60, checked: 2026-12-17}
+  "TERM:task context": {hash: b28e93181914b7f1, checked: 2026-12-17}
+  "TERM:testcase": {hash: 226da45563b8fefd, checked: 2026-12-17}
+  "TERM:trace depth": {hash: 5942d4125fee4699, checked: 2026-12-17}
+  "TERM:trace token": {hash: fb687b9bea6753e6, checked: 2026-12-17}
+  "TERM:verification": {hash: 8117b18f180ba5f2, checked: 2026-12-17}
+  "TERM:view model": {hash: a89a8bd0568a28d0, checked: 2026-12-17}
+  "TERM:violation": {hash: be4c18c59baa771d, checked: 2026-12-17}
+  "TERM:virtualized tree": {hash: 7a6d80338eb0dc66, checked: 2026-12-17}
+  "TERM:waived": {hash: 9022190c4d03d7cd, checked: 2026-12-17}
+  "TERM:work mode": {hash: 0737b644fd183e2c, checked: 2026-12-17}
+  "TERM:workspace": {hash: 1b138d35200efb77, checked: 2026-12-17}
+quality: {}
+changes: {}

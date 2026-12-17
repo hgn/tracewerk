@@ -44,9 +44,8 @@ require_human_merge = true
 off_hours = true
 
 [phase]
-# pilot: fast feature work, narrow reviews. maintain: full review depth.
-current = "pilot"
-pilot_review_rounds = 2
+# Review round limits per phase. The phase itself is per checkout: leitwerk phase <name>.
+develop_review_rounds = 2
 maintain_review_rounds = 4
 
 [usage]
@@ -54,7 +53,3 @@ maintain_review_rounds = 4
 days = 30
 
 [discovery]
-# Contract changes need an accepted proposal. warn becomes enforce two weeks after the
-# day below; the maintain phase always enforces.
-proposal_gate = "warn"
-proposal_gate_since = "2026-12-16"

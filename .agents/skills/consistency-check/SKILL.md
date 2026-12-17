@@ -2,7 +2,7 @@
 name: consistency-check
 description: >-
   Cross-check HLR, derived requirements, glossary, ADRs, and specs/spec.md
-  independently with a second model before Gate 1 baseline freeze.
+  independently with a second model before the baseline freeze.
 ---
 
 # Skill: Independent Consistency Check (Second Model)
@@ -15,7 +15,7 @@ description: >-
 5. **Measurable testability:** every `REQ-*` is atomic and objectively verifiable.
 6. **Clean gate:** `## Open Questions` in `specs/spec.md` is empty (`None.`).
 
-## Discovery report (named in `summary` in `pilot`, `blocker` findings in `maintain`)
+## Discovery report (named in `summary` in `concept` and `develop`, `blocker` findings in `maintain`)
 - Every `HLR-*` has a `source` (`VIS-G<n>`, `PROP-<n>` or `INIT-<slug>`). Report each one without.
 - Every domain term in a `REQ-*` statement is defined in `specs/glossary.yaml`. Report the missing terms.
 - Open hotspots in `discovery/events.yaml` that touch an HLR in scope. Report each with its ID.
