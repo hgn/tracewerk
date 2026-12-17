@@ -257,7 +257,11 @@ terms:
       - saved session
 
   - term: stale conflict
-    definition: "State of a revision draft after Reload when the workspace title or description differs from both the base and the draft."
+    definition: >-
+      State of a revision draft after Reload when the requirement is present and its complete
+      normalized workspace definition, links, and metadata, taken together, differ from both
+      the base and the draft. The states are checked in this order: missing, pending, applied,
+      stale.
     forbidden_aliases:
       - merge conflict
 
