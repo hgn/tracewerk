@@ -1,36 +1,342 @@
-# Event model, schema-checked by `leitwerk validate`.
-# IDs are unique and carry a prefix: EVT- CMD- ACT- EXT- POL- RM- HS-. Every reference must
-# resolve. Names use glossary terms only (no forbidden alias). No technology in names.
+# Catch-up reconstruction from baseline-4.5, confirmed by Hagen.
+# Sources are the numbered user flows in specs/spec.md and the cited requirements.
 version: 1
 
-# An event is a business fact in the past tense. It needs exactly one trigger:
-# a command, a policy or origin: time.
-#   - id: EVT-BaselineFrozen
-#     name: Baseline frozen
-#     command: CMD-FreezeBaseline      # or: policy: POL-x   or: origin: time
-events: []
+events:
+  - id: EVT-InputsAccepted
+    name: Workspace inputs accepted
+    command: CMD-AnalyzeWorkspace
+  - id: EVT-InputsRejected
+    name: Workspace inputs rejected
+    command: CMD-AnalyzeWorkspace
+  - id: EVT-CoverageEvaluated
+    name: Coverage and violations evaluated
+    policy: POL-EvaluateAcceptedInputs
+  - id: EVT-WorkspaceReloaded
+    name: Workspace reloaded in the active session
+    command: CMD-ReloadWorkspace
+  - id: EVT-ReloadRejected
+    name: Workspace reload rejected
+    command: CMD-ReloadWorkspace
+  - id: EVT-RequirementSelected
+    name: Requirement selected
+    command: CMD-SelectRequirement
+  - id: EVT-EvidenceTraced
+    name: Requirement evidence traced
+    command: CMD-TraceEvidence
+  - id: EVT-ImpactAssessed
+    name: Requirement impact assessed
+    command: CMD-AssessImpact
+  - id: EVT-IdsGenerated
+    name: Tracewerk IDs generated
+    command: CMD-GenerateIds
+  - id: EVT-DraftPrepared
+    name: Requirement draft prepared
+    command: CMD-PrepareDraft
+  - id: EVT-TransferCompleted
+    name: Clipboard transfer completed
+    command: CMD-TransferDraftOrToken
+  - id: EVT-TransferFailed
+    name: Clipboard transfer failed
+    command: CMD-TransferDraftOrToken
+  - id: EVT-DefinitionFound
+    name: Copied requirement found in the workspace
+    policy: POL-ConfirmCopiedDefinitionAfterReload
+  - id: EVT-DefinitionPending
+    name: Copied requirement remained pending
+    policy: POL-ConfirmCopiedDefinitionAfterReload
+  - id: EVT-RevisionMissing
+    name: Requirement revision found missing
+    policy: POL-RecheckRevisionAfterReload
+  - id: EVT-RevisionPending
+    name: Requirement revision remained pending
+    policy: POL-RecheckRevisionAfterReload
+  - id: EVT-RevisionApplied
+    name: Requirement revision found applied
+    policy: POL-RecheckRevisionAfterReload
+  - id: EVT-RevisionStale
+    name: Requirement revision found stale
+    policy: POL-RecheckRevisionAfterReload
+  - id: EVT-RepairSelected
+    name: Repair item selected
+    command: CMD-SelectRepair
+  - id: EVT-RepairCleared
+    name: Selected repair item cleared
+    policy: POL-RecheckRepairAfterReload
+  - id: EVT-RepairRemaining
+    name: Selected repair item remained
+    policy: POL-RecheckRepairAfterReload
+  - id: EVT-CoverageEvidenceReviewed
+    name: Coverage evidence reviewed
+    command: CMD-ReviewCoverageEvidence
+  - id: EVT-TaskResumed
+    name: Task context restored
+    command: CMD-ResumeTask
+  - id: EVT-SourcesExtracted
+    name: Workspace sources extracted
+    command: CMD-ExtractSources
 
-# actors:
-#   - {id: ACT-Operator, name: Operator}
-# external_systems:
-#   - {id: EXT-Forge, name: Forge}
-# commands:
-#   - {id: CMD-FreezeBaseline, name: Freeze baseline, actor: ACT-Operator}
-# policies:
-#   - {id: POL-FreezeOnApproval, name: Freeze on approval, when: EVT-HlrApproved,
-#      then: CMD-FreezeBaseline}
-# read_models:
-#   - {id: RM-BaselineList, name: Baseline list, fed_by: [EVT-BaselineFrozen],
-#      used_by: [ACT-Operator]}
-# hotspots:
-#   - {id: HS-1, question: "Who may freeze?", status: open, refs: [CMD-FreezeBaseline]}
-#     # resolved hotspots also carry: resolution: "..."
-# flows:
-#   - {name: Release, events: [EVT-HlrApproved, EVT-BaselineFrozen]}
+# Each sequence is one path through a process. Rejection, retry, and successful
+# analysis are separate paths. A later analysis after an external edit is explicit.
+flows:
+  # User flows 1 to 5: headless extraction, validation, impact, and collaboration.
+  - name: Workspace source extraction
+    events: [EVT-SourcesExtracted]
+  - name: Workspace analysis
+    events: [EVT-InputsAccepted, EVT-CoverageEvaluated]
+  - name: Workspace recovery after input rejection
+    events: [EVT-InputsRejected, EVT-InputsAccepted, EVT-CoverageEvaluated]
+  - name: Workspace reload rejected
+    events: [EVT-ReloadRejected]
+  - name: Requirement impact
+    events: [EVT-ImpactAssessed]
+  - name: Tracewerk ID generation
+    events: [EVT-IdsGenerated]
+  - name: Parallel requirement additions
+    events: [EVT-IdsGenerated, EVT-InputsAccepted, EVT-CoverageEvaluated]
 
-# Only when the project enables aggregates in .leitwerk/config/budgets.toml ([discovery]):
-# aggregates:
-#   - {id: AGG-Baseline, name: Baseline, commands: [CMD-FreezeBaseline],
-#      events: [EVT-BaselineFrozen]}
-# bounded_contexts:
-#   - {id: BC-Release, name: Release, aggregates: [AGG-Baseline]}
+  # User flows 6, 9, 10, and 12 to 14: health, task context, and evidence.
+  - name: Requirement exploration
+    events: [EVT-CoverageEvaluated, EVT-RequirementSelected, EVT-EvidenceTraced]
+  - name: Resume a task
+    events: [EVT-TaskResumed]
+
+  # User flows 7 and 8: draft and clipboard handoff before external editing.
+  - name: Prepare and confirm a requirement
+    events: [EVT-IdsGenerated, EVT-DraftPrepared, EVT-TransferCompleted,
+      EVT-WorkspaceReloaded, EVT-DefinitionFound]
+  - name: Await an externally added requirement
+    events: [EVT-TransferCompleted, EVT-WorkspaceReloaded, EVT-DefinitionPending]
+  - name: Retry a failed clipboard transfer
+    events: [EVT-TransferFailed, EVT-TransferCompleted]
+  - name: Prepare a trace token for an existing requirement
+    events: [EVT-RequirementSelected, EVT-TransferCompleted]
+  - name: Transfer reserved Tracewerk IDs
+    events: [EVT-IdsGenerated, EVT-TransferCompleted]
+  - name: Revise a requirement
+    events: [EVT-RequirementSelected, EVT-DraftPrepared, EVT-ImpactAssessed,
+      EVT-TransferCompleted, EVT-WorkspaceReloaded, EVT-RevisionApplied]
+  - name: Recheck a missing revision
+    events: [EVT-DraftPrepared, EVT-WorkspaceReloaded, EVT-RevisionMissing]
+  - name: Recheck a pending revision
+    events: [EVT-DraftPrepared, EVT-WorkspaceReloaded, EVT-RevisionPending]
+  - name: Recheck a stale revision
+    events: [EVT-DraftPrepared, EVT-WorkspaceReloaded, EVT-RevisionStale]
+
+  # User flows 11, 15, and 16: repair and release review.
+  - name: Repair a violation or missing evidence
+    events: [EVT-CoverageEvaluated, EVT-RepairSelected, EVT-WorkspaceReloaded, EVT-RepairCleared]
+  - name: Recheck a remaining repair item
+    events: [EVT-RepairSelected, EVT-WorkspaceReloaded, EVT-RepairRemaining]
+  - name: Review coverage evidence
+    events: [EVT-CoverageEvaluated, EVT-CoverageEvidenceReviewed]
+
+# Input rejection, a failed clipboard transfer, and a stale or missing revision
+# already have specified outcomes. These are recovery cases, not open decisions.
+hotspots: []
+
+actors:
+  - {id: ACT-Contributor, name: Requirements author or developer}
+  - {id: ACT-Tester, name: Tester}
+  - {id: ACT-Reviewer, name: Reviewer or release lead}
+  - {id: ACT-Operator, name: Workspace or CI operator}
+  - {id: ACT-DesktopUser, name: Desktop app user}
+  - {id: ACT-DesktopApp, name: Desktop app}
+
+external_systems:
+  # Source changes, test execution, and branch merges happen outside Tracewerk.
+  - {id: EXT-Editor, name: Source editor}
+  - {id: EXT-TestRunner, name: Test runner}
+  - {id: EXT-VersionControl, name: Version control}
+  - {id: EXT-CI, name: Continuous integration}
+
+commands:
+  - id: CMD-AnalyzeWorkspace
+    name: Analyze workspace
+    actor: ACT-Operator
+    rules:
+      - Open, Retry after input diagnostics, and a headless check request analysis.
+      - A check can use configured sources or supplied intermediate records.
+      - Input errors take precedence over coverage and violations.
+      - Invalid inputs produce diagnostics. A missing report or one with no testcases warns.
+  - id: CMD-ReloadWorkspace
+    name: Reload the active workspace
+    actor: ACT-DesktopUser
+    rules:
+      - The user requests Reload for the workspace open in the current desktop session.
+      - Analyze the current inputs using the same coverage and violation rules as a check.
+      - Publish the refreshed workspace when inputs are valid, including when violations remain.
+      - On input errors show diagnostics and retain every draft unchanged.
+      - Ordinary checks, Open, and Retry are separate from the Reload trigger in this model.
+  - id: CMD-EvaluateCoverage
+    name: Evaluate coverage and violations
+    rules:
+      - Apply the coverage rule, status rationale, coverage threshold, and gate mode.
+      - A static verification link or skipped testcase does not satisfy passing verification.
+      - Count a linked testcase as passing only when every occurrence passes.
+      - A waived requirement can be covered and still have a failed linked testcase.
+      - Valid inputs with violations still give inspectable results.
+      - Reports use deterministic workspace-relative locations.
+  - id: CMD-SelectRequirement
+    name: Select requirement
+    actor: ACT-Contributor
+    rules:
+      - Find by title or Tracewerk ID, browse by category or refinement, or follow a linked item.
+      - Restore the previous selection and context when returning to it.
+  - id: CMD-TraceEvidence
+    name: Trace requirement evidence
+    actor: ACT-Contributor
+    rules:
+      - Follow recorded refinement, architecture, implementation, and verification links.
+      - Apply trace depth and show source locations and available provenance.
+      - Category membership does not create links.
+  - id: CMD-AssessImpact
+    name: Assess impact
+    actor: ACT-Contributor
+    rules:
+      - Resolve the selected Tracewerk IDs and follow the requested directions transitively.
+      - An unknown Tracewerk ID produces a diagnostic.
+  - id: CMD-GenerateIds
+    name: Generate Tracewerk IDs
+    actor: ACT-Contributor
+    rules:
+      - Generate offline for a single ID, a requirement draft, or a reservation batch.
+      - CLI generation may initialize a policy file when requested.
+      - If generation fails, retry without adding a draft.
+  - id: CMD-PrepareDraft
+    name: Prepare requirement draft
+    actor: ACT-Contributor
+    rules:
+      - A new draft can use the selection as context and show matching requirements.
+      - A revision retains the existing Tracewerk ID, links, and other fields.
+      - Keep drafts session-only. Confirm irreversible discard of an edited draft.
+  - id: CMD-TransferDraftOrToken
+    name: Transfer draft, Tracewerk IDs, or trace token
+    actor: ACT-DesktopUser
+    rules:
+      - Link evidence using the selected requirement's Tracewerk ID.
+      - Block Copy definition with a reason when the revision source is stale, missing,
+        ambiguous, or unsupported. Retain the draft.
+      - A failed clipboard transfer keeps the draft open, shows the error, and offers Retry.
+      - Retry is a user request to transfer the same text and may also fail.
+      - The contributor applies changes in the source editor.
+  - id: CMD-ConfirmDefinition
+    name: Confirm copied requirement
+    actor: ACT-DesktopApp
+    rules:
+      # REQ-0153
+      - Run only for a copied new Tracewerk ID pending in the desktop session being reloaded.
+      - If the reloaded workspace contains a matching definition, show its ID and actual
+        source location and offer Jump to item.
+      - If no definition matches, keep the copied ID pending.
+  - id: CMD-RecheckRevision
+    name: Recheck requirement revision
+    actor: ACT-DesktopApp
+    rules:
+      # REQ-0076 to REQ-0078
+      - Run only for a revision draft in the desktop session being reloaded.
+      - 'Missing first: the requirement ID is gone. Keep edits and allow plain text recovery.'
+      - 'Pending next: the workspace definition, links, and metadata equal the saved base.'
+      - 'Applied next: those values equal the draft. Show the same ID with the new text.'
+      - 'Stale otherwise: show both versions and retain the draft, including for metadata changes.'
+      - A draft equal to its base is pending. Refresh shows the workspace version, and only
+        explicit Reconcile sets a new base. Keep draft leaves the base as it was.
+  - id: CMD-SelectRepair
+    name: Select a repair item
+    actor: ACT-DesktopUser
+    rules:
+      # REQ-0135 and REQ-0136
+      - Group the repair queue by cause and category or by source. Filter by ID, title,
+        category, or file.
+      - Select a finding in that scope. Next and Previous follow its order and show the
+        position and count.
+      - Show the diagnostic, cause, requirement impact, ordered fix and recheck steps,
+        and evidence locations for the selected finding.
+      - Open an editable source or inspect generated evidence at the reported location.
+  - id: CMD-RecheckRepair
+    name: Recheck repair
+    actor: ACT-DesktopApp
+    rules:
+      - Run only for the selected finding in the active repair queue of the session being reloaded.
+      - The user makes changes and reruns tests externally when needed.
+      - Keep the filtered scope. If the selected finding is gone, mark it cleared and select
+        the next remaining item when one exists. If it is still present, report it as remaining.
+  - id: CMD-ReviewCoverageEvidence
+    name: Review coverage evidence
+    actor: ACT-Reviewer
+    rules:
+      - Inspect evidence for a coverage matrix cell, with direct and inherited coverage distinct.
+      - Continue to tracing or repair when needed. The same analysis is available headlessly.
+  - id: CMD-ResumeTask
+    name: Restore task context
+    actor: ACT-Contributor
+    rules:
+      - Restore the task context for the current desktop session.
+  - id: CMD-ExtractSources
+    name: Extract workspace sources
+    actor: ACT-Operator
+    rules:
+      - Read configured source roots and generated evidence without editing the sources.
+      - Produce a deterministic intermediate file.
+
+# The desktop app owns the three conditional policies. Each requires a successful
+# Reload of its own active session and the corresponding context in the command rules.
+policies:
+  - id: POL-EvaluateAcceptedInputs
+    name: Evaluate coverage and violations for accepted inputs
+    when: EVT-InputsAccepted
+    then: CMD-EvaluateCoverage
+  - id: POL-ConfirmCopiedDefinitionAfterReload
+    name: Check a pending copied Tracewerk ID after Reload
+    when: EVT-WorkspaceReloaded
+    then: CMD-ConfirmDefinition
+  - id: POL-RecheckRevisionAfterReload
+    name: Recheck an existing revision draft after Reload
+    when: EVT-WorkspaceReloaded
+    then: CMD-RecheckRevision
+  - id: POL-RecheckRepairAfterReload
+    name: Recheck the selected item in the active repair queue after Reload
+    when: EVT-WorkspaceReloaded
+    then: CMD-RecheckRepair
+
+read_models:
+  - id: RM-IntermediateRecords
+    name: Intermediate records
+    fed_by: [EVT-SourcesExtracted]
+    used_by: [ACT-Operator]
+  - id: RM-WorkspaceDiagnostics
+    name: Workspace diagnostics
+    fed_by: [EVT-InputsRejected, EVT-ReloadRejected]
+    used_by: [ACT-Operator, ACT-Contributor, ACT-Tester, ACT-Reviewer]
+  - id: RM-WorkspaceHealth
+    name: Workspace health and dashboard focus
+    fed_by: [EVT-CoverageEvaluated, EVT-WorkspaceReloaded]
+    used_by: [ACT-Contributor, ACT-Tester, ACT-Reviewer, ACT-Operator]
+  - id: RM-RequirementEvidence
+    name: Requirement selection and evidence
+    fed_by: [EVT-CoverageEvaluated, EVT-WorkspaceReloaded, EVT-RequirementSelected,
+      EVT-EvidenceTraced]
+    used_by: [ACT-Contributor, ACT-Tester, ACT-Reviewer]
+  - id: RM-Impact
+    name: Requirement impact
+    fed_by: [EVT-ImpactAssessed]
+    used_by: [ACT-Contributor, ACT-Reviewer, ACT-Operator]
+  - id: RM-DraftHandoff
+    name: Draft, Tracewerk IDs, and editable source
+    fed_by: [EVT-IdsGenerated, EVT-DraftPrepared, EVT-RequirementSelected, EVT-TransferCompleted,
+      EVT-TransferFailed, EVT-DefinitionFound, EVT-DefinitionPending, EVT-RevisionMissing,
+      EVT-RevisionPending, EVT-RevisionApplied, EVT-RevisionStale]
+    used_by: [ACT-Contributor]
+  - id: RM-RepairQueue
+    name: Repair queue and editable sources
+    fed_by: [EVT-CoverageEvaluated, EVT-WorkspaceReloaded, EVT-RepairSelected,
+      EVT-RepairCleared, EVT-RepairRemaining]
+    used_by: [ACT-Contributor, ACT-Tester, ACT-Reviewer]
+  - id: RM-CoverageMatrix
+    name: Coverage matrix and evidence
+    fed_by: [EVT-CoverageEvaluated, EVT-WorkspaceReloaded, EVT-CoverageEvidenceReviewed]
+    used_by: [ACT-Reviewer, ACT-Tester, ACT-Operator]
+  - id: RM-TaskContext
+    name: Task context
+    fed_by: [EVT-RequirementSelected, EVT-DraftPrepared, EVT-TaskResumed]
+    used_by: [ACT-Contributor, ACT-Tester, ACT-Reviewer]

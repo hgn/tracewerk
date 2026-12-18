@@ -1734,11 +1734,34 @@ requirements:
     statement: >-
       Present HLR or Parent, REQ, ARCH, IMPL and VER lanes with breadcrumb navigation, branch
       expansion, thin connectors and active path emphasis.
+      In Trace, remove duplicate outer lane frames and unnecessary separators where a
+      surface already shows the grouping. Keep functional boundaries. Keep status marks
+      within their icon or text label area. Emphasize the selected card with a visible
+      cue distinct from the keyboard focus ring and the active path. Keep the approved radii,
+      layout, density, typography, artifact kind colors, status meanings and reference 02 cues.
+      Keep keyboard navigation and selection behavior. Apply REQ-0089, REQ-0101, REQ-0102,
+      REQ-0105, REQ-0123 and REQ-0125.
     verification: component
     criterion: >-
       In the reference 02 state, use arrows to move between lanes and cards. Hover and Space on
       the same card show identical details. Pin with Enter, copy the ID, open its source and show
       impact. Each action targets the selected item. Follow a parent then return via breadcrumb.
+      For OPS-003013, take four Trace captures total. Capture the current baseline-4.6 build
+      in Light and Dark and the candidate implementation in Light and Dark. Compare baseline
+      and candidate within each theme at identical state. Use the same workspace, selection,
+      trace depth, viewport, keyboard focus and display scale for each pair.
+      Check that lane fills are visible against the surrounding surface with lower contrast
+      than state marks. Check that the candidate removes duplicate outer lane frames and
+      unnecessary separators where a surface already shows the grouping and retains
+      functional boundaries. Status marks use zero status-colored card fills or
+      card outlines. Their labels or icons still identify each status with color removed.
+      The selected card has a visible cue absent from other cards, including cards on the active
+      path. With color removed, the cue remains visible while arrow keys move the focus ring
+      to another card. The connectors still identify the active path and Enter moves selection
+      to the focused card. Check normal text at 4.5:1 or higher and large text and meaningful
+      UI parts, including selection, focus, active path and status marks, at 3:1 or higher
+      against their actual adjacent surfaces in both themes.
+    domain_ref: [CMD-TraceEvidence, EVT-EvidenceTraced]
 
   - id: REQ-0135
     parent_id: HLR-0006
