@@ -16,6 +16,14 @@ struct Layout(Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>);
 
 impl Global for Layout {}
 
+pub(super) fn stretch_focus_row(row: Div, cx: &Context<TracewerkWindow>) -> Div {
+    if cx.try_global::<Layout>().is_some() {
+        row.min_h(px(240.))
+    } else {
+        row
+    }
+}
+
 pub(super) fn observe(element: Div, name: &'static str, index: usize) -> Div {
     element.on_children_prepainted(move |children, _, cx| {
         if let Some(layout) = cx.try_global::<Layout>() {
@@ -35,9 +43,7 @@ impl Render for GraphView {
             if self.narrow_card {
                 let parent = window.model.requirement_by_id(FOCUS_ID).unwrap().clone();
                 observe(
-                    div()
-                        .flex()
-                        .child(window.refine_card(&parent, Role::Child, cx).w(px(160.))),
+                    div().child(window.refine_card(&parent, Role::Child, cx).w(px(120.))),
                     "card",
                     0,
                 )
@@ -74,7 +80,7 @@ fn layout_graph(narrow_card: bool) -> Layout {
             gpui::WindowOptions {
                 window_bounds: Some(gpui::WindowBounds::Windowed(Bounds::new(
                     point(px(0.), px(0.)),
-                    size(px(1000.), px(800.)),
+                    size(px(400.), px(800.)),
                 ))),
                 ..Default::default()
             },
@@ -100,8 +106,11 @@ fn layout_graph(narrow_card: bool) -> Layout {
 fn refined_by_starts_at_focus_before_evidence() {
     let layout = layout_graph(false);
     let bounds = layout.0.borrow();
-    assert_eq!(bounds["refined by"].top(), bounds["focus"].bottom());
-    assert!(bounds["refined by"].top() < bounds["evidence"].top());
+    let edge = bounds["refined by"];
+    let focus = bounds["focus card"];
+    assert_eq!(edge.top(), focus.bottom());
+    assert!((edge.center().x - focus.center().x).abs() <= px(1.));
+    assert!(edge.bottom() <= bounds["evidence"].top());
 }
 
 #[test] // REQ-0158
@@ -109,4 +118,6 @@ fn subtree_health_stays_inside_narrow_card() {
     let layout = layout_graph(true);
     let bounds = layout.0.borrow();
     assert!(bounds["summary"].right() < bounds["card"].right());
+    assert!(bounds["summary text"].right() < bounds["card"].right());
+    assert!(bounds["summary text"].size.width >= px(80.));
 }

@@ -318,6 +318,7 @@ impl TracewerkWindow {
             };
             let summary = div()
                 .flex()
+                .flex_wrap()
                 .items_center()
                 .gap(size_for("space-2", scale))
                 .child(
@@ -345,7 +346,13 @@ impl TracewerkWindow {
                         theme,
                         scale,
                     )
-                    .min_w_0(),
+                    .min_w_0()
+                    .max_w_full()
+                    .map(|caption| {
+                        #[cfg(all(test, target_os = "linux"))]
+                        let caption = tests::observe(caption, "summary text", 0);
+                        caption
+                    }),
                 );
             #[cfg(all(test, target_os = "linux"))]
             let summary = tests::observe(summary, "summary", 1);
@@ -372,10 +379,11 @@ impl TracewerkWindow {
         let edge = div()
             .flex()
             .flex_col()
+            .flex_grow(1.0)
             .items_center()
             .child(self.vline("space-4"))
             .child(Self::caption_at(label, self.theme, self.display_scale))
-            .child(self.vline("space-4"));
+            .child(self.vline("space-4").flex_grow(1.0));
         #[cfg(all(test, target_os = "linux"))]
         let edge = if label == "refined by" {
             tests::observe(edge, "refined by", 0)
@@ -631,12 +639,22 @@ impl TracewerkWindow {
         let slots = left.len().max(right.len());
         let spacer = |n: usize| div().flex_none().w(cell_w * n as f32);
         let mut cards: Vec<gpui::AnyElement> = Vec::new();
-        let mut focus_pos = 0;
+        let focus_pos = left.len();
         for s in &left {
             cards.push(self.refine_card(s, Role::Sibling, cx).into_any_element());
         }
-        focus_pos += left.len();
-        cards.push(self.refine_card(&focus, Role::Focus, cx).into_any_element());
+        let focus_body = div()
+            .flex()
+            .flex_col()
+            .flex_grow(1.0)
+            .items_center()
+            .child(self.refine_card(&focus, Role::Focus, cx))
+            .when(!children.is_empty(), |body| {
+                body.child(self.refine_edge("refined by"))
+            });
+        #[cfg(all(test, target_os = "linux"))]
+        let focus_body = tests::observe(focus_body, "focus card", 0);
+        cards.push(focus_body.into_any_element());
         for s in &right {
             cards.push(self.refine_card(s, Role::Sibling, cx).into_any_element());
         }
@@ -658,6 +676,8 @@ impl TracewerkWindow {
                 }
             }))
             .child(spacer(slots - right.len()));
+        #[cfg(all(test, target_os = "linux"))]
+        let focus_row = tests::stretch_focus_row(focus_row, cx);
         let focus_label = self.depth_label(focus_depth).children(self.more_note(
             "refine-more-siblings",
             sibling_overflow,
@@ -665,8 +685,6 @@ impl TracewerkWindow {
             cx,
         ));
         let focus_tier = self.tier(Some(focus_label), !parents.is_empty(), focus_row);
-        #[cfg(all(test, target_os = "linux"))]
-        let focus_tier = tests::observe(focus_tier, "focus", 1);
         canvas = canvas.child(focus_tier);
 
         if !children.is_empty() {
@@ -708,13 +726,11 @@ impl TracewerkWindow {
                     Some(widths[i]),
                 ));
             }
-            canvas = canvas
-                .child(self.tier(None, false, self.refine_edge("refined by")))
-                .child(self.tier(
-                    Some(self.depth_label(focus_depth + 1)),
-                    true,
-                    div().flex().items_stretch().children(child_cells),
-                ));
+            canvas = canvas.child(self.tier(
+                Some(self.depth_label(focus_depth + 1)),
+                true,
+                div().flex().items_stretch().children(child_cells),
+            ));
             if let Some(note) = self.more_note(
                 "refine-more-children",
                 children.len().saturating_sub(max_children),
