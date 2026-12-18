@@ -1,0 +1,57 @@
+{
+  "created_by": "tracewerk 1.6.0",
+  "format": "tracewerk-baseline/1",
+  "id_data": {
+    "git_tree": "165fdb6283af978bcfdef05bdeb2a84b78e2b3387955695a3c8169cd040b25cf",
+    "path": "id-data/"
+  },
+  "name": "release-1.0",
+  "report": {
+    "path": "baselines/release-1.0/report.json",
+    "sha256": "01577bdfa50842cfb1b95c33a3513de1c1c865753a5171d7e20e9ed882b1548f"
+  },
+  "reviews": {
+    "path": "reviews.jsonl",
+    "sha256": "736d26cd50e8b577bb5949a694e70472585ba5933b7a9905851afa2fd356a04f"
+  },
+  "sources": [
+    {
+      "pin": {
+        "clean": true,
+        "kind": "test-run",
+        "run": "https://ci.example.com/bakery/shop/runs/1042",
+        "tested_commit": "05572948fa14762d51c6c3f3c836ed6c3e08892b4ea4f25d5b6d567f10b4dff6",
+        "tests": "git/shop"
+      },
+      "producers": [
+        "tracewerk-junit 1.6.0"
+      ],
+      "results": {
+        "path": "baselines/release-1.0/ci/shop/results.jsonl",
+        "sha256": "ff4436008ca2ae0fca2893a52cdc21dc8031d9e4c7f42ed8e6a0f4d672c554fc"
+      },
+      "source": "ci/shop"
+    },
+    {
+      "items": {
+        "path": "trace/git/shop/items.jsonl",
+        "sha256": "853c7bc1ebea00f182a1737c3e6a98e484e8dd9dec29d4d6f91c1935fd7de84c"
+      },
+      "locators": {
+        "path": "baselines/release-1.0/git/shop/loc.jsonl",
+        "sha256": "dd983d169fd9256897c582daeacde639c3aefabc9994e9b15f6829f28eface69"
+      },
+      "pin": {
+        "commit": "05572948fa14762d51c6c3f3c836ed6c3e08892b4ea4f25d5b6d567f10b4dff6",
+        "kind": "git",
+        "url": "https://git.example.com/bakery/shop.git"
+      },
+      "producers": [
+        "tracewerk-markdown 1.6.0",
+        "tracewerk-text 1.6.0"
+      ],
+      "source": "git/shop"
+    }
+  ],
+  "workspace_hash": "sha256:09175a23c8741d1e6853be8520d83c37038d5a9ad8cf168ace31c5d7ee360c7a"
+}

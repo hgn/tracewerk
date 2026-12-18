@@ -1,0 +1,29 @@
+# Trace repository of the product "shop".
+
+[product]
+name = "shop"
+
+# One table per system and name. The directory in trace/ is git/shop/.
+[git.shop]
+url = "https://git.example.com/bakery/shop.git"
+path = "../shop"
+
+[[git.shop.read]]
+adapter = "markdown"
+include = ["spec/requirements.md"]
+
+[[git.shop.read]]
+adapter = "text"
+include = ["src/*.py", "tests/*.py"]
+
+# Test results are their own system: they come from a CI run, not from the repository.
+[ci.shop]
+tests = "git/shop"
+path = "../shop/reports"
+
+[[ci.shop.read]]
+adapter = "junit"
+include = ["junit.xml"]
+
+[gate]
+coverage_threshold = 100.0

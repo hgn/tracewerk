@@ -1,0 +1,8 @@
+{"adapters":[{"name":"markdown","normalizer":"2"},{"name":"text","normalizer":"2"}],"format":"tracewerk-intermediate","kind":"items","source":{"name":"shop","system":"git"},"type":"header","version":"2.0"}
+{"id":"0EE29784957072DA","kind":"requirement","link_hash":"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945","text_hash":"sha256:5927ef72a3c1df90e52d91ebee4f0d99636a23fca5d851555284ca7127d10b06","type":"item"}
+{"id":"0EE29B129ADF18AC","kind":"requirement","link_hash":"sha256:17694bdeeb60e9dc1474352b96eadcbe72cf4b4c65f950096aaa2851a973f7d9","text_hash":"sha256:082cbbfc77c95e15578ba139b554b3a8674e529310ffb8daa7d0c0e1eda9752f","type":"item"}
+{"from":"src/pickup.py","role":"IMPL","to":"0EE29784957072DA","type":"edge"}
+{"from":"src/orders.py","role":"IMPL","to":"0EE29B129ADF18AC","type":"edge"}
+{"from":"0EE29B129ADF18AC","role":"REF","to":"0EE29784957072DA","type":"edge"}
+{"from":"tests/test_pickup.py","role":"VER","to":"0EE29784957072DA","type":"edge"}
+{"from":"tests/test_orders.py","role":"VER","to":"0EE29B129ADF18AC","type":"edge"}

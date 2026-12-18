@@ -89,7 +89,7 @@ class InputErrors(TracewerkTest):
                   if line.startswith("ERROR: ")]
         locations = []
         for error in errors:
-            self.assertRegex(error, r"^ERROR: E_[A-Z_]+: [^/].+?: \S.*$")
+            self.assertRegex(error, r"^ERROR: E_[A-Z0-9_]+: [^/].+?: \S.*$")
             _, code, location, _ = error.split(": ", 3)
             locations.append((code, re.sub(r":[0-9]+$", "", location)))
         self.assertEqual(locations, expected)

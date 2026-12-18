@@ -7,6 +7,7 @@ distinct_pairs = [
   ["implementer", "reviewer"],
   ["implementer", "component-test-author"],
   ["implementer", "holdout-test-author"],
+  ["discoverer", "discovery-auditor"],
 ]
 
 [roles.specifier]
@@ -52,3 +53,15 @@ timeout_seconds = 600
 [roles.exploratory-qa]
 spec = "openai:gpt-6.2-astra@medium/codex"
 timeout_seconds = 600
+
+[roles.discoverer]
+spec = "google:gemini-4-neon@xhigh/agy"
+timeout_seconds = 600
+
+[roles.discovery-auditor]
+spec = "anthropic:claude-sonnet-5-5@high/claude"
+timeout_seconds = 600
+
+[roles.researcher]
+spec = "google:gemini-4-hydrogen@low/agy"
+timeout_seconds = 450

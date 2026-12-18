@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 512" width="1200" height="512" role="img" aria-label="The history of a trace repository, as git log shows it. Every commit was made by Tracewerk and carries trailers a program can read." font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="h0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0067b5"/></marker><marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b54708"/></marker><marker id="h2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b42318"/></marker></defs>
+<rect width="1200" height="512" fill="#f4f6fa"/>
+<rect x="30.0" y="24.0" width="1140.0" height="470.0" rx="12" fill="#0e1a2b"/>
+<circle cx="56.0" cy="46.0" r="6" fill="#ff5f57"/>
+<circle cx="78.0" cy="46.0" r="6" fill="#febc2e"/>
+<circle cx="100.0" cy="46.0" r="6" fill="#28c840"/>
+<text x="56.0" y="86.0" font-size="13" font-weight="400" fill="#c9d4e3" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">$ git log --oneline --decorate</text>
+<text x="56.0" y="107.5" font-size="13" font-weight="400" fill="#f5c062" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">a41f0c2 (tag: release-1.0) baseline: release-1.0</text>
+<text x="56.0" y="129.0" font-size="13" font-weight="400" fill="#e6edf6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">9be210d review: 3 links</text>
+<text x="56.0" y="150.5" font-size="13" font-weight="400" fill="#e6edf6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">77c5a91 import(git/shop): 1 item text changed</text>
+<text x="56.0" y="172.0" font-size="13" font-weight="400" fill="#e6edf6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">3d0e6b8 config: add source ci/shop</text>
+<text x="56.0" y="193.5" font-size="13" font-weight="400" fill="#e6edf6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">c19f4e7 review: 5 links</text>
+<text x="56.0" y="215.0" font-size="13" font-weight="400" fill="#e6edf6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">5a2d113 import(doors/pickup-spec): 12 items</text>
+<text x="56.0" y="236.5" font-size="13" font-weight="400" fill="#e6edf6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">e08b7f2 import(git/shop): 2 items, 5 edges</text>
+<text x="56.0" y="258.0" font-size="13" font-weight="400" fill="#e6edf6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">4be81a0 id: 0EE29B129ADF18AC</text>
+<text x="56.0" y="279.5" font-size="13" font-weight="400" fill="#e6edf6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">2d97c55 id: 0EE29784957072DA</text>
+<text x="56.0" y="301.0" font-size="13" font-weight="400" fill="#e6edf6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">0c6a3de init: product shop</text>
+<text x="56.0" y="344.0" font-size="13" font-weight="400" fill="#c9d4e3" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">$ git show -s --format=%B 77c5a91</text>
+<text x="56.0" y="365.5" font-size="13" font-weight="400" fill="#e6edf6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">import(git/shop): 1 item text changed</text>
+<text x="56.0" y="387.0" font-size="13" font-weight="400" fill="#9fb0c6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">3 links became suspect.</text>
+<text x="56.0" y="408.5" font-size="13" font-weight="400" fill="#7cc4a6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">Tracewerk-Command: import git/shop</text>
+<text x="56.0" y="430.0" font-size="13" font-weight="400" fill="#7cc4a6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">Tracewerk-Version: 1.2.0</text>
+<text x="56.0" y="451.5" font-size="13" font-weight="400" fill="#7cc4a6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">Tracewerk-Source: git/shop</text>
+<text x="56.0" y="473.0" font-size="13" font-weight="400" fill="#7cc4a6" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">Tracewerk-Source-Revision: 0557294</text>
+</svg>

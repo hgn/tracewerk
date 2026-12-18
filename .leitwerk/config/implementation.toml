@@ -5,6 +5,13 @@ name = "tracewerk"
 languages = ["rust"]
 artifact = "implementation/target/release/tracewerk"
 
+[implementation.test_first]
+# Blind component tests are required at merge only when a slice touches the core or CLI contract.
+contract_paths = [
+  "implementation/crates/tracewerk-core/",
+  "implementation/crates/tracewerk-cli/",
+]
+
 [implementation.report]
 lcov = "implementation/coverage/lcov.info"
 junit = ["implementation/coverage/junit.xml"]
@@ -45,7 +52,15 @@ lint = [
 build = ["cargo", "build", "--manifest-path", "implementation/Cargo.toml", "--release", "--bin", "tracewerk"]
 # One run leaves lcov, JUnit and metrics under implementation/coverage/ for the PR report.
 unit_test = ["python3", "tools/ci-test.py"]
-# Full 53-test blind component suite activates once Slices #1..#7 implement all CLI commands
-# (run slice-scoped component tests during early slices via `python3 -m unittest ...`).
-component_test = []
+# Blind black-box component tests from specs/, run against the release binary on every PR.
+component_test = ["python3", "-m", "unittest", "discover", "-s", "tests/component", "-p", "test*.py"]
 holdout_test = []
+
+[cache]
+env = { CARGO_TARGET_DIR = ".cache/cargo-target" }
+
+[runtime]
+bwrap_binds = ["~/.rustup", "~/.cargo/bin"]
+bwrap_rw_binds = ["~/.cargo/registry", "~/.cargo/git"]
+path_prepend = ["~/.cargo/bin"]
+env = { RUSTUP_HOME = "~/.rustup" }

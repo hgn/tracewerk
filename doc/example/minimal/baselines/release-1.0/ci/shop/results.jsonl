@@ -1,0 +1,3 @@
+{"adapters":[{"name":"junit","normalizer":"2","version":"1.6.0"}],"format":"tracewerk-intermediate","kind":"results","run":{"clean":true,"commit":"05572948fa14762d51c6c3f3c836ed6c3e08892b4ea4f25d5b6d567f10b4dff6","id":"https://ci.example.com/bakery/shop/runs/1042"},"source":{"name":"shop","system":"ci","tests":"git/shop"},"type":"header","version":"2.0"}
+{"outcome":"passed","targets":["0EE29B129ADF18AC"],"test":"tests.test_orders::test_paid_order_is_ready_TW_VER_0EE29B129ADF18AC","type":"result"}
+{"outcome":"passed","targets":["0EE29784957072DA"],"test":"tests.test_pickup::test_pickup_code_is_padded_TW_VER_0EE29784957072DA","type":"result"}

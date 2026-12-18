@@ -4,3 +4,4 @@ implementation/target/
 .leitwerk/local.toml
 implementation/coverage/
 *.cdx.json
+.cache/

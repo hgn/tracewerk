@@ -16,12 +16,12 @@ cpu_limit = "2.0"
 pids_limit = 256
 
 [line_limits]
-agents_md = 80
-readme_md = 50
+agents_md = 120
 rule_md = 50
 role_md = 40
 skill_md = 150
 adr_md = 60
+agents_md_project = 40
 
 [flight]
 # Flight level: manual (1 ticket on demand), queue (sequential DAG runner), fleet (parallel worktrees).
@@ -44,11 +44,12 @@ require_human_merge = true
 off_hours = true
 
 [phase]
-# pilot: fast feature work, narrow reviews. maintain: full review depth.
-current = "pilot"
-pilot_review_rounds = 2
+# Review round limits per phase. The phase itself is per checkout: leitwerk phase <name>.
+develop_review_rounds = 2
 maintain_review_rounds = 4
 
 [usage]
 # Dashboard: show runs of the last N days per task; older runs become one summary row.
 days = 30
+
+[discovery]

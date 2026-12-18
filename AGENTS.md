@@ -8,11 +8,13 @@ Mandatory entry point for all agents. Short, strict, and machine-checked.
 - Run `leitwerk guide` once per session. It is the workflow handbook.
 - Drive all work through Leitwerk roles. Never write implementation code yourself (Author != Verifier != Merger).
 - Never merge a PR.
-- Respect the project phase (`leitwerk phase`: `pilot` or `maintain`). Switching it is a human decision and needs a passed `leitwerk gate pilot-exit`.
+- When the human says "let us change X" or "we need Y", run `leitwerk proposal new "<text>"` first. Do not write into `specs/` or `discovery/vision.md` yourself: `pr-gate` fails a contract PR without `Proposal: #N`. The human runs `leitwerk proposal accept N`.
+- Respect the project phase of this checkout (`leitwerk phase`: `concept`, `develop` or `maintain`; not committed). Switching is a human decision: down is free, up needs the phase checks (concept check into `develop`, quality check into `maintain`), and nothing may be running. In `concept`, `ticket`, `fly` and `task` stop.
 - On `gate:decision` (exit code 5), the human chooses: `leitwerk decide --issue N defer` (merge with follow-up) or `leitwerk decide --issue N fix` (one targeted fix).
 
 ## Layout and Boundaries
 - `specs/`: Contract (HLR, requirements, glossary, spec, ADRs, baseline lock). Read-only for implementers.
+- `discovery/`: Vision (`vision.md`) and event model (`events.yaml`). Outside the contract, checked by `leitwerk validate`.
 - `implementation/`: Application code and unit tests (writable for implementers).
 - `tests/component/`: Independent black-box component tests (read-only for implementers, executable).
 - `tests/scenarios/<name>/`: Fictive company workspaces with expected results, run end to end (read-only for implementers, executable, also used as showcase examples).
@@ -67,17 +69,18 @@ On any contradiction: **stop immediately** (`HALT`) and open a `clarification` i
 - Check `leitwerk phase`, `leitwerk runtime`, `leitwerk model-profile` and `leitwerk flight-level`.
 - Use `leitwerk doctor`, `leitwerk bootstrap-skills`, `leitwerk build-containers` and `leitwerk upgrade`.
 - Run `leitwerk validate`, `leitwerk fitness`, `leitwerk selftest` and `leitwerk implementation-check --in-container`.
-- Check `leitwerk debt` before `leitwerk gate pilot-exit`. Use `leitwerk task "description"` for fast-track fixes.
+- Capture every change with `leitwerk proposal new`. Then `proposal triage|accept|park|reject|list N`. Empty model: `leitwerk discover`.
+- Check `leitwerk debt` before `leitwerk phase maintain`. Use `leitwerk task "description"` for fast-track fixes.
 
 ## References
 - Leitwerk guide: https://github.com/hgn/leitwerk
 - Rules, roles, and skills: `.agents/rules/`, `.agents/roles/`, `.agents/skills/`
 
 <!-- leitwerk:project-begin -->
-## Operator Directive (Phase `pilot`)
+## Operator Directive (Phase `develop`)
 - All roles: the goal is a working feature for the normal user flow. Corner cases and timing
   budgets come later: no performance measurements now, basic functional checks only.
 - Implementers: fix shallow. Make the reported normal case work with the smallest change.
-- Reviewers: nested workspaces, odd path layouts and contrived command mixes are never a
-  blocker, only `minor` for the `deferred` follow-up. Do not raise new corner cases after a fix.
+- Reviewers: nested workspaces, odd path layouts and contrived command mixes are never a blocker,
+  only `minor` for the `deferred` follow-up. Do not raise new corner cases after a fix.
 <!-- leitwerk:project-end -->

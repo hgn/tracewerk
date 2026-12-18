@@ -1,4 +1,4 @@
-name: Exit Gate and Human Release
+name: Release Check and Human Release
 
 on:
   workflow_dispatch:
@@ -18,10 +18,10 @@ permissions:
 
 jobs:
   release:
-    uses: hgn/leitwerk/.github/workflows/reusable-release.yml@f4c51717b2376fde413112d8e04d2aa232d0186f
+    uses: hgn/leitwerk/.github/workflows/reusable-release.yml@6ccf3b5cdf54b11414a22a0a8f76a0529b0bbf1f
     with:
       leitwerk_repo: hgn/leitwerk
-      leitwerk_ref: f4c51717b2376fde413112d8e04d2aa232d0186f
+      leitwerk_ref: 6ccf3b5cdf54b11414a22a0a8f76a0529b0bbf1f
       git_hash: sha256
       milestone: ${{ inputs.milestone }}
       release_tag: ${{ inputs.release_tag }}

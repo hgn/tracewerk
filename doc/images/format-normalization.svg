@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="Three differently formatted versions of a sentence normalize to the same text and the same hash. A real change of wording gives a new hash." font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif">
+<defs><marker id="h0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f5a00"/></marker><marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5e45c4"/></marker><marker id="h2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0067b5"/></marker><marker id="h3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4b5c73"/></marker><marker id="h4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0a7a55"/></marker><marker id="h5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0e1a2b"/></marker><marker id="h6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d8ea6"/></marker><marker id="h7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b54708"/></marker></defs>
+<rect width="1200" height="420" fill="#f4f6fa"/>
+<rect x="40.0" y="40.0" width="560.0" height="54.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="56.0" y="61.0" font-size="10" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1" xml:space="preserve">MARKDOWN</text>
+<text x="56.0" y="82.0" font-size="12.5" font-weight="400" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">Customers collect orders   they have **paid** for before arrival.</text>
+<path d="M602 67 C 650 67, 650 130, 690 130" fill="none" stroke="#7d8ea6" stroke-width="1.6"/>
+<rect x="40.0" y="110.0" width="560.0" height="54.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="56.0" y="131.0" font-size="10" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1" xml:space="preserve">WRAPPED</text>
+<text x="56.0" y="152.0" font-size="12.5" font-weight="400" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">Customers collect orders they have paid ↵ for before arrival.</text>
+<path d="M602 137 C 650 137, 650 130, 690 130" fill="none" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#h6)"/>
+<rect x="40.0" y="180.0" width="560.0" height="54.0" rx="8" fill="#ffffff" stroke="#dbe2eb" stroke-width="1.2"/>
+<text x="56.0" y="201.0" font-size="10" font-weight="700" fill="#6e7e93" text-anchor="start" letter-spacing="1" xml:space="preserve">WORD</text>
+<text x="56.0" y="222.0" font-size="12.5" font-weight="400" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">Customers collect orders they have “paid” for before arrival.</text>
+<path d="M602 207 C 650 207, 650 130, 690 130" fill="none" stroke="#7d8ea6" stroke-width="1.6"/>
+<rect x="692.0" y="92.0" width="150.0" height="76.0" rx="10" fill="#dbecfa" stroke="#0067b5" stroke-width="1.6"/>
+<text x="767.0" y="122.0" font-size="14" font-weight="700" fill="#0067b5" text-anchor="middle" xml:space="preserve">normalize</text>
+<text x="767.0" y="144.0" font-size="11.5" font-weight="400" fill="#4b5c73" text-anchor="middle" xml:space="preserve">NFC, spaces, markup</text>
+<line x1="844.0" y1="130.0" x2="878.0" y2="130.0" stroke="#7d8ea6" stroke-width="1.6" marker-end="url(#h6)"/>
+<rect x="880.0" y="70.0" width="290.0" height="120.0" rx="10" fill="#ffffff" stroke="#0a7a55" stroke-width="1.6"/>
+<text x="896.0" y="98.0" font-size="12.5" font-weight="400" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">Customers collect orders they</text>
+<text x="896.0" y="118.0" font-size="12.5" font-weight="400" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">have paid for before arrival.</text>
+<text x="896.0" y="160.0" font-size="13" font-weight="700" fill="#0a7a55" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">text_hash sha256:5927...</text>
+<circle cx="1146.0" cy="160.0" r="11" fill="#0a7a55"/>
+<path d="M1141 160 l3.5 4 l6.5 -8" fill="none" stroke="#fff" stroke-width="2.4"/>
+<text x="1025.0" y="214.0" font-size="12.5" font-weight="600" fill="#0a7a55" text-anchor="middle" xml:space="preserve">same meaning, same hash, nothing changes</text>
+<rect x="40.0" y="280.0" width="560.0" height="54.0" rx="8" fill="#ffffff" stroke="#b54708" stroke-width="1.2"/>
+<text x="56.0" y="301.0" font-size="10" font-weight="700" fill="#b54708" text-anchor="start" letter-spacing="1" xml:space="preserve">NEW WORDING</text>
+<text x="56.0" y="322.0" font-size="12.5" font-weight="400" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">Customers collect orders they have paid for </text>
+<text x="388.2" y="322.0" font-size="12.5" font-weight="700" fill="#b54708" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">after</text>
+<text x="425.9" y="322.0" font-size="12.5" font-weight="400" fill="#0e1a2b" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve"> arrival.</text>
+<line x1="602.0" y1="307.0" x2="878.0" y2="307.0" stroke="#b54708" stroke-width="1.6" marker-end="url(#h7)"/>
+<rect x="880.0" y="276.0" width="290.0" height="62.0" rx="10" fill="#fdead7" stroke="#b54708" stroke-width="1.6"/>
+<text x="896.0" y="302.0" font-size="13" font-weight="700" fill="#b54708" text-anchor="start" font-family="JetBrains Mono,Menlo,Consolas,monospace" xml:space="preserve">text_hash sha256:1a91...</text>
+<text x="896.0" y="324.0" font-size="12.5" font-weight="600" fill="#b54708" text-anchor="start" xml:space="preserve">new hash, its links become suspect</text>
+</svg>
