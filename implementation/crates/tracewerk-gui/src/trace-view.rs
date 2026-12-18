@@ -1,4 +1,4 @@
-//! Layered trace view after reference 02: trace path, five framed lanes and evidence cards.
+//! Layered trace view after reference 02: trace path, five lanes and evidence cards.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -62,7 +62,7 @@ fn card_kind(card: &TraceCardView) -> ArtifactKind {
     }
 }
 
-/// Status pill label and tone token for a trace card.
+/// Status label and tone token for a trace card.
 fn card_status(card: &TraceCardView) -> (&'static str, &'static str) {
     match card.verification_state {
         Some("verified") => ("Verified", "covered"),
@@ -83,15 +83,8 @@ fn card_status(card: &TraceCardView) -> (&'static str, &'static str) {
 
 impl TracewerkWindow {
     fn trace_tag(label: impl Into<SharedString>, tone: &str, theme: Theme) -> Tag {
-        let soft = match tone {
-            "uncovered" => "uncovered-soft",
-            "partial" => "partial-soft",
-            "covered" => "covered-soft",
-            "suspect" => "suspect-soft",
-            "accent" => "accent-soft",
-            _ => "bg-2",
-        };
-        Tag::custom(color(soft, theme), color(tone, theme), color(tone, theme))
+        let clear = gpui::transparent_black();
+        Tag::custom(clear, color(tone, theme), clear)
             .rounded_full()
             .child(label.into())
     }
@@ -316,6 +309,7 @@ impl TracewerkWindow {
     fn trace_card(
         &self,
         card: &TraceCardView,
+        selected: bool,
         card_bounds: &Rc<RefCell<BTreeMap<String, gpui::Bounds<gpui::Pixels>>>>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -327,16 +321,6 @@ impl TracewerkWindow {
         let hover_id = card.id.clone();
         let expand_id = card.id.clone();
         let follow_id = card.id.clone();
-        let selected = card.is_focused || card.is_focus || card.is_pinned;
-        let border = if card.is_focused {
-            color("focus", theme)
-        } else if selected {
-            color("accent", theme)
-        } else if tone == "uncovered" {
-            color("uncovered", theme)
-        } else {
-            color("line", theme)
-        };
         let mut body = div()
             .id(SharedString::from(format!("trace-card-{}", card.id)))
             .relative()
@@ -345,9 +329,12 @@ impl TracewerkWindow {
             .gap(size_for("space-2", scale))
             .p(size_for("space-3", scale))
             .rounded(size("radius-md"))
-            .when(selected, |d| d.border_2())
-            .when(!selected, |d| d.border_1())
-            .border_color(border)
+            .when(card.is_focused, |d| {
+                d.border_2().border_color(color("focus", theme))
+            })
+            .when(!card.is_focused, |d| {
+                d.border_1().border_color(color("line", theme))
+            })
             .bg(if card.is_active_path && !selected {
                 color("bg-1", theme)
             } else {
@@ -355,6 +342,18 @@ impl TracewerkWindow {
             })
             .cursor_pointer()
             .hover(|s| s.bg(color("bg-1", theme)))
+            .when(selected, |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left(size_for("space-1", scale))
+                        .top(size_for("space-2", scale))
+                        .bottom(size_for("space-2", scale))
+                        .w(size_for("space-1", scale) * 0.5)
+                        .rounded_full()
+                        .bg(color("accent", theme)),
+                )
+            })
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 this.model
                     .hover_trace_card(hovered.then_some(hover_id.as_str()));
@@ -393,9 +392,7 @@ impl TracewerkWindow {
             .flex()
             .flex_col()
             .gap(size_for("space-1", scale))
-            .pt(size_for("space-2", scale))
-            .border_t_1()
-            .border_color(color("line", theme));
+            .pt(size_for("space-2", scale));
         let mut has_meta = false;
         if let Some(loc) = card
             .primary_location
@@ -515,8 +512,6 @@ impl TracewerkWindow {
                     .items_center()
                     .gap(size_for("space-2", scale))
                     .pb(size_for("space-2", scale))
-                    .border_b_1()
-                    .border_color(color("line", theme))
                     .child(Self::kind_chip_at(kind, "bg-0", theme, scale))
                     .child(
                         div()
@@ -657,12 +652,13 @@ impl TracewerkWindow {
             .px(size_for("space-4", scale))
             .py(size_for("space-3", scale))
             .rounded(size("radius-md"))
-            .border_1()
-            .border_color(color("line", theme))
             .bg(color("bg-0", theme))
             .child(sample(color("accent", theme), "Active path"))
             .child(sample(color("line-strong", theme), "Linked neighbor"))
-            .child(sample(color("uncovered", theme), "Failed verification"))
+            .child(
+                Self::caption_at("Failed verification", theme, scale)
+                    .text_color(color("uncovered", theme)),
+            )
             .child(div().flex_1())
             .child(Self::caption_at(
                 "Keyboard: ←/→ Lanes · ↑/↓ Cards · Space Hover card · Enter Pin in inspector",
@@ -694,7 +690,11 @@ impl TracewerkWindow {
             .gap(size_for("space-6", scale))
             .w_full()
             .min_h(size_for("row-height", scale) * 24.0);
-        // Painted before the lanes so cards cover the connectors; labels sit in the gutters.
+        // Paint lane fills, then connectors, then cards so the fills cannot hide any links.
+        let lane_bounds = Rc::new(RefCell::new(BTreeMap::new()));
+        let lanes_for_paint = lane_bounds.clone();
+        let lane_fill = color("bg-2", theme);
+        let lane_radius = size("radius-md");
         let lane_gap = size_for("space-6", scale);
         let edges_for_paint = view.edges.clone();
         let bounds_for_paint = card_bounds.clone();
@@ -709,6 +709,9 @@ impl TracewerkWindow {
             gpui::canvas(
                 |_, _, _| {},
                 move |_, (), window, cx| {
+                    for &bounds in lanes_for_paint.borrow().values() {
+                        window.paint_quad(gpui::fill(bounds, lane_fill).corner_radii(lane_radius));
+                    }
                     let map = bounds_for_paint.borrow();
                     let label_font = window.text_style().font();
                     for edge in &edges_for_paint {
@@ -816,9 +819,12 @@ impl TracewerkWindow {
             .size_full(),
         );
 
+        let selected_id = view.pinned_card_id.as_deref().unwrap_or(&view.focus_id);
         for col in &view.lanes {
             let (kind, title, count) = lane_header(col.lane, col.cards.len());
             let accent = kind_color(kind, theme);
+            let bounds = lane_bounds.clone();
+            let label = col.label;
             let mut lane = div()
                 .id(SharedString::from(format!("trace-lane-{}", col.label)))
                 .relative()
@@ -829,9 +835,17 @@ impl TracewerkWindow {
                 .gap(size_for("space-3", scale))
                 .p(size_for("space-3", scale))
                 .pt(size_for("space-4", scale))
-                .rounded(size("radius-md"))
-                .border_1()
-                .border_color(color("line", theme))
+                .child(
+                    gpui::canvas(
+                        move |lane, _, _| {
+                            bounds.borrow_mut().insert(label, lane);
+                        },
+                        |_, (), _, _| {},
+                    )
+                    .absolute()
+                    .inset_0()
+                    .size_full(),
+                )
                 .child(
                     div()
                         .absolute()
@@ -848,8 +862,6 @@ impl TracewerkWindow {
                         .items_center()
                         .gap(size_for("space-2", scale))
                         .pb(size_for("space-2", scale))
-                        .border_b_1()
-                        .border_color(color("line", theme))
                         .child(Self::kind_chip_at(kind, "bg-0", theme, scale))
                         .child(
                             div()
@@ -866,7 +878,7 @@ impl TracewerkWindow {
                 lane = lane.child(Self::caption_at("No linked items", theme, scale));
             }
             for card in &col.cards {
-                lane = lane.child(self.trace_card(card, &card_bounds, cx));
+                lane = lane.child(self.trace_card(card, card.id == selected_id, &card_bounds, cx));
             }
             lanes_row = lanes_row.child(lane);
         }
