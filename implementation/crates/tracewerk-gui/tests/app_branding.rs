@@ -1,5 +1,5 @@
 //! REQ-0156: approved desktop app icons and the Linux .desktop launcher.
-mod common;
+use crate::common;
 
 use std::fs;
 use std::process::Command;

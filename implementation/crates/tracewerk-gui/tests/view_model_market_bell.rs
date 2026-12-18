@@ -1,5 +1,5 @@
 //! REQ-0062 and the headless part of REQ-0040.
-mod common;
+use crate::common;
 
 use tracewerk_gui::model::ViewModel;
 

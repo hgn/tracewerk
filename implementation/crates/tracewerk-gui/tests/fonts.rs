@@ -1,5 +1,5 @@
 //! REQ-0049: exactly two bundled UI font families.
-mod common;
+use crate::common;
 
 use std::fs;
 

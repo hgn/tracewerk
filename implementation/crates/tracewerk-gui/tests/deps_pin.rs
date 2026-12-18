@@ -1,5 +1,5 @@
 //! REQ-0048: exact toolkit versions, no other GUI toolkit.
-mod common;
+use crate::common;
 
 use std::fs;
 

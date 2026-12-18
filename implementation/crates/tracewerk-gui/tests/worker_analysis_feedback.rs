@@ -1,5 +1,5 @@
 //! REQ-0122 & REQ-0088: Open, Reload, Retry, and impact run on a worker while the UI stays responsive.
-mod common;
+use crate::common;
 
 use std::path::Path;
 use std::process::Command;
