@@ -17,6 +17,15 @@ AI agents.
 
 ![A requirement chain from a high-level requirement down to code and tests, with each link stored in a different tool](doc/images/trace-chain.svg)
 
+## What is Tracewerk?
+
+Tracewerk connects the tools your team uses across the engineering lifecycle, from high-level
+requirements and customer specifications to implementation and verification evidence in
+dedicated test systems. Requirements and test cases stay in the systems where they are
+written, reviewed, and maintained. Their full text, illustrations, and attachments live
+exclusively in those systems. Tracewerk records links and verification outcomes, giving
+teams a shared view of how their artifacts relate and where links or evidence are missing.
+
 ## Highlights
 
 - **Connect every tool to the chain.** One importer per system brings requirements,
