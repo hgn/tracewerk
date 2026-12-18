@@ -150,6 +150,15 @@ fn req_0134_keyboard_and_pointer_selection_details_pin_copy_source_impact_and_br
     // Enter pins the selected card.
     assert!(model.handle_shortcut(Shortcut::Enter));
     assert_eq!(model.pinned_trace_card_id(), Some(ops_0602));
+    assert!(model.handle_shortcut(Shortcut::ArrowRight));
+    assert_eq!(model.focused_trace_card_id(), Some(ops_3013));
+    assert_eq!(model.pinned_trace_card_id(), Some(ops_0602));
+    assert!(model.handle_shortcut(Shortcut::Enter));
+    assert_eq!(model.pinned_trace_card_id(), Some(ops_3013));
+    assert!(model.handle_shortcut(Shortcut::ArrowLeft));
+    assert_eq!(model.focused_trace_card_id(), Some(ops_0602));
+    assert!(model.handle_shortcut(Shortcut::Enter));
+    assert_eq!(model.pinned_trace_card_id(), Some(ops_0602));
 
     // Copy ID, Open source, and Show impact target the selected card (OPS-000602).
     let mut clipboard = TestClipboard::default();
@@ -405,4 +414,87 @@ fn req_0128_req_0133_northline_open_trace_mode_from_dashboard_without_panic() {
         model.layered_trace_view().is_some(),
         "layered trace view should build from dashboard without panicking"
     );
+}
+
+#[test]
+fn req_0134_trace_surfaces_replace_decorative_lines() {
+    // The headless view model cannot inspect GPUI styles. Guard these
+    // renderer bindings here and check the visible result in the captures.
+    let renderer = include_str!("../src/trace-view.rs");
+    let lane = renderer
+        .split_once("let mut lane = div()")
+        .expect("lane renderer")
+        .1
+        .split_once("if col.cards.is_empty()")
+        .expect("end of lane header")
+        .0;
+    assert!(
+        !lane.contains(".border_"),
+        "lane fill already groups the lane"
+    );
+
+    let card = renderer
+        .split_once("fn trace_card(")
+        .expect("card renderer")
+        .1
+        .split_once("fn trace_preview(")
+        .expect("end of card renderer")
+        .0;
+    assert!(
+        !card.contains("tone == \"uncovered\"") && !card.contains(".border_t_1()"),
+        "status belongs in its label and card metadata needs no divider"
+    );
+}
+
+#[test]
+fn req_0134_trace_state_marks_contrast_with_their_surfaces() {
+    use tracewerk_gui::tokens::{Theme, color_value, contrast_ratio};
+
+    for theme in Theme::ALL {
+        let contrast = |fg, bg| {
+            contrast_ratio(
+                color_value(fg, theme).expect("foreground token"),
+                color_value(bg, theme).expect("background token"),
+            )
+        };
+        let lane = contrast("bg-2", "bg-1");
+        assert!(
+            lane > 1.0,
+            "{theme:?}: lane fill must differ from its surround"
+        );
+        for (mark, surface) in [
+            ("focus", "bg-0"),
+            ("focus", "bg-1"),
+            ("focus", "bg-2"),
+            ("accent", "bg-0"),
+            ("accent", "bg-1"),
+            ("accent", "bg-2"),
+        ] {
+            let ratio = contrast(mark, surface);
+            assert!(
+                ratio >= 3.0 && ratio > lane,
+                "{theme:?}: {mark} on {surface} has {ratio:.2}:1 contrast"
+            );
+        }
+        for (text, surface) in [
+            ("ink", "bg-2"),
+            ("ink-muted", "bg-2"),
+            ("accent", "accent-soft"),
+        ] {
+            let ratio = contrast(text, surface);
+            assert!(
+                ratio >= 4.5,
+                "{theme:?}: {text} on {surface} has {ratio:.2}:1 contrast"
+            );
+        }
+        for text in ["covered", "uncovered", "partial", "accent", "ink-muted"] {
+            for surface in ["bg-0", "bg-1"] {
+                let ratio = contrast(text, surface);
+                assert!(
+                    ratio >= 4.5,
+                    "{theme:?}: {text} on {surface} has {ratio:.2}:1 contrast"
+                );
+            }
+        }
+    }
 }
