@@ -1,0 +1,112 @@
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::rc::Rc;
+use std::time::Instant;
+
+use gpui::{AppContext, Bounds, Div, Global, Pixels, Render, Window, point, px, size};
+use tracewerk_gui::model::ViewModel;
+
+use super::*;
+
+const FOCUS_ID: &str = "0EDC0E932C45A18B";
+
+#[derive(Clone, Default)]
+struct Layout(Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>);
+
+impl Global for Layout {}
+
+pub(super) fn observe(element: Div, name: &'static str, index: usize) -> Div {
+    element.on_children_prepainted(move |children, _, cx| {
+        if let Some(layout) = cx.try_global::<Layout>() {
+            layout.0.borrow_mut().insert(name, children[index]);
+        }
+    })
+}
+
+struct GraphView {
+    window: gpui::Entity<TracewerkWindow>,
+    narrow_card: bool,
+}
+
+impl Render for GraphView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.window.update(cx, |window, cx| {
+            if self.narrow_card {
+                let parent = window.model.requirement_by_id(FOCUS_ID).unwrap().clone();
+                observe(
+                    div()
+                        .flex()
+                        .child(window.refine_card(&parent, Role::Child, cx).w(px(160.))),
+                    "card",
+                    0,
+                )
+            } else {
+                window.graph_panel(cx).expect("refinement graph")
+            }
+        })
+    }
+}
+
+fn layout_graph(narrow_card: bool) -> Layout {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    model.select(FOCUS_ID);
+    model.set_session_reduced_motion(true);
+
+    let layout = Layout::default();
+    let captured = layout.clone();
+    let result = Rc::new(RefCell::new(None));
+    let opened_result = result.clone();
+    gpui_kit::platform::headless().run(move |cx| {
+        gpui_kit::init(cx);
+        cx.text_system()
+            .add_fonts(
+                tracewerk_gui::fonts::embedded_fonts()
+                    .into_iter()
+                    .map(std::borrow::Cow::Borrowed)
+                    .collect(),
+            )
+            .expect("embedded fonts load");
+        cx.set_global(captured);
+        let opened = cx.open_window(
+            gpui::WindowOptions {
+                window_bounds: Some(gpui::WindowBounds::Windowed(Bounds::new(
+                    point(px(0.), px(0.)),
+                    size(px(1000.), px(800.)),
+                ))),
+                ..Default::default()
+            },
+            move |_, cx| {
+                let window = cx.new(|cx| TracewerkWindow::new(model, None, Instant::now(), cx));
+                cx.new(|_| GraphView {
+                    window,
+                    narrow_card,
+                })
+            },
+        );
+        cx.spawn(async move |cx| {
+            *opened_result.borrow_mut() = Some(opened.await);
+            cx.update(|cx| cx.quit());
+        })
+        .detach();
+    });
+    result.borrow_mut().take().expect("window opened").unwrap();
+    layout
+}
+
+#[test] // REQ-0158
+fn refined_by_starts_at_focus_before_evidence() {
+    let layout = layout_graph(false);
+    let bounds = layout.0.borrow();
+    assert_eq!(bounds["refined by"].top(), bounds["focus"].bottom());
+    assert!(bounds["refined by"].top() < bounds["evidence"].top());
+}
+
+#[test] // REQ-0158
+fn subtree_health_stays_inside_narrow_card() {
+    let layout = layout_graph(true);
+    let bounds = layout.0.borrow();
+    assert!(bounds["summary"].right() < bounds["card"].right());
+}

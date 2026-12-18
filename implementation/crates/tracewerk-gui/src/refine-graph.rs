@@ -15,6 +15,10 @@ use tracewerk_gui::tokens::{ArtifactKind, DisplayScale, Theme};
 
 use super::{TracewerkWindow, color, kind_color, line_height_for, size, size_for};
 
+#[cfg(all(test, target_os = "linux"))]
+#[path = "refine-graph-tests.rs"]
+mod tests;
+
 const FOCUS_ANIMATION_MS: u64 = 200;
 const MAX_ANCESTORS: usize = 6;
 const MAX_SIBLINGS: usize = 4;
@@ -312,26 +316,27 @@ impl TracewerkWindow {
             } else {
                 "uncovered"
             };
-            card = card.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(size_for("space-2", scale))
-                    .child(
-                        div()
-                            .flex_1()
-                            .h(size_for("space-1", scale))
-                            .rounded_full()
-                            .bg(color(soft(bar_tone), theme))
-                            .child(
-                                div()
-                                    .h_full()
-                                    .rounded_full()
-                                    .w(relative(share))
-                                    .bg(color(bar_tone, theme)),
-                            ),
-                    )
-                    .child(Self::caption_at(
+            let summary = div()
+                .flex()
+                .items_center()
+                .gap(size_for("space-2", scale))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(size_for("space-8", scale))
+                        .h(size_for("space-1", scale))
+                        .rounded_full()
+                        .bg(color(soft(bar_tone), theme))
+                        .child(
+                            div()
+                                .h_full()
+                                .rounded_full()
+                                .w(relative(share))
+                                .bg(color(bar_tone, theme)),
+                        ),
+                )
+                .child(
+                    Self::caption_at(
                         states
                             .iter()
                             .map(|(state, n)| format!("{n} {state}"))
@@ -339,8 +344,12 @@ impl TracewerkWindow {
                             .join(" · "),
                         theme,
                         scale,
-                    )),
-            );
+                    )
+                    .min_w_0(),
+                );
+            #[cfg(all(test, target_os = "linux"))]
+            let summary = tests::observe(summary, "summary", 1);
+            card = card.child(summary);
         }
         if role == Role::Focus {
             card = card.child(Self::caption_at(
@@ -360,13 +369,20 @@ impl TracewerkWindow {
     }
 
     fn refine_edge(&self, label: &'static str) -> gpui::Div {
-        div()
+        let edge = div()
             .flex()
             .flex_col()
             .items_center()
             .child(self.vline("space-4"))
             .child(Self::caption_at(label, self.theme, self.display_scale))
-            .child(self.vline("space-4"))
+            .child(self.vline("space-4"));
+        #[cfg(all(test, target_os = "linux"))]
+        let edge = if label == "refined by" {
+            tests::observe(edge, "refined by", 0)
+        } else {
+            edge
+        };
+        edge
     }
 
     /// One child of an org-chart rail: the top connector (two rail halves and a stub) over the
@@ -418,16 +434,19 @@ impl TracewerkWindow {
 
     fn rail_row(&self, items: Vec<gpui::AnyElement>) -> gpui::Div {
         let n = items.len();
-        div().flex().items_stretch().children(
+        let row = div().flex().items_stretch().children(
             items
                 .into_iter()
                 .enumerate()
                 .map(|(i, el)| self.rail_cell(el, i == 0, i + 1 == n, None)),
-        )
+        );
+        #[cfg(all(test, target_os = "linux"))]
+        let row = tests::observe(row, "evidence", 0);
+        row
     }
 
     /// A row of the graph: depth caption in the left gutter, the cards in the content area.
-    fn tier(&self, label: Option<String>, railed: bool, content: gpui::Div) -> gpui::Div {
+    fn tier(&self, label: Option<gpui::Div>, railed: bool, content: gpui::Div) -> gpui::Div {
         let scale = self.display_scale;
         let lift = size_for("space-3", scale)
             + if railed {
@@ -443,7 +462,7 @@ impl TracewerkWindow {
                     .flex_none()
                     .w(size_for("space-8", scale) * 2.0)
                     .pt(lift)
-                    .children(label.map(|l| Self::caption_at(l, self.theme, scale))),
+                    .children(label),
             )
             .child(
                 div()
@@ -456,12 +475,13 @@ impl TracewerkWindow {
             )
     }
 
-    fn depth_label(depth: usize) -> String {
-        if depth == 0 {
+    fn depth_label(&self, depth: usize) -> gpui::Div {
+        let label = if depth == 0 {
             "L0 HLR".to_string()
         } else {
             format!("L{depth}")
-        }
+        };
+        Self::caption_at(label, self.theme, self.display_scale)
     }
 
     fn more_note(
@@ -589,7 +609,7 @@ impl TracewerkWindow {
                 canvas = canvas.child(self.tier(None, false, self.refine_edge("refines")));
             }
             canvas = canvas.child(self.tier(
-                Some(Self::depth_label(depth)),
+                Some(self.depth_label(depth)),
                 false,
                 div().child(self.refine_card(a, Role::Ancestor, cx)),
             ));
@@ -603,7 +623,7 @@ impl TracewerkWindow {
                 row = row.child(self.refine_card(p, Role::Ancestor, cx));
             }
             canvas = canvas
-                .child(self.tier(Some(Self::depth_label(parent_depth)), false, row))
+                .child(self.tier(Some(self.depth_label(parent_depth)), false, row))
                 .child(self.tier(None, false, self.refine_edge("refines")));
         }
 
@@ -638,37 +658,16 @@ impl TracewerkWindow {
                 }
             }))
             .child(spacer(slots - right.len()));
-        canvas = canvas.child(self.tier(
-            Some(Self::depth_label(focus_depth)),
-            !parents.is_empty(),
-            focus_row,
+        let focus_label = self.depth_label(focus_depth).children(self.more_note(
+            "refine-more-siblings",
+            sibling_overflow,
+            &focus.id,
+            cx,
         ));
-        if let Some(note) = self.more_note("refine-more-siblings", sibling_overflow, &focus.id, cx)
-        {
-            canvas = canvas.child(self.tier(None, false, div().child(note)));
-        }
-
-        let links: Vec<_> = graph
-            .nodes
-            .iter()
-            .filter(|n| n.kind != GraphNodeKind::Requirement)
-            .collect();
-        if !links.is_empty() {
-            let items = links
-                .into_iter()
-                .map(|n| {
-                    let tag = match n.kind {
-                        GraphNodeKind::Arch => "architecture",
-                        GraphNodeKind::Impl => "implementation",
-                        _ => "verification",
-                    };
-                    self.graph_node(n, tag, false, cx).into_any_element()
-                })
-                .collect();
-            canvas = canvas
-                .child(self.tier(None, false, self.refine_edge("evidence")))
-                .child(self.tier(Some("EVIDENCE".to_string()), true, self.rail_row(items)));
-        }
+        let focus_tier = self.tier(Some(focus_label), !parents.is_empty(), focus_row);
+        #[cfg(all(test, target_os = "linux"))]
+        let focus_tier = tests::observe(focus_tier, "focus", 1);
+        canvas = canvas.child(focus_tier);
 
         if !children.is_empty() {
             let shown: Vec<&ReportRequirement> = children.iter().take(max_children).collect();
@@ -712,7 +711,7 @@ impl TracewerkWindow {
             canvas = canvas
                 .child(self.tier(None, false, self.refine_edge("refined by")))
                 .child(self.tier(
-                    Some(Self::depth_label(focus_depth + 1)),
+                    Some(self.depth_label(focus_depth + 1)),
                     true,
                     div().flex().items_stretch().children(child_cells),
                 ));
@@ -757,11 +756,41 @@ impl TracewerkWindow {
                     columns.push(column);
                 }
                 canvas = canvas.child(self.tier(
-                    Some(Self::depth_label(focus_depth + 2)),
+                    Some(self.depth_label(focus_depth + 2)),
                     false,
                     div().flex().items_start().children(columns),
                 ));
             }
+        }
+
+        let links: Vec<_> = graph
+            .nodes
+            .iter()
+            .filter(|n| n.kind != GraphNodeKind::Requirement)
+            .collect();
+        if !links.is_empty() {
+            let items = links
+                .into_iter()
+                .map(|n| {
+                    let tag = match n.kind {
+                        GraphNodeKind::Arch => "architecture",
+                        GraphNodeKind::Impl => "implementation",
+                        _ => "verification",
+                    };
+                    self.graph_node(n, tag, false, cx).into_any_element()
+                })
+                .collect();
+            // The evidence row belongs to the focus, so keep it off the refinement spine.
+            if children.is_empty() {
+                canvas = canvas.child(self.tier(None, false, self.refine_edge("evidence")));
+            } else {
+                canvas = canvas.child(div().h(size_for("space-4", scale)));
+            }
+            canvas = canvas.child(self.tier(
+                Some(Self::caption_at("EVIDENCE", theme, scale)),
+                true,
+                self.rail_row(items),
+            ));
         }
 
         let kinds: Vec<ArtifactKind> = ancestors
