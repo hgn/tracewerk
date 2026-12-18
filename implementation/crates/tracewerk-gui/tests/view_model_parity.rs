@@ -1,5 +1,5 @@
 //! REQ-0044 and REQ-0052: the view model equals `tracewerk check --format json`.
-mod common;
+use crate::common;
 
 use std::process::Command;
 

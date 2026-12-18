@@ -1,5 +1,5 @@
 //! REQ-0041: Reload shows only the new results.
-mod common;
+use crate::common;
 
 use std::fs;
 
