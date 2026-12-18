@@ -1,5 +1,5 @@
 //! REQ-0043: the GUI calls only the public analysis entry point.
-mod common;
+use crate::common;
 
 use std::fs;
 use std::path::Path;

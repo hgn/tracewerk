@@ -1,5 +1,5 @@
 //! REQ-0050: no literal hex color outside the token module; tokens match tokens.json.
-mod common;
+use crate::common;
 
 use std::fs;
 use std::path::Path;
