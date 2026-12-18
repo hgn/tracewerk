@@ -320,11 +320,14 @@ impl TracewerkWindow {
                 .flex()
                 .flex_wrap()
                 .items_center()
+                .min_w_0()
+                .w_full()
                 .gap(size_for("space-2", scale))
                 .child(
                     div()
                         .flex_1()
                         .min_w(size_for("space-8", scale))
+                        .max_w_full()
                         .h(size_for("space-1", scale))
                         .rounded_full()
                         .bg(color(soft(bar_tone), theme))
@@ -346,6 +349,7 @@ impl TracewerkWindow {
                         theme,
                         scale,
                     )
+                    .whitespace_normal()
                     .min_w_0()
                     .max_w_full()
                     .map(|caption| {
@@ -355,7 +359,7 @@ impl TracewerkWindow {
                     }),
                 );
             #[cfg(all(test, target_os = "linux"))]
-            let summary = tests::observe(summary, "summary", 1);
+            let summary = tests::observe(div().w_full().child(summary), "summary", 0);
             card = card.child(summary);
         }
         if role == Role::Focus {
@@ -385,10 +389,14 @@ impl TracewerkWindow {
             .child(Self::caption_at(label, self.theme, self.display_scale))
             .child(self.vline("space-4").flex_grow(1.0));
         #[cfg(all(test, target_os = "linux"))]
-        let edge = if label == "refined by" {
-            tests::observe(edge, "refined by", 0)
-        } else {
-            edge
+        let edge = match label {
+            "refined by" => {
+                tests::observe_children(edge, &[("refined by", 0), ("refinement end", 2)])
+            }
+            "evidence" => {
+                tests::observe_children(edge, &[("evidence edge", 0), ("evidence edge end", 2)])
+            }
+            _ => edge,
         };
         edge
     }
@@ -592,6 +600,11 @@ impl TracewerkWindow {
             .iter()
             .filter_map(|id| self.model.requirement_by_id(id).cloned())
             .collect();
+        let links: Vec<_> = graph
+            .nodes
+            .iter()
+            .filter(|n| n.kind != GraphNodeKind::Requirement)
+            .collect();
 
         let card_w = size_for("inspector-width", scale);
         let pad = size_for("space-2", scale);
@@ -643,15 +656,20 @@ impl TracewerkWindow {
         for s in &left {
             cards.push(self.refine_card(s, Role::Sibling, cx).into_any_element());
         }
+        let outgoing_edge = if !children.is_empty() {
+            Some(self.refine_edge("refined by"))
+        } else if !links.is_empty() {
+            Some(self.refine_edge("evidence"))
+        } else {
+            None
+        };
         let focus_body = div()
             .flex()
             .flex_col()
             .flex_grow(1.0)
             .items_center()
             .child(self.refine_card(&focus, Role::Focus, cx))
-            .when(!children.is_empty(), |body| {
-                body.child(self.refine_edge("refined by"))
-            });
+            .children(outgoing_edge);
         #[cfg(all(test, target_os = "linux"))]
         let focus_body = tests::observe(focus_body, "focus card", 0);
         cards.push(focus_body.into_any_element());
@@ -726,11 +744,11 @@ impl TracewerkWindow {
                     Some(widths[i]),
                 ));
             }
-            canvas = canvas.child(self.tier(
-                Some(self.depth_label(focus_depth + 1)),
-                true,
-                div().flex().items_stretch().children(child_cells),
-            ));
+            let child_row = div().flex().items_stretch().children(child_cells);
+            #[cfg(all(test, target_os = "linux"))]
+            let child_row = tests::observe(child_row, "child rail", 0);
+            canvas =
+                canvas.child(self.tier(Some(self.depth_label(focus_depth + 1)), true, child_row));
             if let Some(note) = self.more_note(
                 "refine-more-children",
                 children.len().saturating_sub(max_children),
@@ -779,11 +797,6 @@ impl TracewerkWindow {
             }
         }
 
-        let links: Vec<_> = graph
-            .nodes
-            .iter()
-            .filter(|n| n.kind != GraphNodeKind::Requirement)
-            .collect();
         if !links.is_empty() {
             let items = links
                 .into_iter()
@@ -797,9 +810,7 @@ impl TracewerkWindow {
                 })
                 .collect();
             // The evidence row belongs to the focus, so keep it off the refinement spine.
-            if children.is_empty() {
-                canvas = canvas.child(self.tier(None, false, self.refine_edge("evidence")));
-            } else {
+            if !children.is_empty() {
                 canvas = canvas.child(div().h(size_for("space-4", scale)));
             }
             canvas = canvas.child(self.tier(

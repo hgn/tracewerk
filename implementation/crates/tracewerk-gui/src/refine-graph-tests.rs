@@ -10,6 +10,7 @@ use tracewerk_gui::model::ViewModel;
 use super::*;
 
 const FOCUS_ID: &str = "0EDC0E932C45A18B";
+const LEAF_ID: &str = "0EDC04B9D2F718AC";
 
 #[derive(Clone, Default)]
 struct Layout(Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>);
@@ -25,9 +26,16 @@ pub(super) fn stretch_focus_row(row: Div, cx: &Context<TracewerkWindow>) -> Div 
 }
 
 pub(super) fn observe(element: Div, name: &'static str, index: usize) -> Div {
+    observe_children(element, &[(name, index)])
+}
+
+pub(super) fn observe_children(element: Div, observed: &[(&'static str, usize)]) -> Div {
+    let observed = observed.to_vec();
     element.on_children_prepainted(move |children, _, cx| {
         if let Some(layout) = cx.try_global::<Layout>() {
-            layout.0.borrow_mut().insert(name, children[index]);
+            for &(name, index) in &observed {
+                layout.0.borrow_mut().insert(name, children[index]);
+            }
         }
     })
 }
@@ -54,11 +62,11 @@ impl Render for GraphView {
     }
 }
 
-fn layout_graph(narrow_card: bool) -> Layout {
+fn layout_graph(focus_id: &str, narrow_card: bool) -> Layout {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
     let mut model = ViewModel::open(&manifest);
-    model.select(FOCUS_ID);
+    model.select(focus_id);
     model.set_session_reduced_motion(true);
 
     let layout = Layout::default();
@@ -104,18 +112,33 @@ fn layout_graph(narrow_card: bool) -> Layout {
 
 #[test] // REQ-0158
 fn refined_by_starts_at_focus_before_evidence() {
-    let layout = layout_graph(false);
+    let layout = layout_graph(FOCUS_ID, false);
     let bounds = layout.0.borrow();
     let edge = bounds["refined by"];
     let focus = bounds["focus card"];
     assert_eq!(edge.top(), focus.bottom());
     assert!((edge.center().x - focus.center().x).abs() <= px(1.));
-    assert!(edge.bottom() <= bounds["evidence"].top());
+    assert_eq!(
+        bounds["refinement end"].bottom(),
+        bounds["child rail"].top()
+    );
+    assert!(bounds["refinement end"].bottom() <= bounds["evidence"].top());
+}
+
+#[test] // REQ-0158
+fn evidence_connector_starts_at_focus_without_children() {
+    let layout = layout_graph(LEAF_ID, false);
+    let bounds = layout.0.borrow();
+    let focus = bounds["focus card"];
+    let edge = bounds["evidence edge"];
+    assert_eq!(edge.top(), focus.bottom());
+    assert!((edge.center().x - focus.center().x).abs() <= px(1.));
+    assert!(bounds["evidence edge end"].bottom() <= bounds["evidence"].top());
 }
 
 #[test] // REQ-0158
 fn subtree_health_stays_inside_narrow_card() {
-    let layout = layout_graph(true);
+    let layout = layout_graph(FOCUS_ID, true);
     let bounds = layout.0.borrow();
     assert!(bounds["summary"].right() < bounds["card"].right());
     assert!(bounds["summary text"].right() < bounds["card"].right());
