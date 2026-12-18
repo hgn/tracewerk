@@ -19,6 +19,14 @@ toml = "0.8"
 walkdir = "2"
 tracewerk-core = { path = "crates/tracewerk-core" }
 
+[profile.dev]
+# Line tables keep file and line in panics and backtraces at a fraction of the size.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+# No debug info for dependencies (GPUI, wgpu, fonts): they make up most of each test binary.
+debug = false
+
 [profile.release]
 lto = true
 codegen-units = 1
