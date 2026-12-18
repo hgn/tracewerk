@@ -53,7 +53,9 @@ build = ["cargo", "build", "--manifest-path", "implementation/Cargo.toml", "--re
 # One run leaves lcov, JUnit and metrics under implementation/coverage/ for the PR report.
 unit_test = ["python3", "tools/ci-test.py"]
 # Blind black-box component tests from specs/, run against the release binary on every PR.
-component_test = ["python3", "-m", "unittest", "discover", "-s", "tests/component", "-p", "test*.py"]
+# The binary lives under CARGO_TARGET_DIR when the cache moves it (local runs), else in
+# implementation/target (CI).
+component_test = ["sh", "-c", "TRACEWERK_BIN=\"${CARGO_TARGET_DIR:-implementation/target}/release/tracewerk\" python3 -m unittest discover -s tests/component -p 'test*.py'"]
 holdout_test = []
 
 [cache]
