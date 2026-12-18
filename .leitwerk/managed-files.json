@@ -1,5 +1,5 @@
 {
-  "leitwerk_version": "0.27.2",
+  "leitwerk_version": "0.27.3",
   "files": {
     ".agents/roles/component-test-author.md": "25fc4b16418955e8981ea60a28307f9d4473fd723e615c00429e9c777fbf1255",
     ".agents/roles/defect-analyst.md": "050c40bb1a98511167128574cbc67455b53e435bbfa1e11c26856d3bc89cd9bf",
@@ -75,11 +75,11 @@
     ".github/ISSUE_TEMPLATE/defect.yml": "a55a690b989f24acc1c8992ecf99877db343db823967926663ef458d26974f88",
     ".github/ISSUE_TEMPLATE/slice.yml": "cca4a5e88b3016abec7d94f4352457c32ae30e20b1b9d210374a2492649494a7",
     ".github/PULL_REQUEST_TEMPLATE.md": "e276f48ca8b5996e18d78a041188c182c4a2e1702c4ada3744a81fb181727e46",
-    ".github/workflows/ci.yml": "7258e3b52a0723797974e42050a28c833e23f06c39c4157d8c679dc19fdaf7fc",
-    ".github/workflows/dispatch.yml": "a2699541c0870c33e425f9b930a56f6bc25863bd20ac9b23263fc4889be65b77",
-    ".github/workflows/nightly.yml": "de39933da2af6397106fd4465747d7092fb875fad62021acdbaeb81d856b68fc",
-    ".github/workflows/pr-gate.yml": "b4715c52dad31bd9237075e76d16a2c6971917a85222343cb23fd3ae0f592178",
-    ".github/workflows/release.yml": "18797b1b4557807e6f379ea85f055d8974d565c06238187aca131209dc50a06b",
+    ".github/workflows/ci.yml": "8420a3514cea416c94b481075f389b45ebee8c06e3a209a83bb2038feffb6c9c",
+    ".github/workflows/dispatch.yml": "33885e279f54580753b2d592d92227443d2d0f0a26a7a0b1b48d6b1a96dd0f65",
+    ".github/workflows/nightly.yml": "61d6c3728666dc589c41808b68492293b0a449c3dc3526f5f19fd96cdfed9510",
+    ".github/workflows/pr-gate.yml": "17fc6b189a2bfe1eb96f98bd7dec52b1336cbd2dd0905a18348db2c0b133cb1c",
+    ".github/workflows/release.yml": "9794a9038096815bb23442d19c49188436b8d74a4fb02ad4196784e8ef3f4c2b",
     ".leitwerk/config/diagram-palette.yaml": "684156a2a53c72ef5336cb96c4d410ad70e6ba80c3809927d862880412b32dde",
     ".leitwerk/containers/Containerfile.agent": "fe8b245855e3f7ea0cb47b020ad41b2c2eb244b2856d63180f68260fc7491ded",
     ".leitwerk/containers/Containerfile.verify": "e62204473a7298bd59c7b4bde454b09a5a872058dc247264cc622d13d12d24bc",
