@@ -13,7 +13,10 @@ const FOCUS_ID: &str = "0EDC0E932C45A18B";
 const LEAF_ID: &str = "0EDC04B9D2F718AC";
 
 #[derive(Clone, Default)]
-struct Layout(Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>);
+struct Layout {
+    bounds: Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>,
+    evidence_path: Rc<RefCell<Vec<gpui::Point<Pixels>>>>,
+}
 
 impl Global for Layout {}
 
@@ -32,12 +35,22 @@ pub(super) fn observe(element: Div, name: &'static str, index: usize) -> Div {
 pub(super) fn observe_children(element: Div, observed: &[(&'static str, usize)]) -> Div {
     let observed = observed.to_vec();
     element.on_children_prepainted(move |children, _, cx| {
-        if let Some(layout) = cx.try_global::<Layout>() {
-            for &(name, index) in &observed {
-                layout.0.borrow_mut().insert(name, children[index]);
-            }
+        for &(name, index) in &observed {
+            record_bounds(name, children[index], cx);
         }
     })
+}
+
+pub(super) fn record_bounds(name: &'static str, bounds: Bounds<Pixels>, cx: &gpui::App) {
+    if let Some(layout) = cx.try_global::<Layout>() {
+        layout.bounds.borrow_mut().insert(name, bounds);
+    }
+}
+
+pub(super) fn observe_evidence_path(points: &[gpui::Point<Pixels>], cx: &gpui::App) {
+    if let Some(layout) = cx.try_global::<Layout>() {
+        *layout.evidence_path.borrow_mut() = points.to_vec();
+    }
 }
 
 struct GraphView {
@@ -113,7 +126,7 @@ fn layout_graph(focus_id: &str, narrow_card: bool) -> Layout {
 #[test] // REQ-0158
 fn refined_by_starts_at_focus_before_evidence() {
     let layout = layout_graph(FOCUS_ID, false);
-    let bounds = layout.0.borrow();
+    let bounds = layout.bounds.borrow();
     let edge = bounds["refined by"];
     let focus = bounds["focus card"];
     assert_eq!(edge.top(), focus.bottom());
@@ -128,7 +141,7 @@ fn refined_by_starts_at_focus_before_evidence() {
 #[test] // REQ-0158
 fn evidence_connector_starts_at_focus_without_children() {
     let layout = layout_graph(LEAF_ID, false);
-    let bounds = layout.0.borrow();
+    let bounds = layout.bounds.borrow();
     let focus = bounds["focus card"];
     let edge = bounds["evidence edge"];
     assert_eq!(edge.top(), focus.bottom());
@@ -137,9 +150,31 @@ fn evidence_connector_starts_at_focus_without_children() {
 }
 
 #[test] // REQ-0158
+fn evidence_connector_bypasses_refining_descendants() {
+    let layout = layout_graph(FOCUS_ID, false);
+    let bounds = layout.bounds.borrow();
+    let junction = bounds["refinement end"];
+    let evidence = bounds["evidence"];
+    let path = layout.evidence_path.borrow();
+    assert!(
+        !path.is_empty(),
+        "the focus with children needs an evidence connector"
+    );
+    assert_eq!(path[0], junction.center());
+    assert!((path[0].x - bounds["refined by"].center().x).abs() <= px(1.));
+    assert!(path[1].x > bounds["child rail"].right());
+    assert_eq!(path[1].x, path[2].x);
+    assert!(path[2].y > bounds["child rail"].bottom());
+    assert_eq!(
+        path.last(),
+        Some(&point(evidence.center().x, evidence.top()))
+    );
+}
+
+#[test] // REQ-0158
 fn subtree_health_stays_inside_narrow_card() {
     let layout = layout_graph(FOCUS_ID, true);
-    let bounds = layout.0.borrow();
+    let bounds = layout.bounds.borrow();
     assert!(bounds["summary"].right() < bounds["card"].right());
     assert!(bounds["summary text"].right() < bounds["card"].right());
     assert!(bounds["summary text"].size.width >= px(80.));

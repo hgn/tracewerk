@@ -3,8 +3,9 @@
 //! Ancestors stand above, the focus in the middle between its siblings, children and
 //! grandchildren below. Each card carries status, evidence and test results so the tree
 //! reads without the Inspector. Evidence links (ARCH/IMPL/VER) stay clickable below the focus.
+use std::cell::Cell;
 use std::collections::BTreeSet;
-
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{Animation, AnimationExt, Context, FontWeight, SharedString, div, prelude::*, relative};
@@ -33,6 +34,12 @@ enum Role {
     Sibling,
     Child,
     Grandchild,
+}
+
+#[derive(Default)]
+struct EvidenceBranch {
+    refinement: Cell<Option<gpui::Bounds<gpui::Pixels>>>,
+    evidence: Cell<Option<gpui::Bounds<gpui::Pixels>>>,
 }
 
 fn state_tone(state_label: &str) -> &'static str {
@@ -448,7 +455,11 @@ impl TracewerkWindow {
             )
     }
 
-    fn rail_row(&self, items: Vec<gpui::AnyElement>) -> gpui::Div {
+    fn rail_row(
+        &self,
+        items: Vec<gpui::AnyElement>,
+        branch: Option<&Rc<EvidenceBranch>>,
+    ) -> gpui::Div {
         let n = items.len();
         let row = div().flex().items_stretch().children(
             items
@@ -456,9 +467,14 @@ impl TracewerkWindow {
                 .enumerate()
                 .map(|(i, el)| self.rail_cell(el, i == 0, i + 1 == n, None)),
         );
-        #[cfg(all(test, target_os = "linux"))]
-        let row = tests::observe(row, "evidence", 0);
-        row
+        let branch = branch.cloned();
+        row.on_children_prepainted(move |children, _, _cx| {
+            if let Some(branch) = &branch {
+                branch.evidence.set(children.first().copied());
+            }
+            #[cfg(all(test, target_os = "linux"))]
+            tests::record_bounds("evidence", children[0], _cx);
+        })
     }
 
     /// A row of the graph: depth caption in the left gutter, the cards in the content area.
@@ -605,6 +621,9 @@ impl TracewerkWindow {
             .iter()
             .filter(|n| n.kind != GraphNodeKind::Requirement)
             .collect();
+        let evidence_branch =
+            (!children.is_empty() && !links.is_empty()).then(|| Rc::new(EvidenceBranch::default()));
+        let branch_gap = size_for("space-4", scale);
 
         let card_w = size_for("inspector-width", scale);
         let pad = size_for("space-2", scale);
@@ -617,7 +636,8 @@ impl TracewerkWindow {
             .flex_col()
             .self_start()
             .min_w_full()
-            .flex_none();
+            .flex_none()
+            .when(evidence_branch.is_some(), |d| d.pr(branch_gap));
 
         if let Some(note) =
             self.more_note("refine-more-ancestors", ancestor_overflow, &focus.id, cx)
@@ -704,6 +724,17 @@ impl TracewerkWindow {
         ));
         let focus_tier = self.tier(Some(focus_label), !parents.is_empty(), focus_row);
         canvas = canvas.child(focus_tier);
+
+        if let Some(branch) = evidence_branch.clone() {
+            let junction = div().child(self.vline("space-4")).on_children_prepainted(
+                move |children, _, _cx| {
+                    branch.refinement.set(children.first().copied());
+                    #[cfg(all(test, target_os = "linux"))]
+                    tests::record_bounds("refinement end", children[0], _cx);
+                },
+            );
+            canvas = canvas.child(self.tier(None, false, junction));
+        }
 
         if !children.is_empty() {
             let shown: Vec<&ReportRequirement> = children.iter().take(max_children).collect();
@@ -809,15 +840,53 @@ impl TracewerkWindow {
                     self.graph_node(n, tag, false, cx).into_any_element()
                 })
                 .collect();
-            // The evidence row belongs to the focus, so keep it off the refinement spine.
-            if !children.is_empty() {
-                canvas = canvas.child(div().h(size_for("space-4", scale)));
+            if evidence_branch.is_some() {
+                canvas = canvas.child(div().h(branch_gap));
             }
             canvas = canvas.child(self.tier(
                 Some(Self::caption_at("EVIDENCE", theme, scale)),
                 true,
-                self.rail_row(items),
+                self.rail_row(items, evidence_branch.as_ref()),
             ));
+        }
+
+        if let Some(branch) = evidence_branch {
+            let stroke = color("line-strong", theme);
+            canvas = canvas.child(
+                gpui::canvas(
+                    move |bounds, _, _| {
+                        let junction = branch.refinement.get()?.center();
+                        let evidence = branch.evidence.get()?;
+                        let side = bounds.right() - branch_gap / 2.0;
+                        let turn = evidence.top() - branch_gap / 2.0;
+                        // Branch before the child rail and route around the descendant rows.
+                        Some([
+                            junction,
+                            gpui::point(side, junction.y),
+                            gpui::point(side, turn),
+                            gpui::point(evidence.center().x, turn),
+                            gpui::point(evidence.center().x, evidence.top()),
+                        ])
+                    },
+                    move |_, points, window, _cx| {
+                        if let Some(points) = points {
+                            let mut path = gpui::PathBuilder::stroke(gpui::px(1.));
+                            path.move_to(points[0]);
+                            for &corner in &points[1..] {
+                                path.line_to(corner);
+                            }
+                            if let Ok(path) = path.build() {
+                                window.paint_path(path, stroke);
+                                #[cfg(all(test, target_os = "linux"))]
+                                tests::observe_evidence_path(&points, _cx);
+                            }
+                        }
+                    },
+                )
+                .absolute()
+                .inset_0()
+                .size_full(),
+            );
         }
 
         let kinds: Vec<ArtifactKind> = ancestors
