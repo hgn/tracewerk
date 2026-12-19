@@ -12,7 +12,7 @@ use gpui::{Animation, AnimationExt, Context, FontWeight, SharedString, div, prel
 use gpui_kit::component::tag::Tag;
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::model::{GraphNodeKind, ReportRequirement};
-use tracewerk_gui::tokens::{ArtifactKind, DisplayScale, Theme};
+use tracewerk_gui::tokens::{ArtifactKind, DisplayScale, FOCUS_RING_PX, Theme};
 
 use super::{TracewerkWindow, color, kind_color, line_height_for, size, size_for};
 
@@ -870,7 +870,7 @@ impl TracewerkWindow {
                     },
                     move |_, points, window, _cx| {
                         if let Some(points) = points {
-                            let mut path = gpui::PathBuilder::stroke(gpui::px(1.));
+                            let mut path = gpui::PathBuilder::stroke(gpui::px(FOCUS_RING_PX * 0.5));
                             path.move_to(points[0]);
                             for &corner in &points[1..] {
                                 path.line_to(corner);
