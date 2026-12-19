@@ -1,6 +1,8 @@
 //! Dedicated Baseline 4 main views for Trace, Repair, Change, Release, and Setup modes.
 use gpui::{Context, FontWeight, MouseButton, SharedString, div, prelude::*};
 
+use gpui_kit::base::TestSupportExt as _;
+use gpui_kit::component::input::{Enter, Escape, Input};
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::icons::IconName;
 
@@ -219,60 +221,12 @@ impl TracewerkWindow {
             return None;
         }
         let theme = self.theme;
-        let query = self.model.global_jump_query().to_string();
-        let empty = query.is_empty();
-        let shown = if empty {
-            "Jump by Tracewerk ID, OPS code, title, or category path...".to_string()
-        } else {
-            query
-        };
-        let ink = if empty { "ink-faint" } else { "ink" };
-        let matches = self.model.global_jump_results();
-        let first_id = matches.first().map(|m| m.id.clone());
-
-        let input = div()
+        let (input, _) = self.global_jump_input.as_ref()?;
+        let input = Input::new(input)
             .id("global-jump-input")
-            .track_focus(&self.global_jump_focus)
-            .px(size("space-3"))
-            .py(size("space-2"))
-            .bg(color("bg-0", theme))
-            .border_1()
-            .border_color(color("focus", theme))
-            .rounded(size("radius-sm"))
-            .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    this.model.close_global_jump();
-                    cx.stop_propagation();
-                    cx.notify();
-                    return;
-                }
-                if event.keystroke.key == "enter" {
-                    if let Some(id) = first_id.as_deref() {
-                        this.model.activate_global_jump_match(id);
-                    }
-                    cx.stop_propagation();
-                    cx.notify();
-                    return;
-                }
-                if event.keystroke.modifiers.control
-                    || event.keystroke.modifiers.alt
-                    || event.keystroke.modifiers.platform
-                {
-                    return;
-                }
-                let mut text = this.model.global_jump_query().to_string();
-                if event.keystroke.key == "backspace" {
-                    text.pop();
-                } else if let Some(input) = &event.keystroke.key_char {
-                    text.push_str(input);
-                } else {
-                    return;
-                }
-                this.model.set_global_jump_query(&text);
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .child(Self::text(TextRole::Ui, shown).text_color(color(ink, theme)));
+            .role(gpui::Role::SearchInput)
+            .aria_label("Global Jump search");
+        let matches = self.model.global_jump_results();
 
         let mut results_col = div()
             .id("global-jump-results")
@@ -295,6 +249,7 @@ impl TracewerkWindow {
                 results_col = results_col.child(
                     div()
                         .id(SharedString::from(format!("jump-match-{}", m.id)))
+                        .test_support()
                         .flex()
                         .flex_col()
                         .gap(size("space-1"))
@@ -305,8 +260,9 @@ impl TracewerkWindow {
                         .border_color(color("line", theme))
                         .bg(color("bg-0", theme))
                         .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .on_click(cx.listener(move |this, _, window, cx| {
                             this.model.activate_global_jump_match(&id);
+                            this.sync_focus(window, cx);
                             cx.notify();
                         }))
                         .child(
@@ -323,6 +279,19 @@ impl TracewerkWindow {
 
         let card = div()
             .id("global-jump-palette")
+            .key_context("GlobalJump")
+            .on_action(cx.listener(|this, _: &Enter, window, cx| {
+                if let Some(first) = this.model.global_jump_results().first() {
+                    this.model.activate_global_jump_match(&first.id);
+                    this.sync_focus(window, cx);
+                    cx.notify();
+                }
+            }))
+            .on_action(cx.listener(|this, _: &Escape, window, cx| {
+                this.model.close_global_jump();
+                this.sync_focus(window, cx);
+                cx.notify();
+            }))
             .flex()
             .flex_col()
             .gap(size("space-2"))
@@ -344,8 +313,9 @@ impl TracewerkWindow {
                     .child(Self::section_title("GLOBAL JUMP (CTRL+K)", theme))
                     .child(
                         Self::toolbar_button("global-jump-close", "Close", false, true, theme)
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .on_click(cx.listener(|this, _, window, cx| {
                                 this.model.close_global_jump();
+                                this.sync_focus(window, cx);
                                 cx.notify();
                             })),
                     ),
@@ -370,8 +340,9 @@ impl TracewerkWindow {
                 .bg(backdrop)
                 .on_mouse_down(
                     gpui::MouseButton::Left,
-                    cx.listener(|this, _, _, cx| {
+                    cx.listener(|this, _, window, cx| {
                         this.model.close_global_jump();
+                        this.sync_focus(window, cx);
                         cx.notify();
                     }),
                 )

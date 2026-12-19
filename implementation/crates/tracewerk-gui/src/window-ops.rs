@@ -158,7 +158,7 @@ impl TracewerkWindow {
                         // Only the Tree view always shows the explorer filter; every other
                         // view (and compact layouts) uses the visible command bar search.
                         if self.model.dispatch(AppCommand::OpenGlobalJump) {
-                            self.global_jump_focus.focus(window, cx);
+                            self.focus_global_jump(window, cx);
                         }
                     } else if self.model.has_categories()
                         && self.model.browse_mode() == BrowseMode::Categories
@@ -168,7 +168,7 @@ impl TracewerkWindow {
                         self.search_focus.focus(window, cx);
                     }
                 }
-                AppCommand::OpenGlobalJump => self.global_jump_focus.focus(window, cx),
+                AppCommand::OpenGlobalJump => self.focus_global_jump(window, cx),
                 AppCommand::NewId => self.draft_title_focus.focus(window, cx),
                 AppCommand::CopyId => self.copy_id(cx),
                 AppCommand::CopyDefinition => self.copy_definition(cx),

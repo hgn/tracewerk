@@ -8,6 +8,7 @@ use gpui::{
 };
 use gpui_kit::base::GlobalState;
 use gpui_kit::component::TitleBar;
+use gpui_kit::component::input::{InputEvent, InputState, Paste};
 
 use tracewerk_core::LinkRole;
 use tracewerk_gui::fonts::{self, TextRole};
@@ -145,7 +146,7 @@ pub struct TracewerkWindow {
     rem_size_initialized: bool,
     root_focus: FocusHandle,
     search_focus: FocusHandle,
-    global_jump_focus: FocusHandle,
+    global_jump_input: Option<(gpui::Entity<InputState>, gpui::Subscription)>,
     category_search_focus: FocusHandle,
     repair_search_focus: FocusHandle,
     draft_title_focus: FocusHandle,
@@ -162,6 +163,31 @@ pub struct TracewerkWindow {
 }
 
 impl TracewerkWindow {
+    fn focus_global_jump(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let query = self.model.global_jump_query().to_owned();
+        let (input, _) = self.global_jump_input.get_or_insert_with(|| {
+            let input = cx.new(|cx| {
+                InputState::new(window, cx)
+                    .default_value(query.clone())
+                    .placeholder("Jump by Tracewerk ID, OPS code, title, or category path...")
+            });
+            let subscription = cx.subscribe(&input, |this, input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) && this.model.global_jump_open() {
+                    this.model
+                        .set_global_jump_query(input.read(cx).value().as_ref());
+                    cx.notify();
+                }
+            });
+            (input, subscription)
+        });
+        input.update(cx, |input, cx| {
+            if input.value().as_ref() != query {
+                input.set_value(query, window, cx);
+            }
+            input.focus(window, cx);
+        });
+    }
+
     /// GPUI-Kit components (menus, key chips, buttons) read the kit theme, not our tokens,
     /// so its mode follows ours. Only switch on a change: switching refreshes every window.
     fn sync_kit_theme(theme: tokens::Theme, cx: &mut App) {
@@ -190,6 +216,11 @@ impl TracewerkWindow {
         model.restore_pane_widths();
         let theme = model.theme();
         Self::sync_app_menus(&model, cx);
+        cx.bind_keys([KeyBinding::new(
+            "ctrl-shift-v",
+            Paste,
+            Some("GlobalJump > Input"),
+        )]);
         let mut window = Self {
             model,
             theme,
@@ -197,7 +228,7 @@ impl TracewerkWindow {
             rem_size_initialized: false,
             root_focus: cx.focus_handle(),
             search_focus: cx.focus_handle(),
-            global_jump_focus: cx.focus_handle(),
+            global_jump_input: None,
             category_search_focus: cx.focus_handle(),
             repair_search_focus: cx.focus_handle(),
             draft_title_focus: cx.focus_handle(),
@@ -404,7 +435,6 @@ impl Render for TracewerkWindow {
                             && !this.model.close_confirmation_pending()
                             && !this.model.discard_confirmation_pending()
                             && !this.search_focus.is_focused(window)
-                            && !this.global_jump_focus.is_focused(window)
                             && !this.category_search_focus.is_focused(window)
                             && !this.repair_search_focus.is_focused(window)
                             && !this.draft_title_focus.is_focused(window)
@@ -422,7 +452,7 @@ impl Render for TracewerkWindow {
                     && this.model.handle_shortcut(shortcut)
                 {
                     if shortcut == Shortcut::CtrlK && this.model.global_jump_open() {
-                        this.global_jump_focus.focus(window, cx);
+                        this.focus_global_jump(window, cx);
                     } else {
                         this.sync_focus(window, cx);
                     }

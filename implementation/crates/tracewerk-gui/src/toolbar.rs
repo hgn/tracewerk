@@ -1,4 +1,5 @@
 use gpui::{Context, FontWeight, IntoElement, div, prelude::*};
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
@@ -308,6 +309,7 @@ impl TracewerkWindow {
         let can_jump = self.model.workspace_state() == WorkspaceState::Ready;
         let trigger = div()
             .id("global-jump")
+            .test_support()
             .flex()
             .flex_1()
             .min_w(size("inspector-width") + size("titlebar-height") * 3.0)
