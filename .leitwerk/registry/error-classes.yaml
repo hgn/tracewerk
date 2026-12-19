@@ -1,1 +1,10 @@
-error_classes: []
+error_classes:
+  - id: EC-0002
+    cause: test
+    description: >-
+      The requirement tree coverage missed clicks on both visible occurrences
+      of a requirement with two parents (#291, REQ-0061).
+    guard: >-
+      Keep the headless GPUI pointer regression that clicks each occurrence
+      from a different selection and checks the Inspector and both branches.
+    occurrences: 1

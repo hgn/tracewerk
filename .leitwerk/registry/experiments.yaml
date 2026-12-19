@@ -1,1 +1,10 @@
-experiments: []
+experiments:
+  - id: EXP-0002
+    date: "2026-12-19"
+    outcome: success
+    cause: >-
+      Repeated requirement rows shared one interactive element identity.
+      The existing tests did not click both rendering positions.
+    lesson: >-
+      Verify both pointer targets against the same requirement ID.
+      The local X11 replay and the headless regression cover the reported case.
