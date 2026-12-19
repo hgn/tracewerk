@@ -21,10 +21,15 @@ impl TracewerkWindow {
                 let theme = this.theme;
                 let scale = this.display_scale;
                 let selected = this.model.selected_id().map(str::to_string);
+                let first_index = range.start;
                 this.model
                     .visible_rows_in_range(range)
                     .into_iter()
-                    .map(|row| {
+                    .enumerate()
+                    .map(|(offset, row)| {
+                        // GPUI state belongs to this occurrence in the list.
+                        let index = first_index + offset;
+                        let element_key = format!("{index}-{}", row.id);
                         let row_id = row.id.clone();
                         let toggle_id = row.id.clone();
                         let hover_id = row.id.clone();
@@ -36,7 +41,7 @@ impl TracewerkWindow {
                                 IconName::Collapse
                             };
                             div()
-                                .id(SharedString::from(format!("toggle-{}", row.id)))
+                                .id(SharedString::from(format!("toggle-{element_key}")))
                                 .flex_none()
                                 .px(size_for("space-1", scale))
                                 .cursor_pointer()
@@ -61,53 +66,58 @@ impl TracewerkWindow {
                                 ))
                                 .into_any_element()
                         };
-                        layout::tree_row_for(SharedString::from(format!("row-{}", row.id)), scale)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.model.select(&row_id);
-                                cx.notify();
-                            }))
-                            .on_hover(cx.listener(move |this, hovered: &bool, _, _cx| {
-                                if *hovered {
-                                    this.model.set_hovered_tree_row(Some(hover_id.clone()));
-                                } else if this.model.hovered_tree_row() == Some(hover_id.as_str()) {
-                                    this.model.set_hovered_tree_row(None);
-                                }
-                            }))
-                            .cursor_pointer()
-                            .rounded(size("radius-sm"))
-                            .bg(if is_selected {
-                                color("accent-soft", theme)
-                            } else {
-                                color("bg-1", theme)
-                            })
-                            .hover(move |s| s.bg(color("bg-2", theme)))
-                            .pl(size_for("space-2", scale)
-                                + size_for("space-4", scale) * row.depth as f32)
-                            .pr(size_for("space-2", scale))
-                            .text_size(size_for("body", scale))
-                            .line_height(line_height_for("body", scale))
-                            .child(toggle)
-                            .child(Self::kind_chip_at(
-                                row.artifact_kind,
-                                if is_selected { "accent-soft" } else { "bg-1" },
-                                theme,
-                                scale,
-                            ))
-                            .child(
-                                Self::text(TextRole::Ui, row.title)
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .font_weight(if is_selected {
-                                        FontWeight::SEMIBOLD
-                                    } else {
-                                        FontWeight::NORMAL
-                                    }),
-                            )
-                            .children(row.draft_label.map(|label| {
+                        layout::tree_row_for(
+                            SharedString::from(format!("row-{element_key}")),
+                            scale,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.model.select(&row_id);
+                            cx.notify();
+                        }))
+                        .on_hover(cx.listener(move |this, hovered: &bool, _, _cx| {
+                            if *hovered {
+                                this.model.set_hovered_tree_row(Some(hover_id.clone()));
+                            } else if this.model.hovered_tree_row() == Some(hover_id.as_str()) {
+                                this.model.set_hovered_tree_row(None);
+                            }
+                        }))
+                        .cursor_pointer()
+                        .rounded(size("radius-sm"))
+                        .bg(if is_selected {
+                            color("accent-soft", theme)
+                        } else {
+                            color("bg-1", theme)
+                        })
+                        .hover(move |s| s.bg(color("bg-2", theme)))
+                        .pl(size_for("space-2", scale)
+                            + size_for("space-4", scale) * row.depth as f32)
+                        .pr(size_for("space-2", scale))
+                        .text_size(size_for("body", scale))
+                        .line_height(line_height_for("body", scale))
+                        .child(toggle)
+                        .child(Self::kind_chip_at(
+                            row.artifact_kind,
+                            if is_selected { "accent-soft" } else { "bg-1" },
+                            theme,
+                            scale,
+                        ))
+                        .child(
+                            Self::text(TextRole::Ui, row.title)
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .font_weight(if is_selected {
+                                    FontWeight::SEMIBOLD
+                                } else {
+                                    FontWeight::NORMAL
+                                }),
+                        )
+                        .children(
+                            row.draft_label.map(|label| {
                                 Self::badge_at(label, "ink-muted", "bg-3", theme, scale)
-                            }))
-                            .child(Self::coverage_badge_at(row.covered, theme, scale).flex_none())
+                            }),
+                        )
+                        .child(Self::coverage_badge_at(row.covered, theme, scale).flex_none())
                     })
                     .collect::<Vec<_>>()
             }),
@@ -745,3 +755,7 @@ impl TracewerkWindow {
             ))
     }
 }
+
+#[cfg(test)]
+#[path = "explorer-tests.rs"]
+mod widget_audit;

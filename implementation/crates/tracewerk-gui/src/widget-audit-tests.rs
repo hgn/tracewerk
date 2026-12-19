@@ -113,3 +113,39 @@ fn req_0126_overview_uses_scaled_spacing_and_rail_tokens() {
         "overview.rs must use size_for(\"rail-width\", scale) instead of unscaled size(\"rail-width\")"
     );
 }
+
+#[test]
+fn req_0061_repeated_requirement_rows_have_distinct_interactive_ids() {
+    use super::ViewModel;
+
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let manifest =
+        crate_dir.join("../../../tests/scenarios/small-startup-showcase/workspace/tracewerk.toml");
+    let model = ViewModel::open(&manifest);
+    let rows = model.visible_rows();
+    let repeated_id = "0EE2959AD1099232";
+    let parents: Vec<_> = rows
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| row.id == repeated_id)
+        .map(|(index, row)| {
+            rows[..index]
+                .iter()
+                .rfind(|parent| parent.depth < row.depth)
+                .expect("visible parent")
+                .title
+                .as_str()
+        })
+        .collect();
+    assert_eq!(
+        parents,
+        ["Keep customers informed", "Prepare paid orders for pickup"]
+    );
+
+    let explorer_src =
+        fs::read_to_string(crate_dir.join("src/explorer.rs")).expect("read explorer");
+    assert!(
+        !explorer_src.contains(r#"format!("row-{}", row.id)"#),
+        "both visible rows for {repeated_id} use the same GPUI element identity"
+    );
+}
