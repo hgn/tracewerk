@@ -52,6 +52,14 @@ and an adaptive layout. It still writes nothing to the workspace. Baseline 4 add
    (up to 4), children (up to 12) and grandchildren (up to 4 per child). Each
    "+N more" card shows its hidden cards on click. A context card selects its
    requirement on click (`REQ-0158`). `REQ-0058` limits only the graph data set.
+   For the first visual change in Baseline 5 (proposal #293), the scrollable
+   canvas of the refinement view uses the approved palette-derived Light tint.
+   The approved preview measured approximately `#92C9F4`. Dark uses the normal
+   canvas surface. Keep card fills, selection, text content, connector geometry,
+   and layout. Normal labels and functional connectors on the tinted canvas may
+   use stronger existing palette colors to meet `REQ-0089` and `REQ-0105`.
+   On the preview surface, `ink-muted` measured about 3.86:1, `line-strong`
+   about 1.89:1, and `ink` about 9.89:1.
    A search by full Tracewerk ID finds the requirement. Back returns to the
    previous selection and its exact search text. Reload analyzes
    the workspace again. After violations (exit code 1) the tree stays usable.
@@ -505,6 +513,14 @@ Baseline 4.2 fixes the artwork for the app logo and application icons in the
 - Compare matrix rows, group totals, drawer and CSV to fixture evidence (`REQ-0139`, `REQ-0140`).
   Compare all four JSON queries and both scenario contracts headlessly
   (`REQ-0141`, `REQ-0142`, `REQ-0143`).
+- In `small-startup-showcase`, select "Show a pickup deadline" (`0EE2923BB5AEF289`)
+  in Specify. Scroll the refinement view. At this selection, compare the rendered
+  production Light view directly with the approved preview. Compare the Dark canvas
+  to the normal surface. Check card fills, selection, text content, connector
+  geometry, and layout against the prior view. Check palette bindings in both themes.
+  In the rendered Light view, measure contrast against the actual adjacent rendered
+  surfaces. Normal text needs at least 4.5:1. Large text and functional connectors
+  need at least 3:1 (`REQ-0089`, `REQ-0105`, `REQ-0158`).
 - **Unit (`implementation/crates/tracewerk-core`)**
   `REQ-0007`, `REQ-0010`, `REQ-0020`, `REQ-0021`, `REQ-0022`, `REQ-0023`,
   `REQ-0024`, `REQ-0025`, `REQ-0028`, `REQ-0037`. Compare output bytes with 1 and
