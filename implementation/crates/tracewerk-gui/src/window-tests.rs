@@ -425,8 +425,8 @@ fn req_0129_req_0101_global_jump_focus_editing_and_clipboard(cx: &mut gpui::Test
     use gpui_kit::component::{Theme, WindowExt as _};
     use gpui_kit::test::TestWindowExt as _;
 
-    const FIRST: &str = "TW:DEF:0EDC04B9D2F718AC";
-    const SECOND: &str = "TW:DEF:0EDC07A3F0C516DE";
+    const FIRST: &str = "0EDC04B9D2F718AC";
+    const SECOND: &str = "0EDC07A3F0C516DE";
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
     cx.update(gpui_kit::init);
