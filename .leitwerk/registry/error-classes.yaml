@@ -1,4 +1,13 @@
 error_classes:
+  - id: EC-0001
+    cause: test
+    description: >-
+      The refinement layout shipped in #230 without headless layout tests for
+      connector placement and summary overflow (#235, REQ-0158).
+    guard: >-
+      Keep the headless GPUI tests for connector origin, summary bounds,
+      evidence on a leaf, and evidence alongside refinements.
+    occurrences: 1
   - id: EC-0002
     cause: test
     description: >-

@@ -1,4 +1,12 @@
 experiments:
+  - id: EXP-0001
+    date: "2026-12-19"
+    outcome: success
+    cause: >-
+      The original refinement layout shipped without headless geometry coverage.
+    lesson: >-
+      The four headless GPUI tests passed in #283. CLI component tests do not
+      measure the GUI layout. The gap was specific to this view.
   - id: EXP-0002
     date: "2026-12-19"
     outcome: success
