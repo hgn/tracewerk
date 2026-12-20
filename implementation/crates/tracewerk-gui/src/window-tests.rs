@@ -419,3 +419,118 @@ fn dark_theme_switches_gpui_kit_components_to_dark() {
     });
     assert!(checked.load(std::sync::atomic::Ordering::SeqCst));
 }
+
+#[gpui::test]
+fn req_0129_req_0101_global_jump_focus_editing_and_clipboard(cx: &mut gpui::TestAppContext) {
+    use gpui_kit::component::{Theme, WindowExt as _};
+    use gpui_kit::test::TestWindowExt as _;
+
+    const FIRST: &str = "0EDC04B9D2F718AC";
+    const SECOND: &str = "0EDC07A3F0C516DE";
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    cx.update(gpui_kit::init);
+    let mut view = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let model = ViewModel::open(&manifest);
+        let content = cx.new(|cx| TracewerkWindow::new(model, None, std::time::Instant::now(), cx));
+        content.read(cx).root_focus.clone().focus(window, cx);
+        view = Some(content.clone());
+        gpui_kit::base::Root::new(content, window, cx)
+    });
+    let view = view.expect("window content");
+    cx.simulate_accessibility_activation();
+    cx.deactivate_window();
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+
+    let assert_focused_input = |window: &mut Window, cx: &mut App| {
+        assert!(view.read(cx).model.global_jump_open());
+        let tree: serde_json::Value =
+            serde_json::from_str(&window.debug_a11y_tree_json().expect("accessibility tree"))
+                .expect("valid accessibility tree");
+        let focused = tree["gpui_focus"].as_str().expect("accessibility focus");
+        let input = &tree["nodes"][focused]["aria"];
+        assert_eq!(input["label"], "Global Jump search");
+        assert_eq!(input["role"], "SearchInput");
+        assert!(
+            input["on_action"]
+                .as_array()
+                .is_some_and(|actions| actions.iter().any(|action| action == "SetValue"))
+        );
+        let state = window.focused_input(cx).expect("focused native input");
+        let state = state.as_input().expect("single-line input").read(cx);
+        let (caret, _) = state.cursor_layout().expect("laid-out insertion caret");
+        assert!(state.input_bounds().contains(&caret.center()));
+        let caret_color = Theme::global(cx).caret.into();
+        assert!(
+            window.painted_quads().iter().any(|quad| {
+                quad.background == caret_color
+                    && quad.bounds.intersects(&caret.scale(window.scale_factor()))
+                    && quad.bounds.size.width <= px(2.).scale(window.scale_factor())
+            }),
+            "the insertion caret should be painted"
+        );
+    };
+
+    cx.update(|window, cx| window.render_frame(cx));
+    cx.simulate_keystrokes("ctrl-k");
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        assert_focused_input(window, cx);
+        assert!(view.read(cx).model.global_jump_results().len() > 1);
+    });
+
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(FIRST.into()));
+    cx.simulate_keystrokes("ctrl-v");
+    cx.update(|window, cx| {
+        assert_eq!(view.read(cx).model.global_jump_query(), FIRST);
+        window.render_frame(cx);
+        assert!(window.try_find(format!("jump-match-{FIRST}")).is_some());
+        assert!(window.try_find(format!("jump-match-{SECOND}")).is_none());
+    });
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| {
+        assert!(!view.read(cx).model.global_jump_open());
+        assert_eq!(
+            view.read(cx).model.inspector().expect("Inspector").id,
+            FIRST
+        );
+        window.render_frame(cx);
+        window.click("global-jump", cx);
+    });
+
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        assert_focused_input(window, cx);
+    });
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("pickup deadlinex");
+    cx.simulate_keystrokes("backspace");
+    cx.update(|window, cx| {
+        assert_eq!(view.read(cx).model.global_jump_query(), "pickup deadline");
+        window.render_frame(cx);
+        assert!(window.try_find(format!("jump-match-{SECOND}")).is_some());
+    });
+    cx.simulate_keystrokes("escape");
+    assert!(!view.read_with(cx, |view, _| view.model.global_jump_open()));
+
+    cx.simulate_keystrokes("ctrl-k");
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        assert_focused_input(window, cx);
+    });
+    cx.simulate_keystrokes("ctrl-a");
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string(SECOND.into()));
+    cx.simulate_keystrokes("ctrl-shift-v");
+    cx.update(|window, cx| {
+        assert_eq!(view.read(cx).model.global_jump_query(), SECOND);
+        window.render_frame(cx);
+        assert!(window.try_find(format!("jump-match-{FIRST}")).is_none());
+        window.click(format!("jump-match-{SECOND}"), cx);
+    });
+    view.read_with(cx, |view, _| {
+        assert!(!view.model.global_jump_open());
+        assert_eq!(view.model.inspector().expect("Inspector").id, SECOND);
+    });
+}
