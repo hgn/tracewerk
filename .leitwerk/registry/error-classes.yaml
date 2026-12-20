@@ -8,3 +8,12 @@ error_classes:
       Keep the headless GPUI pointer regression that clicks each occurrence
       from a different selection and checks the Inspector and both branches.
     occurrences: 1
+  - id: EC-0003
+    cause: test
+    description: >-
+      Global Jump model tests did not exercise the rendered search field or
+      clipboard, so they missed its focus, paste, and reopen defects (#294).
+    guard: >-
+      Keep the rendered GUI regression for input focus, both paste shortcuts,
+      selection, and reopening after Escape.
+    occurrences: 1

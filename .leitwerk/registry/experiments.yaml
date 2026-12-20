@@ -8,3 +8,11 @@ experiments:
     lesson: >-
       Verify both pointer targets against the same requirement ID.
       The local X11 replay and the headless regression cover the reported case.
+  - id: EXP-0003
+    date: "2026-12-20"
+    outcome: success
+    cause: >-
+      Global Jump used a noneditable focus target and ignored Control keys.
+    lesson: >-
+      Exercise the native input in a rendered window with a nonempty clipboard.
+      Verify both paste bindings and check focus after Escape and reopen.
