@@ -64,6 +64,42 @@ fn kind_of(req: &ReportRequirement) -> ArtifactKind {
     ArtifactKind::from_requirement_kind_attr(req.attributes.get("kind").map(String::as_str))
 }
 
+pub(super) fn graph_canvas_bg(theme: Theme) -> gpui::Hsla {
+    let canvas_bg = color("bg-0", theme);
+    match theme {
+        Theme::Light => {
+            let accent = gpui::Hsla {
+                l: 0.46,
+                ..color("accent", theme)
+            };
+            canvas_bg.blend(accent.opacity(0.40))
+        }
+        Theme::Dark => canvas_bg,
+    }
+}
+
+pub(super) fn graph_caption_token(theme: Theme) -> &'static str {
+    match theme {
+        Theme::Light => "ink",
+        Theme::Dark => "ink-muted",
+    }
+}
+
+pub(super) fn graph_connector_token(theme: Theme) -> &'static str {
+    match theme {
+        Theme::Light => "ink-muted",
+        Theme::Dark => "line-strong",
+    }
+}
+
+pub(super) fn graph_caption_color(theme: Theme) -> gpui::Hsla {
+    color(graph_caption_token(theme), theme)
+}
+
+pub(super) fn graph_connector_color(theme: Theme) -> gpui::Hsla {
+    color(graph_connector_token(theme), theme)
+}
+
 impl TracewerkWindow {
     /// Slides the graph in when the focus changes, unless the user asked for reduced motion.
     fn animate_focus_change(&self, content: gpui::Div, focus_id: &str) -> gpui::AnyElement {
@@ -383,18 +419,25 @@ impl TracewerkWindow {
         div()
             .h(size_for(height, self.display_scale))
             .border_l_1()
-            .border_color(color("line-strong", self.theme))
+            .border_color(graph_connector_color(self.theme))
     }
 
     fn refine_edge(&self, label: &'static str) -> gpui::Div {
+        let caption_color = graph_caption_color(self.theme);
         let edge = div()
             .flex()
             .flex_col()
             .flex_grow(1.0)
             .items_center()
             .child(self.vline("space-4"))
-            .child(Self::caption_at(label, self.theme, self.display_scale))
+            .child(
+                Self::caption_at(label, self.theme, self.display_scale).text_color(caption_color),
+            )
             .child(self.vline("space-4").flex_grow(1.0));
+        #[cfg(all(test, target_os = "linux"))]
+        let edge = edge.on_children_prepainted(move |_, _, cx| {
+            tests::record_color("caption", caption_color, cx);
+        });
         #[cfg(all(test, target_os = "linux"))]
         let edge = match label {
             "refined by" => {
@@ -419,7 +462,7 @@ impl TracewerkWindow {
         width: Option<gpui::Pixels>,
     ) -> gpui::Div {
         let scale = self.display_scale;
-        let rail = color("line-strong", self.theme);
+        let rail = graph_connector_color(self.theme);
         let half = |draw: bool| {
             let h = div().flex_1().h_full();
             if draw {
@@ -514,6 +557,7 @@ impl TracewerkWindow {
             format!("L{depth}")
         };
         Self::caption_at(label, self.theme, self.display_scale)
+            .text_color(graph_caption_color(self.theme))
     }
 
     fn more_note(
@@ -536,7 +580,10 @@ impl TracewerkWindow {
                 .border_color(color("line", theme))
                 .cursor_pointer()
                 .hover(move |s| s.border_color(color("accent", theme)))
-                .child(Self::caption_at(format!("+{n} more"), theme, scale))
+                .child(
+                    Self::caption_at(format!("+{n} more"), theme, scale)
+                        .text_color(graph_caption_color(theme)),
+                )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.refine_graph_expanded = Some(focus_id.clone());
                     cx.notify();
@@ -549,6 +596,7 @@ impl TracewerkWindow {
             return None;
         }
         let theme = self.theme;
+        let canvas_bg = graph_canvas_bg(theme);
         let scale = self.display_scale;
         let graph = self.model.graph()?;
         let focus = self.model.requirement_by_id(&graph.center)?.clone();
@@ -638,6 +686,12 @@ impl TracewerkWindow {
             .min_w_full()
             .flex_none()
             .when(evidence_branch.is_some(), |d| d.pr(branch_gap));
+        #[cfg(all(test, target_os = "linux"))]
+        {
+            canvas = canvas.on_children_prepainted(move |_, _, cx| {
+                tests::record_color("canvas bg", canvas_bg, cx);
+            });
+        }
 
         if let Some(note) =
             self.more_note("refine-more-ancestors", ancestor_overflow, &focus.id, cx)
@@ -765,7 +819,7 @@ impl TracewerkWindow {
                         div()
                             .flex_1()
                             .border_l_1()
-                            .border_color(color("line-strong", theme)),
+                            .border_color(graph_connector_color(theme)),
                     );
                 }
                 child_cells.push(self.rail_cell(
@@ -843,15 +897,20 @@ impl TracewerkWindow {
             if evidence_branch.is_some() {
                 canvas = canvas.child(div().h(branch_gap));
             }
-            canvas = canvas.child(self.tier(
-                Some(Self::caption_at("EVIDENCE", theme, scale)),
-                true,
-                self.rail_row(items, evidence_branch.as_ref()),
-            ));
+            canvas = canvas.child(
+                self.tier(
+                    Some(
+                        Self::caption_at("EVIDENCE", theme, scale)
+                            .text_color(graph_caption_color(theme)),
+                    ),
+                    true,
+                    self.rail_row(items, evidence_branch.as_ref()),
+                ),
+            );
         }
 
         if let Some(branch) = evidence_branch {
-            let stroke = color("line-strong", theme);
+            let stroke = graph_connector_color(theme);
             canvas = canvas.child(
                 gpui::canvas(
                     move |bounds, _, _| {
@@ -877,6 +936,8 @@ impl TracewerkWindow {
                             }
                             if let Ok(path) = path.build() {
                                 window.paint_path(path, stroke);
+                                #[cfg(all(test, target_os = "linux"))]
+                                tests::record_color("connector", stroke, _cx);
                                 #[cfg(all(test, target_os = "linux"))]
                                 tests::observe_evidence_path(&points, _cx);
                             }
@@ -951,7 +1012,7 @@ impl TracewerkWindow {
                         .min_h_0()
                         .overflow_scroll()
                         .p(size_for("space-6", scale))
-                        .bg(color("bg-0", theme))
+                        .bg(canvas_bg)
                         .child(self.animate_focus_change(canvas, &focus.id)),
                 )
                 .child(legend),
