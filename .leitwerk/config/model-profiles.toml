@@ -110,17 +110,16 @@ defect-analyst = "openai:gpt-6-luna@low/codex"
 role-auditor = "openai:gpt-6-luna@low/codex"
 exploratory-qa = "google:gemini-helium@low/agy"
 
-# Cheap models carry the token-heavy roles: Gemini Helium plans and
-# writes the code, Claude Haiku reviews it. Claude Opus and Sonnet keep
-# the low-volume contract and test roles. Gemini Neon only audits spec
-# and discovery text and never writes code.
+# Gemini Helium writes the code and does the scoped worker roles. Claude
+# writes contracts, plans, tests and reviews. Gemini Neon only audits
+# spec and discovery text and never writes code.
 [profiles.balanced-gemini-claude]
 specifier = "anthropic:claude-opus-5-5@medium/claude"
 spec-auditor = "google:gemini-4-neon@medium/agy"
 ticket-slicer = "google:gemini-helium@low/agy"
-planner = "google:gemini-helium@medium/agy"
+planner = "anthropic:claude-sonnet-5-5@medium/claude"
 implementer = "google:gemini-helium@medium/agy"
-reviewer = "anthropic:claude-haiku-5-5@high/claude"
+reviewer = "anthropic:claude-sonnet-5-5@medium/claude"
 component-test-author = "anthropic:claude-sonnet-5-5@medium/claude"
 holdout-test-author = "anthropic:claude-sonnet-5-5@medium/claude"
 defect-analyst = "google:gemini-helium@low/agy"
