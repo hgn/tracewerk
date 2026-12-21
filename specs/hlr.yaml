@@ -11,10 +11,14 @@ hlr:
       structured Markdown and YAML files, extract trace tokens from matched
       plain-text files, and extract test outcomes from JUnit reports without
       modifying any project source file. Normalize all extracted artifacts,
-      metadata (title, description, note, attributes), and links into a
-      versioned plain-text JSON intermediate file (schema defined in
-      specs/spec.md), and accept one or more pre-built intermediate files
-      directly via the CLI without invoking built-in source adapters.
+      metadata (title, description, note, attributes, optional origin
+      system), and links into a versioned plain-text JSON intermediate file
+      (schema defined in specs/spec.md), and accept one or more pre-built
+      intermediate files directly via the CLI without invoking built-in source
+      adapters. An artifact without an origin system has the local workspace as
+      its origin system.
+    source:
+      - PROP-305
 
   - id: HLR-0002
     title: Decentralized Tracewerk IDs and Typed Trace Tokens
@@ -181,3 +185,5 @@ non_goals:
   - No binary databases, SQL stores, background daemons, or network services.
   - No Windows or macOS release verification gates and no scale or memory-limit gates beyond the 10,000-requirement reference repository in Baseline 1.
   - No formal safety tool qualification kit (such as DO-178C or ISO 26262 certification artifacts) in Baseline 1.
+  - No new importer or source adapter for Jama, SharePoint, GitHub or DOORS in this change; later baseline-5 importers set non-workspace origin values.
+  - No vendor logos or trademarked marks as origin icons.
