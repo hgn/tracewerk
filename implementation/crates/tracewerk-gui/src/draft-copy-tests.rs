@@ -236,3 +236,43 @@ fn req_0097_drafts_stay_stable_across_reload_resize_task_change_and_failed_copy(
     assert_eq!(model.drafts()[1].format, DraftFormat::Yaml);
     assert_eq!(model.drafts()[1].undo_len(), expected_undo_2);
 }
+
+#[test]
+fn req_0068_copy_definition_requires_active_draft() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let existing_id = model.requirements()[0].id.clone();
+    model.select(&existing_id);
+
+    assert!(model.active_draft().is_none());
+    assert!(!model.can_copy_definition());
+    assert!(model.copy_definition_blocked_reason().is_some());
+
+    let mut clipboard = FakeClipboard::new(0);
+    assert!(model.copy_definition_with(&mut clipboard).is_err());
+    assert!(model.copy_and_close_with(&mut clipboard).is_err());
+    assert!(clipboard.writes.is_empty());
+}
+
+#[test]
+fn req_0068_inspector_copy_failure_sets_error_and_retry() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let existing_id = model.requirements()[0].id.clone();
+    model.select(&existing_id);
+    assert!(model.active_draft().is_none());
+
+    let mut failing = FakeClipboard::new(1);
+    let err = model
+        .copy_id_with(&mut failing)
+        .expect_err("first copy id write fails");
+    assert_eq!(model.copy_error(), Some(err.as_str()));
+    assert!(model.can_retry_copy());
+
+    model
+        .retry_copy_with(&mut failing)
+        .expect("retry copy id succeeds");
+    assert_eq!(failing.last(), Some(existing_id.as_str()));
+    assert!(model.copy_error().is_none());
+    assert!(!model.can_retry_copy());
+}
