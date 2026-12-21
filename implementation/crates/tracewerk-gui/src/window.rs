@@ -147,7 +147,7 @@ pub(crate) fn apply_theme_fonts(cx: &mut App) {
 }
 
 /// Register the embedded fonts and initialize the toolkit theme so `gpui_kit::init`
-/// never probes host fonts (which panics on minimal Linux hosts without DejaVu Sans Mono).
+/// never probes host fonts (which panics on minimal Linux hosts without the platform default monospace font).
 pub(crate) fn init_kit_with_embedded_fonts(cx: &mut App) {
     init_kit_with_embedded_fonts_using(cx, gpui_kit::init);
 }
