@@ -71,11 +71,11 @@ class Workspace(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
-    def cli(self, *args, code=0, root=None):
+    def cli(self, *args, code=0, root=None, stdin=None, env=None):
         try:
             result = subprocess.run(
                 [self.binary, *args], cwd=root or self.root, capture_output=True,
-                env={**os.environ, "LC_ALL": "C"}, timeout=60, check=False,
+                env=env or {**os.environ, "LC_ALL": "C"}, input=stdin, timeout=60, check=False,
             )
         except subprocess.TimeoutExpired:
             self.fail(f"{args[0]} did not finish within 60 seconds")
