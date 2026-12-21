@@ -176,7 +176,7 @@ impl TracewerkWindow {
             }
             TimedCommand::Open | TimedCommand::Reload | TimedCommand::Retry => {
                 let request = match cmd {
-                    TimedCommand::Open => self.model.begin_open(&manifest),
+                    TimedCommand::Open => self.model.begin_open(&manifest).expect("open request"),
                     TimedCommand::Reload => self.model.begin_reload().expect("reload request"),
                     TimedCommand::Retry => self.model.begin_retry().expect("retry request"),
                     _ => unreachable!(),

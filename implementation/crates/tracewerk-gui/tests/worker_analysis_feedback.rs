@@ -174,7 +174,7 @@ fn req_0122_held_open_reload_retry_workers_show_progress_allow_tab_and_match_cli
     let mut open_model = ViewModel::empty();
     open_model.set_clock(open_clock.clone());
     assert!(open_model.report().is_none());
-    let open_req = open_model.begin_open(&manifest);
+    let open_req = open_model.begin_open(&manifest).expect("open request");
     run_held_worker_check(
         &mut open_model,
         &open_clock,
@@ -284,7 +284,7 @@ fn req_0122_req_0088_feedback_telemetry_under_400ms_for_all_four_commands() {
     model.set_clock(Arc::new(MonotonicClock::new()));
 
     // First open synchronously or via worker so Reload, Retry, and Impact have a workspace.
-    let init_req = model.begin_open(&manifest);
+    let init_req = model.begin_open(&manifest).expect("open request");
     let _ = model.record_feedback_presented();
     model.finish_analysis(init_req.run());
 
@@ -326,7 +326,7 @@ fn req_0122_req_0088_feedback_telemetry_under_400ms_for_all_four_commands() {
                 samples.push(sample);
             } else {
                 let request = match op {
-                    ProgressOperation::Open => model.begin_open(&manifest),
+                    ProgressOperation::Open => model.begin_open(&manifest).expect("open request"),
                     ProgressOperation::Reload => model.begin_reload().expect("reload"),
                     ProgressOperation::Retry => model.begin_retry().expect("retry"),
                     _ => unreachable!(),

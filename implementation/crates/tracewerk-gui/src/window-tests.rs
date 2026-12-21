@@ -66,6 +66,85 @@ fn first_visible_tree_row_reads_uniform_list_offset_without_child_bounds() {
     assert_eq!(first_visible_tree_row(&handle, 50), Some(12));
 }
 
+#[gpui::test]
+fn req_0083_window_restores_exact_sub_row_tree_scroll_offset(cx: &mut gpui::TestAppContext) {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    cx.update(gpui_kit::init);
+    let mut view = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let model = ViewModel::open(&manifest);
+        let content = cx.new(|cx| TracewerkWindow::new(model, None, std::time::Instant::now(), cx));
+        view = Some(content.clone());
+        gpui_kit::base::Root::new(content, window, cx)
+    });
+    let view = view.expect("window content");
+    cx.run_until_parked();
+
+    let row_count = cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            assert_eq!(
+                this.model
+                    .start_task(tracewerk_gui::model::DashboardTask::ExploreRequirements),
+                tracewerk_gui::model::TaskStartOutcome::Opened(ActiveView::Tree)
+            );
+            this.model.visible_row_count().max(1)
+        })
+    });
+    let row_height = 20.0_f32;
+    let target_row = 1_usize.min(row_count.saturating_sub(1));
+    let sub_row_px = 12.0_f32;
+    let saved_y = -(target_row as f32 * row_height + sub_row_px);
+
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            let content_h = row_count as f32 * row_height;
+            {
+                let mut state = this.tree_scroll.0.borrow_mut();
+                state.last_item_size = Some(gpui::ItemSize {
+                    item: gpui::size(px(300.0), px(200.0)),
+                    contents: gpui::size(px(300.0), px(content_h)),
+                });
+                state
+                    .base_handle
+                    .set_offset(gpui::point(px(0.0), px(saved_y)));
+                state.deferred_scroll_to_item = None;
+            }
+            this.sync_tree_scroll_from_handle();
+            this.model.show_dashboard();
+            {
+                let mut state = this.tree_scroll.0.borrow_mut();
+                state.base_handle.set_offset(gpui::point(px(0.0), px(0.0)));
+                state.deferred_scroll_to_item = None;
+            }
+            assert_eq!(this.model.resume_task(), Some(ActiveView::Tree));
+            this.restore_tree_scroll_to_handle();
+
+            let state = this.tree_scroll.0.borrow();
+            assert_eq!(
+                state.deferred_scroll_to_item.as_ref().map(|d| d.item_index),
+                None,
+                "restoring a saved scroll position must not snap with scroll_to_item"
+            );
+            assert_eq!(f32::from(state.base_handle.offset().y), saved_y);
+        });
+    });
+
+    // When the model changes the row index externally, fall back to scroll_to_item.
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            let other_row = target_row + 1;
+            this.model.set_tree_scroll_offset(other_row);
+            this.restore_tree_scroll_to_handle();
+            let state = this.tree_scroll.0.borrow();
+            assert_eq!(
+                state.deferred_scroll_to_item.as_ref().map(|d| d.item_index),
+                Some(other_row)
+            );
+        });
+    });
+}
+
 #[test]
 fn req_0155_rendered_menu_order_places_file_immediately_after_app_logo() {
     use tracewerk_gui::model::{MenuId, WorkMode};
@@ -587,4 +666,17 @@ fn req_0129_reopening_global_jump_clears_previous_query(cx: &mut gpui::TestAppCo
         window.render_frame(cx);
         assert_eq!(view.read(cx).model.global_jump_query(), "");
     });
+}
+
+#[test]
+fn revision_footer_hides_ctrl_enter_copy_and_close_hint() {
+    let new_id_hints = draft_view::draft_footer_hints(false);
+    assert!(new_id_hints.contains(&("Tab", "Next field")));
+    assert!(new_id_hints.contains(&("Ctrl+Enter", "Copy & Close")));
+    assert!(new_id_hints.contains(&("Esc", "Close")));
+
+    let revision_hints = draft_view::draft_footer_hints(true);
+    assert!(revision_hints.contains(&("Tab", "Next field")));
+    assert!(!revision_hints.contains(&("Ctrl+Enter", "Copy & Close")));
+    assert!(revision_hints.contains(&("Esc", "Close")));
 }

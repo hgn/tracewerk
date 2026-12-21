@@ -11,6 +11,15 @@ use tracewerk_gui::tokens::{self, Theme};
 
 use super::{TracewerkWindow, color, line_height_for, size, size_for};
 
+pub(crate) fn draft_footer_hints(is_revision: bool) -> Vec<(&'static str, &'static str)> {
+    let mut hints = vec![("Tab", "Next field")];
+    if !is_revision {
+        hints.push(("Ctrl+Enter", "Copy & Close"));
+    }
+    hints.push(("Esc", "Close"));
+    hints
+}
+
 impl TracewerkWindow {
     fn draft_input_box(
         id: &'static str,
@@ -686,6 +695,57 @@ impl TracewerkWindow {
             )
         } else if !is_revision {
             let cat_label = draft.category.as_deref().unwrap_or("Uncategorized");
+            let cat_empty = draft.category.as_deref().is_none_or(str::is_empty);
+            let cat_shown = if cat_empty {
+                "Category (e.g. billing or billing:refunds)".to_string()
+            } else {
+                draft.category.clone().unwrap_or_default()
+            };
+            let cat_ink = if cat_empty { "ink-faint" } else { "ink" };
+            let category_input =
+                Self::draft_input_box("draft-category", &self.draft_category_focus, theme, scale)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, window, cx| {
+                            this.draft_category_focus.focus(window, cx);
+                            cx.notify();
+                        }),
+                    )
+                    .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                        if event.keystroke.modifiers.control
+                            || event.keystroke.modifiers.alt
+                            || event.keystroke.modifiers.platform
+                            || event.keystroke.key == "escape"
+                        {
+                            return;
+                        }
+                        let Some(current) = this.model.draft_form() else {
+                            return;
+                        };
+                        let mut text = current.category.unwrap_or_default();
+                        if event.keystroke.key == "backspace" {
+                            text.pop();
+                        } else if let Some(input) = &event.keystroke.key_char
+                            && event.keystroke.key != "enter"
+                            && event.keystroke.key != "tab"
+                            && input != "\n"
+                            && input != "\r"
+                        {
+                            text.push_str(input);
+                        } else {
+                            return;
+                        }
+                        let next = (!text.trim().is_empty()).then_some(text.as_str());
+                        this.model.set_draft_category(next);
+                        Self::sync_app_menus(&this.model, cx);
+                        cx.stop_propagation();
+                        cx.notify();
+                    }))
+                    .flex()
+                    .items_center()
+                    .h(size_for("row-height", scale))
+                    .text_color(color(cat_ink, theme))
+                    .child(cat_shown);
             let parent_label = draft.parent_id.as_deref().unwrap_or("None");
             let mut category_row = div()
                 .flex()
@@ -802,6 +862,7 @@ impl TracewerkWindow {
                     .flex()
                     .flex_col()
                     .gap(size_for("space-1", scale))
+                    .child(category_input)
                     .child(
                         div()
                             .id("draft-category-choices")
@@ -981,7 +1042,7 @@ impl TracewerkWindow {
                     .source_file
                     .map(|file| Self::caption_at(file, theme, scale)),
             )
-            .children(self.revision_impact_panel())
+            .children(is_revision.then(|| self.revision_impact_panel()).flatten())
             .children(stale_panel);
         left = left
             .child(label("Requirement title *"))
@@ -1042,9 +1103,11 @@ impl TracewerkWindow {
             .pt(size_for("space-3", scale))
             .border_t_1()
             .border_color(color("line", theme))
-            .child(hint("Tab", "Next field"))
-            .child(hint("Ctrl+Enter", "Copy & Close"))
-            .child(hint("Esc", "Close"))
+            .children(
+                draft_footer_hints(is_revision)
+                    .into_iter()
+                    .map(|(key, text)| hint(key, text)),
+            )
             .child(div().flex_1())
             .children(plain_text_btn)
             .children(reconcile_btn)
@@ -1144,35 +1207,7 @@ impl TracewerkWindow {
             )
             .child(footer);
 
-        if let Some(err) = self.model.copy_error() {
-            let mut banner = div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(size_for("space-2", scale))
-                .px(size_for("space-2", scale))
-                .py(size_for("space-1", scale))
-                .bg(color("bg-2", theme))
-                .border_1()
-                .border_color(color("line-strong", theme))
-                .rounded(size("radius-sm"))
-                .child(Self::caption_at(err.to_string(), theme, scale));
-            if self.model.can_retry_copy() {
-                banner = banner.child(
-                    Self::toolbar_button_at(
-                        "draft-copy-retry",
-                        None,
-                        "Retry",
-                        false,
-                        true,
-                        theme,
-                        scale,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.retry_copy(cx);
-                    })),
-                );
-            }
+        if let Some(banner) = self.copy_error_banner("draft-copy-retry", cx) {
             panel = panel.child(banner);
         }
 

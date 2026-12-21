@@ -1,4 +1,4 @@
-use gpui::{ElementId, FontWeight, SharedString, div, prelude::*, px};
+use gpui::{Context, ElementId, FontWeight, SharedString, div, prelude::*, px};
 use gpui_kit::component::Icon;
 use gpui_kit::component::tooltip::Tooltip;
 use tracewerk_gui::fonts::{self, TextRole};
@@ -95,6 +95,37 @@ impl TracewerkWindow {
             .text_size(size_for("caption", scale))
             .line_height(line_height_for("caption", scale))
             .text_color(color("ink-muted", theme))
+    }
+
+    pub(super) fn copy_error_banner(
+        &self,
+        retry_button_id: &'static str,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Div> {
+        let err = self.model.copy_error()?;
+        let theme = self.theme;
+        let scale = self.display_scale;
+        let mut banner = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(size_for("space-2", scale))
+            .px(size_for("space-2", scale))
+            .py(size_for("space-1", scale))
+            .bg(color("bg-2", theme))
+            .border_1()
+            .border_color(color("line-strong", theme))
+            .rounded(size("radius-sm"))
+            .child(Self::caption_at(err.to_string(), theme, scale));
+        if self.model.can_retry_copy() {
+            banner = banner.child(
+                Self::toolbar_button_at(retry_button_id, None, "Retry", false, true, theme, scale)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.retry_copy(cx);
+                    })),
+            );
+        }
+        Some(banner)
     }
 
     pub(super) fn pill_button_at(
