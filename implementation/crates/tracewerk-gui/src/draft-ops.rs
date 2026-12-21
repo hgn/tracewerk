@@ -317,16 +317,28 @@ impl ViewModel {
         &self.drafts
     }
 
+    /// ID of the revision draft that is currently active or suspended behind the New ID modal.
+    pub(in crate::model) fn active_or_suspended_revision_draft_id(&self) -> Option<&str> {
+        if let Some(draft) = self.active_draft()
+            && draft.revision_base().is_some()
+        {
+            return Some(&draft.id);
+        }
+        if self.is_new_id_modal_open()
+            && let Some(id) = self.suspended_revision_draft.as_deref()
+            && self
+                .drafts
+                .iter()
+                .any(|d| d.id == id && d.revision_base().is_some())
+        {
+            return Some(id);
+        }
+        None
+    }
+
     /// True when a revision draft is currently active or suspended behind the New ID modal.
     pub(in crate::model) fn has_active_or_suspended_revision_draft(&self) -> bool {
-        self.active_draft()
-            .is_some_and(|d| d.revision_base().is_some())
-            || (self.is_new_id_modal_open()
-                && self.suspended_revision_draft.as_deref().is_some_and(|id| {
-                    self.drafts
-                        .iter()
-                        .any(|d| d.id == id && d.revision_base().is_some())
-                }))
+        self.active_or_suspended_revision_draft_id().is_some()
     }
 
     /// Currently active draft, if any.
@@ -812,6 +824,7 @@ impl ViewModel {
             .requirements()
             .iter()
             .filter_map(|req| req.attributes.get("group"))
+            .chain(self.manifest_groups.keys())
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect();

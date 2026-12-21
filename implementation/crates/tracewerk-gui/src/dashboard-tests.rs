@@ -290,3 +290,38 @@ fn northline_search_follow_back_expands_parents_and_reveals_row() {
     model.select(&in_view_id);
     assert_eq!(model.tree_scroll_offset(), offset_before);
 }
+
+/// REQ-0084: Selecting a requirement from a dashboard category clears an active search that hides it.
+#[test]
+fn select_from_category_clears_hiding_search_and_reveals_row() {
+    let mut model = ViewModel::open(&northline_manifest());
+    assert_eq!(model.error(), None);
+    model.set_tree_viewport_rows(8);
+
+    model.set_search("OPS-000031");
+    let matches = model.visible_rows();
+    assert_eq!(matches.len(), 1);
+    assert!(matches[0].title.contains("OPS-000031"));
+    let ops31_id = matches[0].id.clone();
+
+    model.show_dashboard();
+    let drilldown = model
+        .open_category(HealthCategory::Covered)
+        .expect("covered drilldown");
+    let target_id = drilldown
+        .items
+        .iter()
+        .find(|item| item.id != ops31_id)
+        .map(|item| item.id.clone())
+        .expect("another requirement should be in Covered category");
+    assert_ne!(target_id, ops31_id);
+
+    model.select_from_category(&target_id);
+    assert_eq!(model.search(), "");
+    assert_eq!(model.selected_id(), Some(target_id.as_str()));
+    let row_idx = model
+        .selected_row_index()
+        .expect("selected row should be visible in tree");
+    assert_eq!(model.visible_rows()[row_idx].id, target_id);
+    assert!(model.is_selected_row_in_view());
+}
