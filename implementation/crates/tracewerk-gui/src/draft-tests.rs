@@ -496,7 +496,7 @@ fn req_0085_global_shortcuts_match_buttons_and_work_from_draft_focus() {
     assert_eq!(key_model.focus(), FocusTarget::DraftTitle);
 }
 
-// REQ-0071: switching manifests clears leftover draft session state and ID generation errors.
+// ADR-0011: switching manifests clears leftover draft session state and ID generation errors.
 #[test]
 fn open_path_clears_draft_session_state_and_id_generation_error() {
     let other_ws = TempDir::new().expect("temp dir");
@@ -510,6 +510,9 @@ fn open_path_clears_draft_session_state_and_id_generation_error() {
     model.draft_dirty = true;
     model.draft_can_undo = true;
     model.draft_can_redo = true;
+    model.new_id_modal_open = true;
+    model.suspended_revision_draft = Some("REQ-0001".to_string());
+    model.discard_confirmation_pending = true;
 
     let mut failing = ScriptedIdGenerator::new(vec![Err("entropy unavailable".to_string())]);
     assert!(model.new_id_with(&mut failing).is_err());
@@ -520,6 +523,9 @@ fn open_path_clears_draft_session_state_and_id_generation_error() {
     assert!(model.draft_dirty);
     assert!(model.draft_can_undo);
     assert!(model.draft_can_redo);
+    assert!(model.is_new_id_modal_open());
+    assert!(model.suspended_revision_draft.is_some());
+    assert!(model.discard_confirmation_pending());
     assert!(model.id_generation_error().is_some());
 
     model.open_path(&second_manifest);
@@ -530,12 +536,15 @@ fn open_path_clears_draft_session_state_and_id_generation_error() {
     assert!(!model.draft_dirty);
     assert!(!model.draft_can_undo);
     assert!(!model.draft_can_redo);
+    assert!(!model.is_new_id_modal_open());
+    assert!(model.suspended_revision_draft.is_none());
+    assert!(!model.discard_confirmation_pending());
     assert!(model.id_generation_error().is_none());
 }
 
-// REQ-0071: begin_open with dirty draft and different manifest asks for confirmation; cancel keeps state.
+// REQ-0100, REQ-0113: begin_open with dirty draft and different manifest asks for confirmation; cancel keeps state.
 #[test]
-fn req_0071_begin_open_different_manifest_with_dirty_draft_requires_confirmation_and_cancel_keeps_drafts()
+fn req_0100_begin_open_different_manifest_with_dirty_draft_requires_confirmation_and_cancel_keeps_drafts()
  {
     let other_ws = TempDir::new().expect("temp dir");
     copy_dir_all(&market_bell_workspace(), other_ws.path());
@@ -562,9 +571,9 @@ fn req_0071_begin_open_different_manifest_with_dirty_draft_requires_confirmation
     assert_eq!(model.drafts()[0].title, "Unsaved title");
 }
 
-// REQ-0071: begin_open + finish_analysis on the same manifest keeps drafts without confirmation.
+// REQ-0100: begin_open + finish_analysis on the same manifest keeps drafts without confirmation.
 #[test]
-fn req_0071_begin_open_same_manifest_keeps_drafts() {
+fn req_0100_begin_open_same_manifest_keeps_drafts() {
     let manifest = market_bell_workspace().join("tracewerk.toml");
 
     let mut model = ViewModel::open(&manifest);
@@ -586,9 +595,9 @@ fn req_0071_begin_open_same_manifest_keeps_drafts() {
     assert!(model.has_dirty_draft());
 }
 
-// REQ-0071: switching without edited drafts, or after confirming, clears drafts, ID error, pending IDs, and notice.
+// REQ-0100, REQ-0113, ADR-0011: switching without edited drafts, or after confirming, clears drafts, UI state, ID error, pending IDs, and notice.
 #[test]
-fn req_0071_begin_open_switch_clears_drafts_id_error_pending_ids_and_notice() {
+fn req_0100_begin_open_switch_clears_drafts_id_error_pending_ids_and_notice() {
     let other_ws = TempDir::new().expect("temp dir");
     copy_dir_all(&market_bell_workspace(), other_ws.path());
     let first_manifest = market_bell_workspace().join("tracewerk.toml");
@@ -604,6 +613,9 @@ fn req_0071_begin_open_switch_clears_drafts_id_error_pending_ids_and_notice() {
     clean_model.new_id_reload_notice = Some(crate::model::NewIdReloadNotice::Pending {
         id: pending_id.clone(),
     });
+    clean_model.new_id_modal_open = true;
+    clean_model.suspended_revision_draft = Some("REQ-0001".to_string());
+    clean_model.discard_confirmation_pending = true;
 
     let request = clean_model
         .begin_open(&second_manifest)
@@ -614,6 +626,9 @@ fn req_0071_begin_open_switch_clears_drafts_id_error_pending_ids_and_notice() {
     assert_eq!(clean_model.manifest_path(), Some(second_manifest.as_path()));
     assert!(clean_model.drafts().is_empty());
     assert!(clean_model.active_draft().is_none());
+    assert!(!clean_model.is_new_id_modal_open());
+    assert!(clean_model.suspended_revision_draft.is_none());
+    assert!(!clean_model.discard_confirmation_pending());
     assert!(clean_model.id_generation_error().is_none());
     assert!(clean_model.pending_new_ids.is_empty());
     assert!(clean_model.new_id_reload_notice().is_none());
@@ -628,6 +643,9 @@ fn req_0071_begin_open_switch_clears_drafts_id_error_pending_ids_and_notice() {
     dirty_model.new_id_reload_notice = Some(crate::model::NewIdReloadNotice::Pending {
         id: dirty_id.clone(),
     });
+    dirty_model.new_id_modal_open = true;
+    dirty_model.suspended_revision_draft = Some("REQ-0002".to_string());
+    dirty_model.discard_confirmation_pending = true;
     assert!(dirty_model.has_dirty_draft());
 
     assert!(dirty_model.begin_open(&second_manifest).is_none());
@@ -642,6 +660,9 @@ fn req_0071_begin_open_switch_clears_drafts_id_error_pending_ids_and_notice() {
     assert_eq!(dirty_model.manifest_path(), Some(second_manifest.as_path()));
     assert!(dirty_model.drafts().is_empty());
     assert!(dirty_model.active_draft().is_none());
+    assert!(!dirty_model.is_new_id_modal_open());
+    assert!(dirty_model.suspended_revision_draft.is_none());
+    assert!(!dirty_model.discard_confirmation_pending());
     assert!(dirty_model.id_generation_error().is_none());
     assert!(dirty_model.pending_new_ids.is_empty());
     assert!(dirty_model.new_id_reload_notice().is_none());
