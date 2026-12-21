@@ -331,3 +331,49 @@ fn req_0075_northline_impact_request_returns_control_within_400_ms() {
     model.finish_revision_impact(request.run());
     assert_eq!(model.revision_impact(), None, "result from before Reload");
 }
+
+#[test]
+fn req_0144_revision_impact_remains_available_behind_new_id_modal() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let req_id = model.requirements()[0].id.clone();
+    model.select(&req_id);
+    model.revise_selected().expect("prepare revision");
+    model.set_draft_title("Edited revision title");
+
+    let request = model
+        .begin_revision_impact()
+        .expect("revision impact request");
+    model.finish_revision_impact(request.run());
+    assert!(matches!(
+        model.revision_impact(),
+        Some(RevisionImpact::Ready(_))
+    ));
+    assert_eq!(model.workspace_view(), ActiveView::Revision);
+    assert_eq!(model.active_view(), ActiveView::Revision);
+
+    // Opening the New ID modal suspends the revision draft behind the modal.
+    model.open_new_id_modal().expect("open new id modal");
+    assert!(model.is_new_id_modal_open());
+    assert_eq!(model.active_view(), ActiveView::NewId);
+    assert_eq!(model.workspace_view(), ActiveView::Revision);
+    assert_eq!(model.selected_id(), Some(req_id.as_str()));
+    assert!(
+        matches!(model.revision_impact(), Some(RevisionImpact::Ready(_))),
+        "impact panel must stay available for the suspended revision behind the New ID modal"
+    );
+
+    // Closing the New ID modal restores the revision draft and its impact state.
+    model.close_new_id_modal();
+    assert!(!model.is_new_id_modal_open());
+    assert_eq!(model.active_view(), ActiveView::Revision);
+    assert_eq!(model.workspace_view(), ActiveView::Revision);
+    assert_eq!(
+        model.draft_form().expect("restored revision").title,
+        "Edited revision title"
+    );
+    assert!(matches!(
+        model.revision_impact(),
+        Some(RevisionImpact::Ready(_))
+    ));
+}
