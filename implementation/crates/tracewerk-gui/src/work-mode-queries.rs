@@ -206,6 +206,7 @@ impl ViewModel {
 
     pub fn close_global_jump(&mut self) {
         self.global_jump_open = false;
+        self.global_jump_query.clear();
     }
 
     pub fn global_jump_open(&self) -> bool {
@@ -290,6 +291,7 @@ impl ViewModel {
         }
         self.push_navigation_snapshot();
         self.global_jump_open = false;
+        self.global_jump_query.clear();
         self.overview_shown = false;
         if self.active_work_mode.is_none() {
             self.active_work_mode = Some(WorkMode::Trace);
