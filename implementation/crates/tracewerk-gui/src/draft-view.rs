@@ -981,7 +981,7 @@ impl TracewerkWindow {
                     .source_file
                     .map(|file| Self::caption_at(file, theme, scale)),
             )
-            .children(self.revision_impact_panel())
+            .children(is_revision.then(|| self.revision_impact_panel()).flatten())
             .children(stale_panel);
         left = left
             .child(label("Requirement title *"))
