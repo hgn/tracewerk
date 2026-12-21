@@ -85,10 +85,10 @@ fn req_0108_single_icon_family_with_accessible_names_and_no_adhoc_images() {
             for forbidden in [
                 "img(",
                 "svg(",
-                "FontAwesome",
+                concat!("Font", "Awesome"),
                 "MaterialIcons",
-                "Heroicons",
-                "Octicons",
+                concat!("Hero", "icons"),
+                concat!("Octi", "cons"),
                 ".png",
                 ".jpg",
                 ".jpeg",
