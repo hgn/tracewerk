@@ -667,3 +667,16 @@ fn req_0129_reopening_global_jump_clears_previous_query(cx: &mut gpui::TestAppCo
         assert_eq!(view.read(cx).model.global_jump_query(), "");
     });
 }
+
+#[test]
+fn revision_footer_hides_ctrl_enter_copy_and_close_hint() {
+    let new_id_hints = draft_view::draft_footer_hints(false);
+    assert!(new_id_hints.contains(&("Tab", "Next field")));
+    assert!(new_id_hints.contains(&("Ctrl+Enter", "Copy & Close")));
+    assert!(new_id_hints.contains(&("Esc", "Close")));
+
+    let revision_hints = draft_view::draft_footer_hints(true);
+    assert!(revision_hints.contains(&("Tab", "Next field")));
+    assert!(!revision_hints.contains(&("Ctrl+Enter", "Copy & Close")));
+    assert!(revision_hints.contains(&("Esc", "Close")));
+}
