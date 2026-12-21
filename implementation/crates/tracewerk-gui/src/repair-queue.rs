@@ -99,12 +99,20 @@ impl RepairQueueView {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct LineContext {
+    line: String,
+    prev: String,
+    next: String,
+}
+
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RepairQueueState {
     pub group_by: RepairGroupBy,
     pub search: String,
     pub selected_key: Option<RepairItemKey>,
     pub items: Vec<RepairItem>,
+    pub item_contexts: Vec<Option<LineContext>>,
     pub cleared_items: Vec<RepairItem>,
     pub report_preview: Option<(String, Result<String, String>)>,
 }
@@ -115,13 +123,19 @@ impl RepairQueueState {
         self.search.clear();
         self.selected_key = None;
         self.items.clear();
+        self.item_contexts.clear();
         self.cleared_items.clear();
         self.report_preview = None;
     }
 
-    pub fn sync_for_scope(&mut self, new_items: Vec<RepairItem>) {
+    pub fn sync_for_scope(
+        &mut self,
+        new_items: Vec<RepairItem>,
+        new_contexts: Vec<Option<LineContext>>,
+    ) {
         self.cleared_items.clear();
         self.items = new_items;
+        self.item_contexts = new_contexts;
         let has_selected = self.selected_key.as_ref().is_some_and(|key| {
             self.items
                 .iter()
@@ -132,7 +146,11 @@ impl RepairQueueState {
         }
     }
 
-    pub fn reconcile_after_reload(&mut self, new_items: Vec<RepairItem>) {
+    pub fn reconcile_after_reload(
+        &mut self,
+        new_items: Vec<RepairItem>,
+        new_contexts: Vec<Option<LineContext>>,
+    ) {
         let new_keys: BTreeSet<RepairItemKey> =
             new_items.iter().map(RepairItemKey::from_item).collect();
         let prev_selected_ix = self.selected_key.as_ref().and_then(|key| {
@@ -141,19 +159,23 @@ impl RepairQueueState {
                 .position(|i| &RepairItemKey::from_item(i) == key)
         });
 
-        let mut old_by_group: BTreeMap<RepairGroupKey, Vec<&RepairItem>> = BTreeMap::new();
-        for old in &self.items {
+        let mut old_by_group: BTreeMap<RepairGroupKey, Vec<(&RepairItem, Option<&LineContext>)>> =
+            BTreeMap::new();
+        for (ix, old) in self.items.iter().enumerate() {
+            let ctx = self.item_contexts.get(ix).and_then(Option::as_ref);
             old_by_group
                 .entry(RepairGroupKey::from_item(old))
                 .or_default()
-                .push(old);
+                .push((old, ctx));
         }
-        let mut new_by_group: BTreeMap<RepairGroupKey, Vec<&RepairItem>> = BTreeMap::new();
-        for new in &new_items {
+        let mut new_by_group: BTreeMap<RepairGroupKey, Vec<(&RepairItem, Option<&LineContext>)>> =
+            BTreeMap::new();
+        for (ix, new) in new_items.iter().enumerate() {
+            let ctx = new_contexts.get(ix).and_then(Option::as_ref);
             new_by_group
                 .entry(RepairGroupKey::from_item(new))
                 .or_default()
-                .push(new);
+                .push((new, ctx));
         }
 
         let mut matched_selected: Option<RepairItemKey> = None;
@@ -162,33 +184,37 @@ impl RepairQueueState {
             let mut new_used = vec![false; new_group.len()];
             let mut old_unmatched = Vec::new();
 
-            for old in old_group {
+            for (old, old_ctx) in old_group {
                 let old_key = RepairItemKey::from_item(old);
-                if let Some(pos) = new_group
-                    .iter()
-                    .enumerate()
-                    .position(|(ix, n)| !new_used[ix] && RepairItemKey::from_item(n) == old_key)
-                {
+                if let Some(pos) = new_group.iter().enumerate().position(|(ix, (n, n_ctx))| {
+                    !new_used[ix]
+                        && RepairItemKey::from_item(n) == old_key
+                        && context_mismatch(old_ctx, *n_ctx) == 0
+                }) {
                     new_used[pos] = true;
                     if self.selected_key.as_ref() == Some(&old_key) {
                         matched_selected = Some(old_key);
                     }
                 } else {
-                    old_unmatched.push(old);
+                    old_unmatched.push((old, old_ctx));
                 }
             }
 
-            let remaining_new: Vec<&RepairItem> = new_group
+            let remaining_new: Vec<(&RepairItem, Option<&LineContext>)> = new_group
                 .iter()
                 .enumerate()
                 .filter(|(ix, _)| !new_used[*ix])
-                .map(|(_, n)| *n)
+                .map(|(_, entry)| *entry)
                 .collect();
 
-            let mut pairs: Vec<((usize, u64), usize, usize)> = Vec::new();
-            for (old_ix, old) in old_unmatched.iter().enumerate() {
-                for (new_ix, new) in remaining_new.iter().enumerate() {
-                    pairs.push((item_match_cost(old, new), old_ix, new_ix));
+            let mut pairs: Vec<((usize, usize, u64), usize, usize)> = Vec::new();
+            for (old_ix, (old, old_ctx)) in old_unmatched.iter().enumerate() {
+                for (new_ix, (new, new_ctx)) in remaining_new.iter().enumerate() {
+                    pairs.push((
+                        item_match_cost(old, *old_ctx, new, *new_ctx),
+                        old_ix,
+                        new_ix,
+                    ));
                 }
             }
             pairs.sort_by_key(|&(cost, old_ix, new_ix)| (cost, old_ix, new_ix));
@@ -201,13 +227,13 @@ impl RepairQueueState {
                 }
                 matched_old[old_ix] = true;
                 matched_new[new_ix] = true;
-                let old_key = RepairItemKey::from_item(old_unmatched[old_ix]);
+                let old_key = RepairItemKey::from_item(old_unmatched[old_ix].0);
                 if self.selected_key.as_ref() == Some(&old_key) {
-                    matched_selected = Some(RepairItemKey::from_item(remaining_new[new_ix]));
+                    matched_selected = Some(RepairItemKey::from_item(remaining_new[new_ix].0));
                 }
             }
 
-            for (old_ix, old) in old_unmatched.into_iter().enumerate() {
+            for (old_ix, (old, _)) in old_unmatched.into_iter().enumerate() {
                 if !matched_old[old_ix] {
                     let key = RepairItemKey::from_item(old);
                     if !self
@@ -222,6 +248,7 @@ impl RepairQueueState {
         }
 
         self.items = new_items;
+        self.item_contexts = new_contexts;
         if let Some(key) = matched_selected
             && new_keys.contains(&key)
         {
@@ -247,15 +274,64 @@ impl RepairQueueState {
     }
 }
 
-fn item_match_cost(old: &RepairItem, new: &RepairItem) -> (usize, u64) {
+fn context_mismatch(old: Option<&LineContext>, new: Option<&LineContext>) -> usize {
+    match (old, new) {
+        (Some(o), Some(n)) => {
+            usize::from(o.line != n.line)
+                + usize::from(o.prev != n.prev)
+                + usize::from(o.next != n.next)
+        }
+        (None, None) => 0,
+        _ => 3,
+    }
+}
+
+fn item_match_cost(
+    old: &RepairItem,
+    old_ctx: Option<&LineContext>,
+    new: &RepairItem,
+    new_ctx: Option<&LineContext>,
+) -> (usize, usize, u64) {
     match (old.locations.first(), new.locations.first()) {
         (Some(o), Some(n)) => (
             usize::from(o.file != n.file),
+            context_mismatch(old_ctx, new_ctx),
             u64::from(o.line.abs_diff(n.line)),
         ),
-        (None, None) => (0, 0),
-        _ => (1, u64::MAX),
+        (None, None) => (0, 0, 0),
+        _ => (1, 3, u64::MAX),
     }
+}
+
+fn read_line_context(
+    cache: &mut BTreeMap<String, Option<Vec<String>>>,
+    item: &RepairItem,
+    resolve: &impl Fn(&str) -> std::path::PathBuf,
+) -> Option<LineContext> {
+    let loc = item.locations.first()?;
+    let line_ix = usize::try_from(loc.line.checked_sub(1)?).ok()?;
+    let lines = cache
+        .entry(loc.file.clone())
+        .or_insert_with(|| {
+            fs::read_to_string(resolve(&loc.file))
+                .ok()
+                .map(|s| s.lines().map(str::to_string).collect())
+        })
+        .as_ref()?;
+    let line = lines.get(line_ix)?.trim().to_string();
+    let prev = lines[..line_ix]
+        .iter()
+        .rev()
+        .map(|s| s.trim())
+        .find(|s| !s.is_empty())
+        .unwrap_or("")
+        .to_string();
+    let next = lines
+        .get(line_ix + 1..)
+        .and_then(|rest| rest.iter().map(|s| s.trim()).find(|s| !s.is_empty()))
+        .unwrap_or("")
+        .to_string();
+    Some(LineContext { line, prev, next })
 }
 
 fn group_label(group_by: RepairGroupBy, key: &str) -> String {
@@ -314,10 +390,18 @@ impl ViewModel {
         let result = query_repairs_with_workspace(report, self.revision_workspace.as_ref(), &query);
         let groups = build_groups(self.repair_queue.group_by, &result.items);
         let ordered_items: Vec<RepairItem> = groups.into_iter().flat_map(|g| g.items).collect();
+        let mut file_cache: BTreeMap<String, Option<Vec<String>>> = BTreeMap::new();
+        let resolve = |rel: &str| self.resolve_workspace_path(rel);
+        let ordered_contexts: Vec<Option<LineContext>> = ordered_items
+            .iter()
+            .map(|item| read_line_context(&mut file_cache, item, &resolve))
+            .collect();
         if preserve_scope_for_reload {
-            self.repair_queue.reconcile_after_reload(ordered_items);
+            self.repair_queue
+                .reconcile_after_reload(ordered_items, ordered_contexts);
         } else {
-            self.repair_queue.sync_for_scope(ordered_items);
+            self.repair_queue
+                .sync_for_scope(ordered_items, ordered_contexts);
         }
     }
 
