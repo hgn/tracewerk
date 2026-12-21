@@ -1,6 +1,6 @@
 //! Actionable repair queue query (`REQ-0135`, `REQ-0136`, `REQ-0138`, `REQ-0141`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde::Serialize;
@@ -111,6 +111,46 @@ fn make_location(
     }
 }
 
+fn make_def_location(
+    index: &ProvenanceIndex<'_>,
+    req: &ReportRequirement,
+    req_owner: &Option<String>,
+    req_last_change: &Option<String>,
+) -> RepairLocation {
+    let (file_owner, file_change) = index.artifact_owner_and_change(&req.file);
+    RepairLocation {
+        file: req.file.clone(),
+        line: req.line,
+        role: "DEF".to_string(),
+        editability: "editable".to_string(),
+        owner: file_owner.or_else(|| req_owner.clone()),
+        last_change: file_change.or_else(|| req_last_change.clone()),
+    }
+}
+
+fn uncovered_child_chain<'a>(
+    root: &ReportRequirement,
+    by_id: &BTreeMap<&str, &'a ReportRequirement>,
+) -> Vec<&'a ReportRequirement> {
+    let mut visited = BTreeSet::new();
+    visited.insert(root.id.as_str());
+    let mut chain = Vec::new();
+    let mut stack: Vec<&str> = root.child_ids.iter().rev().map(String::as_str).collect();
+    while let Some(child_id) = stack.pop() {
+        let Some(&child) = by_id.get(child_id) else {
+            continue;
+        };
+        if child.status == "deprecated" || child.covered || !visited.insert(child.id.as_str()) {
+            continue;
+        }
+        chain.push(child);
+        for next in child.child_ids.iter().rev() {
+            stack.push(next.as_str());
+        }
+    }
+    chain
+}
+
 fn sort_locations(locs: &mut Vec<RepairLocation>) {
     locs.sort_by(|a, b| {
         a.file
@@ -199,13 +239,7 @@ pub fn query_repairs_with_workspace(
             }
         } else if v.code == crate::error::E_DUPLICATE_DEF {
             if let Some(req) = target_req {
-                locations.push(make_location(
-                    &index,
-                    req.file.clone(),
-                    req.line,
-                    "DEF",
-                    Some("editable"),
-                ));
+                locations.push(make_def_location(&index, req, &owner, &last_change));
             }
             sort_locations(&mut locations);
             (
@@ -324,13 +358,7 @@ pub fn query_repairs_with_workspace(
                     last_change: src_loc.last_change,
                 });
             }
-            locations.push(make_location(
-                &index,
-                req.file.clone(),
-                req.line,
-                "DEF",
-                Some("editable"),
-            ));
+            locations.push(make_def_location(&index, req, &req_owner, &req_last_change));
             sort_locations(&mut locations);
 
             if tc.outcome == "failed" {
@@ -398,42 +426,96 @@ pub fn query_repairs_with_workspace(
             }
         }
 
-        if req.status == "active"
-            && !req.covered
-            && req.ver_tests.is_empty()
-            && req.ver_static_links.is_empty()
-        {
-            let locations = vec![make_location(
-                &index,
-                req.file.clone(),
-                req.line,
-                "DEF",
-                Some("editable"),
-            )];
-            items.push(RepairItem {
-                code: "W_MISSING_EVIDENCE".to_string(),
-                category: "missing_evidence".to_string(),
-                raw_message: format!("Requirement {} has no verification evidence", req.id),
-                target_id: Some(req.id.clone()),
-                title: Some(req.title.clone()),
-                group,
-                testcase: None,
-                owner: req_owner,
-                last_change: req_last_change,
-                report_reason: None,
-                missing_role: Some("VER".to_string()),
-                cause: format!(
-                    "Missing VER evidence: no static VER token or JUnit testcase is linked to {}.",
+        if req.status == "active" && !req.covered {
+            let live_children: Vec<&ReportRequirement> = req
+                .child_ids
+                .iter()
+                .filter_map(|cid| by_id.get(cid.as_str()).copied())
+                .filter(|child| child.status != "deprecated")
+                .collect();
+            if !live_children.is_empty() {
+                let chain = uncovered_child_chain(req, &by_id);
+                let chain_ids: Vec<&str> = chain.iter().map(|c| c.id.as_str()).collect();
+                let chain_summary = if chain_ids.is_empty() {
+                    live_children
+                        .iter()
+                        .map(|c| c.id.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" -> ")
+                } else {
+                    chain_ids.join(" -> ")
+                };
+                let locations = vec![make_def_location(&index, req, &req_owner, &req_last_change)];
+                let rule_step = if req.coverage_rule == "any" {
+                    "Satisfy at least one non-deprecated refining child (coverage rule 'any')."
+                } else {
+                    "Satisfy all non-deprecated refining children (coverage rule 'all')."
+                };
+                let mut steps = vec![format!(
+                    "Inspect the uncovered refining child chain for {}: {chain_summary}.",
                     req.id
-                ),
-                impact: format!("Requirement {} remains uncovered.", req.id),
-                steps: vec![
-                    format!("Open requirement {} at {}:{}.", req.id, req.file, req.line),
-                    "Add a matching VER token or linked testcase.".to_string(),
-                    "Reload (Ctrl+R) to recheck coverage.".to_string(),
-                ],
-                locations,
-            });
+                )];
+                for child in chain.iter().take(3) {
+                    steps.push(format!(
+                        "Open uncovered child {} at {}:{}.",
+                        child.id, child.file, child.line
+                    ));
+                }
+                steps.push(rule_step.to_string());
+                steps.push("Reload (Ctrl+R) to recheck coverage.".to_string());
+                items.push(RepairItem {
+                    code: "W_MISSING_EVIDENCE".to_string(),
+                    category: "missing_evidence".to_string(),
+                    raw_message: format!(
+                        "Transitive parent {} is uncovered because refining child chain is uncovered: {chain_summary}",
+                        req.id
+                    ),
+                    target_id: Some(req.id.clone()),
+                    title: Some(req.title.clone()),
+                    group,
+                    testcase: None,
+                    owner: req_owner,
+                    last_change: req_last_change,
+                    report_reason: None,
+                    missing_role: None,
+                    cause: format!(
+                        "Transitive parent {} (coverage rule '{}') derives coverage from its refining children rather than direct VER evidence. Uncovered child chain: {chain_summary}.",
+                        req.id, req.coverage_rule
+                    ),
+                    impact: format!(
+                        "Requirement {} remains uncovered until its refining child chain is covered.",
+                        req.id
+                    ),
+                    steps,
+                    locations,
+                });
+            } else if req.ver_tests.is_empty() && req.ver_static_links.is_empty() {
+                let locations = vec![make_def_location(&index, req, &req_owner, &req_last_change)];
+                items.push(RepairItem {
+                    code: "W_MISSING_EVIDENCE".to_string(),
+                    category: "missing_evidence".to_string(),
+                    raw_message: format!("Requirement {} has no verification evidence", req.id),
+                    target_id: Some(req.id.clone()),
+                    title: Some(req.title.clone()),
+                    group,
+                    testcase: None,
+                    owner: req_owner,
+                    last_change: req_last_change,
+                    report_reason: None,
+                    missing_role: Some("VER".to_string()),
+                    cause: format!(
+                        "Missing VER evidence: no static VER token or JUnit testcase is linked to {}.",
+                        req.id
+                    ),
+                    impact: format!("Requirement {} remains uncovered.", req.id),
+                    steps: vec![
+                        format!("Open requirement {} at {}:{}.", req.id, req.file, req.line),
+                        "Add a matching VER token or linked testcase.".to_string(),
+                        "Reload (Ctrl+R) to recheck coverage.".to_string(),
+                    ],
+                    locations,
+                });
+            }
         }
     }
 
