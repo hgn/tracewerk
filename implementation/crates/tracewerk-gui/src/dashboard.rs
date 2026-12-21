@@ -439,7 +439,11 @@ impl ViewModel {
     }
 
     pub fn select_from_category(&mut self, id: &str) {
+        let hidden = !self.is_id_visible(id);
         self.select(id);
+        if hidden {
+            self.set_search("");
+        }
         self.record_command_dispatch(crate::model::TimedCommand::Select);
     }
 

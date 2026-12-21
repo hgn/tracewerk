@@ -686,6 +686,57 @@ impl TracewerkWindow {
             )
         } else if !is_revision {
             let cat_label = draft.category.as_deref().unwrap_or("Uncategorized");
+            let cat_empty = draft.category.as_deref().is_none_or(str::is_empty);
+            let cat_shown = if cat_empty {
+                "Category (e.g. billing or billing:refunds)".to_string()
+            } else {
+                draft.category.clone().unwrap_or_default()
+            };
+            let cat_ink = if cat_empty { "ink-faint" } else { "ink" };
+            let category_input =
+                Self::draft_input_box("draft-category", &self.draft_category_focus, theme, scale)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, window, cx| {
+                            this.draft_category_focus.focus(window, cx);
+                            cx.notify();
+                        }),
+                    )
+                    .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                        if event.keystroke.modifiers.control
+                            || event.keystroke.modifiers.alt
+                            || event.keystroke.modifiers.platform
+                            || event.keystroke.key == "escape"
+                        {
+                            return;
+                        }
+                        let Some(current) = this.model.draft_form() else {
+                            return;
+                        };
+                        let mut text = current.category.unwrap_or_default();
+                        if event.keystroke.key == "backspace" {
+                            text.pop();
+                        } else if let Some(input) = &event.keystroke.key_char
+                            && event.keystroke.key != "enter"
+                            && event.keystroke.key != "tab"
+                            && input != "\n"
+                            && input != "\r"
+                        {
+                            text.push_str(input);
+                        } else {
+                            return;
+                        }
+                        let next = (!text.trim().is_empty()).then_some(text.as_str());
+                        this.model.set_draft_category(next);
+                        Self::sync_app_menus(&this.model, cx);
+                        cx.stop_propagation();
+                        cx.notify();
+                    }))
+                    .flex()
+                    .items_center()
+                    .h(size_for("row-height", scale))
+                    .text_color(color(cat_ink, theme))
+                    .child(cat_shown);
             let parent_label = draft.parent_id.as_deref().unwrap_or("None");
             let mut category_row = div()
                 .flex()
@@ -802,6 +853,7 @@ impl TracewerkWindow {
                     .flex()
                     .flex_col()
                     .gap(size_for("space-1", scale))
+                    .child(category_input)
                     .child(
                         div()
                             .id("draft-category-choices")
@@ -981,7 +1033,7 @@ impl TracewerkWindow {
                     .source_file
                     .map(|file| Self::caption_at(file, theme, scale)),
             )
-            .children(self.revision_impact_panel())
+            .children(is_revision.then(|| self.revision_impact_panel()).flatten())
             .children(stale_panel);
         left = left
             .child(label("Requirement title *"))

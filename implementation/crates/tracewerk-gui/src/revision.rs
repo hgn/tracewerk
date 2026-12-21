@@ -232,7 +232,8 @@ impl ViewModel {
 
     pub fn revision_impact(&self) -> Option<&RevisionImpact> {
         let (_, id, state) = self.revision_impact.as_ref()?;
-        (self.active_draft()?.id == *id && self.selected_id()? == id).then_some(state)
+        (self.active_or_suspended_revision_draft_id()? == id && self.selected_id()? == id)
+            .then_some(state)
     }
 
     pub(super) fn clear_revision_impact(&mut self, id: &str) {

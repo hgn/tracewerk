@@ -611,3 +611,105 @@ include = ["results.xml"]
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn req_0136_duplicate_missing_id_matches_surviving_ref_when_it_shifts_closer_to_removed_line() {
+    let dir = temp_dir("dup_missing_id_shift_closer");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+"#,
+    );
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Req A\nTW:REF:AAAAAAAAAAAAAAAA\n\n## TW:DEF:2222222222222222 Req B\nTW:REF:AAAAAAAAAAAAAAAA\n",
+    );
+    let manifest = dir.join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Repair));
+    model.set_repair_category_filter(Some("structural_finding"));
+
+    let before = model.repair_queue_view().expect("queue before");
+    assert_eq!(before.total_items, 2);
+    assert_eq!(before.selected_item().unwrap().locations[0].line, 2);
+
+    // Delete Req A's REF line and the blank line so Req B's surviving REF shifts from line 5 to
+    // line 3, which is closer to the removed occurrence (line 2) than its former line (line 5).
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Req A\n## TW:DEF:2222222222222222 Req B\nTW:REF:AAAAAAAAAAAAAAAA\n",
+    );
+    model.reload();
+
+    let after = model.repair_queue_view().expect("queue after");
+    assert_eq!(after.total_items, 1);
+    assert_eq!(after.cleared_count, 1);
+    assert_eq!(after.cleared_items[0].locations[0].line, 2);
+    assert_eq!(after.selected_item().unwrap().locations[0].line, 3);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn req_0136_duplicate_missing_id_matches_surviving_ref_when_it_shifts_to_removed_exact_line() {
+    let dir = temp_dir("dup_missing_id_shift_exact");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+"#,
+    );
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Req A\nTW:REF:AAAAAAAAAAAAAAAA\n\n## TW:DEF:2222222222222222 Req B\nTW:REF:AAAAAAAAAAAAAAAA\n",
+    );
+    let manifest = dir.join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Repair));
+    model.set_repair_category_filter(Some("structural_finding"));
+
+    let before = model.repair_queue_view().expect("queue before");
+    assert_eq!(before.total_items, 2);
+    assert!(model.repair_next());
+    assert_eq!(
+        model
+            .repair_queue_view()
+            .unwrap()
+            .selected_item()
+            .unwrap()
+            .locations[0]
+            .line,
+        5
+    );
+
+    // Delete the entire Req A block so Req B's surviving REF lands on line 2 (the exact former
+    // line of the removed Req A REF).
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:2222222222222222 Req B\nTW:REF:AAAAAAAAAAAAAAAA\n",
+    );
+    model.reload();
+
+    let after = model.repair_queue_view().expect("queue after");
+    assert_eq!(after.total_items, 1);
+    assert_eq!(after.cleared_count, 1);
+    assert_eq!(after.cleared_items[0].locations[0].line, 2);
+    assert_eq!(after.selected_item().unwrap().locations[0].line, 2);
+
+    let _ = fs::remove_dir_all(&dir);
+}
