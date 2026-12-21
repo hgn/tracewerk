@@ -77,6 +77,7 @@ impl TracewerkWindow {
                 }
                 actions
             })
+            .children(self.copy_error_banner("inspector-copy-retry", cx))
             .child(
                 div()
                     .flex()

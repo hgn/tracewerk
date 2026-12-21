@@ -121,13 +121,13 @@ fn menu_disabled_states_match_no_workspace_and_active_workspace() {
     assert!(!find_item(&model, MenuItemId::CopyId).enabled);
     assert!(!find_item(&model, MenuItemId::CopyDefinition).enabled);
 
-    // Selecting a requirement enables Copy ID and Copy Definition.
+    // Selecting a requirement without an active draft enables Copy ID only.
     let first_id = model.requirements()[0].id.clone();
     model.select(&first_id);
     assert!(find_item(&model, MenuItemId::CopyId).enabled);
-    assert!(find_item(&model, MenuItemId::CopyDefinition).enabled);
+    assert!(!find_item(&model, MenuItemId::CopyDefinition).enabled);
 
-    // Active draft with undo/redo enables Undo/Redo accordingly.
+    // Active draft with undo/redo enables Copy Definition and Undo/Redo accordingly.
     model.set_draft_state(true, true, true, false);
     assert!(find_item(&model, MenuItemId::Undo).enabled);
     assert!(!find_item(&model, MenuItemId::Redo).enabled);
