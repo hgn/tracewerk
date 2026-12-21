@@ -139,6 +139,11 @@ and an adaptive layout. It still writes nothing to the workspace. Baseline 4 add
     `REQ-0158`). An external tool writes an intermediate file with an `origin` per record.
     Open it in Specify or Trace. Each evidence card shows the origin icon. Hover or read the
     accessible name to get the origin system name.
+18. **Install a published version** (`REQ-0161`, `REQ-0162`, `REQ-0163`, `REQ-0164`,
+    `REQ-0165`). On a supported host, download the release archive and its SHA256 file from
+    the GitHub release. Verify the archive with `sha256sum -c`, unpack it and read the
+    licences. Install the system packages that the README lists for the desktop app. Run both
+    executables without a project checkout or a Rust toolchain.
 
 ## Interfaces and Data Contracts
 
@@ -154,6 +159,7 @@ and an adaptive layout. It still writes nothing to the workspace. Baseline 4 add
   - Diagnostics and warnings always go to `stderr`. Single-format output goes to `stdout` or `--out`. Emitting both JSON and Markdown in one call requires both `--json-out` and `--md-out`; combining `--out` with `--json-out` or `--md-out` exits `2` (`E_CLI`).
 - `tracewerk impact <ID>... [--manifest PATH] [--intermediate FILE]... [--direction upstream|downstream|both] [--format terminal|json|markdown] [--out PATH]`
   - Default `--direction both`, `--format terminal`. Accepts bare 16-character uppercase hex Tracewerk IDs only (tokens such as `TW:DEF:<HEX16>` are rejected with `E_UNKNOWN_ID` and exit `2`). Deduplicates repeated IDs; unknown or malformed IDs exit `2`. Same `--intermediate` and optional `--manifest` rules as `check`.
+- `tracewerk --version` prints `tracewerk <version>` to `stdout` and exits `0` (`REQ-0161`).
 
 ### New ID command (REQ-0154)
 
@@ -507,6 +513,64 @@ style. No vendor logos.
 
 Adding an importer adds one row to this table and one SVG asset.
 
+### Public Release and Distribution (`REQ-0161`..`REQ-0165`, `ADR-0017`)
+
+The first public version is `0.1.0` with the tag `v0.1.0`, for Linux x86_64 only. It is
+before beta, so the policy of `ADR-0010` stays in force. Each GitHub release has one release
+archive and one checksum file:
+
+- `tracewerk-<tag>-x86_64-unknown-linux-gnu.tar.gz`
+- `tracewerk-<tag>-x86_64-unknown-linux-gnu.tar.gz.sha256`, in `sha256sum` format
+
+The release archive has one top-level directory with the archive name without `.tar.gz`. The
+directory holds exactly these files:
+
+| File | Content |
+|---|---|
+| `tracewerk` | CLI executable, mode 755 |
+| `tracewerk-gui` | desktop app executable, mode 755 |
+| `LICENSE` | licence of Tracewerk |
+| `README.md` | installation, system packages for each host and use |
+| `THIRD-PARTY-LICENSES` | third-party licence notice, plain UTF-8 text |
+| `licenses/Inter-OFL.txt` | OFL text of the embedded Inter font |
+| `licenses/JetBrainsMono-OFL.txt` | OFL text of the embedded JetBrains Mono font |
+
+- **Version:** `tracewerk --version` and `tracewerk-gui --version` print the executable name
+  and the tag without `v`, for example `tracewerk 0.1.0`. `tracewerk-gui --version` needs no
+  graphical session.
+- **Supported hosts:** Ubuntu 24.04, Ubuntu 26.04 and Debian 13 on x86_64. Build the
+  executables on Ubuntu 24.04, because it has the oldest glibc of the three (2.39). The CLI
+  needs only the libraries of `REQ-0033`. The desktop app can need system packages from the
+  standard package sources of the host. They count as OS system libraries for `REQ-0038`.
+- **Licence notice:** a line of exactly 80 `=` characters starts each entry. Text before the
+  first such line is a header. An entry has these lines in this order, then one blank line and
+  the licence text, which is not empty:
+  - `Name: <name>`
+  - `Version: <version>`, required for crates and optional for other entries
+  - `License: <SPDX expression>`
+
+  The entries that are not crates are `Inter`, `JetBrains Mono`, `Lucide icons` and
+  `Rust standard library` (`MIT OR Apache-2.0`). Entries are sorted by name, then version, in
+  bytewise order.
+- **Packaging script:** `implementation/packaging/package.py --tag <tag> --bin-dir <dir>
+  --out-dir <dir>` builds the archive, notice and checksum file from the compiled executables
+  in `--bin-dir`. It works offline on a developer host when the locked crate sources are in
+  the local Cargo home. It reads them from `CARGO_HOME` when set. When a crate source has no
+  licence file, the script uses the upstream text that the project keeps as
+  `implementation/packaging/licences/<crate>.txt`. Packaging fails when a linked crate has a
+  licence text in neither place, or when that directory has a file for a crate that is not
+  linked. On failure the script exits with a code other than 0, prints the reason with the
+  crate name, if any, to `stderr` and leaves no release archive.
+- **Publication:** the Leitwerk release workflow creates the GitHub release first. Then a
+  human starts the project-owned GitHub workflow for that tag. It compiles both executables
+  on Ubuntu 24.04, calls the packaging script and attaches the two files. It holds no
+  packaging logic of its own. No push, schedule or agent starts a publication.
+- **Desktop entry:** the `.desktop` entry and application icons of `REQ-0156` are not part of
+  the release archive.
+- **crates.io:** publication of `tracewerk-core`, `tracewerk` and `tracewerk-gui` is a later
+  slice under `HLR-0013`. That slice adds its own requirements. Until then the CLI package
+  keeps the name `tracewerk-cli`.
+
 ## Architecture References
 
 - `ADR-0014` extends the engine-first boundary to every baseline 4 workspace query.
@@ -523,6 +587,7 @@ Adding an importer adds one row to this table and one SVG asset.
   contrast.
 - `ADR-0015` supersedes only `ADR-0013` decision 4 and defines width limits and pane resizing.
 - `ADR-0016` (proposed) adds the optional per-record `origin` key to intermediate file `schema_version = 1` (amends the key list of `ADR-0004` decision 3) and sets the origin icon policy.
+- `ADR-0017` (proposed) sets the distribution channels and the crates.io package names. It supersedes only the crate name `tracewerk-cli` in `ADR-0006` decision 1, from the crates.io slice on.
 - `ADR-0009` supersedes only `ADR-0008` decision 4: Inter for general UI, JetBrains Mono for IDs, paths, and hashes, and OS fallback only for glyphs missing from both embedded fonts.
 
 ## Test Seams and Verification Plan
@@ -578,6 +643,19 @@ Adding an importer adds one row to this table and one SVG asset.
   in Specify and Trace with the table and the CLI report. Measure icon contrast on card fills
   in both themes (`REQ-0160`, `REQ-0134`, `REQ-0158`, `REQ-0089`). Inspect icon sources
   (`REQ-0108`).
+- **Release packaging (`tests/component/`, offline):** run the packaging script on compiled
+  executables with tag `v0.1.0`. Compare the archive name, file list, modes and `--version`
+  output with the release archive table (`REQ-0161`). Run `sha256sum -c` on the intact and on a
+  changed archive (`REQ-0162`). Split the notice into entries, check their format and
+  order, and compare them with `cargo tree` for the target. Then set `CARGO_HOME` to a copy
+  where one linked crate has no licence text and check that packaging fails. Use a crate
+  without a file in `implementation/packaging/licences/`. In a copy of the project, put a file
+  for an unlinked crate into that directory and check that packaging fails (`REQ-0163`). No
+  test needs GitHub or starts a publication.
+- **Release acceptance (manual, before the announcement):** on a clean installation of each
+  supported host, follow only the README. Verify and unpack the release archive, run both
+  executables (`REQ-0164`) and run every README command (`REQ-0165`). Repeat the checks of
+  `REQ-0033` and `REQ-0038` on the released executables.
 - **Unit (`implementation/crates/tracewerk-core`)**
   `REQ-0007`, `REQ-0010`, `REQ-0020`, `REQ-0021`, `REQ-0022`, `REQ-0023`,
   `REQ-0024`, `REQ-0025`, `REQ-0028`, `REQ-0037`. Compare output bytes with 1 and
@@ -646,6 +724,10 @@ Adding an importer adds one row to this table and one SVG asset.
   Warm benchmark runs may use the OS page cache.
 - No binary databases, SQL stores, background daemons, or network services.
 - No new importer or source adapter for Jama, SharePoint, GitHub or DOORS in Baseline 5.3, and no vendor logos as origin icons (`ADR-0016`).
+- No Windows or macOS builds, archives or release verification in the first public release.
+- No desktop entry, icons or install script in the release archive.
+- No distribution packages, auto-update or signed archives. The SHA256 file shows that the download is complete and unchanged. It does not prove who built the archive.
+- No crates.io publication in `0.1.0` and no stable `tracewerk-core` API during `0.x` (`ADR-0017`).
 - No Windows or macOS release verification gates and no scale or memory-limit gates beyond the 10,000-requirement reference repository in Baseline 1.
 - No formal safety tool qualification kit (such as DO-178C or ISO 26262 certification artifacts) in Baseline 1.
 

@@ -35,7 +35,7 @@ pub struct ImpactArgs {
     /// Bare 16-character uppercase hex Tracewerk IDs.
     #[arg(required = true, value_name = "ID", allow_negative_numbers = true)]
     ids: Vec<String>,
-    /// Path to the manifest. Its directory is the workspace root.
+    /// Path to the manifest (default: ./tracewerk.toml). Its directory is the workspace root.
     #[arg(long)]
     manifest: Option<PathBuf>,
     /// Read this intermediate file instead of the workspace. Repeat for more files.

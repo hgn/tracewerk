@@ -69,6 +69,10 @@ fn readiness_pill(readiness: &str) -> (String, &'static str) {
 /// Share of the table width the title column may take, so values stay close to their title.
 const TITLE_SHARE: f32 = 0.45;
 
+/// Footer hint for grouped matrix pagination.
+const MATRIX_FOOTER_NOTE: &str =
+    "Expanded categories list all their rows; collapsed ones show roll-ups.";
+
 fn worse_tone(a: &'static str, b: &'static str) -> &'static str {
     let rank = |t: &str| match t {
         "uncovered" => 2,
@@ -76,6 +80,29 @@ fn worse_tone(a: &'static str, b: &'static str) -> &'static str {
         _ => 0,
     };
     if rank(b) > rank(a) { b } else { a }
+}
+
+fn open_count_tone(open: usize, failed_count: usize) -> &'static str {
+    if open == 0 {
+        "covered"
+    } else if failed_count > 0 {
+        "uncovered"
+    } else {
+        "partial"
+    }
+}
+
+fn group_stripe_tone(
+    worst_column_tone: &'static str,
+    open_tone: &'static str,
+    failed_count: usize,
+) -> &'static str {
+    let worst = worse_tone(worst_column_tone, open_tone);
+    if failed_count > 0 {
+        worse_tone(worst, "uncovered")
+    } else {
+        worst
+    }
 }
 
 fn soft(tone: &str) -> &'static str {
@@ -676,6 +703,7 @@ impl TracewerkWindow {
                             ),
                     );
                 }
+                let open_tone = open_count_tone(open, group.failed_count);
                 group_row = group_row.child(
                     div()
                         .flex_none()
@@ -686,16 +714,7 @@ impl TracewerkWindow {
                         .child(
                             Self::caption_at(format!("{open} open"), theme, scale)
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(color(
-                                    if open == 0 {
-                                        "covered"
-                                    } else if group.failed_count > 0 {
-                                        "uncovered"
-                                    } else {
-                                        "partial"
-                                    },
-                                    theme,
-                                )),
+                                .text_color(color(open_tone, theme)),
                         )
                         .child(
                             Self::matrix_chip(
@@ -713,11 +732,7 @@ impl TracewerkWindow {
                             )),
                         ),
                 );
-                let stripe = if group.failed_count > 0 {
-                    worse_tone(worst, "uncovered")
-                } else {
-                    worst
-                };
+                let stripe = group_stripe_tone(worst, open_tone, group.failed_count);
                 group_row = group_row.relative().child(
                     div()
                         .absolute()
@@ -748,14 +763,7 @@ impl TracewerkWindow {
                 .gap(size_for("space-2", scale))
                 .px(size_for("space-4", scale))
                 .py(size_for("space-3", scale))
-                .child(
-                    Self::caption_at(
-                        "Expanded categories list all their rows; collapsed ones show roll-ups.",
-                        theme,
-                        scale,
-                    )
-                    .flex_1(),
-                )
+                .child(Self::caption_at(MATRIX_FOOTER_NOTE, theme, scale).flex_1())
                 .child(
                     Self::matrix_chip("matrix-prev-page", "‹ Prev", false, scale, theme).on_click(
                         cx.listener(move |this, _, _, cx| {
@@ -1092,5 +1100,47 @@ impl TracewerkWindow {
                     )
                     .children(drawer),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MATRIX_FOOTER_NOTE, group_stripe_tone, open_count_tone};
+
+    #[test]
+    fn group_stripe_includes_readiness_open_tone_for_issue_214_f1() {
+        // Case from issue 214 F1: arch column is 100% ("covered"), 1 open gap, 0 failed tests.
+        let open_tone = open_count_tone(1, 0);
+        assert_eq!(open_tone, "partial");
+        assert_eq!(group_stripe_tone("covered", open_tone, 0), "partial");
+
+        assert_eq!(
+            group_stripe_tone("covered", open_count_tone(0, 0), 0),
+            "covered"
+        );
+        assert_eq!(
+            group_stripe_tone("covered", open_count_tone(1, 1), 1),
+            "uncovered"
+        );
+        assert_eq!(
+            group_stripe_tone("uncovered", open_count_tone(1, 0), 0),
+            "uncovered"
+        );
+        assert_eq!(
+            group_stripe_tone("covered", open_count_tone(0, 1), 1),
+            "uncovered"
+        );
+    }
+
+    #[test]
+    fn matrix_footer_notes_all_rows_for_expanded_categories() {
+        assert!(
+            MATRIX_FOOTER_NOTE.contains("all their rows"),
+            "footer must clarify expanded categories list all their rows: {MATRIX_FOOTER_NOTE}"
+        );
+        assert!(
+            !MATRIX_FOOTER_NOTE.contains("current page"),
+            "footer must not claim expanded categories only show the current page: {MATRIX_FOOTER_NOTE}"
+        );
     }
 }

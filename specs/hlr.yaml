@@ -171,6 +171,21 @@ hlr:
       Let the user resume the previous task with its context intact.
       Support keyboard and pointer use at both example workspace sizes.
 
+  - id: HLR-0013
+    title: Install a published Linux release
+    statement: >-
+      Let a user on a supported Linux x86_64 host install a published Tracewerk
+      version and verify its integrity and licences without a checkout of the
+      project repository. Provide each GitHub release with a prebuilt tar.gz
+      archive that contains the CLI, the desktop app, LICENSE, README.md, the
+      OFL texts of the embedded fonts and a third-party licence notice, and with
+      a SHA256 file to verify the archive. Publish the CLI and the core library
+      on crates.io as tracewerk and tracewerk-core in a later slice. The desktop
+      app should follow as tracewerk-gui and does not block them.
+    source:
+      - VIS-G6
+      - PROP-354
+
 non_goals:
   - No Windows or macOS desktop release, web server, coverage matrix, snapshot comparison,
     suspect-link tracking, new adapters or editing in the Baseline 2 pilot.
@@ -187,3 +202,7 @@ non_goals:
   - No formal safety tool qualification kit (such as DO-178C or ISO 26262 certification artifacts) in Baseline 1.
   - No new importer or source adapter for Jama, SharePoint, GitHub or DOORS in this change; later baseline-5 importers set non-workspace origin values.
   - No vendor logos or trademarked marks as origin icons.
+  - No Windows or macOS builds, archives or release verification in the first public release.
+  - No desktop entry, icons or install script in the release archive.
+  - No distribution packages, auto-update or signed archives.
+  - No stable tracewerk-core API during 0.x.
