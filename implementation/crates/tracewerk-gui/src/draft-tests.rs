@@ -495,3 +495,39 @@ fn req_0085_global_shortcuts_match_buttons_and_work_from_draft_focus() {
     assert_eq!(key_model.drafts().len(), 2);
     assert_eq!(key_model.focus(), FocusTarget::DraftTitle);
 }
+
+#[test]
+fn open_path_clears_draft_session_state_and_id_generation_error() {
+    let other_ws = TempDir::new().expect("temp dir");
+    copy_dir_all(&market_bell_workspace(), other_ws.path());
+    let first_manifest = market_bell_workspace().join("tracewerk.toml");
+    let second_manifest = other_ws.path().join("tracewerk.toml");
+
+    let mut model = ViewModel::open(&first_manifest);
+    model.new_id().expect("New ID succeeds");
+    model.set_draft_title("Leftover draft");
+    model.draft_dirty = true;
+    model.draft_can_undo = true;
+    model.draft_can_redo = true;
+
+    let mut failing = ScriptedIdGenerator::new(vec![Err("entropy unavailable".to_string())]);
+    assert!(model.new_id_with(&mut failing).is_err());
+
+    assert_eq!(model.drafts().len(), 1);
+    assert!(model.active_draft().is_some());
+    assert!(model.draft_active);
+    assert!(model.draft_dirty);
+    assert!(model.draft_can_undo);
+    assert!(model.draft_can_redo);
+    assert!(model.id_generation_error().is_some());
+
+    model.open_path(&second_manifest);
+
+    assert!(model.drafts().is_empty());
+    assert!(model.active_draft().is_none());
+    assert!(!model.draft_active);
+    assert!(!model.draft_dirty);
+    assert!(!model.draft_can_undo);
+    assert!(!model.draft_can_redo);
+    assert!(model.id_generation_error().is_none());
+}

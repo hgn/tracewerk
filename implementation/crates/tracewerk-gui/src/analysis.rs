@@ -282,6 +282,13 @@ impl ViewModel {
         self.last_task_context = None;
         self.collapsed.clear();
         self.tree_scroll_offset = 0;
+        self.draft_active = false;
+        self.draft_dirty = false;
+        self.draft_can_undo = false;
+        self.draft_can_redo = false;
+        self.drafts.clear();
+        self.active_draft = None;
+        self.id_generation_error = None;
         self.focused_category = None;
         self.focused_tree_row = None;
         self.hovered_tree_row = None;
