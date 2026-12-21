@@ -454,6 +454,9 @@ impl TracewerkWindow {
             {
                 tests::record_color("caption", caption_color, _cx);
                 match label {
+                    "refines" => {
+                        tests::record_bounds("refines", children[0], _cx);
+                    }
                     "refined by" => {
                         tests::record_bounds("refined by", children[0], _cx);
                         tests::record_bounds("refinement end", children[2], _cx);
@@ -514,6 +517,46 @@ impl TracewerkWindow {
                     .px(size_for("space-2", scale))
                     .child(content),
             )
+    }
+
+    /// One parent above a shared org-chart rail: the card over a bottom connector (two rail
+    /// halves and a stub). Cells sit edge to edge, so the halves join into one rail from the
+    /// first to the last parent center.
+    fn parent_rail_cell(&self, content: gpui::AnyElement, first: bool, last: bool) -> gpui::Div {
+        let scale = self.display_scale;
+        let rail = graph_connector_color(self.theme);
+        let half = |draw: bool| {
+            let h = div().flex_1().h_full();
+            if draw {
+                h.border_b_1().border_color(rail)
+            } else {
+                h
+            }
+        };
+        let connector = div()
+            .flex()
+            .w_full()
+            .h(size_for("space-4", scale))
+            .child(half(!first))
+            .child(div().h_full().border_l_1().border_color(rail))
+            .child(half(!last));
+        let cell = div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .items_center()
+                    .px(size_for("space-2", scale))
+                    .child(content),
+            )
+            .child(connector);
+        #[cfg(all(test, target_os = "linux"))]
+        let cell = tests::observe_parent_cell(cell, first, last);
+        cell
     }
 
     fn rail_row(
@@ -836,11 +879,23 @@ impl TracewerkWindow {
         }
         if !parents.is_empty() {
             let mut kinds = BTreeSet::new();
-            let mut row = div().flex().gap(size_for("space-4", scale));
-            for p in &parents {
-                kinds.insert(kind_of(p));
-                row = row.child(self.refine_card(p, Role::Ancestor, cx));
-            }
+            let count = parents.len();
+            let row = if count == 1 {
+                let mut row = div().flex().gap(size_for("space-4", scale));
+                for p in &parents {
+                    kinds.insert(kind_of(p));
+                    row = row.child(self.refine_card(p, Role::Ancestor, cx));
+                }
+                row
+            } else {
+                let mut row = div().flex().items_stretch();
+                for (i, p) in parents.iter().enumerate() {
+                    kinds.insert(kind_of(p));
+                    let card = self.refine_card(p, Role::Ancestor, cx).into_any_element();
+                    row = row.child(self.parent_rail_cell(card, i == 0, i + 1 == count));
+                }
+                row
+            };
             let content = self.tier(
                 None,
                 false,

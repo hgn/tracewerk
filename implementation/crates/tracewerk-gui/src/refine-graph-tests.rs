@@ -47,6 +47,14 @@ struct OriginIconRecord {
     display_name: String,
 }
 
+#[derive(Clone, Debug)]
+struct ParentConnectorRecord {
+    card_bounds: Bounds<Pixels>,
+    connector_bounds: Bounds<Pixels>,
+    has_left_rail: bool,
+    has_right_rail: bool,
+}
+
 #[derive(Clone, Default)]
 struct Layout {
     bounds: Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>,
@@ -56,6 +64,7 @@ struct Layout {
     bands: Rc<RefCell<Vec<BandRecord>>>,
     dividers: Rc<RefCell<Vec<DividerRecord>>>,
     origin_icons: Rc<RefCell<Vec<OriginIconRecord>>>,
+    parent_connectors: Rc<RefCell<Vec<ParentConnectorRecord>>>,
     unstretched: bool,
 }
 
@@ -157,6 +166,25 @@ pub(super) fn observe_band(
                 });
             }
         })
+}
+
+#[allow(dead_code)]
+pub(super) fn observe_parent_cell(cell: Div, first: bool, last: bool) -> Div {
+    cell.on_children_prepainted(move |children, _, cx| {
+        if let (Some(&card_wrap), Some(&connector)) = (children.first(), children.get(1))
+            && let Some(layout) = cx.try_global::<Layout>()
+        {
+            layout
+                .parent_connectors
+                .borrow_mut()
+                .push(ParentConnectorRecord {
+                    card_bounds: card_wrap,
+                    connector_bounds: connector,
+                    has_left_rail: !first,
+                    has_right_rail: !last,
+                });
+        }
+    })
 }
 
 #[allow(dead_code)]
@@ -812,4 +840,75 @@ fn ver_rail_starts_below_evidence_label_at_showcase_leaf() {
             );
         }
     }
+}
+
+#[test] // REQ-0158
+fn two_parents_join_on_shared_rail_to_focus() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let reqs_dir = dir.path().join("requirements");
+    std::fs::create_dir_all(&reqs_dir).expect("create requirements dir");
+    std::fs::write(
+        dir.path().join("tracewerk.toml"),
+        "coverage_threshold = 0.0\ngate_mode = \"strict\"\n\n[[sources]]\nname = \"reqs\"\nkind = \"markdown\"\nroot = \"requirements\"\ninclude = [\"multi.md\"]\n",
+    )
+    .expect("write tracewerk.toml");
+    std::fs::write(
+        reqs_dir.join("multi.md"),
+        "# Multi-parent workflow\n\n## TW:DEF:0F00000000000001 Parent A\nFirst direct parent requirement.\n\n## TW:DEF:0F00000000000002 Parent B\nSecond direct parent requirement.\n\n## TW:DEF:0F00000000000003 Child with two parents\nSelected requirement with two direct parents and no siblings.\nTW:REF:0F00000000000001\nTW:REF:0F00000000000002\n",
+    )
+    .expect("write multi.md");
+    let manifest = dir.path().join("tracewerk.toml");
+    let manifest_str = manifest.to_str().expect("utf-8 manifest path");
+
+    let layout = layout_scenario_themed(manifest_str, "0F00000000000003", false, Theme::Light);
+    let connectors = layout.parent_connectors.borrow();
+    assert_eq!(
+        connectors.len(),
+        2,
+        "expected one bottom rail cell per direct parent, got {connectors:?}"
+    );
+    let (left, right) = (&connectors[0], &connectors[1]);
+    assert!(
+        !left.has_left_rail && left.has_right_rail,
+        "first parent should connect rightward along the shared rail: {left:?}"
+    );
+    assert!(
+        right.has_left_rail && !right.has_right_rail,
+        "second parent should connect leftward along the shared rail: {right:?}"
+    );
+    assert_eq!(
+        left.connector_bounds.top(),
+        left.card_bounds.bottom(),
+        "left parent stub starts at bottom of card wrapper"
+    );
+    assert_eq!(
+        right.connector_bounds.top(),
+        right.card_bounds.bottom(),
+        "right parent stub starts at bottom of card wrapper"
+    );
+    assert!(
+        (left.connector_bounds.right() - right.connector_bounds.left()).abs() <= px(1.),
+        "parent rail cells must sit edge to edge: left right={}, right left={}",
+        left.connector_bounds.right(),
+        right.connector_bounds.left()
+    );
+    assert!(
+        (left.connector_bounds.bottom() - right.connector_bounds.bottom()).abs() <= px(1.),
+        "both parent stubs must meet the same horizontal rail y"
+    );
+    let bounds = layout.bounds.borrow();
+    let refines = bounds["refines"];
+    let focus = bounds["focus card"];
+    assert!(
+        (refines.top() - left.connector_bounds.bottom()).abs() <= px(1.),
+        "refines stem top={} must meet shared parent rail bottom={}",
+        refines.top(),
+        left.connector_bounds.bottom()
+    );
+    assert!(
+        (refines.center().x - focus.center().x).abs() <= px(1.),
+        "refines stem x={} must align with focus card center x={}",
+        refines.center().x,
+        focus.center().x
+    );
 }
