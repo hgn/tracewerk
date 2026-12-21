@@ -431,7 +431,7 @@ impl TracewerkWindow {
             .border_color(graph_connector_color(self.theme))
     }
 
-    fn refine_edge(&self, label: &'static str) -> gpui::Div {
+    fn refine_edge(&self, label: &'static str, branch: Option<&Rc<EvidenceBranch>>) -> gpui::Div {
         let caption_color = graph_caption_color(self.theme);
         let edge = div()
             .flex()
@@ -443,21 +443,30 @@ impl TracewerkWindow {
                 Self::caption_at(label, self.theme, self.display_scale).text_color(caption_color),
             )
             .child(self.vline("space-4").flex_grow(1.0));
-        #[cfg(all(test, target_os = "linux"))]
-        let edge = edge.on_children_prepainted(move |_, _, cx| {
-            tests::record_color("caption", caption_color, cx);
-        });
-        #[cfg(all(test, target_os = "linux"))]
-        let edge = match label {
-            "refined by" => {
-                tests::observe_children(edge, &[("refined by", 0), ("refinement end", 2)])
+        let branch = branch.cloned();
+        edge.on_children_prepainted(move |children, _, _cx| {
+            if let Some(branch) = &branch
+                && let Some(&stem) = children.get(2)
+            {
+                branch.refinement.set(Some(stem));
             }
-            "evidence" => {
-                tests::observe_children(edge, &[("evidence edge", 0), ("evidence edge end", 2)])
+            #[cfg(all(test, target_os = "linux"))]
+            {
+                tests::record_color("caption", caption_color, _cx);
+                match label {
+                    "refined by" => {
+                        tests::record_bounds("refined by", children[0], _cx);
+                        tests::record_bounds("refinement end", children[2], _cx);
+                    }
+                    "evidence" => {
+                        tests::record_bounds("evidence edge", children[0], _cx);
+                        tests::record_bounds("evidence label", children[1], _cx);
+                        tests::record_bounds("evidence edge end", children[2], _cx);
+                    }
+                    _ => {}
+                }
             }
-            _ => edge,
-        };
-        edge
+        })
     }
 
     /// One child of an org-chart rail: the top connector (two rail halves and a stub) over the
@@ -821,7 +830,7 @@ impl TracewerkWindow {
                     .flex_col()
                     .items_center()
                     .child(self.refine_card(a, Role::Ancestor, cx))
-                    .child(self.refine_edge("refines")),
+                    .child(self.refine_edge("refines", None)),
             );
             push_band(&mut req_bands, depth, kinds, None, content);
         }
@@ -840,7 +849,7 @@ impl TracewerkWindow {
                     .flex_col()
                     .items_center()
                     .child(row)
-                    .child(self.refine_edge("refines")),
+                    .child(self.refine_edge("refines", None)),
             );
             push_band(&mut req_bands, parent_depth, kinds, None, content);
         }
@@ -854,9 +863,9 @@ impl TracewerkWindow {
             cards.push(self.refine_card(s, Role::Sibling, cx).into_any_element());
         }
         let outgoing_edge = if !children.is_empty() {
-            Some(self.refine_edge("refined by"))
+            Some(self.refine_edge("refined by", None))
         } else if has_arch_impl || has_ver {
-            Some(self.refine_edge("evidence"))
+            Some(self.refine_edge("evidence", evidence_branch.as_ref()))
         } else {
             None
         };
@@ -867,22 +876,8 @@ impl TracewerkWindow {
             .items_center()
             .child(self.refine_card(&focus, Role::Focus, cx))
             .children(outgoing_edge);
-        let focus_body =
-            if let (true, Some(branch)) = (children.is_empty(), evidence_branch.clone()) {
-                focus_body.on_children_prepainted(move |children, _, _cx| {
-                    #[cfg(all(test, target_os = "linux"))]
-                    if let Some(&first) = children.first() {
-                        tests::record_bounds("focus card", first, _cx);
-                    }
-                    if let Some(last) = children.last() {
-                        branch.refinement.set(Some(*last));
-                    }
-                })
-            } else {
-                #[cfg(all(test, target_os = "linux"))]
-                let focus_body = tests::observe(focus_body, "focus card", 0);
-                focus_body
-            };
+        #[cfg(all(test, target_os = "linux"))]
+        let focus_body = tests::observe(focus_body, "focus card", 0);
         cards.push(focus_body.into_any_element());
         for s in &right {
             cards.push(self.refine_card(s, Role::Sibling, cx).into_any_element());
