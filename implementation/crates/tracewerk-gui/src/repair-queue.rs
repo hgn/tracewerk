@@ -10,7 +10,7 @@ use tracewerk_core::RepairLocation;
 use tracewerk_core::RepairsQuery;
 use tracewerk_core::query_repairs_with_workspace;
 
-use crate::model::{Clipboard, SourceOpener, ViewModel};
+use crate::model::{Clipboard, SourceOpener, ViewModel, WorkMode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RepairLocationAction {
@@ -84,6 +84,8 @@ pub struct RepairQueueView {
     pub category_filter: Option<String>,
     pub search: Option<String>,
     pub total_items: usize,
+    pub unfiltered_total: usize,
+    pub category_counts: BTreeMap<String, usize>,
     pub cleared_count: usize,
     pub position: Option<usize>,
     pub selected_index: Option<usize>,
@@ -96,6 +98,10 @@ pub struct RepairQueueView {
 impl RepairQueueView {
     pub fn selected_item(&self) -> Option<&RepairItem> {
         self.selected_index.and_then(|ix| self.items.get(ix))
+    }
+
+    pub fn category_count(&self, category: &str) -> usize {
+        self.category_counts.get(category).copied().unwrap_or(0)
     }
 }
 
@@ -113,6 +119,8 @@ pub(crate) struct RepairQueueState {
     pub selected_key: Option<RepairItemKey>,
     pub items: Vec<RepairItem>,
     pub item_contexts: Vec<Option<LineContext>>,
+    pub category_counts: BTreeMap<String, usize>,
+    pub unfiltered_total: usize,
     pub cleared_items: Vec<RepairItem>,
     pub report_preview: Option<(String, Result<String, String>)>,
 }
@@ -124,6 +132,8 @@ impl RepairQueueState {
         self.selected_key = None;
         self.items.clear();
         self.item_contexts.clear();
+        self.category_counts.clear();
+        self.unfiltered_total = 0;
         self.cleared_items.clear();
         self.report_preview = None;
     }
@@ -376,6 +386,8 @@ impl ViewModel {
                 self.repair_queue.reset();
             } else {
                 self.repair_queue.items.clear();
+                self.repair_queue.category_counts.clear();
+                self.repair_queue.unfiltered_total = 0;
             }
             return;
         };
@@ -388,6 +400,30 @@ impl ViewModel {
             page_size: None,
         };
         let result = query_repairs_with_workspace(report, self.revision_workspace.as_ref(), &query);
+        let unfiltered_buf;
+        let unfiltered_items = if self.repair_category_filter.is_some() {
+            let unfiltered_query = RepairsQuery {
+                search: (!search.is_empty()).then(|| search.to_string()),
+                category: None,
+                group_by: self.repair_queue.group_by,
+                page: None,
+                page_size: None,
+            };
+            unfiltered_buf = query_repairs_with_workspace(
+                report,
+                self.revision_workspace.as_ref(),
+                &unfiltered_query,
+            );
+            unfiltered_buf.items.as_slice()
+        } else {
+            result.items.as_slice()
+        };
+        let mut category_counts: BTreeMap<String, usize> = BTreeMap::new();
+        for item in unfiltered_items {
+            *category_counts.entry(item.category.clone()).or_insert(0) += 1;
+        }
+        self.repair_queue.unfiltered_total = unfiltered_items.len();
+        self.repair_queue.category_counts = category_counts;
         let groups = build_groups(self.repair_queue.group_by, &result.items);
         let ordered_items: Vec<RepairItem> = groups.into_iter().flat_map(|g| g.items).collect();
         let mut file_cache: BTreeMap<String, Option<Vec<String>>> = BTreeMap::new();
@@ -435,6 +471,8 @@ impl ViewModel {
             category_filter: self.repair_category_filter.clone(),
             search: (!search.is_empty()).then(|| search.to_string()),
             total_items: items.len(),
+            unfiltered_total: self.repair_queue.unfiltered_total,
+            category_counts: self.repair_queue.category_counts.clone(),
             cleared_count: self.repair_queue.cleared_items.len(),
             position,
             selected_index,
@@ -488,6 +526,28 @@ impl ViewModel {
         {
             self.selected = Some(id.clone());
         }
+        true
+    }
+
+    pub fn can_inspect_repair_target(&self, item: &RepairItem) -> bool {
+        item.target_id
+            .as_deref()
+            .is_some_and(|id| self.cache.has_requirement(id))
+    }
+
+    /// Opens Layered Trace focused on the requirement referenced by a repair item.
+    pub fn open_repair_target_in_trace(&mut self, item: &RepairItem) -> bool {
+        let Some(target_id) = item.target_id.as_deref() else {
+            return false;
+        };
+        if !self.cache.has_requirement(target_id) {
+            return false;
+        }
+        let target_id = target_id.to_string();
+        if !self.open_work_mode(WorkMode::Trace) {
+            return false;
+        }
+        self.select(&target_id);
         true
     }
 
