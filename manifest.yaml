@@ -3,179 +3,179 @@ tests:
     req_ids: [REQ-0001, REQ-0002, REQ-0003, REQ-0004, REQ-0005, REQ-0006]
     hlr_only: true
     description: HLR-0001 extracts local sources intact and checks separate intermediate files.
-    command: [python3, -m, unittest, testflows.UserFlows.test_extract_and_replay]
+    command: [python3, tests/run.py, testflows.UserFlows.test_extract_and_replay]
   - test_id: HOLD-0002
     req_ids: [REQ-0007, REQ-0008]
     hlr_only: true
     description: HLR-0002 issues distinct ASCII IDs to concurrent contributors.
-    command: [python3, -m, unittest, testflows.UserFlows.test_parallel_ids]
+    command: [python3, tests/run.py, testflows.UserFlows.test_parallel_ids]
   - test_id: HOLD-0003
     req_ids: [REQ-0009, REQ-0011, REQ-0012]
     hlr_only: true
     description: HLR-0002 and HLR-0003 initialize separate policies and apply plain-text edits.
-    command: [python3, -m, unittest, testflows.UserFlows.test_policy_files]
+    command: [python3, tests/run.py, testflows.UserFlows.test_policy_files]
   - test_id: HOLD-0004
     req_ids: [REQ-0014, REQ-0017]
     hlr_only: true
     description: HLR-0004 reports both invalid inputs before enforcing graph integrity.
-    command: [python3, -m, unittest, testflows.UserFlows.test_input_errors_take_precedence]
+    command: [python3, tests/run.py, testflows.UserFlows.test_input_errors_take_precedence]
   - test_id: HOLD-0005
     req_ids: [REQ-0020, REQ-0021, REQ-0024, REQ-0027]
     hlr_only: true
     description: HLR-0005 follows coverage and impact across three refinement levels.
-    command: [python3, -m, unittest, testflows.UserFlows.test_transitive_coverage_and_impact]
+    command: [python3, tests/run.py, testflows.UserFlows.test_transitive_coverage_and_impact]
   - test_id: HOLD-0006
     req_ids: [REQ-0026, REQ-0029, REQ-0030]
     hlr_only: true
     description: HLR-0006 emits an advisory warning and writes both requested reports.
-    command: [python3, -m, unittest, testflows.UserFlows.test_report_streams]
+    command: [python3, tests/run.py, testflows.UserFlows.test_report_streams]
   - test_id: HOLD-0007
     req_ids: [REQ-0030, REQ-0031, REQ-0034, REQ-0035]
     hlr_only: true
     description: HLR-0007 preserves report bytes and line numbers across checkouts and line endings.
-    command: [python3, -m, unittest, testflows.UserFlows.test_relocated_reports]
+    command: [python3, tests/run.py, testflows.UserFlows.test_relocated_reports]
   - test_id: HOLD-0008
     req_ids: [REQ-0013]
     hlr_only: false
     description: Merge diverging Git branches and locate a colliding definition after merge.
-    command: [python3, -m, unittest, testrelease.Release.test_parallel_merge]
+    command: [python3, tests/run.py, testrelease.Release.test_parallel_merge]
   - test_id: HOLD-0009
     req_ids: [REQ-0032]
     hlr_only: false
     description: Check offline with Git absent and confirm that all descendants exit.
-    command: [python3, -m, unittest, testrelease.Release.test_offline]
+    command: [python3, tests/run.py, testrelease.Release.test_offline]
   - test_id: HOLD-0010
     req_ids: [REQ-0033]
     hlr_only: false
     description: Inspect the native x86_64 executable and resolve its OS libraries with ldd.
-    command: [python3, -m, unittest, testrelease.Release.test_linux_linkage]
+    command: [python3, tests/run.py, testrelease.Release.test_linux_linkage]
   - test_id: HOLD-0011
     req_ids: [REQ-0036]
     hlr_only: false
     description: Time five warm checks of 10000 requirements and compare both reports on every run.
-    command: [python3, -m, unittest, testbenchmark.Benchmark.test_reference_workspace]
+    command: [python3, tests/run.py, testbenchmark.Benchmark.test_reference_workspace]
   - test_id: HOLD-0012
     req_ids: [REQ-0007, REQ-0008]
     hlr_only: false
     description: Issue timestamped architecture tokens with title and note and reject a zero count.
-    command: [python3, -m, unittest, testcontracts.Contracts.test_id_output]
+    command: [python3, tests/run.py, testcontracts.Contracts.test_id_output]
   - test_id: HOLD-0013
     req_ids: [REQ-0005, REQ-0014]
     hlr_only: false
     description: Reject a matched symlink that escapes the workspace or links to itself.
-    command: [python3, -m, unittest, testcontracts.Contracts.test_workspace_boundary]
+    command: [python3, tests/run.py, testcontracts.Contracts.test_workspace_boundary]
   - test_id: HOLD-0014
     req_ids: [REQ-0010, REQ-0017]
     hlr_only: false
     description: Collect four graph violations in one advisory check and ignore an unrelated macro.
-    command: [python3, -m, unittest, testcontracts.Contracts.test_structural_violations]
+    command: [python3, tests/run.py, testcontracts.Contracts.test_structural_violations]
   - test_id: HOLD-0015
     req_ids: [REQ-0012, REQ-0015]
     hlr_only: false
     description: Detect conflicting titles, a missing rationale, and an unknown impact ID.
-    command: [python3, -m, unittest, testcontracts.Contracts.test_policy_conflict_and_rationale]
+    command: [python3, tests/run.py, testcontracts.Contracts.test_policy_conflict_and_rationale]
   - test_id: HOLD-0016
     req_ids: [REQ-0022, REQ-0023, REQ-0024]
     hlr_only: false
     description: Apply all and any parent rules as child statuses change.
-    command: [python3, -m, unittest, testcontracts.Contracts.test_coverage_rules]
+    command: [python3, tests/run.py, testcontracts.Contracts.test_coverage_rules]
   - test_id: HOLD-0017
     req_ids: [REQ-0004, REQ-0018, REQ-0019, REQ-0022]
     hlr_only: false
     description: Preserve waiver coverage and report failed tests and deprecated JUnit targets.
-    command: [python3, -m, unittest, testcontracts.Contracts.test_junit_and_waiver]
+    command: [python3, tests/run.py, testcontracts.Contracts.test_junit_and_waiver]
   - test_id: HOLD-0018
     req_ids: [REQ-0016, REQ-0021, REQ-0025, REQ-0026]
     hlr_only: false
     description: Enforce strict coverage as an empty workspace gains a requirement and evidence.
-    command: [python3, -m, unittest, testcontracts.Contracts.test_empty_coverage]
+    command: [python3, tests/run.py, testcontracts.Contracts.test_empty_coverage]
   - test_id: HOLD-0019
     req_ids: [REQ-0159, REQ-0160, REQ-0030]
     hlr_only: false
     description: Replay an intermediate file with doors, jama, unknownx and no origin and read each origin in the check JSON.
-    command: [python3, -m, unittest, testorigin.Origin.test_origin_in_check_report]
+    command: [python3, tests/run.py, testorigin.Origin.test_origin_in_check_report]
   - test_id: HOLD-0020
     req_ids: [REQ-0159]
     hlr_only: false
     description: Reject an origin that breaks the lowercase pattern in each record kind with E_PARSE and accept a hyphenated id.
-    command: [python3, -m, unittest, testorigin.Origin.test_origin_pattern_rejected]
+    command: [python3, tests/run.py, testorigin.Origin.test_origin_pattern_rejected]
   - test_id: HOLD-0021
     req_ids: [REQ-0159, REQ-0034]
     hlr_only: false
     description: Extract writes no origin key, stays bit-identical across runs and locations, and check reports workspace.
-    command: [python3, -m, unittest, testorigin.Origin.test_extract_has_no_origin]
+    command: [python3, tests/run.py, testorigin.Origin.test_extract_has_no_origin]
   - test_id: HOLD-0022
     req_ids: [REQ-0159, REQ-0030]
     hlr_only: false
     description: Markdown and terminal check output stay identical with and without origin values.
-    command: [python3, -m, unittest, testorigin.Origin.test_markdown_and_terminal_ignore_origin]
+    command: [python3, tests/run.py, testorigin.Origin.test_markdown_and_terminal_ignore_origin]
   - test_id: HOLD-0023
     req_ids: [REQ-0159]
     hlr_only: true
     description: HLR-0001 accepts an optional origin system without changing coverage results.
-    command: [python3, -m, unittest, testorigin.Origin.test_origin_does_not_change_coverage]
+    command: [python3, tests/run.py, testorigin.Origin.test_origin_does_not_change_coverage]
   - test_id: HOLD-0024
     req_ids: [REQ-0159]
     hlr_only: true
     description: HLR-0006 exits 1 for a failed testcase in an intermediate file with origins and keeps diagnostics on stderr.
-    command: [python3, -m, unittest, testorigin.Origin.test_origin_exit_codes]
+    command: [python3, tests/run.py, testorigin.Origin.test_origin_exit_codes]
   - test_id: HOLD-0025
     req_ids: [REQ-0159]
     hlr_only: true
     description: HLR-0001 merges two intermediate files, one with origins and one without, into one covered report.
-    command: [python3, -m, unittest, testorigin.Origin.test_origin_files_merge]
+    command: [python3, tests/run.py, testorigin.Origin.test_origin_files_merge]
   - test_id: HOLD-0026
     req_ids: [REQ-0159, REQ-0034]
     hlr_only: true
     description: HLR-0007 gives bit-identical check JSON with origins across runs and checkout locations.
-    command: [python3, -m, unittest, testorigin.Origin.test_origin_report_is_stable]
+    command: [python3, tests/run.py, testorigin.Origin.test_origin_report_is_stable]
   - test_id: HOLD-0027
     req_ids: [REQ-0030]
     hlr_only: false
     description: Check JSON keys, sort order, Markdown matrix and terminal summary follow the spec and leave sources unchanged.
-    command: [python3, -m, unittest, testorigin.Origin.test_check_report_schema]
+    command: [python3, tests/run.py, testorigin.Origin.test_check_report_schema]
   - test_id: HOLD-0028
     req_ids: [REQ-0130]
     hlr_only: false
     description: Extract keeps the exact group string from Markdown and YAML and the manifest supplies only matching descriptions.
-    command: [python3, -m, unittest, testqueries.Queries.test_group_attribute_and_description]
+    command: [python3, tests/run.py, testqueries.Queries.test_group_attribute_and_description]
   - test_id: HOLD-0029
     req_ids: [REQ-0131]
     hlr_only: false
     description: Category query returns branch members, state counts and Uncategorized, and groups never change coverage.
-    command: [python3, -m, unittest, testqueries.Queries.test_categories]
+    command: [python3, tests/run.py, testqueries.Queries.test_categories]
   - test_id: HOLD-0030
     req_ids: [REQ-0133, REQ-0138]
     hlr_only: false
     description: Trace query follows one, two and all edges in both directions with owner, last change and locations.
-    command: [python3, -m, unittest, testqueries.Queries.test_trace]
+    command: [python3, tests/run.py, testqueries.Queries.test_trace]
   - test_id: HOLD-0031
     req_ids: [REQ-0135, REQ-0136]
     hlr_only: false
     description: Repair query explains failed, skipped, unresolved, duplicate and missing evidence items and filters by search.
-    command: [python3, -m, unittest, testqueries.Queries.test_repairs]
+    command: [python3, tests/run.py, testqueries.Queries.test_repairs]
   - test_id: HOLD-0032
     req_ids: [REQ-0139, REQ-0140]
     hlr_only: false
     description: Matrix query gives readiness, gaps only, group scope, paging and a CSV export with quoted titles.
-    command: [python3, -m, unittest, testqueries.Queries.test_matrix]
+    command: [python3, tests/run.py, testqueries.Queries.test_matrix]
   - test_id: HOLD-0033
     req_ids: [REQ-0141]
     hlr_only: false
     description: Four queries run without a display, repeat byte for byte, leave the workspace unchanged and fail on a missing manifest.
-    command: [python3, -m, unittest, testqueries.Queries.test_headless_queries]
+    command: [python3, tests/run.py, testqueries.Queries.test_headless_queries]
   - test_id: HOLD-0034
     req_ids: [REQ-0154, REQ-0146, REQ-0150]
     hlr_only: false
     description: New ID draft returns a valid ID and a Markdown, YAML or bare ID snippet that extracts to the entered fields.
-    command: [python3, -m, unittest, testqueries.NewId.test_requirement_draft]
+    command: [python3, tests/run.py, testqueries.NewId.test_requirement_draft]
   - test_id: HOLD-0035
     req_ids: [REQ-0154, REQ-0149, REQ-0151]
     hlr_only: false
     description: New ID draft lists exact and similar title matches with the existing ID and a relative paste target.
-    command: [python3, -m, unittest, testqueries.NewId.test_matches_and_target]
+    command: [python3, tests/run.py, testqueries.NewId.test_matches_and_target]
   - test_id: HOLD-0036
     req_ids: [REQ-0154]
     hlr_only: false
     description: New ID rejects malformed JSON and an unknown mode with exit 2 and a stderr diagnostic.
-    command: [python3, -m, unittest, testqueries.NewId.test_invalid_requests]
+    command: [python3, tests/run.py, testqueries.NewId.test_invalid_requests]

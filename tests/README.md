@@ -2,10 +2,24 @@
 
 Locked end-to-end acceptance tests isolated from main.
 
+## Run
+
+Each command in `manifest.yaml` runs from the holdout root:
+
+    python3 tests/run.py <test name> [<test name> ...]
+
+`run.py` exits with 0 only if at least one test ran and all tests passed. A skipped test does
+not count as passed.
+
+The tests take the release executable from the first of these:
+
+1. `TRACEWERK_BIN`
+2. `LEITWERK_ARTIFACT` (set by `leitwerk release check`)
+3. `product/target/release/tracewerk`, next to the holdout root
+
 ## Baseline 5.3 coverage (REQ-0125 to REQ-0160)
 
 CLI-observable requirements are tested in `testorigin.py` and `testqueries.py`.
-Run them with `TRACEWERK_BIN` set or with the release binary in `product/target/release`.
 
 Field names that `specs/spec.md` does not fix (the `new-id` request keys, the keys inside
 query results) are not guessed: the tests use only the names the spec gives and search the

@@ -18,7 +18,7 @@ SOURCES = {
 
 
 def release_binary():
-    configured = os.environ.get('TRACEWERK_BIN')
+    configured = os.environ.get('TRACEWERK_BIN') or os.environ.get('LEITWERK_ARTIFACT')
     default = Path(__file__).resolve().parents[2] / "product/target/release/tracewerk"
     return Path(configured or default).resolve()
 
