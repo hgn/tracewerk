@@ -118,6 +118,7 @@ fn gui_uses_no_adapter_graph_or_coverage_code() {
         "tracewerk_core::MatrixCategoryRollup",
         "tracewerk_core::DEFAULT_MATRIX_COLUMNS",
         "tracewerk_core::UNCATEGORIZED_PATH",
+        "tracewerk_core::available_matrix_sites",
         "tracewerk_core::query_matrix",
         "tracewerk_core::query_matrix_with_workspace",
         "tracewerk_core::render_matrix_csv",
