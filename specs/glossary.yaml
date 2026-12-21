@@ -62,7 +62,7 @@ terms:
       - broken marker
 
   - term: intermediate file
-    definition: Versioned plain-text JSON document (schema_version 1) holding normalized requirements, links, test results, and optional malformed token and warning arrays decoupled from built-in source adapters.
+    definition: Versioned plain-text JSON document (schema_version 1) holding normalized requirements, links, test results, an optional origin system per record, and optional malformed token and warning arrays decoupled from built-in source adapters.
     forbidden_aliases:
       - rqtfimage
       - staging blob
@@ -350,4 +350,25 @@ terms:
 
   - term: last change
     definition: "Source-supplied revision label for a requirement or linked artifact."
+    forbidden_aliases: []
+
+  - term: origin system
+    definition: >-
+      System that an artifact is managed in and imported from, for example Jama, SharePoint,
+      GitHub, DOORS or the local workspace. It differs from the source format and from the
+      source adapter.
+    forbidden_aliases: []
+
+  - term: source format
+    definition: "File format that an artifact is read from: ReqIF, Markdown, YAML, JUnit XML or plain text."
+    forbidden_aliases: []
+
+  - term: origin icon
+    definition: "Small monochrome icon on a card that identifies the origin system."
+    forbidden_aliases: []
+
+  - term: evidence card
+    definition: >-
+      Every card in the Specify refinement view and every card in the five Trace lanes
+      (HLR or Parent, REQ, ARCH, IMPL and VER). Inspector chips are not evidence cards.
     forbidden_aliases: []

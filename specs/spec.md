@@ -17,7 +17,7 @@ and an adaptive layout. It still writes nothing to the workspace. Baseline 4 add
    A contributor runs `tracewerk id --role DEF --title "Enforce TLS"` (or
    `--init-policy`) to mint compact 16-character uppercase hex Tracewerk IDs
    offline without touching existing source files.
-2. **Extract Sources to Intermediate File (`REQ-0001`..`REQ-0006`, `REQ-0010`..`REQ-0012`, `REQ-0034`, `REQ-0035`):**
+2. **Extract Sources to Intermediate File (`REQ-0001`..`REQ-0006`, `REQ-0010`..`REQ-0012`, `REQ-0034`, `REQ-0035`, `REQ-0159`):**
    A user or CI job runs `tracewerk extract` against `tracewerk.toml` to run
    built-in source adapters over Markdown, YAML, plain-text source roots, JUnit
    reports, and policy files, emitting a canonical `schema_version = 1`
@@ -135,6 +135,10 @@ and an adaptive layout. It still writes nothing to the workspace. Baseline 4 add
     the editable line, save externally, rerun the test and Reload.
 16. **Review a release** (`REQ-0139`, `REQ-0140`, `REQ-0141`). Open a matrix
     cell, inspect its evidence and continue to Trace or Repair. Query the same data offline.
+17. **See where evidence comes from** (`REQ-0159`, `REQ-0160`, `REQ-0108`, `REQ-0134`,
+    `REQ-0158`). An external tool writes an intermediate file with an `origin` per record.
+    Open it in Specify or Trace. Each evidence card shows the origin icon. Hover or read the
+    accessible name to get the origin system name.
 
 ## Interfaces and Data Contracts
 
@@ -329,9 +333,10 @@ All multi-line `description` and `note` strings normalize `\r\n` to `\n` during 
 
 ### Open Intermediate File JSON (`schema_version = 1`) (`REQ-0006`, `REQ-0034`)
 Required keys (matching `ADR-0004`): `schema_version` (`1`), `requirements`, `links`, `test_results`. Optional diagnostic keys defaulting to `[]` if omitted by external tools: `malformed_tokens`, `warnings`. When multiple `--intermediate` files are passed, each file is validated independently (`schema_version != 1` or missing required keys exit `2` with `E_PARSE`), arrays are concatenated and canonically re-sorted, and duplicate `DEF` IDs across files are reported as `E_DUPLICATE_DEF` (`exit 1`).
-- `requirements[]` sorted by `(id, file, line)`: `{id, title, description, status, rationale, coverage_rule, note, attributes, file, line}` (`attributes` keys sorted ascending).
-- `links[]` sorted by `(role, target_id, source_id, file, line)`: `{role, target_id, source_id, file, line}` (`source_id` is `string | null`).
-- `test_results[]` sorted by `(classname, name, file, line)`: `{classname, name, outcome, target_ids, file, line}` (`target_ids` sorted ascending, deduplicated).
+- `requirements[]` sorted by `(id, file, line)`: `{id, title, description, status, rationale, coverage_rule, note, attributes, file, line, origin?}` (`attributes` keys sorted ascending).
+- `links[]` sorted by `(role, target_id, source_id, file, line)`: `{role, target_id, source_id, file, line, origin?}` (`source_id` is `string | null`).
+- `test_results[]` sorted by `(classname, name, file, line)`: `{classname, name, outcome, target_ids, file, line, origin?}` (`target_ids` sorted ascending, deduplicated).
+- `origin?` (`REQ-0159`, `ADR-0016`): optional origin system id matching `^[a-z][a-z0-9-]*$`. An absent key means `workspace`. An id without a row in the origin icon table is valid; a value that does not match the pattern exits `2` (`E_PARSE`). Built-in source adapters omit the key. Sort keys do not change and `schema_version` stays `1`.
 - `malformed_tokens[]` sorted by `(file, line, raw)`: `{raw, file, line}`.
 - `warnings[]` sorted by `(code, file, message)`: `{code, file, message}`.
 All `file` paths are workspace-relative with `/` separators; zero timestamps, hostnames, or absolute paths.
@@ -339,7 +344,7 @@ All `file` paths are workspace-relative with `/` separators; zero timestamps, ho
 ### Report Schemas and Layouts (`REQ-0030`, `REQ-0031`, `REQ-0034`)
 - **Check Report JSON:**
   `{schema_version: 1, status: "pass"|"fail", gate_mode, coverage_threshold, summary: {total, active, waived, deprecated, covered, uncovered, coverage_percent}, requirements: [...], violations: [...], warnings: [...]}`
-  - `requirements[]` sorted by `id`: `{id, title, status, coverage_rule, covered, verification_state, note, attributes, file, line, parent_ids, child_ids, arch_links, impl_links, ver_static_links, ver_tests}` where each link item is `{file, line}` and each `ver_tests` item is `{classname, name, outcome}`.
+  - `requirements[]` sorted by `id`: `{id, title, status, coverage_rule, covered, verification_state, note, attributes, file, line, origin, parent_ids, child_ids, arch_links, impl_links, ver_static_links, ver_tests}` where each link item is `{file, line, origin}` and each `ver_tests` item is `{classname, name, outcome, origin}`. `origin` is always present and holds the resolved origin system id (`workspace` when the intermediate record has no `origin`). A `ver_tests` item takes the origin of the first aggregated testcase record in `test_results[]` sort order. Markdown and terminal output do not change (`REQ-0159`).
   - `violations[]` sorted by `(code, file, line, target_id, message)`: `{code, file, line, target_id, target_title, message}`.
   - `warnings[]` sorted by `(code, file, message)`: `{code, file, message}`.
 - **Check Markdown (`--format markdown` / `--md-out`):**
@@ -387,7 +392,7 @@ These baseline 3 flows run offline on Linux x86_64 and write nothing to the work
 - **Timing (`REQ-0087`, `REQ-0088`):** progress after 100 ms. The first presented feedback frame comes strictly less than 400 ms after dispatch, for select, search, drilldown, Back, New ID, edit, undo, copy, task start, Resume, Open, Reload, Retry, and impact, slow commands included. The release executable on Northline is the acceptance check. Telemetry records dispatch and presented frame with a monotonic clock. The impact request gives feedback, not completion, within 400 ms (`REQ-0075`).
 - **Interaction (`REQ-0101`..`REQ-0104`, `REQ-0107`, `REQ-0113`, `REQ-0114`, `REQ-0116`):** every control and graph node has an accessible name and state. Arrow keys and Enter reach graph nodes. Each view (including Settings, Shortcuts, and About) has at most 1 primary action. The header shows Dashboard, Search, New ID, and Reload; rare controls are within 2 activations. Reduced motion removes animation. A standard top menu bar (`Tracewerk`, `File`, `Edit`, `Help`) built on `gpui-kit` `AppMenuBar` exposes standard desktop commands mapped to the headless model; `File -> Close Workspace` asks for confirmation before discarding an edited draft (`REQ-0113`). A session-only `Settings` view built on `gpui-kit` `Setting` opens from `Tracewerk -> Settings` for Light/Dark theme and reduced motion (OS reduced motion acts as a floor) without writing to the workspace (`REQ-0114`). `tracewerk-gui` uses native `gpui-kit` widgets (`AppMenuBar`, `Toolbar`, `StatusBar`, `Tree`, `Tabs`, `GridLayout`, `DataTable`, `List`/`VirtualList`, `Setting`, `SankeyChart`) with 0 additional GUI toolkit crates (`REQ-0116`).
 - **Dashboard Sankey flow (`REQ-0115`):** when a workspace is open, the dashboard shows a `gpui-kit` `SankeyChart` traceability flow counting every requirement exactly once across three columns: lexicographically smallest root ancestor ID -> mutually exclusive binding (`deprecated`, `waived`, `transitive_parent`, `impl_and_ver`, `impl_only`, `ver_only`, `unlinked`) -> exact `tracewerk-core` `verification_state` (`verified`, `transitive`, `waived`, `deprecated`, `failed`, `unverified`, `skipped`, `static_only`). Every weight comes directly from `tracewerk-core`.
-- **Visual (`REQ-0105`, `REQ-0106`, `REQ-0108`):** tokens only, in light and dark; only Regular 400 and Semibold 600; one icon family.
+- **Visual (`REQ-0105`, `REQ-0106`, `REQ-0108`):** tokens only, in light and dark; only Regular 400 and Semibold 600; Lucide for control icons plus one Tracewerk origin icon set.
 - **Layout checks (`REQ-0109`..`REQ-0111`):** real 4K check at 100% including maximum widths; dashboard and form centered within 1 px; a click hits exactly the node it draws.
 - **Layout function (`ADR-0013`)** computes the base layout with
   `layout(logical_width, logical_height) -> {mode, panes, widths, gaps}`. Logical size is
@@ -482,6 +487,26 @@ existing desktop contract.
 Baseline 4.2 fixes the artwork for the app logo and application icons in the
 [logo asset guide](design/logo/README.md).
 
+#### Origin icons (`REQ-0160`, `REQ-0108`, `ADR-0016`)
+
+Every evidence card shows one origin icon. The icon follows the origin system, never the
+source format: a DOORS item exported as ReqIF shows the DOORS icon. Draw the icon in
+`ink-muted` in Light and Dark with at least 3:1 contrast against the card fill (`REQ-0089`).
+Its tooltip and accessible name give the display name (`REQ-0101`). Keep it visually separate
+from the artifact kind cue (`REQ-0123`). The icons are own monochrome SVGs in the Lucide line
+style. No vendor logos.
+
+| Origin id | Display name | Icon asset |
+|---|---|---|
+| `workspace` | Workspace | by evidence role: `origin-document.svg` for DEF and REF requirement sources, `origin-code.svg` for ARCH and IMPL text sources, `origin-test.svg` for VER links and JUnit testcases |
+| `jama` | Jama | `origin-jama.svg` |
+| `sharepoint` | SharePoint | `origin-sharepoint.svg` |
+| `github` | GitHub | `origin-github.svg` |
+| `doors` | DOORS | `origin-doors.svg` |
+| default (any other id) | the raw origin id | `origin-default.svg` |
+
+Adding an importer adds one row to this table and one SVG asset.
+
 ## Architecture References
 
 - `ADR-0014` extends the engine-first boundary to every baseline 4 workspace query.
@@ -497,6 +522,7 @@ Baseline 4.2 fixes the artwork for the app logo and application icons in the
 - `ADR-0013` (proposed) defines the logical-size layout function, display sizes, modes, and
   contrast.
 - `ADR-0015` supersedes only `ADR-0013` decision 4 and defines width limits and pane resizing.
+- `ADR-0016` (proposed) adds the optional per-record `origin` key to intermediate file `schema_version = 1` (amends the key list of `ADR-0004` decision 3) and sets the origin icon policy.
 - `ADR-0009` supersedes only `ADR-0008` decision 4: Inter for general UI, JetBrains Mono for IDs, paths, and hashes, and OS fallback only for glyphs missing from both embedded fonts.
 
 ## Test Seams and Verification Plan
@@ -545,13 +571,20 @@ Baseline 4.2 fixes the artwork for the app logo and application icons in the
   Large text and functional connectors need at least 3:1; the decorative
   level divider has no contrast check. Check that band and divider colors
   come from the `band-*` tokens (`REQ-0089`, `REQ-0105`, `REQ-0158`).
+- Feed an intermediate file with origin values `doors` (ReqIF source format), `jama`,
+  `unknownx` and one record without origin to `tracewerk check` and compare the check JSON
+  origins. Check that existing extract digests do not change (`REQ-0159`, `REQ-0034`). Load the
+  same file in the desktop app and compare each evidence card icon, tooltip and accessible name
+  in Specify and Trace with the table and the CLI report. Measure icon contrast on card fills
+  in both themes (`REQ-0160`, `REQ-0134`, `REQ-0158`, `REQ-0089`). Inspect icon sources
+  (`REQ-0108`).
 - **Unit (`implementation/crates/tracewerk-core`)**
   `REQ-0007`, `REQ-0010`, `REQ-0020`, `REQ-0021`, `REQ-0022`, `REQ-0023`,
   `REQ-0024`, `REQ-0025`, `REQ-0028`, `REQ-0037`. Compare output bytes with 1 and
   2 worker threads and with the default count, and check the effective pool size.
 - **Component (`tests/component/`, black-box `tracewerk` CLI over fixture workspaces):** `REQ-0001`, `REQ-0002`, `REQ-0003`, `REQ-0004`, `REQ-0005`, `REQ-0006`, `REQ-0008`, `REQ-0009`, `REQ-0011`, `REQ-0012`, `REQ-0014`, `REQ-0015`, `REQ-0016`, `REQ-0017`, `REQ-0018`, `REQ-0019`, `REQ-0026`, `REQ-0027`, `REQ-0029`, `REQ-0030`, `REQ-0031`, `REQ-0034`, `REQ-0035`.
 - **Acceptance (`holdout/main`, black-box release binary):** `REQ-0013`, `REQ-0032`, `REQ-0033`, `REQ-0036`, plus end-to-end smoke of `REQ-0001`..`REQ-0035`.
-- **Desktop unit (`implementation/crates/tracewerk-gui`):** `REQ-0043`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0089` (contrast of every token pair in both themes), `REQ-0105` (token bindings), `REQ-0106` (font weights 400 and 600 only), `REQ-0108` (one icon family), `REQ-0116` (native `gpui-kit` widget imports and 0 extra toolkit crates).
+- **Desktop unit (`implementation/crates/tracewerk-gui`):** `REQ-0043`, `REQ-0048`, `REQ-0049`, `REQ-0050`, `REQ-0051`, `REQ-0089` (contrast of every token pair in both themes), `REQ-0105` (token bindings), `REQ-0106` (font weights 400 and 600 only), `REQ-0108` (Lucide for controls plus one origin icon set), `REQ-0116` (native `gpui-kit` widget imports and 0 extra toolkit crates).
   `REQ-0043` uses source inspection of the `tracewerk-gui` sources and the
   `tracewerk-core` manifest. `REQ-0049` checks the 2 bundled font families, the role of each family
   (Inter for general UI, JetBrains Mono for IDs, paths, and hashes), and the
@@ -612,6 +645,7 @@ Baseline 4.2 fixes the artwork for the app logo and application icons in the
   boundary allows a later verified cache with identical outputs (`ADR-0006`).
   Warm benchmark runs may use the OS page cache.
 - No binary databases, SQL stores, background daemons, or network services.
+- No new importer or source adapter for Jama, SharePoint, GitHub or DOORS in Baseline 5.3, and no vendor logos as origin icons (`ADR-0016`).
 - No Windows or macOS release verification gates and no scale or memory-limit gates beyond the 10,000-requirement reference repository in Baseline 1.
 - No formal safety tool qualification kit (such as DO-178C or ISO 26262 certification artifacts) in Baseline 1.
 

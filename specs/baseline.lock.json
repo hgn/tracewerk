@@ -1,6 +1,6 @@
 {
-  "baseline": "baseline-5.2",
-  "frozen_at": "2026-12-21T11:35:17Z",
+  "baseline": "baseline-5.3",
+  "frozen_at": "2026-12-21T12:06:06Z",
   "files": {
     "specs/adr/0001-rust-workspace-and-engine-first-architecture.md": "7f461e65232fe28523db6933c73347c0f3332bfb3a87004aabe26d758d392535",
     "specs/adr/0002-trace-token-grammar-and-hex-ids.md": "03d78e8e392e1a132c7065d1948bea7d16f0877decf5eeab60c982b13938b28e",
@@ -17,7 +17,8 @@
     "specs/adr/0013-adaptive-layout.md": "6a99b95b3a25e4a3aba37408ad30eac8df4be620b7485ebec21252474eadd1e8",
     "specs/adr/0014-headless-workspace-queries.md": "38512d5fe86838761d8095a87abbc0744ad223c67faac203fb24d47bbc40c47c",
     "specs/adr/0015-content-fitted-side-panes.md": "6de6af56fdfd32751cc36da5ab5577b891aca06b8878a9898f23004e15baf590",
-    "specs/adr/README.md": "1f062eef04d19c101c60ef2357ae1f7913abb7e820c6670681cba2f9755e8230",
+    "specs/adr/0016-origin-system-and-origin-icons.md": "6fe0b16bcd9fad1c2bb4fd5839474c19ffe370b65d92a9b5addb54d3c0ed4d00",
+    "specs/adr/README.md": "5b4c3f04906f4ec83a7b57ce845f8e4fb1a3b6a109062b50db2d8e6cc9da14f1",
     "specs/design/00-START-HERE.md": "21f0c17cc23cf63e715686e7535ef1ee29fd378778cfb4083f8286e9e46ba8f2",
     "specs/design/README.md": "8755ef64dcd752ce710956dbaa575bf4ff63369e2bb297a1ecded2dd25093c59",
     "specs/design/baseline-3/README.md": "ac62ad56eb2aea1ccaf84ccd1efabcf258b66f31f39735326bb7a3f929f8a24e",
@@ -58,10 +59,10 @@
     "specs/design/tokens.css": "463d63288ffb701149663e767b64ca2774b1e8b7d357d6cef20a2f291e651d1a",
     "specs/design/tokens.json": "c43cac04937174e6e488899f132a5f1a937011322df7ba3e4a4afed4dbf0c36d",
     "specs/design/tracewerk-theme.json": "bd74f2b2dafabee83814c590736dcc5aad0923da53bb906668546a48c0e31eec",
-    "specs/glossary.yaml": "2c6176b325eca329e4d008b475b3fb27a0e4048c2f7df80ce19f1298a73fef7e",
-    "specs/hlr.yaml": "5e7bccd1382decc2c8919eab9407550b14bafdd3c8f32f643a7c50588fc9f74b",
-    "specs/requirements.yaml": "00727ba876bd89d6ae36c6b549a289f44c912e8a07921c2a229811e58641f09e",
-    "specs/spec.md": "b66a65a386d700b1520ca802c1871cc79ebd684c163296ec278918a3d9cabef3"
+    "specs/glossary.yaml": "f510e9042d5fb106f42aa93006be231d9ad61dfaf9892fbd2a60c717a009eb92",
+    "specs/hlr.yaml": "ca0e94ac20d6f36030904a0479beaaa9639c8fd09eb8045b183a4f31e1705653",
+    "specs/requirements.yaml": "68ef9a1c1e3ebcb97c84e69aa61b8c6db6794e04ddf0ce234ce3bcf8b160dc6f",
+    "specs/spec.md": "46376e626aec94d8c885da08af72eefc494b0e9f2e83405e768672f5bb272f35"
   },
   "discovery_tree": "832ebc74fa08d9769043e85f5cef655ed7f17f8e66f9d56c848aaab1527a957b"
 }
