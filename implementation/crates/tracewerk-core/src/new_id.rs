@@ -67,7 +67,7 @@ pub struct PasteTarget {
 
 /// Input parameters for preparing a New ID draft (`REQ-0154`).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct NewIdRequest {
     pub mode: NewIdMode,
     pub format: NewIdFormat,

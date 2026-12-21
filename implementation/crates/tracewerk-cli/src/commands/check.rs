@@ -14,7 +14,7 @@ use tracewerk_core::check::{
 use tracewerk_core::error::Diagnostic;
 use tracewerk_core::error::E_CLI;
 use tracewerk_core::extract::FileIdentity;
-use tracewerk_core::manifest::{Manifest, load_gate_config, load_manifest};
+use tracewerk_core::manifest::{GateMode, Manifest, load_gate_config, load_manifest};
 use tracewerk_core::report::{CheckReport, build_check_report, render_json, render_terminal};
 use tracewerk_core::report_markdown::render_markdown;
 
@@ -146,7 +146,23 @@ pub fn run(args: &CheckArgs) -> u8 {
         return outcome.exit_code;
     };
     match emit(args, &report, &outcome.source_identities) {
-        Ok(()) => outcome.exit_code,
+        Ok(()) => {
+            if args.format == Format::Terminal
+                && args.json_out.is_none()
+                && args.md_out.is_none()
+                && outcome.violations.is_empty()
+                && outcome.settings.gate_mode == GateMode::Strict
+                && outcome.coverage.as_ref().is_some_and(|c| {
+                    c.summary.coverage_percent_exact < outcome.settings.coverage_threshold
+                })
+            {
+                eprintln!(
+                    "coverage {:.2}% is below coverage_threshold {:.2}% (gate_mode strict)",
+                    report.summary.coverage_percent, report.coverage_threshold
+                );
+            }
+            outcome.exit_code
+        }
         Err(diagnostic) => {
             eprintln!("{diagnostic}");
             2

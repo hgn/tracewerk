@@ -230,7 +230,15 @@ fn req_0006_intermediate_link_requires_source_id_even_when_null() {
             valid_code,
         );
         assert!(!valid.stdout.is_empty());
-        assert!(valid.stderr.is_empty());
+        if valid_code == 1 {
+            let stderr = String::from_utf8_lossy(&valid.stderr);
+            assert!(
+                stderr.contains("coverage 0.00% is below coverage_threshold 100.00%"),
+                "{stderr}"
+            );
+        } else {
+            assert!(valid.stderr.is_empty());
+        }
 
         let invalid = saved.run(&[command, &["--intermediate", "missing.json"]].concat(), 2);
         let stderr = String::from_utf8_lossy(&invalid.stderr);
