@@ -605,3 +605,7 @@ mod acceptance_tests;
 #[cfg(test)]
 #[path = "dashboard-focus-tests.rs"]
 mod dashboard_focus_tests;
+
+#[cfg(test)]
+#[path = "origin-view-model-tests.rs"]
+mod origin_view_model_tests;

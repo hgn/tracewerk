@@ -1,7 +1,9 @@
 use gpui::{ElementId, FontWeight, SharedString, div, prelude::*, px};
 use gpui_kit::component::Icon;
+use gpui_kit::component::tooltip::Tooltip;
 use tracewerk_gui::fonts::{self, TextRole};
 use tracewerk_gui::icons::{self, IconName, icon_spec};
+use tracewerk_gui::origin_icons::{self, ORIGIN_ICON_COLOR_TOKEN, OriginIcon};
 use tracewerk_gui::tokens::{ArtifactKind, DisplayScale, Theme};
 
 use super::{TracewerkWindow, color, kind_color, line_height_for, size, size_for};
@@ -25,6 +27,34 @@ impl TracewerkWindow {
         gpui::img(icons::app_logo_path_for_size(px_size))
             .w(px(px_size))
             .h(px(px_size))
+    }
+
+    pub(super) fn origin_icon_element(
+        card_id: &str,
+        icon: &OriginIcon,
+        theme: Theme,
+        scale: DisplayScale,
+    ) -> gpui::Stateful<gpui::Div> {
+        let icon_px = size_for("icon-size", scale);
+        let tip = SharedString::from(icon.tooltip().to_string());
+        let label = SharedString::from(icon.accessible_name().to_string());
+        let elem_id = SharedString::from(origin_icons::origin_icon_element_id(card_id));
+        div()
+            .id(elem_id)
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .role(gpui::Role::Image)
+            .aria_label(label)
+            .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+            .child(
+                Icon::empty()
+                    .path(icon.asset_path)
+                    .text_color(color(ORIGIN_ICON_COLOR_TOKEN, theme))
+                    .w(icon_px)
+                    .h(icon_px),
+            )
     }
 
     pub(super) fn text(role: TextRole, text: impl Into<SharedString>) -> gpui::Div {
