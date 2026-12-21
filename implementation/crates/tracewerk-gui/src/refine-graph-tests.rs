@@ -743,7 +743,24 @@ fn ver_rail_starts_below_evidence_label_at_showcase_leaf() {
             true,
         );
         let bounds = layout.bounds.borrow();
+        let edge_top = bounds["evidence edge"];
         let label = bounds["evidence label"];
+        let edge_end = bounds["evidence edge end"];
+
+        // Both vertical stem segments must stay clear of the "evidence" label.
+        assert!(
+            edge_top.bottom() <= label.top(),
+            "{theme:?}: upper evidence stem bottom={} overlaps label top={}",
+            edge_top.bottom(),
+            label.top()
+        );
+        assert!(
+            edge_end.top() >= label.bottom(),
+            "{theme:?}: lower evidence stem top={} overlaps label bottom={}",
+            edge_end.top(),
+            label.bottom()
+        );
+
         let ver_path = layout.ver_path.borrow();
         assert!(
             ver_path.len() >= 4,
@@ -760,5 +777,39 @@ fn ver_rail_starts_below_evidence_label_at_showcase_leaf() {
             ver_path[1].y, ver_path[0].y,
             "{theme:?}: VER horizontal rail leaves horizontally from start"
         );
+        assert!(
+            (ver_path[0].y - edge_end.center().y).abs() <= px(1.0),
+            "{theme:?}: VER rail starts at y={}, expected lower stem center y={}",
+            ver_path[0].y,
+            edge_end.center().y
+        );
+        assert!(
+            ver_path[1].x > label.right(),
+            "{theme:?}: VER rail elbow x={} must sit right of label right={}",
+            ver_path[1].x,
+            label.right()
+        );
+
+        // For a leaf requirement need_arch_rail is false, so evidence_path is normally empty.
+        // If an ARCH/IMPL right rail is ever emitted, its first horizontal segment must also
+        // stay below the "evidence" label.
+        let evidence_path = layout.evidence_path.borrow();
+        if !evidence_path.is_empty() {
+            assert!(
+                evidence_path.len() >= 2,
+                "{theme:?}: expected ARCH/IMPL rail path, got {evidence_path:?}"
+            );
+            assert_eq!(
+                evidence_path[1].y, evidence_path[0].y,
+                "{theme:?}: ARCH/IMPL horizontal rail leaves horizontally from start"
+            );
+            assert!(
+                evidence_path[0].y > label.bottom(),
+                "{theme:?}: ARCH/IMPL connector starts at y={}, crossing evidence label top={}..bottom={}",
+                evidence_path[0].y,
+                label.top(),
+                label.bottom()
+            );
+        }
     }
 }
