@@ -283,6 +283,23 @@ fn req_0026_cli_strict_exit_1_advisory_exit_0_with_stderr_warning() {
     assert_eq!(stderr(&advisory), format!("{ADVISORY_LINE}\n"));
 }
 
+// REQ-0026, REQ-0030
+#[test]
+fn req_0026_cli_strict_terminal_below_threshold_reports_reason_on_stderr() {
+    let ws = Workspace::reference();
+    ws.manifest("strict", "100.0");
+    let output = ws.check(&["--format", "terminal"]);
+    assert_eq!(output.status.code(), Some(1));
+    let err = stderr(&output);
+    let lines: Vec<&str> = err.lines().collect();
+    assert_eq!(lines.len(), 1, "{err:?}");
+    assert!(
+        lines[0].contains("66.67%") && lines[0].contains("100.00%"),
+        "{err:?}"
+    );
+    assert!(!err.contains("W_COVERAGE_ADVISORY"), "{err:?}");
+}
+
 #[test]
 fn req_0026_cli_intermediate_without_manifest_uses_default_strict_gate() {
     let ws = Workspace::reference();
