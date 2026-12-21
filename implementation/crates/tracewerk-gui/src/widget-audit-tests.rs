@@ -149,3 +149,19 @@ fn req_0061_repeated_requirement_rows_have_distinct_interactive_ids() {
         "both visible rows for {repeated_id} use the same GPUI element identity"
     );
 }
+
+#[test]
+fn req_0068_copy_error_banner_rendered_in_inspector_and_draft_view() {
+    let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let inspector_src = fs::read_to_string(src_dir.join("inspector.rs")).expect("read inspector");
+    let draft_view_src =
+        fs::read_to_string(src_dir.join("draft-view.rs")).expect("read draft-view");
+    assert!(
+        inspector_src.contains("copy_error_banner(\"inspector-copy-retry\""),
+        "inspector.rs must render the copy error banner and Retry button"
+    );
+    assert!(
+        draft_view_src.contains("copy_error_banner(\"draft-copy-retry\""),
+        "draft-view.rs must render the copy error banner and Retry button"
+    );
+}

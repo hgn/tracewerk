@@ -2,15 +2,12 @@ use std::collections::BTreeMap;
 
 use crate::model::TimedCommand;
 
-use tracewerk_core::DefinitionFormat;
 use tracewerk_core::ImpactDirection;
 use tracewerk_core::ImpactReport;
 use tracewerk_core::LinkRole;
 use tracewerk_core::RevisionBase;
 use tracewerk_core::RevisionWorkspace;
-use tracewerk_core::render_definition;
 use tracewerk_core::render_link;
-use tracewerk_core::validate_definition;
 
 use super::{Clipboard, Draft, FocusTarget, ProgressOperation, ViewModel};
 
@@ -387,23 +384,20 @@ impl ViewModel {
     }
 
     pub fn can_copy_definition(&self) -> bool {
-        (self.active_draft().is_some() || self.selected_requirement().is_some())
-            && self.copy_definition_blocked_reason().is_none()
+        self.active_draft().is_some() && self.copy_definition_blocked_reason().is_none()
     }
 
     pub fn copy_definition_blocked_reason(&self) -> Option<String> {
-        if let Some(draft) = self.active_draft() {
-            if let Some(reason) = revision_copy_blocked_reason(draft) {
-                return Some(reason);
-            }
-            if !draft.is_revision() {
-                return self.new_id_preview().err();
-            }
-            return draft.render().err();
+        let Some(draft) = self.active_draft() else {
+            return Some("No active draft selected".to_string());
+        };
+        if let Some(reason) = revision_copy_blocked_reason(draft) {
+            return Some(reason);
         }
-        validate_definition(&self.selected_definition_fields()?)
-            .err()
-            .map(|err| err.to_string())
+        if !draft.is_revision() {
+            return self.new_id_preview().err();
+        }
+        draft.render().err()
     }
 
     pub fn copy_id_with(&mut self, clipboard: &mut dyn Clipboard) -> Result<(), String> {
@@ -456,17 +450,11 @@ impl ViewModel {
         if let Some(reason) = self.copy_definition_blocked_reason() {
             return Err(reason);
         }
-        let rendered = if let Some(draft) = self.active_draft() {
-            if !draft.is_revision() {
-                self.new_id_preview()?.snippet
-            } else {
-                draft.render()?
-            }
+        let draft = self.active_draft().ok_or("No active draft selected")?;
+        let rendered = if !draft.is_revision() {
+            self.new_id_preview()?.snippet
         } else {
-            let fields = self
-                .selected_definition_fields()
-                .ok_or("No requirement or draft selected")?;
-            render_definition(&fields, DefinitionFormat::Markdown).map_err(|err| err.to_string())?
+            draft.render()?
         };
         self.pending_copy_closes_modal = true;
         match self.write_clipboard_payload(rendered, clipboard) {
@@ -484,17 +472,11 @@ impl ViewModel {
         if let Some(reason) = self.copy_definition_blocked_reason() {
             return Err(reason);
         }
-        let rendered = if let Some(draft) = self.active_draft() {
-            if !draft.is_revision() {
-                self.new_id_preview()?.snippet
-            } else {
-                draft.render()?
-            }
+        let draft = self.active_draft().ok_or("No active draft selected")?;
+        let rendered = if !draft.is_revision() {
+            self.new_id_preview()?.snippet
         } else {
-            let fields = self
-                .selected_definition_fields()
-                .ok_or("No requirement or draft selected")?;
-            render_definition(&fields, DefinitionFormat::Markdown).map_err(|err| err.to_string())?
+            draft.render()?
         };
         let res = self.write_clipboard_payload(rendered, clipboard);
         if res.is_ok() {
