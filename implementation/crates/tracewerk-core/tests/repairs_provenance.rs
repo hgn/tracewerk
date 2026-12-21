@@ -493,3 +493,114 @@ include = ["empty.xml"]
     assert_eq!(warning_item.locations[0].editability, "generated");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn req_0135_req_0138_uncovered_transitive_parent_points_at_child_chain_and_keeps_def_owner_change()
+{
+    let dir = temp_workspace("transitive_parent");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+"#,
+    );
+    write_file(
+        &dir,
+        "reqs.md",
+        r#"## TW:DEF:0EEC397DA7CB0D99 Grandparent requirement
+attr.owner: platform-team
+attr.last_change: 2026-12-20
+
+## TW:DEF:1111111111111111 Middle parent requirement
+attr.owner: api-team
+attr.last_change: 2026-12-21
+TW:REF:0EEC397DA7CB0D99
+
+## TW:DEF:2222222222222222 Leaf child requirement
+TW:REF:1111111111111111
+
+## TW:DEF:3333333333333333 Deprecated child requirement
+status: deprecated
+rationale: Replaced by 2222222222222222
+TW:REF:1111111111111111
+"#,
+    );
+    let manifest = dir.join("tracewerk.toml");
+    let repairs = query_repairs_workspace(&manifest, &RepairsQuery::default()).expect("repairs");
+
+    let gp = repairs
+        .items
+        .iter()
+        .find(|i| {
+            i.category == "missing_evidence" && i.target_id.as_deref() == Some("0EEC397DA7CB0D99")
+        })
+        .expect("repair item for uncovered transitive grandparent");
+    assert_eq!(
+        gp.missing_role, None,
+        "transitive parent must not report missing direct VER role"
+    );
+    assert!(
+        !gp.cause.contains("Missing VER evidence"),
+        "transitive parent cause must not claim missing direct VER evidence: {}",
+        gp.cause
+    );
+    assert!(
+        gp.cause.contains("1111111111111111") && gp.cause.contains("2222222222222222"),
+        "grandparent cause should point at uncovered child chain: {}",
+        gp.cause
+    );
+    assert!(
+        !gp.cause.contains("3333333333333333"),
+        "deprecated child should be excluded from uncovered child chain: {}",
+        gp.cause
+    );
+    assert!(
+        !gp.steps.iter().any(|s| s.contains("Add a matching VER")),
+        "transitive parent steps must not ask for direct VER token: {:?}",
+        gp.steps
+    );
+    assert!(
+        gp.steps
+            .iter()
+            .any(|s| s.contains("1111111111111111") || s.contains("2222222222222222")),
+        "grandparent steps should point at uncovered child: {:?}",
+        gp.steps
+    );
+    assert_eq!(gp.owner.as_deref(), Some("platform-team"));
+    assert_eq!(gp.last_change.as_deref(), Some("2026-12-20"));
+    assert_eq!(gp.locations.len(), 1);
+    assert_eq!(gp.locations[0].role, "DEF");
+    assert_eq!(gp.locations[0].owner.as_deref(), Some("platform-team"));
+    assert_eq!(gp.locations[0].last_change.as_deref(), Some("2026-12-20"));
+
+    let mid = repairs
+        .items
+        .iter()
+        .find(|i| {
+            i.category == "missing_evidence" && i.target_id.as_deref() == Some("1111111111111111")
+        })
+        .expect("repair item for uncovered transitive middle parent");
+    assert_eq!(mid.missing_role, None);
+    assert!(
+        mid.cause.contains("2222222222222222"),
+        "middle parent cause should name uncovered child: {}",
+        mid.cause
+    );
+    assert_eq!(mid.locations[0].owner.as_deref(), Some("api-team"));
+    assert_eq!(mid.locations[0].last_change.as_deref(), Some("2026-12-21"));
+
+    let leaf = repairs
+        .items
+        .iter()
+        .find(|i| {
+            i.category == "missing_evidence" && i.target_id.as_deref() == Some("2222222222222222")
+        })
+        .expect("repair item for uncovered leaf child");
+    assert_eq!(leaf.missing_role.as_deref(), Some("VER"));
+    let _ = fs::remove_dir_all(&dir);
+}
