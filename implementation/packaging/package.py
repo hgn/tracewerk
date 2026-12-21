@@ -159,6 +159,19 @@ def crate_texts(name: str, version: str, cargo_home: Path, fallback_dir: Path) -
         if LICENCE_FILE_RE.match(path.name):
             has_licence_file = True
 
+    licenses_subdir = source_dir / ".licenses"
+    if licenses_subdir.is_dir():
+        subdir_files = sorted(
+            (p for p in licenses_subdir.iterdir() if p.is_file()),
+            key=lambda p: p.name,
+        )
+        for path in subdir_files:
+            text = _read_text(path)
+            if not text:
+                continue
+            parts.append(text)
+            has_licence_file = True
+
     if not has_licence_file:
         fallback = fallback_dir / f"{name}.txt"
         if not fallback.is_file():
