@@ -281,6 +281,74 @@ fn req_0146_available_categories_and_parents_and_clear_parent_keeps_category() {
 }
 
 #[test]
+fn req_0146_available_categories_include_unused_manifest_groups() {
+    let root = temp_dir();
+    let manifest = root.join("tracewerk.toml");
+    write_file(
+        &manifest,
+        r#"
+coverage_threshold = 0.0
+gate_mode = "advisory"
+
+[groups]
+billing = "Billing and invoicing"
+"fulfillment:returns" = "Return workflows"
+
+[[sources]]
+name = "reqs-md"
+kind = "markdown"
+root = "docs"
+include = ["*.md"]
+"#,
+    );
+    write_file(
+        &root.join("docs/requirements.md"),
+        &format!(
+            "# TW:DEF:{PARENT_ID} Print a pickup label\n\
+             attr.group: fulfillment\n\
+             \n\
+             Print a shipping and pickup label.\n"
+        ),
+    );
+    let mut model = ViewModel::open(&manifest);
+    model.new_id().expect("open new id");
+
+    let form = model.draft_form().expect("form");
+    assert!(
+        form.available_categories
+            .contains(&"fulfillment".to_string()),
+        "expected requirement group in {:?}",
+        form.available_categories
+    );
+    assert!(
+        form.available_categories.contains(&"billing".to_string()),
+        "expected unused manifest group 'billing' in {:?}",
+        form.available_categories
+    );
+    assert!(
+        form.available_categories
+            .contains(&"fulfillment:returns".to_string()),
+        "expected unused manifest group 'fulfillment:returns' in {:?}",
+        form.available_categories
+    );
+
+    model.set_draft_title("Send invoice");
+    model.set_draft_category(Some("billing"));
+    let updated = model.draft_form().expect("updated form");
+    assert_eq!(updated.category.as_deref(), Some("billing"));
+    assert!(
+        updated
+            .preview
+            .as_deref()
+            .is_some_and(|p| p.contains("attr.group: billing")),
+        "expected preview to contain attr.group: billing, got {:?}",
+        updated.preview
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
 fn req_0147_copy_link_in_evidence_mode_uses_target_id_and_blocks_without_selection() {
     let (root, _, mut model) = setup_workspace();
     model.select(PARENT_ID);

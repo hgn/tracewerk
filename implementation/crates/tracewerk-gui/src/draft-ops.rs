@@ -824,6 +824,7 @@ impl ViewModel {
             .requirements()
             .iter()
             .filter_map(|req| req.attributes.get("group"))
+            .chain(self.manifest_groups.keys())
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect();
