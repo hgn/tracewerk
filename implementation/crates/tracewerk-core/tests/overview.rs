@@ -105,7 +105,7 @@ fn req_0129_req_0141_overview_matches_core_analysis_on_northline_and_market_bell
         let expected_arch_impl = report
             .requirements
             .iter()
-            .filter(|r| !r.arch_links.is_empty() && !r.impl_links.is_empty())
+            .filter(|r| !r.arch_links.is_empty() || !r.impl_links.is_empty())
             .count();
         let expected_ver_links = report
             .requirements
@@ -184,4 +184,90 @@ fn req_0141_repairs_category_filter_runs_in_core_before_paging() {
             "all returned items must match category {cat}"
         );
     }
+}
+
+fn stub_location(file: &str, line: u32) -> tracewerk_core::coverage::Location {
+    tracewerk_core::coverage::Location {
+        file: file.to_string(),
+        line,
+        origin: "default".to_string(),
+    }
+}
+
+fn stub_requirement(
+    id: &str,
+    arch_links: Vec<tracewerk_core::coverage::Location>,
+    impl_links: Vec<tracewerk_core::coverage::Location>,
+) -> tracewerk_core::report::ReportRequirement {
+    tracewerk_core::report::ReportRequirement {
+        id: id.to_string(),
+        title: format!("Requirement {id}"),
+        status: "active".to_string(),
+        coverage_rule: "any".to_string(),
+        covered: !arch_links.is_empty() || !impl_links.is_empty(),
+        verification_state: tracewerk_core::verdict::VerificationState::Unverified,
+        note: String::new(),
+        attributes: std::collections::BTreeMap::new(),
+        file: "specs/requirements.md".to_string(),
+        line: 1,
+        origin: "default".to_string(),
+        parent_ids: Vec::new(),
+        child_ids: Vec::new(),
+        arch_links,
+        impl_links,
+        ver_static_links: Vec::new(),
+        ver_tests: Vec::new(),
+    }
+}
+
+#[test]
+fn arch_impl_links_counts_requirements_with_either_role() {
+    // 3 ARCH links and 4 IMPL links across 6 requirements (plus 1 unlinked):
+    // REQ-0001 has both ARCH and IMPL; REQ-0002..0003 have ARCH only;
+    // REQ-0004..0006 have IMPL only; REQ-0007 has neither.
+    let requirements = vec![
+        stub_requirement(
+            "REQ-0001",
+            vec![stub_location("docs/arch.md", 10)],
+            vec![stub_location("src/a.rs", 1)],
+        ),
+        stub_requirement("REQ-0002", vec![stub_location("docs/arch.md", 20)], vec![]),
+        stub_requirement("REQ-0003", vec![stub_location("docs/arch.md", 30)], vec![]),
+        stub_requirement("REQ-0004", vec![], vec![stub_location("src/b.rs", 1)]),
+        stub_requirement("REQ-0005", vec![], vec![stub_location("src/c.rs", 1)]),
+        stub_requirement("REQ-0006", vec![], vec![stub_location("src/d.rs", 1)]),
+        stub_requirement("REQ-0007", vec![], vec![]),
+    ];
+    let report = tracewerk_core::report::CheckReport {
+        schema_version: tracewerk_core::report::REPORT_SCHEMA_VERSION,
+        status: "fail",
+        gate_mode: "strict",
+        coverage_threshold: 0.0,
+        summary: tracewerk_core::report::ReportSummary {
+            total: 7,
+            active: 7,
+            waived: 0,
+            deprecated: 0,
+            covered: 6,
+            uncovered: 1,
+            coverage_percent: 600.0 / 7.0,
+        },
+        requirements,
+        violations: Vec::new(),
+        warnings: Vec::new(),
+    };
+
+    let overview = query_overview(
+        &report,
+        &std::collections::BTreeMap::new(),
+        &OverviewQuery::default(),
+    );
+    let band = overview
+        .flow
+        .bands
+        .iter()
+        .find(|b| b.key == "arch_impl_links")
+        .expect("arch_impl_links band");
+    assert_eq!(band.count, 6);
+    assert_eq!(band.sample_id.as_deref(), Some("REQ-0001"));
 }
