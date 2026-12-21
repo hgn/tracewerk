@@ -1,0 +1,267 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1530" height="1162" viewBox="0 0 1530 1162">
+<rect width="1530" height="1162" fill="#f4f6fa"/>
+<text x="30" y="40" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="#0e1a2b" text-anchor="start">Specify refinement graph: level bands (proposal)</text>
+<text x="30" y="64" font-family="Inter, sans-serif" font-size="13" font-weight="normal" fill="#4b5c73" text-anchor="start">Every requirement level gets its own band, a dashed divider separates L&lt;n&gt; from L&lt;n+1&gt;. ARCH and IMPL share one dedicated band, VER has its own. Bands keep a fixed height, so a flat tree stays compact.</text>
+<g transform="translate(30,90)">
+<rect width="470" height="418" rx="10" fill="#ffffff" stroke="#dbe2eb"/>
+<text x="20" y="30" font-family="Inter, sans-serif" font-size="16" font-weight="700" fill="#0e1a2b" text-anchor="start">A · Flat: one level</text>
+<text x="20" y="52" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">Only requirements, no HLR; straight to evidence</text>
+<rect x="0.5" y="70" width="469" height="115.5" fill="#f6f9fc"/>
+<text x="14" y="88" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#4b5c73" text-anchor="start">L0 · REQ</text>
+<rect x="0.5" y="186" width="469" height="115.5" fill="#fbf4e6"/>
+<line x1="0" y1="186" x2="470" y2="186" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="204" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#8f5a00" text-anchor="start">ARCH · IMPL</text>
+<rect x="0.5" y="302" width="469" height="115.5" rx="10" fill="#e8f6ef"/>
+<rect x="0.5" y="302" width="469" height="12" fill="#e8f6ef"/>
+<line x1="0" y1="302" x2="470" y2="302" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="320" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#0a7a55" text-anchor="start">VER</text>
+<rect x="75.0" y="100" width="300" height="70" rx="8" fill="#ffffff" stroke="#0067b5" stroke-width="2"/>
+<rect x="76.0" y="108" width="4" height="54" rx="2" fill="#0a7a55"/>
+<rect x="89.0" y="109" width="49" height="20" rx="4" fill="#ffffff" stroke="#0067b5"/>
+<circle cx="98.0" cy="119" r="3" fill="#0067b5"/>
+<text x="105.0" y="123.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0067b5" text-anchor="start">REQ</text>
+<text x="144.0" y="123.5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#4b5c73" text-anchor="start">0F31A7C2E9B04D11</text>
+<rect x="300.0" y="109" width="65" height="18" rx="9" fill="#dcf3e9"/>
+<text x="332.5" y="122" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">covered</text>
+<text x="89.0" y="147" font-family="Inter, sans-serif" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Verify the update signature</text>
+<text x="89.0" y="163" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">ARCH 1 · IMPL 1 · VER 1</text>
+<line x1="225.0" y1="170" x2="225.0" y2="195.0" stroke="#6e7e93" stroke-width="1.5"/>
+<path d="M129.0,220 V195.0 H321.0 V220" fill="none" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="39.0" y="220" width="180" height="54" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="49.0" y="228" width="58" height="20" rx="4" fill="#ffffff" stroke="#8f5a00"/>
+<circle cx="58.0" cy="238" r="3" fill="#8f5a00"/>
+<text x="65.0" y="242.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#8f5a00" text-anchor="start">ARCH</text>
+<text x="49.0" y="264" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#0e1a2b" text-anchor="start">ADR-0003 signing</text>
+<text x="113.0" y="242.5" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">decision</text>
+<rect x="231.0" y="220" width="180" height="54" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="241.0" y="228" width="58" height="20" rx="4" fill="#ffffff" stroke="#8f5a00"/>
+<circle cx="250.0" cy="238" r="3" fill="#8f5a00"/>
+<text x="257.0" y="242.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#8f5a00" text-anchor="start">IMPL</text>
+<text x="241.0" y="264" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#0e1a2b" text-anchor="start">src/verify.c:42</text>
+<text x="305.0" y="242.5" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">source</text>
+<path d="M375.0,135.0 H454 V322" fill="none" stroke="#6e7e93" stroke-width="1.5"/>
+<path d="M454,322 H129.0 V336" fill="none" stroke="#6e7e93" stroke-width="1.5"/>
+<line x1="321.0" y1="322" x2="321.0" y2="336" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="39.0" y="336" width="180" height="54" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="49.0" y="344" width="49" height="20" rx="4" fill="#ffffff" stroke="#0a7a55"/>
+<circle cx="58.0" cy="354" r="3" fill="#0a7a55"/>
+<text x="65.0" y="358.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="start">VER</text>
+<rect x="153.0" y="344" width="58" height="18" rx="9" fill="#dcf3e9"/>
+<text x="182.0" y="357" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">passed</text>
+<text x="49.0" y="380" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#0e1a2b" text-anchor="start">test_signature_valid</text>
+<text x="104.0" y="358.5" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">testcase</text>
+<rect x="231.0" y="336" width="180" height="54" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="241.0" y="344" width="49" height="20" rx="4" fill="#ffffff" stroke="#0a7a55"/>
+<circle cx="250.0" cy="354" r="3" fill="#0a7a55"/>
+<text x="257.0" y="358.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="start">VER</text>
+<rect x="345.0" y="344" width="58" height="18" rx="9" fill="#dcf3e9"/>
+<text x="374.0" y="357" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">passed</text>
+<text x="241.0" y="380" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#0e1a2b" text-anchor="start">test_sig_tampered</text>
+<text x="296.0" y="358.5" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">testcase</text>
+<text x="448" y="316" font-family="Inter, sans-serif" font-size="10" font-weight="normal" fill="#6e7e93" text-anchor="end">verified by</text>
+</g>
+<g transform="translate(530,90)">
+<rect width="470" height="650" rx="10" fill="#ffffff" stroke="#dbe2eb"/>
+<text x="20" y="30" font-family="Inter, sans-serif" font-size="16" font-weight="700" fill="#0e1a2b" text-anchor="start">B · Typical: three levels</text>
+<text x="20" y="52" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">Showcase today, focus on the deadline</text>
+<rect x="0.5" y="70" width="469" height="115.5" fill="#f6f9fc"/>
+<text x="14" y="88" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#4b5c73" text-anchor="start">L0 · HLR</text>
+<rect x="0.5" y="186" width="469" height="115.5" fill="#eff4fa"/>
+<line x1="0" y1="186" x2="470" y2="186" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="204" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#4b5c73" text-anchor="start">L1 · REQ</text>
+<rect x="0.5" y="302" width="469" height="115.5" fill="#e8eff8"/>
+<line x1="0" y1="302" x2="470" y2="302" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="320" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#4b5c73" text-anchor="start">L2 · REQ</text>
+<rect x="0.5" y="418" width="469" height="115.5" fill="#fbf4e6"/>
+<line x1="0" y1="418" x2="470" y2="418" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="436" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#8f5a00" text-anchor="start">ARCH · IMPL</text>
+<rect x="0.5" y="534" width="469" height="115.5" rx="10" fill="#e8f6ef"/>
+<rect x="0.5" y="534" width="469" height="12" fill="#e8f6ef"/>
+<line x1="0" y1="534" x2="470" y2="534" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="552" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#0a7a55" text-anchor="start">VER</text>
+<rect x="75.0" y="100" width="300" height="70" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="76.0" y="108" width="4" height="54" rx="2" fill="#0a7a55"/>
+<rect x="89.0" y="109" width="49" height="20" rx="4" fill="#ffffff" stroke="#5e45c4"/>
+<circle cx="98.0" cy="119" r="3" fill="#5e45c4"/>
+<text x="105.0" y="123.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#5e45c4" text-anchor="start">HLR</text>
+<text x="144.0" y="123.5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#4b5c73" text-anchor="start">0EE29200A1B2C3D4</text>
+<rect x="300.0" y="109" width="65" height="18" rx="9" fill="#dcf3e9"/>
+<text x="332.5" y="122" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">covered</text>
+<text x="89.0" y="147" font-family="Inter, sans-serif" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Support prepaid pickup</text>
+<text x="89.0" y="163" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">ARCH 1 · IMPL 1 · VER 1</text>
+<line x1="225.0" y1="170" x2="225.0" y2="216" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="75.0" y="216" width="300" height="70" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="76.0" y="224" width="4" height="54" rx="2" fill="#0a7a55"/>
+<rect x="89.0" y="225" width="49" height="20" rx="4" fill="#ffffff" stroke="#0067b5"/>
+<circle cx="98.0" cy="235" r="3" fill="#0067b5"/>
+<text x="105.0" y="239.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0067b5" text-anchor="start">REQ</text>
+<text x="144.0" y="239.5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#4b5c73" text-anchor="start">0EE29211F00DBA5E</text>
+<rect x="300.0" y="225" width="65" height="18" rx="9" fill="#dcf3e9"/>
+<text x="332.5" y="238" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">covered</text>
+<text x="89.0" y="263" font-family="Inter, sans-serif" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Manage prepaid orders at the counter</text>
+<text x="89.0" y="279" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">ARCH 1 · IMPL 1 · VER 1</text>
+<line x1="225.0" y1="286" x2="225.0" y2="332" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="75.0" y="332" width="300" height="70" rx="8" fill="#ffffff" stroke="#0067b5" stroke-width="2"/>
+<rect x="76.0" y="340" width="4" height="54" rx="2" fill="#b8321f"/>
+<rect x="89.0" y="341" width="49" height="20" rx="4" fill="#ffffff" stroke="#0067b5"/>
+<circle cx="98.0" cy="351" r="3" fill="#0067b5"/>
+<text x="105.0" y="355.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0067b5" text-anchor="start">REQ</text>
+<text x="144.0" y="355.5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#4b5c73" text-anchor="start">0EE2923BB5AEF289</text>
+<rect x="286.0" y="341" width="79" height="18" rx="9" fill="#fbe3df"/>
+<text x="325.5" y="354" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#b8321f" text-anchor="middle">uncovered</text>
+<text x="89.0" y="379" font-family="Inter, sans-serif" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Show a pickup deadline</text>
+<text x="89.0" y="395" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">ARCH 1 · IMPL 1 · VER 1</text>
+<line x1="225.0" y1="402" x2="225.0" y2="427.0" stroke="#6e7e93" stroke-width="1.5"/>
+<line x1="225.0" y1="427.0" x2="225.0" y2="452" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="135.0" y="452" width="180" height="54" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="145.0" y="460" width="58" height="20" rx="4" fill="#ffffff" stroke="#8f5a00"/>
+<circle cx="154.0" cy="470" r="3" fill="#8f5a00"/>
+<text x="161.0" y="474.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#8f5a00" text-anchor="start">IMPL</text>
+<text x="145.0" y="496" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#0e1a2b" text-anchor="start">src/pickup.py:6</text>
+<text x="209.0" y="474.5" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">source</text>
+<path d="M375.0,367.0 H454 V554" fill="none" stroke="#6e7e93" stroke-width="1.5"/>
+<path d="M454,554 H225.0 V568" fill="none" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="135.0" y="568" width="180" height="54" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="145.0" y="576" width="49" height="20" rx="4" fill="#ffffff" stroke="#0a7a55"/>
+<circle cx="154.0" cy="586" r="3" fill="#0a7a55"/>
+<text x="161.0" y="590.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="start">VER</text>
+<rect x="249.0" y="576" width="58" height="18" rx="9" fill="#fbe3df"/>
+<text x="278.0" y="589" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#b8321f" text-anchor="middle">failed</text>
+<text x="145.0" y="612" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#0e1a2b" text-anchor="start">test_deadline_shown</text>
+<text x="200.0" y="590.5" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">testcase</text>
+<text x="448" y="548" font-family="Inter, sans-serif" font-size="10" font-weight="normal" fill="#6e7e93" text-anchor="end">verified by</text>
+</g>
+<g transform="translate(1030,90)">
+<rect width="470" height="882" rx="10" fill="#ffffff" stroke="#dbe2eb"/>
+<text x="20" y="30" font-family="Inter, sans-serif" font-size="16" font-weight="700" fill="#0e1a2b" text-anchor="start">C · Deep: five levels</text>
+<text x="20" y="52" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">Top level from a specification, four REQ levels</text>
+<rect x="0.5" y="70" width="469" height="115.5" fill="#f6f9fc"/>
+<text x="14" y="88" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#4b5c73" text-anchor="start">L0 · SPEC</text>
+<rect x="0.5" y="186" width="469" height="115.5" fill="#eff4fa"/>
+<line x1="0" y1="186" x2="470" y2="186" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="204" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#4b5c73" text-anchor="start">L1 · REQ</text>
+<rect x="0.5" y="302" width="469" height="115.5" fill="#e8eff8"/>
+<line x1="0" y1="302" x2="470" y2="302" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="320" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#4b5c73" text-anchor="start">L2 · REQ</text>
+<rect x="0.5" y="418" width="469" height="115.5" fill="#e1eaf5"/>
+<line x1="0" y1="418" x2="470" y2="418" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="436" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#4b5c73" text-anchor="start">L3 · REQ</text>
+<rect x="0.5" y="534" width="469" height="115.5" fill="#dae5f2"/>
+<line x1="0" y1="534" x2="470" y2="534" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="552" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#4b5c73" text-anchor="start">L4 · REQ</text>
+<rect x="0.5" y="650" width="469" height="115.5" fill="#fbf4e6"/>
+<line x1="0" y1="650" x2="470" y2="650" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="668" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#8f5a00" text-anchor="start">ARCH · IMPL</text>
+<rect x="0.5" y="766" width="469" height="115.5" rx="10" fill="#e8f6ef"/>
+<rect x="0.5" y="766" width="469" height="12" fill="#e8f6ef"/>
+<line x1="0" y1="766" x2="470" y2="766" stroke="#a9b6c8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14" y="784" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#0a7a55" text-anchor="start">VER</text>
+<rect x="75.0" y="100" width="300" height="70" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="76.0" y="108" width="4" height="54" rx="2" fill="#0a7a55"/>
+<rect x="89.0" y="109" width="58" height="20" rx="4" fill="#ffffff" stroke="#4b5c73"/>
+<circle cx="98.0" cy="119" r="3" fill="#4b5c73"/>
+<text x="105.0" y="123.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#4b5c73" text-anchor="start">SPEC</text>
+<text x="153.0" y="123.5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#4b5c73" text-anchor="start">LH-4.2</text>
+<rect x="300.0" y="109" width="65" height="18" rx="9" fill="#dcf3e9"/>
+<text x="332.5" y="122" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">covered</text>
+<text x="89.0" y="147" font-family="Inter, sans-serif" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Customer notification (Lastenheft)</text>
+<text x="89.0" y="163" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">ARCH 1 · IMPL 1 · VER 1</text>
+<line x1="225.0" y1="170" x2="225.0" y2="216" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="75.0" y="216" width="300" height="70" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="76.0" y="224" width="4" height="54" rx="2" fill="#0a7a55"/>
+<rect x="89.0" y="225" width="49" height="20" rx="4" fill="#ffffff" stroke="#0067b5"/>
+<circle cx="98.0" cy="235" r="3" fill="#0067b5"/>
+<text x="105.0" y="239.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0067b5" text-anchor="start">REQ</text>
+<text x="144.0" y="239.5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#4b5c73" text-anchor="start">0EE2901133334444</text>
+<rect x="300.0" y="225" width="65" height="18" rx="9" fill="#dcf3e9"/>
+<text x="332.5" y="238" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">covered</text>
+<text x="89.0" y="263" font-family="Inter, sans-serif" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Notify on order status</text>
+<text x="89.0" y="279" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">ARCH 1 · IMPL 1 · VER 1</text>
+<line x1="225.0" y1="286" x2="225.0" y2="332" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="75.0" y="332" width="300" height="70" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="76.0" y="340" width="4" height="54" rx="2" fill="#0a7a55"/>
+<rect x="89.0" y="341" width="49" height="20" rx="4" fill="#ffffff" stroke="#0067b5"/>
+<circle cx="98.0" cy="351" r="3" fill="#0067b5"/>
+<text x="105.0" y="355.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0067b5" text-anchor="start">REQ</text>
+<text x="144.0" y="355.5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#4b5c73" text-anchor="start">0EE2902255556666</text>
+<rect x="300.0" y="341" width="65" height="18" rx="9" fill="#dcf3e9"/>
+<text x="332.5" y="354" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">covered</text>
+<text x="89.0" y="379" font-family="Inter, sans-serif" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Send a pickup reminder</text>
+<text x="89.0" y="395" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">ARCH 1 · IMPL 1 · VER 1</text>
+<line x1="225.0" y1="402" x2="225.0" y2="448" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="75.0" y="448" width="300" height="70" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="76.0" y="456" width="4" height="54" rx="2" fill="#0a7a55"/>
+<rect x="89.0" y="457" width="49" height="20" rx="4" fill="#ffffff" stroke="#0067b5"/>
+<circle cx="98.0" cy="467" r="3" fill="#0067b5"/>
+<text x="105.0" y="471.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0067b5" text-anchor="start">REQ</text>
+<text x="144.0" y="471.5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#4b5c73" text-anchor="start">0EE2903377778888</text>
+<rect x="300.0" y="457" width="65" height="18" rx="9" fill="#dcf3e9"/>
+<text x="332.5" y="470" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">covered</text>
+<text x="89.0" y="495" font-family="Inter, sans-serif" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Deliver the reminder by SMS</text>
+<text x="89.0" y="511" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">ARCH 1 · IMPL 1 · VER 1</text>
+<line x1="225.0" y1="518" x2="225.0" y2="564" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="75.0" y="564" width="300" height="70" rx="8" fill="#ffffff" stroke="#0067b5" stroke-width="2"/>
+<rect x="76.0" y="572" width="4" height="54" rx="2" fill="#0a7a55"/>
+<rect x="89.0" y="573" width="49" height="20" rx="4" fill="#ffffff" stroke="#0067b5"/>
+<circle cx="98.0" cy="583" r="3" fill="#0067b5"/>
+<text x="105.0" y="587.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0067b5" text-anchor="start">REQ</text>
+<text x="144.0" y="587.5" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#4b5c73" text-anchor="start">0EE29044AAAABBBB</text>
+<rect x="300.0" y="573" width="65" height="18" rx="9" fill="#dcf3e9"/>
+<text x="332.5" y="586" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">covered</text>
+<text x="89.0" y="611" font-family="Inter, sans-serif" font-size="13.5" font-weight="600" fill="#0e1a2b" text-anchor="start">Retry a failed SMS once</text>
+<text x="89.0" y="627" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">ARCH 1 · IMPL 1 · VER 1</text>
+<line x1="225.0" y1="634" x2="225.0" y2="659.0" stroke="#6e7e93" stroke-width="1.5"/>
+<path d="M129.0,684 V659.0 H321.0 V684" fill="none" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="39.0" y="684" width="180" height="54" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="49.0" y="692" width="58" height="20" rx="4" fill="#ffffff" stroke="#8f5a00"/>
+<circle cx="58.0" cy="702" r="3" fill="#8f5a00"/>
+<text x="65.0" y="706.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#8f5a00" text-anchor="start">ARCH</text>
+<text x="49.0" y="728" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#0e1a2b" text-anchor="start">arch/notify.md#retry</text>
+<text x="113.0" y="706.5" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">design</text>
+<rect x="231.0" y="684" width="180" height="54" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="241.0" y="692" width="58" height="20" rx="4" fill="#ffffff" stroke="#8f5a00"/>
+<circle cx="250.0" cy="702" r="3" fill="#8f5a00"/>
+<text x="257.0" y="706.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#8f5a00" text-anchor="start">IMPL</text>
+<text x="241.0" y="728" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#0e1a2b" text-anchor="start">src/sms.py:88</text>
+<text x="305.0" y="706.5" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">source</text>
+<path d="M375.0,599.0 H454 V786" fill="none" stroke="#6e7e93" stroke-width="1.5"/>
+<path d="M454,786 H129.0 V800" fill="none" stroke="#6e7e93" stroke-width="1.5"/>
+<line x1="321.0" y1="786" x2="321.0" y2="800" stroke="#6e7e93" stroke-width="1.5"/>
+<rect x="39.0" y="800" width="180" height="54" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="49.0" y="808" width="49" height="20" rx="4" fill="#ffffff" stroke="#0a7a55"/>
+<circle cx="58.0" cy="818" r="3" fill="#0a7a55"/>
+<text x="65.0" y="822.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="start">VER</text>
+<rect x="153.0" y="808" width="58" height="18" rx="9" fill="#dcf3e9"/>
+<text x="182.0" y="821" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">passed</text>
+<text x="49.0" y="844" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#0e1a2b" text-anchor="start">test_sms_retry_once</text>
+<text x="104.0" y="822.5" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">testcase</text>
+<rect x="231.0" y="800" width="180" height="54" rx="8" fill="#ffffff" stroke="#dbe2eb"/>
+<rect x="241.0" y="808" width="49" height="20" rx="4" fill="#ffffff" stroke="#0a7a55"/>
+<circle cx="250.0" cy="818" r="3" fill="#0a7a55"/>
+<text x="257.0" y="822.5" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="start">VER</text>
+<rect x="345.0" y="808" width="58" height="18" rx="9" fill="#dcf3e9"/>
+<text x="374.0" y="821" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#0a7a55" text-anchor="middle">passed</text>
+<text x="241.0" y="844" font-family="JetBrains Mono, monospace" font-size="11" font-weight="normal" fill="#0e1a2b" text-anchor="start">test_sms_stops_retry</text>
+<text x="296.0" y="822.5" font-family="Inter, sans-serif" font-size="10.5" font-weight="normal" fill="#6e7e93" text-anchor="start">testcase</text>
+<text x="448" y="780" font-family="Inter, sans-serif" font-size="10" font-weight="normal" fill="#6e7e93" text-anchor="end">verified by</text>
+</g>
+<text x="30" y="1012" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#0e1a2b" text-anchor="start">Band colors (Light, derived from the palette)</text>
+<rect x="30" y="1026" width="34" height="22" rx="4" fill="#f6f9fc" stroke="#dbe2eb"/>
+<text x="72" y="1042" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">L0  #f6f9fc</text>
+<rect x="235" y="1026" width="34" height="22" rx="4" fill="#eff4fa" stroke="#dbe2eb"/>
+<text x="277" y="1042" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">L1  #eff4fa</text>
+<rect x="440" y="1026" width="34" height="22" rx="4" fill="#e8eff8" stroke="#dbe2eb"/>
+<text x="482" y="1042" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">L2  #e8eff8</text>
+<rect x="645" y="1026" width="34" height="22" rx="4" fill="#e1eaf5" stroke="#dbe2eb"/>
+<text x="687" y="1042" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">L3  #e1eaf5</text>
+<rect x="850" y="1026" width="34" height="22" rx="4" fill="#dae5f2" stroke="#dbe2eb"/>
+<text x="892" y="1042" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">L4  #dae5f2</text>
+<rect x="1055" y="1026" width="34" height="22" rx="4" fill="#fbf4e6" stroke="#dbe2eb"/>
+<text x="1097" y="1042" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">ARCH · IMPL  #fbf4e6</text>
+<rect x="1260" y="1026" width="34" height="22" rx="4" fill="#e8f6ef" stroke="#dbe2eb"/>
+<text x="1302" y="1042" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">VER  #e8f6ef</text>
+<text x="30" y="1138" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">Bands follow depth only, never the kind: L0 is whatever sits on top (HLR, a Lastenheft item, or plain REQ). The band label lists the kinds found at that level.</text>
+<text x="30" y="1078" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">Rules: band height follows content, not depth; a missing level is not drawn as an empty band; requirement levels deepen one step per level up to L4; deeper levels keep the L4 color and only the dashed divider marks them.</text>
+<text x="30" y="1098" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">Divider: 1 px, #a9b6c8, dash 5/4. Connectors stay solid: Light ink-faint #6e7e93, Dark line-strong #4f709c. VER links leave the leaf requirement on the right rail and bypass the ARCH · IMPL band.</text>
+<text x="30" y="1118" font-family="Inter, sans-serif" font-size="12" font-weight="normal" fill="#4b5c73" text-anchor="start">Dark: bands get darker with depth so bg-1 cards stay on top: L0 #0a1b33, L1 #08182e, L2 #071529, L3 #061224, L4 #050f1f; ARCH · IMPL #221c0f, VER #082320; divider #3a5578.</text>
+</svg>
