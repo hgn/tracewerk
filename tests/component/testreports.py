@@ -51,7 +51,7 @@ class CheckReports(TracewerkTest):
         expected_keys = {
             "id", "title", "status", "coverage_rule", "covered", "verification_state", "note",
             "attributes", "file", "line", "parent_ids", "child_ids", "arch_links",
-            "impl_links", "ver_static_links", "ver_tests",
+            "impl_links", "ver_static_links", "ver_tests", "origin",
         }
         self.assertEqual(set(report), {
             "schema_version", "status", "gate_mode", "coverage_threshold", "summary",
@@ -73,11 +73,13 @@ class CheckReports(TracewerkTest):
             "id": CHILD, "title": "Child", "status": "active", "coverage_rule": "all",
             "covered": True, "verification_state": "verified", "note": "See CI evidence",
             "attributes": {"owner": "operations"}, "file": req_file, "line": 2,
+            "origin": "workspace",
             "parent_ids": [PARENT], "child_ids": [],
-            "arch_links": [{"file": "src/evidence.txt", "line": 2}],
-            "impl_links": [{"file": "src/evidence.txt", "line": 1}],
-            "ver_static_links": [{"file": "src/evidence.txt", "line": 3}],
-            "ver_tests": [{"classname": "Suite", "name": f"TW_VER_{CHILD}", "outcome": "passed"}],
+            "arch_links": [{"file": "src/evidence.txt", "line": 2, "origin": "workspace"}],
+            "impl_links": [{"file": "src/evidence.txt", "line": 1, "origin": "workspace"}],
+            "ver_static_links": [{"file": "src/evidence.txt", "line": 3, "origin": "workspace"}],
+            "ver_tests": [{"classname": "Suite", "name": f"TW_VER_{CHILD}", "outcome": "passed",
+                           "origin": "workspace"}],
         })
         self.assertEqual(
             [(r["id"], r["title"], r["covered"], r["verification_state"], r["file"], r["line"])
