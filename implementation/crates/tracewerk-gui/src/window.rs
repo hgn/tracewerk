@@ -150,6 +150,7 @@ pub struct TracewerkWindow {
     category_search_focus: FocusHandle,
     repair_search_focus: FocusHandle,
     draft_title_focus: FocusHandle,
+    draft_category_focus: FocusHandle,
     draft_description_focus: FocusHandle,
     analysis_focus: window_focus::AnalysisControlFocus,
     tree_scroll: UniformListScrollHandle,
@@ -232,6 +233,7 @@ impl TracewerkWindow {
             category_search_focus: cx.focus_handle(),
             repair_search_focus: cx.focus_handle(),
             draft_title_focus: cx.focus_handle(),
+            draft_category_focus: cx.focus_handle(),
             draft_description_focus: cx.focus_handle(),
             analysis_focus: window_focus::AnalysisControlFocus::new(cx),
             tree_scroll: UniformListScrollHandle::new(),
@@ -438,6 +440,7 @@ impl Render for TracewerkWindow {
                             && !this.category_search_focus.is_focused(window)
                             && !this.repair_search_focus.is_focused(window)
                             && !this.draft_title_focus.is_focused(window)
+                            && !this.draft_category_focus.is_focused(window)
                             && !this.draft_description_focus.is_focused(window) =>
                     {
                         Some(Shortcut::Space)
