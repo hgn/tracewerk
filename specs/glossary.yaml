@@ -372,3 +372,15 @@ terms:
       Every card in the Specify refinement view and every card in the five Trace lanes
       (HLR or Parent, REQ, ARCH, IMPL and VER). Inspector chips are not evidence cards.
     forbidden_aliases: []
+
+  - term: release archive
+    definition: >-
+      The tar.gz file with the executables, README and licence texts of one published
+      version for Linux x86_64.
+    forbidden_aliases: []
+
+  - term: third-party licence notice
+    definition: >-
+      The file THIRD-PARTY-LICENSES in the release archive. It lists all third-party parts
+      in the executables with their licence texts.
+    forbidden_aliases: []
