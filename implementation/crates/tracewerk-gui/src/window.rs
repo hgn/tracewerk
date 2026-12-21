@@ -146,6 +146,41 @@ pub(crate) fn apply_theme_fonts(cx: &mut App) {
     });
 }
 
+/// Register the embedded fonts and initialize the toolkit theme so `gpui_kit::init`
+/// never probes host fonts (which panics on minimal Linux hosts without DejaVu Sans Mono).
+pub(crate) fn init_kit_with_embedded_fonts(cx: &mut App) {
+    init_kit_with_embedded_fonts_using(cx, gpui_kit::init);
+}
+
+fn init_kit_with_embedded_fonts_using(cx: &mut App, init_kit: impl FnOnce(&mut App)) {
+    cx.text_system()
+        .add_fonts(
+            fonts::embedded_fonts()
+                .into_iter()
+                .map(std::borrow::Cow::Borrowed)
+                .collect(),
+        )
+        .expect("embedded fonts load");
+    let mut theme = gpui_kit::component::Theme::default();
+    theme.font_family = fonts::INTER.into();
+    theme.mono_font_family = fonts::JETBRAINS_MONO.into();
+    cx.set_global(theme);
+    init_kit(cx);
+    let (light_theme, dark_theme) = {
+        let registry = gpui_kit::component::ThemeRegistry::global(cx);
+        (
+            registry.default_light_theme().clone(),
+            registry.default_dark_theme().clone(),
+        )
+    };
+    gpui_kit::component::Theme::update(cx, |theme| {
+        theme.light_theme = light_theme;
+        theme.dark_theme = dark_theme;
+    });
+    gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Light, None, cx);
+    apply_theme_font_size(cx, tokens::DisplayScale::Standard);
+}
+
 pub struct TracewerkWindow {
     model: ViewModel,
     theme: tokens::Theme,
@@ -622,8 +657,7 @@ pub fn run_with_start(
     gpui_kit::application()
         .with_assets(tracewerk_gui::icons::TracewerkAssets)
         .run(move |cx: &mut App| {
-            gpui_kit::init(cx);
-            apply_theme_font_size(cx, tokens::DisplayScale::Standard);
+            init_kit_with_embedded_fonts(cx);
             cx.bind_keys([
                 KeyBinding::new("ctrl-q", QuitApp, None),
                 KeyBinding::new("ctrl-o", OpenWorkspace, None),
@@ -634,15 +668,6 @@ pub fn run_with_start(
                 KeyBinding::new("ctrl-f", FindAction, None),
                 KeyBinding::new("alt-left", BackAction, None),
             ]);
-            cx.text_system()
-                .add_fonts(
-                    fonts::embedded_fonts()
-                        .into_iter()
-                        .map(std::borrow::Cow::Borrowed)
-                        .collect(),
-                )
-                .expect("embedded fonts load");
-            apply_theme_fonts(cx);
             cx.activate(true);
             let mut options = gpui::WindowOptions {
                 app_id: Some(icons::APP_ID.to_string()),
