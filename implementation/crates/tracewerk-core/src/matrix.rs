@@ -1,6 +1,6 @@
 //! Coverage matrix query and audit CSV export (`REQ-0139`, `REQ-0140`, `REQ-0141`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde::Serialize;
@@ -121,6 +121,26 @@ fn req_group(req: &ReportRequirement) -> Option<String> {
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .map(str::to_string)
+}
+
+/// Returns the site path segment (third `:`-separated segment) of a group path.
+pub fn site_segment(group: &str) -> Option<&str> {
+    group
+        .split(':')
+        .nth(2)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+/// Returns sorted unique site path segments across all requirements in a report.
+pub fn available_matrix_sites(report: &CheckReport) -> Vec<String> {
+    let mut sites = BTreeSet::new();
+    for req in &report.requirements {
+        if let Some(site) = req_group(req).as_deref().and_then(site_segment) {
+            sites.insert(site.to_string());
+        }
+    }
+    sites.into_iter().collect()
 }
 
 fn matches_group(group: Option<&str>, target: &str, descendants: bool) -> bool {
@@ -316,9 +336,7 @@ pub fn query_matrix_with_workspace(
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            let has_site = group
-                .as_deref()
-                .is_some_and(|g| g.split(':').any(|seg| seg == site));
+            let has_site = group.as_deref().and_then(site_segment) == Some(site);
             if !has_site {
                 continue;
             }
