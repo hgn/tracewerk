@@ -155,6 +155,7 @@ pub struct TracewerkWindow {
     analysis_focus: window_focus::AnalysisControlFocus,
     tree_scroll: UniformListScrollHandle,
     last_tree_scroll_offset: usize,
+    saved_tree_scroll_px: Option<(usize, gpui::Point<gpui::Pixels>)>,
     /// Focus ID whose refinement graph shows all cards instead of the capped set.
     refine_graph_expanded: Option<String>,
     revision_error: Option<(String, String)>,
@@ -238,6 +239,7 @@ impl TracewerkWindow {
             analysis_focus: window_focus::AnalysisControlFocus::new(cx),
             tree_scroll: UniformListScrollHandle::new(),
             last_tree_scroll_offset: 0,
+            saved_tree_scroll_px: None,
             refine_graph_expanded: None,
             revision_error: None,
             bench: bench::BenchState::from_env(launch_start),
@@ -300,6 +302,21 @@ impl TracewerkWindow {
         else {
             return;
         };
+        let exact_offset = {
+            let state = self.tree_scroll.0.borrow();
+            state
+                .deferred_scroll_to_item
+                .is_none()
+                .then(|| state.base_handle.offset())
+        };
+        if let Some(px_offset) = exact_offset {
+            self.saved_tree_scroll_px = Some((top, px_offset));
+        } else if self
+            .saved_tree_scroll_px
+            .is_some_and(|(saved_row, _)| saved_row != top)
+        {
+            self.saved_tree_scroll_px = None;
+        }
         if top != self.last_tree_scroll_offset {
             self.model.set_tree_scroll_offset(top);
             self.last_tree_scroll_offset = top;
@@ -308,7 +325,7 @@ impl TracewerkWindow {
 
     pub(super) fn restore_tree_scroll_to_handle(&mut self) {
         let offset = self.model.tree_scroll_offset();
-        self.tree_scroll.scroll_to_item(offset, ScrollStrategy::Top);
+        apply_tree_scroll(&self.tree_scroll, offset, &mut self.saved_tree_scroll_px);
         self.last_tree_scroll_offset = offset;
     }
 
@@ -346,7 +363,7 @@ impl Render for TracewerkWindow {
         let scale = self.display_scale;
         let offset = self.model.tree_scroll_offset();
         if offset != self.last_tree_scroll_offset {
-            self.tree_scroll.scroll_to_item(offset, ScrollStrategy::Top);
+            apply_tree_scroll(&self.tree_scroll, offset, &mut self.saved_tree_scroll_px);
             self.last_tree_scroll_offset = offset;
         } else {
             self.sync_tree_scroll_from_handle();
@@ -722,6 +739,23 @@ fn first_visible_tree_row(scroll: &UniformListScrollHandle, row_count: usize) ->
     let scroll_top = (-f32::from(state.base_handle.offset().y)).max(0.0);
     let idx = (scroll_top / row_height).floor() as usize;
     Some(idx.min(row_count.saturating_sub(1)))
+}
+
+fn apply_tree_scroll(
+    scroll: &UniformListScrollHandle,
+    offset: usize,
+    saved_px: &mut Option<(usize, gpui::Point<gpui::Pixels>)>,
+) {
+    if let Some((saved_row, px_offset)) = *saved_px
+        && saved_row == offset
+    {
+        let mut state = scroll.0.borrow_mut();
+        state.deferred_scroll_to_item = None;
+        state.base_handle.set_offset(px_offset);
+        return;
+    }
+    *saved_px = None;
+    scroll.scroll_to_item(offset, ScrollStrategy::Top);
 }
 
 #[cfg(test)]
