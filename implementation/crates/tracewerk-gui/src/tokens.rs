@@ -48,6 +48,46 @@ pub const COLORS: &[ColorToken] = &[
         light: 0x7d8ea6,
     },
     ColorToken {
+        name: "band-l0",
+        dark: 0x0a1b33,
+        light: 0xf6f9fc,
+    },
+    ColorToken {
+        name: "band-l1",
+        dark: 0x08182e,
+        light: 0xeff4fa,
+    },
+    ColorToken {
+        name: "band-l2",
+        dark: 0x071529,
+        light: 0xe8eff8,
+    },
+    ColorToken {
+        name: "band-l3",
+        dark: 0x061224,
+        light: 0xe1eaf5,
+    },
+    ColorToken {
+        name: "band-l4",
+        dark: 0x050f1f,
+        light: 0xdae5f2,
+    },
+    ColorToken {
+        name: "band-evidence",
+        dark: 0x221c0f,
+        light: 0xfbf4e6,
+    },
+    ColorToken {
+        name: "band-ver",
+        dark: 0x082320,
+        light: 0xe8f6ef,
+    },
+    ColorToken {
+        name: "band-divider",
+        dark: 0x3a5578,
+        light: 0xa9b6c8,
+    },
+    ColorToken {
         name: "ink",
         dark: 0xe6edf7,
         light: 0x0e1a2b,
@@ -526,9 +566,98 @@ pub const TEXT_PAIRS: &[ContrastPair] = &[
     },
 ];
 
-pub const SURFACES: &[&str] = &["bg-0", "bg-1", "bg-2", "bg-3", "accent-soft"];
+pub const SURFACES: &[&str] = &[
+    "bg-0",
+    "bg-1",
+    "bg-2",
+    "bg-3",
+    "accent-soft",
+    "band-l0",
+    "band-l1",
+    "band-l2",
+    "band-l3",
+    "band-l4",
+    "band-evidence",
+    "band-ver",
+];
 pub const TEXT_ON_SURFACES: &[&str] = &["ink", "ink-muted"];
 pub const CONTROL_ON_SURFACES: &[&str] = &["ink-muted", "focus"];
+
+pub const BAND_CONNECTOR_PAIRS_LIGHT: &[ContrastPair] = &[
+    ContrastPair {
+        role: "connector-band-l0",
+        fg: "ink-faint",
+        bg: "band-l0",
+    },
+    ContrastPair {
+        role: "connector-band-l1",
+        fg: "ink-faint",
+        bg: "band-l1",
+    },
+    ContrastPair {
+        role: "connector-band-l2",
+        fg: "ink-faint",
+        bg: "band-l2",
+    },
+    ContrastPair {
+        role: "connector-band-l3",
+        fg: "ink-faint",
+        bg: "band-l3",
+    },
+    ContrastPair {
+        role: "connector-band-l4",
+        fg: "ink-faint",
+        bg: "band-l4",
+    },
+    ContrastPair {
+        role: "connector-band-evidence",
+        fg: "ink-faint",
+        bg: "band-evidence",
+    },
+    ContrastPair {
+        role: "connector-band-ver",
+        fg: "ink-faint",
+        bg: "band-ver",
+    },
+];
+
+pub const BAND_CONNECTOR_PAIRS_DARK: &[ContrastPair] = &[
+    ContrastPair {
+        role: "connector-band-l0",
+        fg: "line-strong",
+        bg: "band-l0",
+    },
+    ContrastPair {
+        role: "connector-band-l1",
+        fg: "line-strong",
+        bg: "band-l1",
+    },
+    ContrastPair {
+        role: "connector-band-l2",
+        fg: "line-strong",
+        bg: "band-l2",
+    },
+    ContrastPair {
+        role: "connector-band-l3",
+        fg: "line-strong",
+        bg: "band-l3",
+    },
+    ContrastPair {
+        role: "connector-band-l4",
+        fg: "line-strong",
+        bg: "band-l4",
+    },
+    ContrastPair {
+        role: "connector-band-evidence",
+        fg: "line-strong",
+        bg: "band-evidence",
+    },
+    ContrastPair {
+        role: "connector-band-ver",
+        fg: "line-strong",
+        bg: "band-ver",
+    },
+];
 
 pub const UI_CONTRAST_PAIRS: &[ContrastPair] = &[
     ContrastPair {

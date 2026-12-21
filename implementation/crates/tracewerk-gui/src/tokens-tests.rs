@@ -136,8 +136,8 @@ fn req_0089_all_token_pairs_meet_wcag_contrast_in_light_and_dark() {
             }
         }
 
-        // Check textOnSurfaces across all surfaces (>= 4.5:1 for ink on bg-0..bg-3/accent-soft;
-        // ink-muted on bg-0..bg-2 >= 4.5:1 per tokens.json usage note)
+        // Check textOnSurfaces across all surfaces (>= 4.5:1 for ink on all surfaces;
+        // ink-muted on bg-0..bg-2 and every level band >= 4.5:1)
         for surface in SURFACES {
             let bg = color_value(surface, theme).expect("surface");
             let fg_ink = color_value("ink", theme).expect("ink");
@@ -147,7 +147,19 @@ fn req_0089_all_token_pairs_meet_wcag_contrast_in_light_and_dark() {
                     "{theme_key} ink on {surface}: {ratio:.2}:1 < 4.5:1"
                 ));
             }
-            if matches!(*surface, "bg-0" | "bg-1" | "bg-2") {
+            if matches!(
+                *surface,
+                "bg-0"
+                    | "bg-1"
+                    | "bg-2"
+                    | "band-l0"
+                    | "band-l1"
+                    | "band-l2"
+                    | "band-l3"
+                    | "band-l4"
+                    | "band-evidence"
+                    | "band-ver"
+            ) {
                 let fg_muted = color_value("ink-muted", theme).expect("ink-muted");
                 let ratio = contrast_ratio(fg_muted, bg);
                 if ratio < 4.5 {
@@ -155,6 +167,23 @@ fn req_0089_all_token_pairs_meet_wcag_contrast_in_light_and_dark() {
                         "{theme_key} ink-muted on {surface}: {ratio:.2}:1 < 4.5:1"
                     ));
                 }
+            }
+        }
+
+        // Check band connector pairs (>= 3.0:1): ink-faint in Light, line-strong in Dark.
+        let band_connectors = match theme {
+            Theme::Light => BAND_CONNECTOR_PAIRS_LIGHT,
+            Theme::Dark => BAND_CONNECTOR_PAIRS_DARK,
+        };
+        for pair in band_connectors {
+            let fg = color_value(pair.fg, theme).expect("band connector fg");
+            let bg = color_value(pair.bg, theme).expect("band connector bg");
+            let ratio = contrast_ratio(fg, bg);
+            if ratio < 3.0 {
+                below_limit.push(format!(
+                    "{theme_key} band connector {} ({} on {}): {ratio:.2}:1 < 3.0:1",
+                    pair.role, pair.fg, pair.bg
+                ));
             }
         }
 
