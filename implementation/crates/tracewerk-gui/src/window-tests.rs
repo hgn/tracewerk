@@ -499,6 +499,40 @@ fn dark_theme_switches_gpui_kit_components_to_dark() {
     assert!(checked.load(std::sync::atomic::Ordering::SeqCst));
 }
 
+#[test]
+fn req_0164_active_theme_uses_only_embedded_font_families() {
+    let checked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let checked_in_app = checked.clone();
+
+    gpui_kit::platform::headless().run(move |cx: &mut App| {
+        gpui_kit::init(cx);
+        cx.spawn(async move |cx| {
+            cx.update(|cx| {
+                for theme in tokens::Theme::ALL {
+                    TracewerkWindow::sync_kit_theme(theme, cx);
+                    let kit_theme = gpui_kit::component::Theme::global(cx);
+                    assert!(
+                        fonts::FONT_FAMILIES.contains(&kit_theme.font_family.as_ref()),
+                        "{theme:?} theme ui font {:?} is not an embedded family",
+                        kit_theme.font_family
+                    );
+                    assert!(
+                        fonts::FONT_FAMILIES.contains(&kit_theme.mono_font_family.as_ref()),
+                        "{theme:?} theme mono font {:?} is not an embedded family",
+                        kit_theme.mono_font_family
+                    );
+                    assert_eq!(kit_theme.font_family.as_ref(), fonts::INTER);
+                    assert_eq!(kit_theme.mono_font_family.as_ref(), fonts::JETBRAINS_MONO);
+                }
+                checked_in_app.store(true, std::sync::atomic::Ordering::SeqCst);
+                cx.quit();
+            });
+        })
+        .detach();
+    });
+    assert!(checked.load(std::sync::atomic::Ordering::SeqCst));
+}
+
 #[gpui::test]
 fn req_0129_req_0101_global_jump_focus_editing_and_clipboard(cx: &mut gpui::TestAppContext) {
     use gpui_kit::component::{Theme, WindowExt as _};

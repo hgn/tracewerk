@@ -139,6 +139,13 @@ pub(crate) fn apply_theme_font_size(cx: &mut App, scale: tokens::DisplayScale) {
     apply_theme_font_size_to_theme(gpui_kit::component::Theme::global_mut(cx), scale);
 }
 
+pub(crate) fn apply_theme_fonts(cx: &mut App) {
+    gpui_kit::component::Theme::update(cx, |theme| {
+        theme.font_family = fonts::INTER.into();
+        theme.mono_font_family = fonts::JETBRAINS_MONO.into();
+    });
+}
+
 pub struct TracewerkWindow {
     model: ViewModel,
     theme: tokens::Theme,
@@ -195,15 +202,22 @@ impl TracewerkWindow {
     fn sync_kit_theme(theme: tokens::Theme, cx: &mut App) {
         use gpui_kit::component::theme::{Theme as KitTheme, ThemeMode};
         let dark = matches!(theme, tokens::Theme::Dark);
-        if cx.has_global::<KitTheme>() && KitTheme::global(cx).mode.is_dark() == dark {
-            return;
+        let mode_matches =
+            cx.has_global::<KitTheme>() && KitTheme::global(cx).mode.is_dark() == dark;
+        if !mode_matches {
+            let mode = if dark {
+                ThemeMode::Dark
+            } else {
+                ThemeMode::Light
+            };
+            KitTheme::change(mode, None, cx);
         }
-        let mode = if dark {
-            ThemeMode::Dark
-        } else {
-            ThemeMode::Light
-        };
-        KitTheme::change(mode, None, cx);
+        let current = KitTheme::global(cx);
+        if current.font_family.as_ref() != fonts::INTER
+            || current.mono_font_family.as_ref() != fonts::JETBRAINS_MONO
+        {
+            apply_theme_fonts(cx);
+        }
     }
 
     pub fn new(
@@ -628,6 +642,7 @@ pub fn run_with_start(
                         .collect(),
                 )
                 .expect("embedded fonts load");
+            apply_theme_fonts(cx);
             cx.activate(true);
             let mut options = gpui::WindowOptions {
                 app_id: Some(icons::APP_ID.to_string()),
