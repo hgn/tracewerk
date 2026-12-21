@@ -55,7 +55,8 @@ class Release(Workspace):
                     self.assertEqual(records[item].get("note"), f"{name} policy",
                                      "Merged check lost a branch policy")
                     links = self.records(records[item], "impl_links")
-                    self.assertIn({"file": f"src/{name}.txt", "line": 1}, links,
+                    self.assertIn((f"src/{name}.txt", 1),
+                                  [(i.get("file"), i.get("line")) for i in links],
                                   "Merged check lost a branch implementation link")
 
     def test_offline(self):

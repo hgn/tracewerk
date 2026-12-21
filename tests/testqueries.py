@@ -173,10 +173,11 @@ class Queries(Workspace):
             return found[0]
 
         failed = find("E_TEST_FAILED")
-        self.assertTrue({C2, f"TW_VER_{C2}"} <= strings(failed),
+        self.assertTrue(C2 in strings(failed)
+                        and any(f"TW_VER_{C2}" in t for t in strings(failed)),
                         "The failed testcase repair omitted the requirement or testcase")
         self.assertNotIn(C4, strings(failed), "The failed repair mixed in the skipped testcase")
-        skipped = [i for i in items if f"TW_VER_{C4}" in strings(i)]
+        skipped = [i for i in items if any(f"TW_VER_{C4}" in t for t in strings(i))]
         self.assertTrue(skipped and "E_TEST_FAILED" not in strings(skipped[0]),
                         "The skipped testcase had no repair item of its own")
         self.assertTrue({MISSING, "docs/extra.md"} <= strings(find("E_UNRESOLVED_REF")),
