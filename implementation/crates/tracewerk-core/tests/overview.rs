@@ -110,7 +110,7 @@ fn req_0129_req_0141_overview_matches_core_analysis_on_northline_and_market_bell
         let expected_ver_links = report
             .requirements
             .iter()
-            .filter(|r| !r.ver_static_links.is_empty())
+            .filter(|r| !r.ver_static_links.is_empty() || !r.ver_tests.is_empty())
             .count();
         assert_eq!(band_count("requirements"), report.summary.total);
         assert_eq!(band_count("arch_impl_links"), expected_arch_impl);
@@ -269,5 +269,53 @@ fn arch_impl_links_counts_requirements_with_either_role() {
         .find(|b| b.key == "arch_impl_links")
         .expect("arch_impl_links band");
     assert_eq!(band.count, 6);
+    assert_eq!(band.sample_id.as_deref(), Some("REQ-0001"));
+}
+
+#[test]
+fn req_0129_ver_links_counts_requirements_with_static_ver_or_junit_testcase() {
+    let mut junit_only = stub_requirement("REQ-0001", vec![], vec![stub_location("src/a.rs", 1)]);
+    junit_only.covered = true;
+    junit_only.verification_state = tracewerk_core::verdict::VerificationState::Verified;
+    junit_only
+        .ver_tests
+        .push(tracewerk_core::coverage::VerTest {
+            classname: "tests::smoke".to_string(),
+            name: "TW_VER_REQ_0001_passes".to_string(),
+            outcome: "passed",
+            origin: "default".to_string(),
+        });
+
+    let report = tracewerk_core::report::CheckReport {
+        schema_version: tracewerk_core::report::REPORT_SCHEMA_VERSION,
+        status: "pass",
+        gate_mode: "strict",
+        coverage_threshold: 0.0,
+        summary: tracewerk_core::report::ReportSummary {
+            total: 1,
+            active: 1,
+            waived: 0,
+            deprecated: 0,
+            covered: 1,
+            uncovered: 0,
+            coverage_percent: 100.0,
+        },
+        requirements: vec![junit_only],
+        violations: Vec::new(),
+        warnings: Vec::new(),
+    };
+
+    let overview = query_overview(
+        &report,
+        &std::collections::BTreeMap::new(),
+        &OverviewQuery::default(),
+    );
+    let band = overview
+        .flow
+        .bands
+        .iter()
+        .find(|b| b.key == "ver_links")
+        .expect("ver_links band");
+    assert_eq!(band.count, 1);
     assert_eq!(band.sample_id.as_deref(), Some("REQ-0001"));
 }

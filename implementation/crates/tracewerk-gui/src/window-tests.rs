@@ -499,6 +499,65 @@ fn dark_theme_switches_gpui_kit_components_to_dark() {
     assert!(checked.load(std::sync::atomic::Ordering::SeqCst));
 }
 
+#[test]
+fn req_0164_active_theme_uses_only_embedded_font_families() {
+    use gpui_kit::component::{Theme as KitTheme, ThemeRegistry};
+
+    let checked = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let checked_in_app = checked.clone();
+    let kit_init_saw_embedded = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let kit_init_saw_embedded_in_app = kit_init_saw_embedded.clone();
+
+    gpui_kit::platform::headless().run(move |cx: &mut App| {
+        init_kit_with_embedded_fonts_using(cx, |cx| {
+            assert!(
+                cx.has_global::<KitTheme>(),
+                "Theme global must be set before gpui_kit::init so it never probes host fonts"
+            );
+            let kit_theme = KitTheme::global(cx);
+            assert_eq!(kit_theme.font_family.as_ref(), fonts::INTER);
+            assert_eq!(kit_theme.mono_font_family.as_ref(), fonts::JETBRAINS_MONO);
+            let installed = cx.text_system().all_font_names();
+            assert!(installed.iter().any(|name| name == fonts::INTER));
+            assert!(installed.iter().any(|name| name == fonts::JETBRAINS_MONO));
+            kit_init_saw_embedded_in_app.store(true, std::sync::atomic::Ordering::SeqCst);
+            gpui_kit::init(cx);
+        });
+        cx.spawn(async move |cx| {
+            cx.update(|cx| {
+                let registry = ThemeRegistry::global(cx);
+                let expected_light = registry.default_light_theme().name.clone();
+                let expected_dark = registry.default_dark_theme().name.clone();
+                let kit_theme = KitTheme::global(cx);
+                assert_eq!(kit_theme.light_theme.name, expected_light);
+                assert_eq!(kit_theme.dark_theme.name, expected_dark);
+
+                for theme in tokens::Theme::ALL {
+                    TracewerkWindow::sync_kit_theme(theme, cx);
+                    let kit_theme = KitTheme::global(cx);
+                    assert!(
+                        fonts::FONT_FAMILIES.contains(&kit_theme.font_family.as_ref()),
+                        "{theme:?} theme ui font {:?} is not an embedded family",
+                        kit_theme.font_family
+                    );
+                    assert!(
+                        fonts::FONT_FAMILIES.contains(&kit_theme.mono_font_family.as_ref()),
+                        "{theme:?} theme mono font {:?} is not an embedded family",
+                        kit_theme.mono_font_family
+                    );
+                    assert_eq!(kit_theme.font_family.as_ref(), fonts::INTER);
+                    assert_eq!(kit_theme.mono_font_family.as_ref(), fonts::JETBRAINS_MONO);
+                }
+                checked_in_app.store(true, std::sync::atomic::Ordering::SeqCst);
+                cx.quit();
+            });
+        })
+        .detach();
+    });
+    assert!(kit_init_saw_embedded.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(checked.load(std::sync::atomic::Ordering::SeqCst));
+}
+
 #[gpui::test]
 fn req_0129_req_0101_global_jump_focus_editing_and_clipboard(cx: &mut gpui::TestAppContext) {
     use gpui_kit::component::{Theme, WindowExt as _};
