@@ -33,3 +33,35 @@ requirements:
       - "TW:REF:0EE2960E0F7C88C3"
     attributes:
       area: communication
+
+  - id: "TW:DEF:0EEBB73723D936DE"
+    title: Print a receipt for a prepaid order
+    description: Print the order number and confirm full payment on the receipt.
+    attributes:
+      kind: REQ
+
+  - id: "TW:DEF:0EEBBF2D5BE49791"
+    title: Handle pickup problems
+    description: Help counter staff resolve problems when customers collect their orders.
+    attributes:
+      kind: HLR
+
+  - id: "TW:DEF:0EEBB9E4108ECF73"
+    title: Resolve missing pickup orders
+    refines:
+      - "TW:REF:0EEBBF2D5BE49791"
+
+  - id: "TW:DEF:0EEBBFEED40DBBBA"
+    title: Report orders missing from the pickup shelf
+    refines:
+      - "TW:REF:0EEBB9E4108ECF73"
+
+  - id: "TW:DEF:0EEBB99610151CC3"
+    title: Show a missing order notice at the counter
+    refines:
+      - "TW:REF:0EEBBFEED40DBBBA"
+
+  - id: "TW:DEF:0EEBBD5014F36CE7"
+    title: Include the order number in the missing order notice
+    refines:
+      - "TW:REF:0EEBB99610151CC3"

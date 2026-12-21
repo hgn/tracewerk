@@ -10,3 +10,10 @@ number shown on the same screen.
 
 The order service is the only place that decides whether an order is ready. The
 counter screen and the customer page both ask it and never keep their own copy.
+
+## Missing order notice
+
+TW:ARCH:0EEBBD5014F36CE7
+
+The counter screen puts the order number in the missing order notice so staff
+can match the notice to the customer's receipt.

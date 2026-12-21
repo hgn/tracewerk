@@ -4,13 +4,13 @@
   "gate_mode": "strict",
   "coverage_threshold": 40.0,
   "summary": {
-    "total": 9,
-    "active": 9,
+    "total": 15,
+    "active": 15,
     "waived": 0,
     "deprecated": 0,
-    "covered": 4,
+    "covered": 10,
     "uncovered": 5,
-    "coverage_percent": 44.44
+    "coverage_percent": 66.67
   },
   "requirements": [
     {
@@ -331,6 +331,171 @@
         "0EE2960E0F7C88C3"
       ],
       "child_ids": [],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EEBB73723D936DE",
+      "title": "Print a receipt for a prepaid order",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "verified",
+      "note": "",
+      "attributes": {
+        "kind": "REQ"
+      },
+      "file": "requirements/pickup.yaml",
+      "line": 37,
+      "parent_ids": [],
+      "child_ids": [],
+      "arch_links": [],
+      "impl_links": [
+        {
+          "file": "src/counter.py",
+          "line": 1
+        }
+      ],
+      "ver_static_links": [
+        {
+          "file": "tests/test_counter.py",
+          "line": 4
+        }
+      ],
+      "ver_tests": [
+        {
+          "classname": "tests.test_counter",
+          "name": "test_prepaid_receipt_TW_VER_0EEBB73723D936DE",
+          "outcome": "passed"
+        }
+      ]
+    },
+    {
+      "id": "0EEBB99610151CC3",
+      "title": "Show a missing order notice at the counter",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "transitive",
+      "note": "",
+      "attributes": {},
+      "file": "requirements/pickup.yaml",
+      "line": 59,
+      "parent_ids": [
+        "0EEBBFEED40DBBBA"
+      ],
+      "child_ids": [
+        "0EEBBD5014F36CE7"
+      ],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EEBB9E4108ECF73",
+      "title": "Resolve missing pickup orders",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "transitive",
+      "note": "",
+      "attributes": {},
+      "file": "requirements/pickup.yaml",
+      "line": 49,
+      "parent_ids": [
+        "0EEBBF2D5BE49791"
+      ],
+      "child_ids": [
+        "0EEBBFEED40DBBBA"
+      ],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EEBBD5014F36CE7",
+      "title": "Include the order number in the missing order notice",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "verified",
+      "note": "",
+      "attributes": {},
+      "file": "requirements/pickup.yaml",
+      "line": 64,
+      "parent_ids": [
+        "0EEBB99610151CC3"
+      ],
+      "child_ids": [],
+      "arch_links": [
+        {
+          "file": "architecture/pickup.md",
+          "line": 16
+        }
+      ],
+      "impl_links": [
+        {
+          "file": "src/counter.py",
+          "line": 6
+        }
+      ],
+      "ver_static_links": [
+        {
+          "file": "tests/test_counter.py",
+          "line": 9
+        }
+      ],
+      "ver_tests": [
+        {
+          "classname": "tests.test_counter",
+          "name": "test_notice_identifies_missing_order_TW_VER_0EEBBD5014F36CE7",
+          "outcome": "passed"
+        }
+      ]
+    },
+    {
+      "id": "0EEBBF2D5BE49791",
+      "title": "Handle pickup problems",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "transitive",
+      "note": "",
+      "attributes": {
+        "kind": "HLR"
+      },
+      "file": "requirements/pickup.yaml",
+      "line": 43,
+      "parent_ids": [],
+      "child_ids": [
+        "0EEBB9E4108ECF73"
+      ],
+      "arch_links": [],
+      "impl_links": [],
+      "ver_static_links": [],
+      "ver_tests": []
+    },
+    {
+      "id": "0EEBBFEED40DBBBA",
+      "title": "Report orders missing from the pickup shelf",
+      "status": "active",
+      "coverage_rule": "all",
+      "covered": true,
+      "verification_state": "transitive",
+      "note": "",
+      "attributes": {},
+      "file": "requirements/pickup.yaml",
+      "line": 54,
+      "parent_ids": [
+        "0EEBB9E4108ECF73"
+      ],
+      "child_ids": [
+        "0EEBB99610151CC3"
+      ],
       "arch_links": [],
       "impl_links": [],
       "ver_static_links": [],
