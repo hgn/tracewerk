@@ -84,6 +84,15 @@ impl WorkspaceAnalysisRequest {
     }
 }
 
+fn resolve_manifest_path(path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        return path.to_path_buf();
+    }
+    std::fs::canonicalize(path)
+        .or_else(|_| std::path::absolute(path))
+        .unwrap_or_else(|_| path.to_path_buf())
+}
+
 fn is_same_manifest(current: &Path, candidate: &Path) -> bool {
     if current == candidate {
         return true;
@@ -357,7 +366,7 @@ impl ViewModel {
         outcome: AnalysisOutcome,
         sources: Vec<SetupSource>,
     ) {
-        self.manifest_path = Some(path.to_path_buf());
+        self.manifest_path = Some(resolve_manifest_path(path));
         self.report = None;
         self.manifest_groups.clear();
         self.manifest_sources = sources;

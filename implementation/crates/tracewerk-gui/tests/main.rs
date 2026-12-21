@@ -1,6 +1,7 @@
 //! Link the static GUI stack once to reduce link time and disk use.
 
 mod app_branding;
+mod bare_manifest_path;
 mod common;
 mod core_boundary;
 mod deps_pin;
