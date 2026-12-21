@@ -19,6 +19,19 @@ pub struct GraphNode {
     pub artifact_kind: ArtifactKind,
     pub id: String,
     pub label: String,
+    pub origin: String,
+}
+
+impl GraphNode {
+    pub fn origin_icon(&self) -> crate::origin_icons::OriginIcon {
+        let role = match self.kind {
+            GraphNodeKind::Arch => crate::origin_icons::EvidenceRole::Arch,
+            GraphNodeKind::Impl => crate::origin_icons::EvidenceRole::Impl,
+            GraphNodeKind::Ver => crate::origin_icons::EvidenceRole::Ver,
+            GraphNodeKind::Requirement => crate::origin_icons::EvidenceRole::Def,
+        };
+        crate::origin_icons::origin_icon(Some(self.origin.as_str()), role)
+    }
 }
 
 /// The selected requirement with its direct parents, children and linked items.
@@ -125,6 +138,7 @@ impl ViewModel {
             artifact_kind: req_kind,
             id: req.id.clone(),
             label: req.title.clone(),
+            origin: req.origin.clone(),
         }];
         for id in req.parent_ids.iter().chain(&req.child_ids) {
             if let Some(ix) = self.cache.requirement_index(id)
@@ -138,6 +152,7 @@ impl ViewModel {
                     ),
                     id: n.id.clone(),
                     label: n.title.clone(),
+                    origin: n.origin.clone(),
                 });
             }
         }
@@ -155,6 +170,7 @@ impl ViewModel {
                         artifact_kind,
                         label: id.clone(),
                         id,
+                        origin: l.origin.clone(),
                     });
                 }
             }

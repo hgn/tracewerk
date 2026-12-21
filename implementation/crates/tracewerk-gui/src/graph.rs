@@ -68,16 +68,24 @@ impl TracewerkWindow {
                 .truncate()
                 .text_size(size("id"))
         };
+        let origin_card_id = format!("{tag}-{}", node.id);
+        let origin_icon = node.origin_icon();
         item.child(
             div()
                 .flex()
                 .items_center()
-                .justify_between()
                 .gap(size("space-2"))
                 .child(Self::kind_chip(
                     node.artifact_kind,
                     if highlighted { "accent-soft" } else { "bg-2" },
                     theme,
+                ))
+                .child(div().flex_1().min_w_0())
+                .child(Self::origin_icon_element(
+                    &origin_card_id,
+                    &origin_icon,
+                    theme,
+                    self.display_scale,
                 ))
                 .child(
                     Self::text(TextRole::Ui, format!("{tag}{hint}"))

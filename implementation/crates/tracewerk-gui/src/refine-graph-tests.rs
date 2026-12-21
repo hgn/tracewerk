@@ -40,6 +40,13 @@ struct DividerRecord {
     solid: bool,
 }
 
+#[derive(Clone, Debug)]
+struct OriginIconRecord {
+    elem_id: String,
+    asset_path: &'static str,
+    display_name: String,
+}
+
 #[derive(Clone, Default)]
 struct Layout {
     bounds: Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>,
@@ -48,6 +55,7 @@ struct Layout {
     ver_path: Rc<RefCell<Vec<gpui::Point<Pixels>>>>,
     bands: Rc<RefCell<Vec<BandRecord>>>,
     dividers: Rc<RefCell<Vec<DividerRecord>>>,
+    origin_icons: Rc<RefCell<Vec<OriginIconRecord>>>,
 }
 
 impl Global for Layout {}
@@ -90,6 +98,21 @@ pub(super) fn record_bounds(name: &'static str, bounds: Bounds<Pixels>, cx: &gpu
 pub(super) fn record_color(name: &'static str, value: Hsla, cx: &gpui::App) {
     if let Some(layout) = cx.try_global::<Layout>() {
         layout.colors.borrow_mut().insert(name, value);
+    }
+}
+
+pub(crate) fn record_origin_icon(
+    elem_id: &str,
+    asset_path: &'static str,
+    display_name: &str,
+    cx: &gpui::App,
+) {
+    if let Some(layout) = cx.try_global::<Layout>() {
+        layout.origin_icons.borrow_mut().push(OriginIconRecord {
+            elem_id: elem_id.to_string(),
+            asset_path,
+            display_name: display_name.to_string(),
+        });
     }
 }
 
@@ -662,4 +685,35 @@ fn level_labels_and_evidence_bands_at_showcase_foci() {
             tokens::color_value(graph_connector_token(theme), theme).unwrap()
         );
     }
+}
+
+#[test] // REQ-0160
+fn evidence_cards_render_origin_icons_at_showcase_leaf() {
+    let layout = layout_showcase_themed(SHOWCASE_DEEP_LEAF_ID, Theme::Dark);
+    let icons = layout.origin_icons.borrow();
+    let arch = icons
+        .iter()
+        .find(|r| r.elem_id.starts_with("origin-icon-architecture-"));
+    let impl_icon = icons
+        .iter()
+        .find(|r| r.elem_id.starts_with("origin-icon-implementation-"));
+    let ver = icons
+        .iter()
+        .find(|r| r.elem_id.starts_with("origin-icon-verification-"));
+
+    assert_eq!(
+        arch.map(|r| (r.asset_path, r.display_name.as_str())),
+        Some(("origin/origin-code.svg", "Workspace")),
+        "ARCH card should render workspace code origin icon; saw {icons:?}"
+    );
+    assert_eq!(
+        impl_icon.map(|r| (r.asset_path, r.display_name.as_str())),
+        Some(("origin/origin-code.svg", "Workspace")),
+        "IMPL card should render workspace code origin icon; saw {icons:?}"
+    );
+    assert_eq!(
+        ver.map(|r| (r.asset_path, r.display_name.as_str())),
+        Some(("origin/origin-test.svg", "Workspace")),
+        "VER card should render workspace test origin icon; saw {icons:?}"
+    );
 }
