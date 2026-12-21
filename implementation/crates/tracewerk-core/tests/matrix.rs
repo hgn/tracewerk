@@ -271,6 +271,7 @@ fn req_0139_junit_cell_aggregates_passed_over_skipped_matching_verdict_rule() {
         attributes: BTreeMap::new(),
         file: "reqs/sample.md".to_string(),
         line: 10,
+        origin: "workspace".to_string(),
         parent_ids: Vec::new(),
         child_ids: Vec::new(),
         arch_links: Vec::new(),
@@ -281,11 +282,13 @@ fn req_0139_junit_cell_aggregates_passed_over_skipped_matching_verdict_rule() {
                 classname: "tests.test_sample".to_string(),
                 name: "test_skipped_variant".to_string(),
                 outcome: "skipped",
+                origin: "workspace".to_string(),
             },
             VerTest {
                 classname: "tests.test_sample".to_string(),
                 name: "test_passed_variant".to_string(),
                 outcome: "passed",
+                origin: "workspace".to_string(),
             },
         ],
     };

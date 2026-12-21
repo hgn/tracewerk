@@ -247,6 +247,7 @@ fn scan_text_field(
                     source_id: None,
                     file: source.file.to_string(),
                     line,
+                    origin: None,
                 });
             }
             TokenMatch::Malformed { raw } if malformed => entry.malformed.push(MalformedToken {
@@ -472,6 +473,7 @@ pub fn extract_yaml(relative: &str, content: &str) -> Result<Extraction, Vec<Dia
             source_id: None,
             file: relative.to_string(),
             line: requirement.line,
+            origin: None,
         });
         for (target, line) in entry.refines {
             found.links.push(Link {
@@ -480,6 +482,7 @@ pub fn extract_yaml(relative: &str, content: &str) -> Result<Extraction, Vec<Dia
                 source_id: Some(requirement.id.clone()),
                 file: relative.to_string(),
                 line,
+                origin: None,
             });
         }
         let index = found.requirements.len();

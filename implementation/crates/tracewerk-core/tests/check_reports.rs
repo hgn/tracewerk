@@ -31,6 +31,7 @@ fn link(role: LinkRole, target: &str, source: Option<&str>, file: &str, line: u3
         source_id: source.map(str::to_string),
         file: file.to_string(),
         line,
+        origin: None,
     }
 }
 
@@ -65,6 +66,7 @@ fn fixture(extra_links: Vec<Link>) -> IntermediateFile {
             target_ids: vec![CHILD.to_string()],
             file: "reports/test.xml".to_string(),
             line: 2,
+            origin: None,
         }],
         ..IntermediateFile::new()
     };
@@ -119,6 +121,7 @@ fn req_0030_json_key_order_and_sorting() {
       "attributes": {{}},
       "file": "docs/requirements.md",
       "line": 6,
+      "origin": "workspace",
       "parent_ids": [],
       "child_ids": [
         "{CHILD}"
@@ -141,6 +144,7 @@ fn req_0030_json_key_order_and_sorting() {
       }},
       "file": "docs/requirements.md",
       "line": 2,
+      "origin": "workspace",
       "parent_ids": [
         "{PARENT}"
       ],
@@ -148,26 +152,30 @@ fn req_0030_json_key_order_and_sorting() {
       "arch_links": [
         {{
           "file": "src/evidence.txt",
-          "line": 2
+          "line": 2,
+          "origin": "workspace"
         }}
       ],
       "impl_links": [
         {{
           "file": "src/evidence.txt",
-          "line": 1
+          "line": 1,
+          "origin": "workspace"
         }}
       ],
       "ver_static_links": [
         {{
           "file": "src/evidence.txt",
-          "line": 3
+          "line": 3,
+          "origin": "workspace"
         }}
       ],
       "ver_tests": [
         {{
           "classname": "Suite",
           "name": "TW_VER_{CHILD}",
-          "outcome": "passed"
+          "outcome": "passed",
+          "origin": "workspace"
         }}
       ]
     }},
@@ -182,6 +190,7 @@ fn req_0030_json_key_order_and_sorting() {
       "attributes": {{}},
       "file": "docs/requirements.md",
       "line": 1,
+      "origin": "workspace",
       "parent_ids": [],
       "child_ids": [],
       "arch_links": [],
@@ -278,4 +287,53 @@ fn req_0030_no_report_on_input_error() {
     let _ = fs::remove_dir_all(&dir);
     assert_eq!(outcome.exit_code, 2);
     assert!(build_check_report(&outcome).is_none());
+}
+
+#[test]
+fn req_0159_check_report_origin_and_first_aggregated_testcase() {
+    let dir = temp_dir("report-origin");
+    let path = dir.join("in.json");
+    let doc = serde_json::json!({
+        "schema_version": 1,
+        "requirements": [
+            {
+                "id": PARENT, "title": "P", "description": "", "status": "active",
+                "rationale": "", "coverage_rule": "all", "note": "", "attributes": {},
+                "file": "a.md", "line": 1, "origin": "doors"
+            },
+            {
+                "id": CHILD, "title": "C", "description": "", "status": "active",
+                "rationale": "", "coverage_rule": "all", "note": "", "attributes": {},
+                "file": "b.md", "line": 1
+            }
+        ],
+        "links": [
+            {"role": "ARCH", "target_id": PARENT, "source_id": null, "file": "a.txt", "line": 1, "origin": "jama"},
+            {"role": "IMPL", "target_id": CHILD, "source_id": null, "file": "b.txt", "line": 1}
+        ],
+        "test_results": [
+            {"classname": "S", "name": "t1", "outcome": "passed", "target_ids": [PARENT], "file": "z.xml", "line": 1, "origin": "unknownx"},
+            {"classname": "S", "name": "t1", "outcome": "passed", "target_ids": [PARENT], "file": "a.xml", "line": 1, "origin": "jama"},
+            {"classname": "S", "name": "t2", "outcome": "passed", "target_ids": [CHILD], "file": "b.xml", "line": 1}
+        ]
+    });
+    fs::write(&path, doc.to_string()).expect("write");
+    let settings = GateSettings {
+        coverage_threshold: 0.0,
+        gate_mode: GateMode::Advisory,
+    };
+    let outcome = check_intermediates_in(&dir, &[path], &settings);
+    let _ = fs::remove_dir_all(&dir);
+    let report = build_check_report(&outcome).expect("report");
+    let json: serde_json::Value = serde_json::from_str(&render_json(&report)).expect("json");
+    let reqs = json["requirements"].as_array().expect("reqs");
+    let parent = reqs.iter().find(|r| r["id"] == PARENT).expect("parent");
+    let child = reqs.iter().find(|r| r["id"] == CHILD).expect("child");
+    assert_eq!(parent["origin"], "doors");
+    assert_eq!(parent["arch_links"][0]["origin"], "jama");
+    // a.xml sorts before z.xml, so aggregated testcase t1 takes origin "jama".
+    assert_eq!(parent["ver_tests"][0]["origin"], "jama");
+    assert_eq!(child["origin"], "workspace");
+    assert_eq!(child["impl_links"][0]["origin"], "workspace");
+    assert_eq!(child["ver_tests"][0]["origin"], "workspace");
 }

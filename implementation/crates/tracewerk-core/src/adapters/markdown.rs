@@ -257,6 +257,7 @@ pub(crate) fn extract_markdown_with_diagnostics(
                     source_id: None,
                     file: relative.to_string(),
                     line: number,
+                    origin: None,
                 });
                 open.push(Block {
                     level,
@@ -301,6 +302,7 @@ pub(crate) fn extract_markdown_with_diagnostics(
                     },
                     file: relative.to_string(),
                     line: number,
+                    origin: None,
                 }),
                 TokenMatch::Malformed { raw } => found.malformed_tokens.push(MalformedToken {
                     raw,

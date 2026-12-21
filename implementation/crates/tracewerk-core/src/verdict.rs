@@ -64,6 +64,8 @@ pub struct Testcase {
     pub verdict: Verdict,
     /// Union of the `VER` target IDs of every occurrence.
     pub target_ids: BTreeSet<String>,
+    /// Origin system id from the first record in `test_results[]` sort order (`REQ-0159`).
+    pub origin: Option<String>,
 }
 
 /// Groups results by `(classname, name)`. The verdict is `Failed` when any occurrence failed or
@@ -84,6 +86,7 @@ pub fn aggregate_testcases(results: &[TestResult]) -> Vec<Testcase> {
                 name: result.name.clone(),
                 verdict,
                 target_ids: BTreeSet::new(),
+                origin: result.origin.clone(),
             });
         entry.verdict = merge(entry.verdict, verdict);
         entry.target_ids.extend(result.target_ids.iter().cloned());
@@ -222,6 +225,7 @@ mod tests {
             target_ids: ids.iter().map(|id| id.to_string()).collect(),
             file: "r.xml".to_string(),
             line: 1,
+            origin: None,
         }
     }
 

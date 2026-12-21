@@ -27,6 +27,7 @@ fn link(role: LinkRole, target: &str, source: Option<&str>, line: u32) -> Link {
         source_id: source.map(str::to_string),
         file: "src/a.txt".to_string(),
         line,
+        origin: None,
     }
 }
 
@@ -46,6 +47,7 @@ fn run(name: &str, outcome: &str, targets: &[&str]) -> TestResult {
         target_ids: targets.iter().map(|t| t.to_string()).collect(),
         file: "reports/t.xml".to_string(),
         line: 1,
+        origin: None,
     }
 }
 

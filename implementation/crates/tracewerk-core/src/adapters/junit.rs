@@ -360,6 +360,7 @@ impl Parser<'_> {
             target_ids: ids,
             file: self.file.to_string(),
             line: case.line,
+            origin: None,
         });
         self.found.malformed_tokens.extend(case.malformed);
     }

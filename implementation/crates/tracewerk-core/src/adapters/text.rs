@@ -29,6 +29,7 @@ pub fn extract_text(relative: &str, content: &str) -> Extraction {
                         source_id: None,
                         file: relative.to_string(),
                         line: number,
+                        origin: None,
                     });
                 }
                 TokenMatch::Malformed { raw } => found.malformed_tokens.push(MalformedToken {

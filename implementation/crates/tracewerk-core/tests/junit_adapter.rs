@@ -22,6 +22,7 @@ fn result(classname: &str, name: &str, outcome: &str, line: u32) -> TestResult {
         target_ids: Vec::new(),
         file: "reports/r.xml".to_string(),
         line,
+        origin: None,
     }
 }
 
