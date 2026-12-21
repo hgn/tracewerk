@@ -16,7 +16,7 @@ pub use tracewerk_core::report::ReportRequirement;
 
 #[path = "analysis.rs"]
 mod analysis;
-pub use analysis::{WorkspaceAnalysisRequest, WorkspaceAnalysisResult};
+pub use analysis::{GuiAction, WorkspaceAnalysisRequest, WorkspaceAnalysisResult};
 
 #[path = "cache.rs"]
 mod cache;

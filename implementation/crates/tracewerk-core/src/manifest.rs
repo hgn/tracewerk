@@ -127,17 +127,29 @@ pub fn parse_gate_config(text: &str, file: &str) -> Result<GateConfig, Diagnosti
     Ok(config)
 }
 
+fn read_manifest_text(path: &Path, file: &str) -> Result<String, Diagnostic> {
+    let bytes = fs::read(path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            invalid(
+                file,
+                &format!("cannot read file: {e} (create tracewerk.toml or pass --manifest PATH)"),
+            )
+        } else {
+            invalid(file, &format!("cannot read file: {e}"))
+        }
+    })?;
+    String::from_utf8(bytes).map_err(|_| invalid(file, "file is not valid UTF-8"))
+}
+
 pub fn load_manifest(path: &Path) -> Result<Manifest, Diagnostic> {
     let file = path.to_string_lossy().replace('\\', "/");
-    let bytes = fs::read(path).map_err(|e| invalid(&file, &format!("cannot read file: {e}")))?;
-    let text = String::from_utf8(bytes).map_err(|_| invalid(&file, "file is not valid UTF-8"))?;
+    let text = read_manifest_text(path, &file)?;
     parse_manifest(&text, &file)
 }
 
 /// Like [`load_manifest`], but reads only the global gate settings.
 pub fn load_gate_config(path: &Path) -> Result<GateConfig, Diagnostic> {
     let file = path.to_string_lossy().replace('\\', "/");
-    let bytes = fs::read(path).map_err(|e| invalid(&file, &format!("cannot read file: {e}")))?;
-    let text = String::from_utf8(bytes).map_err(|_| invalid(&file, "file is not valid UTF-8"))?;
+    let text = read_manifest_text(path, &file)?;
     parse_gate_config(&text, &file)
 }

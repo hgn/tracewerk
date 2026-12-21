@@ -27,6 +27,8 @@ headlessly.
   saved result after reloading.
 - VIS-G5: Give desktop and headless users consistent analysis, with deterministic reports for
   automation.
+- VIS-G6: Users can install a published version and verify its integrity and licences without a
+  project checkout.
 
 ## Non-goals
 
