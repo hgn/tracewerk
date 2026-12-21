@@ -136,6 +136,41 @@ fn fixture_intermediate_records_resolve_origins() {
 }
 
 #[test]
+fn graph_evidence_nodes_resolve_origin_icons() {
+    let mut model = ViewModel {
+        report: Some(fixture_report()),
+        ..Default::default()
+    };
+    model.cache.reset_for_report(model.report.as_ref());
+    model.select("0123456789ABCDEF");
+    let graph = model.graph().expect("neighbor graph");
+    let find = |kind, id| {
+        graph
+            .nodes
+            .iter()
+            .find(|n| n.kind == kind && n.id == id)
+            .expect("graph node")
+    };
+
+    use crate::model::GraphNodeKind;
+    let arch = find(GraphNodeKind::Arch, "arch/design.md:10");
+    assert_eq!(arch.origin_icon().asset_path, "origin/origin-code.svg");
+    assert_eq!(arch.origin_icon().display_name, "Workspace");
+
+    let impl_node = find(GraphNodeKind::Impl, "src/app.rs:20");
+    assert_eq!(impl_node.origin_icon().asset_path, "origin/origin-jama.svg");
+    assert_eq!(impl_node.origin_icon().display_name, "Jama");
+
+    let ver = find(GraphNodeKind::Ver, "tests/check.rs:30");
+    assert_eq!(ver.origin_icon().asset_path, "origin/origin-default.svg");
+    assert_eq!(ver.origin_icon().display_name, "unknownx");
+
+    let req = find(GraphNodeKind::Requirement, "0123456789ABCDEF");
+    assert_eq!(req.origin_icon().asset_path, "origin/origin-doors.svg");
+    assert_eq!(req.origin_icon().display_name, "DOORS");
+}
+
+#[test]
 fn every_refine_and_trace_card_has_exactly_one_origin_icon() {
     let report = fixture_report();
     for req in &report.requirements {

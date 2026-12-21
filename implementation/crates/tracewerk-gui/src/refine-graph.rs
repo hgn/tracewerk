@@ -18,7 +18,7 @@ use super::{TracewerkWindow, color, kind_color, line_height_for, size, size_for}
 
 #[cfg(all(test, target_os = "linux"))]
 #[path = "refine-graph-tests.rs"]
-mod tests;
+pub(super) mod tests;
 
 const FOCUS_ANIMATION_MS: u64 = 200;
 const MAX_ANCESTORS: usize = 6;

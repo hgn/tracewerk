@@ -39,6 +39,17 @@ impl TracewerkWindow {
         let tip = SharedString::from(icon.tooltip().to_string());
         let label = SharedString::from(icon.accessible_name().to_string());
         let elem_id = SharedString::from(origin_icons::origin_icon_element_id(card_id));
+        #[cfg(all(test, target_os = "linux"))]
+        let obs_id = elem_id.to_string();
+        #[cfg(all(test, target_os = "linux"))]
+        let obs_asset = icon.asset_path;
+        #[cfg(all(test, target_os = "linux"))]
+        let obs_name = icon.display_name.clone();
+        let icon_child = Icon::empty()
+            .path(icon.asset_path)
+            .text_color(color(ORIGIN_ICON_COLOR_TOKEN, theme))
+            .w(icon_px)
+            .h(icon_px);
         div()
             .id(elem_id)
             .flex()
@@ -48,13 +59,23 @@ impl TracewerkWindow {
             .role(gpui::Role::Image)
             .aria_label(label)
             .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-            .child(
-                Icon::empty()
-                    .path(icon.asset_path)
-                    .text_color(color(ORIGIN_ICON_COLOR_TOKEN, theme))
-                    .w(icon_px)
-                    .h(icon_px),
-            )
+            .child({
+                #[cfg(all(test, target_os = "linux"))]
+                {
+                    div()
+                        .flex()
+                        .child(icon_child)
+                        .on_children_prepainted(move |_, _, cx| {
+                            super::refine_graph::tests::record_origin_icon(
+                                &obs_id, obs_asset, &obs_name, cx,
+                            );
+                        })
+                }
+                #[cfg(not(all(test, target_os = "linux")))]
+                {
+                    icon_child
+                }
+            })
     }
 
     pub(super) fn text(role: TextRole, text: impl Into<SharedString>) -> gpui::Div {
