@@ -76,6 +76,7 @@ fn graph(total: usize, covered: usize) -> IntermediateFile {
                 source_id: None,
                 file: "src/a.txt".to_string(),
                 line: n as u32 + 1,
+                origin: None,
             });
             file.test_results.push(TestResult {
                 classname: "S".to_string(),
@@ -84,6 +85,7 @@ fn graph(total: usize, covered: usize) -> IntermediateFile {
                 target_ids: vec![id],
                 file: "reports/t.xml".to_string(),
                 line: 1,
+                origin: None,
             });
         }
     }
@@ -159,6 +161,7 @@ fn req_0026_advisory_with_violation_exit_1_status_fail_and_no_advisory_warning()
         source_id: None,
         file: "src/x.txt".to_string(),
         line: 1,
+        origin: None,
     });
     file.canonicalize();
     let outcome = run(&file, &settings(100.0, GateMode::Advisory));
@@ -188,6 +191,7 @@ fn req_0022_waived_with_failed_test_yields_e_test_failed_and_covered_true() {
         target_ids: vec![A.to_string()],
         file: "reports/t.xml".to_string(),
         line: 1,
+        origin: None,
     });
     let outcome = run(&file, &settings(100.0, GateMode::Strict));
     assert_eq!(outcome.exit_code, 1);

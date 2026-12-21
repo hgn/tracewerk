@@ -769,6 +769,7 @@ mod tests {
             attributes: BTreeMap::new(),
             file: "reqs.md".to_string(),
             line: 1,
+            origin: "workspace".to_string(),
             parent_ids: parents.iter().map(|s| (*s).to_string()).collect(),
             child_ids: children.iter().map(|s| (*s).to_string()).collect(),
             arch_links: Vec::new(),
@@ -784,6 +785,7 @@ mod tests {
         grandparent.arch_links.push(Location {
             file: "arch.md".to_string(),
             line: 10,
+            origin: "workspace".to_string(),
         });
         let parent = req("PARENT", &["GP"], &["FOCUS"]);
         let sibling = req("SIBLING", &["GP"], &[]);

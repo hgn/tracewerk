@@ -216,6 +216,16 @@ impl<'de> Visitor<'de> for UniqueJsonValueVisitor {
     }
 }
 
+/// Returns true when `value` matches `^[a-z][a-z0-9-]*$` (`REQ-0159`).
+fn is_valid_origin(value: &str) -> bool {
+    let mut bytes = value.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    first.is_ascii_lowercase()
+        && bytes.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
 /// Checks the named-key shape that serde alone does not enforce: serde also reads a JSON array
 /// as a struct, by position. The root and every record must be an object, with the required keys.
 fn check_shape(value: &Value, file: &str) -> Result<(), Diagnostic> {
@@ -246,6 +256,17 @@ fn check_shape(value: &Value, file: &str) -> Result<(), Diagnostic> {
                 "missing required key \"source_id\" in links entry".into(),
             ));
         }
+        if REQUIRED_ARRAYS.contains(&key) {
+            for record in records {
+                if let Some(origin) = record.get("origin")
+                    && !origin.as_str().is_some_and(is_valid_origin)
+                {
+                    return Err(invalid(format!(
+                        "invalid \"origin\" value {origin} in \"{key}\" entry: must match ^[a-z][a-z0-9-]*$"
+                    )));
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -253,7 +274,7 @@ fn check_shape(value: &Value, file: &str) -> Result<(), Diagnostic> {
 /// Parses intermediate JSON. `file` only labels diagnostics.
 ///
 /// A lone CR is `E_LONE_CR`. Syntax and shape errors, duplicate keys, missing required keys,
-/// and a `schema_version` other than 1 are `E_PARSE`.
+/// invalid `origin` values (`REQ-0159`), and a `schema_version` other than 1 are `E_PARSE`.
 pub fn parse_intermediate(text: &str, file: &str) -> Result<IntermediateFile, Diagnostic> {
     if let Some(line) = lone_cr_line(text) {
         let message = "lone CR line ending";

@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::graph::cycle_edges;
 use crate::intermediate::IntermediateFile;
-use crate::model::{LinkRole, Requirement};
+use crate::model::{DEFAULT_ORIGIN, LinkRole, Requirement};
 use crate::verdict::{LinkedVerdicts, VerificationState, aggregate_testcases, verification_state};
 
 /// A place in a source file. Field order equals JSON key order.
@@ -17,6 +17,7 @@ use crate::verdict::{LinkedVerdicts, VerificationState, aggregate_testcases, ver
 pub struct Location {
     pub file: String,
     pub line: u32,
+    pub origin: String,
 }
 
 /// One aggregated testcase that names a requirement.
@@ -26,6 +27,7 @@ pub struct VerTest {
     pub name: String,
     /// The aggregated verdict: `passed`, `failed` or `skipped`.
     pub outcome: &'static str,
+    pub origin: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -110,6 +112,10 @@ fn evidence_by_requirement(graph: &IntermediateFile, ids: &[&str]) -> Vec<Eviden
         locations.push(Location {
             file: link.file.clone(),
             line: link.line,
+            origin: link
+                .origin
+                .clone()
+                .unwrap_or_else(|| DEFAULT_ORIGIN.to_string()),
         });
     }
     for testcase in aggregate_testcases(&graph.test_results) {
@@ -123,6 +129,10 @@ fn evidence_by_requirement(graph: &IntermediateFile, ids: &[&str]) -> Vec<Eviden
                 classname: testcase.classname.clone(),
                 name: testcase.name.clone(),
                 outcome: testcase.verdict.as_str(),
+                origin: testcase
+                    .origin
+                    .clone()
+                    .unwrap_or_else(|| DEFAULT_ORIGIN.to_string()),
             });
         }
     }

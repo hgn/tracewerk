@@ -28,6 +28,9 @@ impl LinkRole {
     }
 }
 
+/// Default origin system id when a record omits `origin` (`REQ-0159`).
+pub const DEFAULT_ORIGIN: &str = "workspace";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Requirement {
     pub id: String,
@@ -40,6 +43,8 @@ pub struct Requirement {
     pub attributes: BTreeMap<String, String>,
     pub file: String,
     pub line: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 impl Requirement {
@@ -55,11 +60,13 @@ impl Requirement {
             attributes: BTreeMap::new(),
             file: file.to_string(),
             line,
+            origin: None,
         }
     }
 }
 
 /// Field order is the canonical sort key: role, target, source, file, line.
+/// Trailing `origin` is optional metadata (`REQ-0159`).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Link {
     pub role: LinkRole,
@@ -67,6 +74,8 @@ pub struct Link {
     pub source_id: Option<String>,
     pub file: String,
     pub line: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +86,8 @@ pub struct TestResult {
     pub target_ids: Vec<String>,
     pub file: String,
     pub line: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
