@@ -1196,35 +1196,7 @@ impl TracewerkWindow {
             )
             .child(footer);
 
-        if let Some(err) = self.model.copy_error() {
-            let mut banner = div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(size_for("space-2", scale))
-                .px(size_for("space-2", scale))
-                .py(size_for("space-1", scale))
-                .bg(color("bg-2", theme))
-                .border_1()
-                .border_color(color("line-strong", theme))
-                .rounded(size("radius-sm"))
-                .child(Self::caption_at(err.to_string(), theme, scale));
-            if self.model.can_retry_copy() {
-                banner = banner.child(
-                    Self::toolbar_button_at(
-                        "draft-copy-retry",
-                        None,
-                        "Retry",
-                        false,
-                        true,
-                        theme,
-                        scale,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.retry_copy(cx);
-                    })),
-                );
-            }
+        if let Some(banner) = self.copy_error_banner("draft-copy-retry", cx) {
             panel = panel.child(banner);
         }
 

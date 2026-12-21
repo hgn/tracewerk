@@ -1,7 +1,6 @@
 //! `ViewModel` operations for session-only requirement drafts: creation, editing,
 //! undo/redo, form snapshots, clipboard payload handling, and discard confirmation.
 
-use tracewerk_core::DefinitionFields;
 use tracewerk_core::LinkRole;
 use tracewerk_core::NewIdFormat;
 use tracewerk_core::NewIdMode;
@@ -883,15 +882,6 @@ impl ViewModel {
             evidence_target_prompt,
             available_categories,
             available_parents,
-        })
-    }
-
-    pub(in crate::model) fn selected_definition_fields(&self) -> Option<DefinitionFields<'_>> {
-        let req = self.selected_requirement()?;
-        Some(DefinitionFields {
-            id: &req.id,
-            title: &req.title,
-            description: "",
         })
     }
 
