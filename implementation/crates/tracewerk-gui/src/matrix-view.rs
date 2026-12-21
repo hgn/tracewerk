@@ -1109,7 +1109,7 @@ mod tests {
 
     #[test]
     fn group_stripe_includes_readiness_open_tone_for_issue_214_f1() {
-        // Case from issue #214 F1: arch column is 100% ("covered"), 1 open gap, 0 failed tests.
+        // Case from issue 214 F1: arch column is 100% ("covered"), 1 open gap, 0 failed tests.
         let open_tone = open_count_tone(1, 0);
         assert_eq!(open_tone, "partial");
         assert_eq!(group_stripe_tone("covered", open_tone, 0), "partial");
