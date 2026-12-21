@@ -1,7 +1,6 @@
 //! `ViewModel` operations for session-only requirement drafts: creation, editing,
 //! undo/redo, form snapshots, clipboard payload handling, and discard confirmation.
 
-use tracewerk_core::DefinitionFields;
 use tracewerk_core::LinkRole;
 use tracewerk_core::NewIdFormat;
 use tracewerk_core::NewIdMode;
@@ -317,16 +316,28 @@ impl ViewModel {
         &self.drafts
     }
 
+    /// ID of the revision draft that is currently active or suspended behind the New ID modal.
+    pub(in crate::model) fn active_or_suspended_revision_draft_id(&self) -> Option<&str> {
+        if let Some(draft) = self.active_draft()
+            && draft.revision_base().is_some()
+        {
+            return Some(&draft.id);
+        }
+        if self.is_new_id_modal_open()
+            && let Some(id) = self.suspended_revision_draft.as_deref()
+            && self
+                .drafts
+                .iter()
+                .any(|d| d.id == id && d.revision_base().is_some())
+        {
+            return Some(id);
+        }
+        None
+    }
+
     /// True when a revision draft is currently active or suspended behind the New ID modal.
     pub(in crate::model) fn has_active_or_suspended_revision_draft(&self) -> bool {
-        self.active_draft()
-            .is_some_and(|d| d.revision_base().is_some())
-            || (self.is_new_id_modal_open()
-                && self.suspended_revision_draft.as_deref().is_some_and(|id| {
-                    self.drafts
-                        .iter()
-                        .any(|d| d.id == id && d.revision_base().is_some())
-                }))
+        self.active_or_suspended_revision_draft_id().is_some()
     }
 
     /// Currently active draft, if any.
@@ -812,6 +823,7 @@ impl ViewModel {
             .requirements()
             .iter()
             .filter_map(|req| req.attributes.get("group"))
+            .chain(self.manifest_groups.keys())
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect();
@@ -870,15 +882,6 @@ impl ViewModel {
             evidence_target_prompt,
             available_categories,
             available_parents,
-        })
-    }
-
-    pub(in crate::model) fn selected_definition_fields(&self) -> Option<DefinitionFields<'_>> {
-        let req = self.selected_requirement()?;
-        Some(DefinitionFields {
-            id: &req.id,
-            title: &req.title,
-            description: "",
         })
     }
 

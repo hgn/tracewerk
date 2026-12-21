@@ -434,6 +434,7 @@ impl ViewModel {
             return CloseWorkspaceOutcome::NoWorkspace;
         }
         if self.has_dirty_draft() {
+            self.set_pending_open_path(None);
             self.set_close_confirmation_pending(true);
             return CloseWorkspaceOutcome::ConfirmationRequired;
         }
@@ -444,11 +445,13 @@ impl ViewModel {
     /// Confirms closing the workspace and discards any active draft.
     pub fn confirm_close_workspace(&mut self) {
         self.set_close_confirmation_pending(false);
+        self.set_pending_open_path(None);
         self.clear_workspace();
     }
 
-    /// Cancels closing the workspace, keeping the workspace and draft intact.
+    /// Cancels closing or switching the workspace, keeping the workspace and draft intact.
     pub fn cancel_close_workspace(&mut self) {
         self.set_close_confirmation_pending(false);
+        self.set_pending_open_path(None);
     }
 }

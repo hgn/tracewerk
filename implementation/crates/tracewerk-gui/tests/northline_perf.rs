@@ -384,14 +384,14 @@ fn req_0122_northline_warm_launch_analysis_p95_within_75ms() {
     }
     let manifest = northline_manifest();
     let mut warmup = ViewModel::empty();
-    let warm_req = warmup.begin_open(&manifest);
+    let warm_req = warmup.begin_open(&manifest).expect("open request");
     warmup.finish_analysis(warm_req.run());
     assert_eq!(warmup.error(), None);
 
     let mut samples = Vec::with_capacity(30);
     for _ in 0..30 {
         let mut model = ViewModel::empty();
-        let request = model.begin_open(&manifest);
+        let request = model.begin_open(&manifest).expect("open request");
         let result = request.run();
         let duration = result.analysis_duration();
         model.finish_analysis(result);

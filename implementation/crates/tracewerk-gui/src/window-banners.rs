@@ -87,6 +87,17 @@ impl TracewerkWindow {
     pub(super) fn close_confirmation_banner(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
         self.model.close_confirmation_pending().then(|| {
             let theme = self.theme;
+            let pending_open = self.model.pending_open_path().is_some();
+            let message = if pending_open {
+                "Discard active draft changes and open workspace?"
+            } else {
+                "Discard active draft changes and close workspace?"
+            };
+            let confirm_label = if pending_open {
+                "Open Workspace"
+            } else {
+                "Close Workspace"
+            };
             div()
                 .flex()
                 .items_center()
@@ -96,10 +107,7 @@ impl TracewerkWindow {
                 .bg(color("uncovered-soft", theme))
                 .border_b_1()
                 .border_color(color("line-strong", theme))
-                .child(Self::text(
-                    TextRole::Ui,
-                    "Discard active draft changes and close workspace?",
-                ))
+                .child(Self::text(TextRole::Ui, message))
                 .child(
                     div()
                         .flex()
@@ -112,17 +120,17 @@ impl TracewerkWindow {
                                 })),
                         )
                         .child(
-                            Self::toolbar_button(
-                                "confirm-close",
-                                "Close Workspace",
-                                true,
-                                true,
-                                theme,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.model.confirm_close_workspace();
-                                cx.notify();
-                            })),
+                            Self::toolbar_button("confirm-close", confirm_label, true, true, theme)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if this.model.pending_open_path().is_some() {
+                                        if let Some(request) = this.model.confirm_open_workspace() {
+                                            this.run_analysis(request, cx);
+                                        }
+                                    } else {
+                                        this.model.confirm_close_workspace();
+                                    }
+                                    cx.notify();
+                                })),
                         ),
                 )
         })

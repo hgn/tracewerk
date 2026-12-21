@@ -1,6 +1,6 @@
 //! Session-only UI, dialog, and draft state accessors on `ViewModel`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::model::{DashboardFocus, FocusTarget, ViewModel};
 use crate::tokens::Theme;
@@ -174,6 +174,14 @@ impl ViewModel {
 
     pub(crate) fn set_close_confirmation_pending(&mut self, pending: bool) {
         self.close_confirmation_pending = pending;
+    }
+
+    pub fn pending_open_path(&self) -> Option<&Path> {
+        self.pending_open_path.as_deref()
+    }
+
+    pub(crate) fn set_pending_open_path(&mut self, path: Option<PathBuf>) {
+        self.pending_open_path = path;
     }
 
     pub fn discard_confirmation_pending(&self) -> bool {
