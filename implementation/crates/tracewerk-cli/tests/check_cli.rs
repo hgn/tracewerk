@@ -463,3 +463,33 @@ fn req_0034_intermediate_path_outside_workspace_keeps_the_typed_path() {
         stderr(&out)
     );
 }
+
+#[test]
+fn first_run_help_names_default_manifest_and_missing_manifest_gives_hint() {
+    for subcommand in ["check", "impact"] {
+        let help = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+            .args([subcommand, "--help"])
+            .output()
+            .expect("run tracewerk --help");
+        assert_eq!(help.status.code(), Some(0));
+        let stdout = String::from_utf8_lossy(&help.stdout);
+        assert!(
+            stdout.contains("./tracewerk.toml"),
+            "{subcommand}: {stdout}"
+        );
+    }
+
+    let empty = Workspace::new(&[]);
+    fs::remove_file(empty.root.join("tracewerk.toml")).expect("remove manifest");
+    let missing = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+        .current_dir(&empty.root)
+        .arg("check")
+        .output()
+        .expect("run tracewerk check");
+    assert_eq!(missing.status.code(), Some(2));
+    let err = stderr(&missing);
+    assert!(
+        err.contains("tracewerk.toml") && err.contains("--manifest"),
+        "{err}"
+    );
+}

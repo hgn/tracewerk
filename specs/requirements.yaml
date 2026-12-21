@@ -23,6 +23,10 @@
 # Baseline 5.3 starts at REQ-0159 and adds the optional origin system per record
 # and the origin icon on each evidence card (proposal #305, ADR-0016).
 
+# REQ-0161 to REQ-0165 cover the first public Linux release 0.1.0 (proposal #354,
+# ADR-0017). REQ-0161 adds --version after the baseline 3 interface check in REQ-0112.
+# The crates.io part of HLR-0013 gets its requirements with its own slice.
+
 requirements:
   - id: REQ-0001
     parent_id: HLR-0001
@@ -2110,3 +2114,96 @@ requirements:
       evidence role. Each card's accessible name and tooltip give DOORS, Jama,
       unknownx and Workspace. The icon contrast against each card fill is at
       least 3:1 in Light and Dark.
+
+  - id: REQ-0161
+    parent_id: HLR-0013
+    title: Provide one release archive with fixed content
+    statement: >-
+      Package each published version as one release archive with the name
+      tracewerk-<tag>-x86_64-unknown-linux-gnu.tar.gz and exactly the content
+      in the release archive table of specs/spec.md. Both executables in it
+      print the version of the tag with --version.
+    verification: component
+    criterion: >-
+      Run the packaging script offline with tag v0.1.0 and the compiled
+      executables. It writes tracewerk-v0.1.0-x86_64-unknown-linux-gnu.tar.gz.
+      The archive has 1 top-level directory with the archive name without
+      .tar.gz. The directory holds exactly the 7 files of the table and no
+      other file. tracewerk and tracewerk-gui have mode 755 and equal the
+      input executables byte for byte. tracewerk --version prints
+      "tracewerk 0.1.0" and tracewerk-gui --version prints
+      "tracewerk-gui 0.1.0". Both exit 0, and tracewerk-gui opens no window.
+
+  - id: REQ-0162
+    parent_id: HLR-0013
+    title: Provide a SHA256 file for the release archive
+    statement: >-
+      Provide each release archive with one checksum file in sha256sum format.
+      Its name is the archive name plus .sha256.
+    verification: component
+    criterion: >-
+      The packaging script writes the checksum file next to the archive. The
+      file has 1 line with the SHA-256 digest and the archive name without a
+      directory. In a directory with both files, sha256sum -c exits 0. After
+      a change of 1 byte in the archive, it exits with a code other than 0.
+
+  - id: REQ-0163
+    parent_id: HLR-0013
+    title: List all linked third-party parts in the licence notice
+    statement: >-
+      The third-party licence notice lists every third-party crate linked into
+      tracewerk or tracewerk-gui for x86_64-unknown-linux-gnu, the linked Rust
+      standard library, and every embedded third-party asset that is not a
+      crate. Each entry has the name, licence expression and licence text, and
+      each crate entry also has the version. The entry format and order are
+      those of the licence notice in specs/spec.md. Development and build-only
+      dependencies are not required.
+    verification: component
+    criterion: >-
+      Split the notice at each line of exactly 80 "=" characters and ignore the
+      text before the first one. Compare the entries with the normal
+      dependencies of both packages that cargo tree resolves from Cargo.lock for
+      this target, without procedural macros and project crates. 0 crates are
+      missing, and each crate entry has the locked version. Every entry has a
+      licence expression and a licence text that is not empty. The notice has
+      the entries "Inter", "JetBrains Mono", "Lucide icons" and "Rust standard
+      library", the last with the licence expression "MIT OR Apache-2.0". The
+      entries are in bytewise order of name, then version. The packaging script
+      exits with a code other than 0, names the crate on stderr and writes no
+      release archive in each of these 2 cases: 1 linked crate has a licence
+      text neither in its locked crate source nor in
+      implementation/packaging/licences/, or that directory has a file for a
+      crate that is not linked.
+
+  - id: REQ-0164
+    parent_id: HLR-0013
+    title: Run the released executables on the supported hosts
+    statement: >-
+      Both executables of the release archive run on Ubuntu 24.04, Ubuntu 26.04
+      and Debian 13 on x86_64. tracewerk needs no system package beyond a clean
+      installation. tracewerk-gui may need system packages from the standard
+      package sources of the host, and README.md lists them for each host.
+    verification: acceptance
+    criterion: >-
+      Neither executable needs a glibc symbol version above 2.39, the version
+      of Ubuntu 24.04. On a clean installation of each of the 3 hosts, without
+      a Rust toolchain and a project checkout, verify and unpack the release
+      archive. tracewerk check exits 0 on a valid workspace before any package
+      is installed. After installation of only the packages that README.md
+      lists, tracewerk-gui starts in a graphical session and shows the
+      dashboard of the same workspace.
+
+  - id: REQ-0165
+    parent_id: HLR-0013
+    title: Keep every README command working in the released version
+    statement: >-
+      Every command in the README.md of the release archive works with the
+      released version. README.md marks each planned feature as planned and
+      gives no command for it.
+    verification: acceptance
+    criterion: >-
+      On each supported host, run every command of README.md in the given order
+      with the unpacked release archive. Run commands of a section for building
+      from source in a project checkout of the tag instead. Each command gives
+      the result that README.md describes, and 0 commands fail. crates.io
+      appears only as planned.
