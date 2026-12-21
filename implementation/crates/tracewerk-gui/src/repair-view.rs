@@ -69,7 +69,8 @@ impl TracewerkWindow {
         };
         let active_group_by = self.model.repair_group_by();
         let active_filter = self.model.repair_category_filter().map(str::to_string);
-        let count = |key: &str| view.items.iter().filter(|i| i.category == key).count();
+        let count = |key: &str| view.counts_by_category.get(key).copied().unwrap_or(0);
+        let all_count: usize = view.counts_by_category.values().sum();
 
         let mut segmented = div()
             .flex()
@@ -130,7 +131,7 @@ impl TracewerkWindow {
             let (tone, _) = filter.map_or(("accent", ""), category_tone);
             let text = match filter {
                 Some(key) => format!("{label} · {}", count(key)),
-                None => format!("{label} · {}", view.items.len()),
+                None => format!("{label} · {all_count}"),
             };
             let next = filter.map(str::to_string);
             filters = filters.child(
@@ -479,6 +480,11 @@ impl TracewerkWindow {
             );
         }
 
+        let inspect_target = item
+            .target_id
+            .as_deref()
+            .filter(|id| self.model.has_repair_target_in_graph(id))
+            .map(str::to_string);
         let mut locations = div().flex().flex_col().gap(size_for("space-2", scale));
         let first_editable = item
             .locations
@@ -565,6 +571,24 @@ impl TracewerkWindow {
                                 Self::text(TextRole::Id, id)
                                     .text_size(size_for("caption", scale))
                                     .text_color(color("ink-muted", theme))
+                            }))
+                            .child(div().flex_1())
+                            .children(inspect_target.map(|id| {
+                                Self::toolbar_button_at(
+                                    "repair-selected-inspect-trace",
+                                    None,
+                                    "Inspect in Layered Trace →",
+                                    false,
+                                    true,
+                                    theme,
+                                    scale,
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.model.open_trace_for_repair_target(&id);
+                                        cx.notify();
+                                    },
+                                ))
                             })),
                     )
                     .child(Self::text(TextRole::Ui, item.impact.clone()))

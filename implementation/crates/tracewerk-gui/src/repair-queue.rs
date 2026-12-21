@@ -10,7 +10,7 @@ use tracewerk_core::RepairLocation;
 use tracewerk_core::RepairsQuery;
 use tracewerk_core::query_repairs_with_workspace;
 
-use crate::model::{Clipboard, SourceOpener, ViewModel};
+use crate::model::{Clipboard, SourceOpener, ViewModel, WorkMode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RepairLocationAction {
@@ -84,6 +84,7 @@ pub struct RepairQueueView {
     pub category_filter: Option<String>,
     pub search: Option<String>,
     pub total_items: usize,
+    pub counts_by_category: BTreeMap<String, usize>,
     pub cleared_count: usize,
     pub position: Option<usize>,
     pub selected_index: Option<usize>,
@@ -112,6 +113,7 @@ pub(crate) struct RepairQueueState {
     pub search: String,
     pub selected_key: Option<RepairItemKey>,
     pub items: Vec<RepairItem>,
+    pub counts_by_category: BTreeMap<String, usize>,
     pub item_contexts: Vec<Option<LineContext>>,
     pub cleared_items: Vec<RepairItem>,
     pub report_preview: Option<(String, Result<String, String>)>,
@@ -123,6 +125,7 @@ impl RepairQueueState {
         self.search.clear();
         self.selected_key = None;
         self.items.clear();
+        self.counts_by_category.clear();
         self.item_contexts.clear();
         self.cleared_items.clear();
         self.report_preview = None;
@@ -376,19 +379,29 @@ impl ViewModel {
                 self.repair_queue.reset();
             } else {
                 self.repair_queue.items.clear();
+                self.repair_queue.counts_by_category.clear();
             }
             return;
         };
         let search = self.repair_queue.search.trim();
         let query = RepairsQuery {
             search: (!search.is_empty()).then(|| search.to_string()),
-            category: self.repair_category_filter.clone(),
+            category: None,
             group_by: self.repair_queue.group_by,
             page: None,
             page_size: None,
         };
         let result = query_repairs_with_workspace(report, self.revision_workspace.as_ref(), &query);
-        let groups = build_groups(self.repair_queue.group_by, &result.items);
+        self.repair_queue.counts_by_category = result.counts_by_category;
+        let filtered_items: Vec<RepairItem> = match self.repair_category_filter.as_deref() {
+            Some(category) => result
+                .items
+                .into_iter()
+                .filter(|item| item.category == category)
+                .collect(),
+            None => result.items,
+        };
+        let groups = build_groups(self.repair_queue.group_by, &filtered_items);
         let ordered_items: Vec<RepairItem> = groups.into_iter().flat_map(|g| g.items).collect();
         let mut file_cache: BTreeMap<String, Option<Vec<String>>> = BTreeMap::new();
         let resolve = |rel: &str| self.resolve_workspace_path(rel);
@@ -435,6 +448,7 @@ impl ViewModel {
             category_filter: self.repair_category_filter.clone(),
             search: (!search.is_empty()).then(|| search.to_string()),
             total_items: items.len(),
+            counts_by_category: self.repair_queue.counts_by_category.clone(),
             cleared_count: self.repair_queue.cleared_items.len(),
             position,
             selected_index,
@@ -443,6 +457,23 @@ impl ViewModel {
             cleared_items: self.repair_queue.cleared_items.clone(),
             report_preview: self.repair_queue.report_preview.clone(),
         })
+    }
+
+    pub fn has_repair_target_in_graph(&self, id: &str) -> bool {
+        self.cache.has_requirement(id)
+    }
+
+    pub fn open_trace_for_repair_target(&mut self, id: &str) -> bool {
+        if !self.cache.has_requirement(id) {
+            return false;
+        }
+        if !self.open_work_mode(WorkMode::Trace) {
+            return false;
+        }
+        self.select(id);
+        self.layered_trace.focused_card_id = Some(id.to_string());
+        self.layered_trace.detail_card_id = Some(id.to_string());
+        true
     }
 
     pub fn select_repair_item(&mut self, item: &RepairItem) {

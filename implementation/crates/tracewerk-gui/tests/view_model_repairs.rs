@@ -713,3 +713,93 @@ include = ["reqs.md"]
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn req_0136_repair_category_counts_ignore_active_category_filter() {
+    let dir = temp_dir("category_counts");
+    write_file(
+        &dir,
+        "tracewerk.toml",
+        r#"gate_mode = "advisory"
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "."
+include = ["reqs.md"]
+[[sources]]
+name = "reports"
+kind = "junit"
+root = "."
+include = ["junit.xml"]
+"#,
+    );
+    write_file(
+        &dir,
+        "reqs.md",
+        "## TW:DEF:1111111111111111 Failed Req\n\n## TW:DEF:2222222222222222 Skipped Req\n",
+    );
+    write_file(
+        &dir,
+        "junit.xml",
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="suite" tests="2" failures="1" skipped="1">
+  <testcase classname="t" name="test_fail_TW_VER_1111111111111111">
+    <failure message="boom">boom</failure>
+  </testcase>
+  <testcase classname="t" name="test_skip_TW_VER_2222222222222222">
+    <skipped message="later"/>
+  </testcase>
+</testsuite>
+"#,
+    );
+    let manifest = dir.join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Repair));
+
+    let unfiltered = model.repair_queue_view().expect("unfiltered queue");
+    assert_eq!(unfiltered.counts_by_category.get("failed"), Some(&1));
+    assert_eq!(unfiltered.counts_by_category.get("skipped"), Some(&1));
+    let unfiltered_total: usize = unfiltered.counts_by_category.values().sum();
+
+    model.set_repair_category_filter(Some("failed"));
+    let filtered = model.repair_queue_view().expect("filtered queue");
+    assert_eq!(filtered.total_items, 1);
+    assert_eq!(filtered.items[0].category, "failed");
+    assert_eq!(filtered.counts_by_category.get("failed"), Some(&1));
+    assert_eq!(filtered.counts_by_category.get("skipped"), Some(&1));
+    assert_eq!(
+        filtered.counts_by_category.values().sum::<usize>(),
+        unfiltered_total
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn req_0136_open_trace_for_repair_target_switches_to_layered_trace() {
+    let manifest = northline_manifest();
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.open_work_mode(WorkMode::Repair));
+    model.set_repair_category_filter(Some("failed"));
+
+    let view = model.repair_queue_view().expect("repair queue view");
+    let target_id = view
+        .items
+        .iter()
+        .find_map(|item| item.target_id.clone())
+        .expect("failed repair item with target_id");
+
+    assert!(model.has_repair_target_in_graph(&target_id));
+    assert!(!model.has_repair_target_in_graph("0000000000000000"));
+    assert!(!model.open_trace_for_repair_target("0000000000000000"));
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Repair));
+
+    assert!(model.open_trace_for_repair_target(&target_id));
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Trace));
+    assert_eq!(model.selected_id(), Some(target_id.as_str()));
+    let trace_view = model.layered_trace_view().expect("layered trace view");
+    assert_eq!(
+        trace_view.focused_card_id.as_deref(),
+        Some(target_id.as_str())
+    );
+}
