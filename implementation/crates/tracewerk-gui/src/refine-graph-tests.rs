@@ -56,6 +56,7 @@ struct Layout {
     bands: Rc<RefCell<Vec<BandRecord>>>,
     dividers: Rc<RefCell<Vec<DividerRecord>>>,
     origin_icons: Rc<RefCell<Vec<OriginIconRecord>>>,
+    unstretched: bool,
 }
 
 impl Global for Layout {}
@@ -69,7 +70,7 @@ fn hsla_to_rgb_hex(c: Hsla) -> u32 {
 }
 
 pub(super) fn stretch_focus_row(row: Div, cx: &Context<TracewerkWindow>) -> Div {
-    if cx.try_global::<Layout>().is_some() {
+    if cx.try_global::<Layout>().is_some_and(|l| !l.unstretched) {
         row.min_h(px(240.))
     } else {
         row
@@ -230,12 +231,25 @@ fn layout_scenario_themed(
     narrow_card: bool,
     theme: Theme,
 ) -> Layout {
+    layout_scenario_themed_opts(manifest_rel, focus_id, narrow_card, theme, false)
+}
+
+fn layout_scenario_themed_opts(
+    manifest_rel: &str,
+    focus_id: &str,
+    narrow_card: bool,
+    theme: Theme,
+    unstretched: bool,
+) -> Layout {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join(manifest_rel);
     let mut model = ViewModel::open(&manifest);
     model.select(focus_id);
     model.set_session_reduced_motion(true);
 
-    let layout = Layout::default();
+    let layout = Layout {
+        unstretched,
+        ..Layout::default()
+    };
     let captured = layout.clone();
     let result = Rc::new(RefCell::new(None));
     let opened_result = result.clone();
@@ -716,4 +730,86 @@ fn evidence_cards_render_origin_icons_at_showcase_leaf() {
         Some(("origin/origin-test.svg", "Workspace")),
         "VER card should render workspace test origin icon; saw {icons:?}"
     );
+}
+
+#[test] // REQ-0158, REQ-0089
+fn ver_rail_starts_below_evidence_label_at_showcase_leaf() {
+    for theme in Theme::ALL {
+        let layout = layout_scenario_themed_opts(
+            "../../../tests/scenarios/small-startup-showcase/workspace/tracewerk.toml",
+            SHOWCASE_DEEP_LEAF_ID,
+            false,
+            theme,
+            true,
+        );
+        let bounds = layout.bounds.borrow();
+        let edge_top = bounds["evidence edge"];
+        let label = bounds["evidence label"];
+        let edge_end = bounds["evidence edge end"];
+
+        // Both vertical stem segments must stay clear of the "evidence" label.
+        assert!(
+            edge_top.bottom() <= label.top(),
+            "{theme:?}: upper evidence stem bottom={} overlaps label top={}",
+            edge_top.bottom(),
+            label.top()
+        );
+        assert!(
+            edge_end.top() >= label.bottom(),
+            "{theme:?}: lower evidence stem top={} overlaps label bottom={}",
+            edge_end.top(),
+            label.bottom()
+        );
+
+        let ver_path = layout.ver_path.borrow();
+        assert!(
+            ver_path.len() >= 4,
+            "{theme:?}: expected VER right-rail path, got {ver_path:?}"
+        );
+        assert!(
+            ver_path[0].y > label.bottom(),
+            "{theme:?}: VER connector starts at y={}, crossing evidence label top={}..bottom={}",
+            ver_path[0].y,
+            label.top(),
+            label.bottom()
+        );
+        assert_eq!(
+            ver_path[1].y, ver_path[0].y,
+            "{theme:?}: VER horizontal rail leaves horizontally from start"
+        );
+        assert!(
+            (ver_path[0].y - edge_end.center().y).abs() <= px(1.0),
+            "{theme:?}: VER rail starts at y={}, expected lower stem center y={}",
+            ver_path[0].y,
+            edge_end.center().y
+        );
+        assert!(
+            ver_path[1].x > label.right(),
+            "{theme:?}: VER rail elbow x={} must sit right of label right={}",
+            ver_path[1].x,
+            label.right()
+        );
+
+        // For a leaf requirement need_arch_rail is false, so evidence_path is normally empty.
+        // If an ARCH/IMPL right rail is ever emitted, its first horizontal segment must also
+        // stay below the "evidence" label.
+        let evidence_path = layout.evidence_path.borrow();
+        if !evidence_path.is_empty() {
+            assert!(
+                evidence_path.len() >= 2,
+                "{theme:?}: expected ARCH/IMPL rail path, got {evidence_path:?}"
+            );
+            assert_eq!(
+                evidence_path[1].y, evidence_path[0].y,
+                "{theme:?}: ARCH/IMPL horizontal rail leaves horizontally from start"
+            );
+            assert!(
+                evidence_path[0].y > label.bottom(),
+                "{theme:?}: ARCH/IMPL connector starts at y={}, crossing evidence label top={}..bottom={}",
+                evidence_path[0].y,
+                label.top(),
+                label.bottom()
+            );
+        }
+    }
 }
