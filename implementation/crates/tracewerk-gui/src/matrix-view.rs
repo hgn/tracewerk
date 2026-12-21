@@ -750,7 +750,7 @@ impl TracewerkWindow {
                 .py(size_for("space-3", scale))
                 .child(
                     Self::caption_at(
-                        "Expanded categories list all their rows; collapsed ones show roll-ups.",
+                        "Expanded categories show all matching rows; collapsed ones show roll-ups.",
                         theme,
                         scale,
                     )
