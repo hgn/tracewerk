@@ -86,6 +86,7 @@ gpui_kit::actions!(
         CopyDefinition,
         FindAction,
         BackAction,
+        DiscardDraft,
         ShowKeyboardShortcuts,
         ShowAbout
     ]
@@ -418,6 +419,11 @@ impl Render for TracewerkWindow {
             }))
             .on_action(cx.listener(|this, _: &BackAction, window, cx| {
                 this.dispatch_command(AppCommand::Back, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &DiscardDraft, _, cx| {
+                this.model.request_discard_draft();
+                Self::sync_app_menus(&this.model, cx);
+                cx.notify();
             }))
             .on_action(cx.listener(|this, _: &ShowKeyboardShortcuts, window, cx| {
                 this.dispatch_command(AppCommand::ShowKeyboardShortcuts, window, cx);

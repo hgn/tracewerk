@@ -1,7 +1,8 @@
 use gpui::{Context, FocusHandle, FontWeight, MouseButton, div, prelude::*, px};
 use gpui_kit::component::Disableable;
 use gpui_kit::component::Sizable;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::menu::DropdownMenu;
 use tracewerk_gui::fonts::TextRole;
 use tracewerk_gui::icons::IconName;
 use tracewerk_gui::model::{
@@ -311,20 +312,13 @@ impl TracewerkWindow {
                     .child(undo_btn)
                     .child(redo_btn)
                     .child(
-                        Self::toolbar_button_at(
-                            "draft-discard",
-                            None,
-                            "Discard",
-                            false,
-                            true,
-                            theme,
-                            scale,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.model.request_discard_draft();
-                            Self::sync_app_menus(&this.model, cx);
-                            cx.notify();
-                        })),
+                        Button::new("draft-more")
+                            .ghost()
+                            .small()
+                            .label("More")
+                            .dropdown_menu(|menu, _, _| {
+                                menu.menu("Discard", Box::new(super::DiscardDraft))
+                            }),
                     ),
             );
 

@@ -586,3 +586,127 @@ fn req_0158_right_and_enter_select_the_sibling_like_a_click() {
     edge_model.handle_shortcut(Shortcut::Enter);
     assert_eq!(edge_model.selected_id(), Some(last.as_str()));
 }
+
+#[test]
+fn req_0086_tab_sets_actionable_category_and_tree_row_without_manual_seeding() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    assert!(model.dashboard_shown());
+
+    // Tab from Search to Dashboard must focus a real category so Enter opens its list.
+    model.set_focus(FocusTarget::Search);
+    assert!(model.handle_shortcut(Shortcut::Tab));
+    assert_eq!(model.focus(), FocusTarget::Dashboard);
+    assert!(
+        model.focused_category().is_some(),
+        "Tab onto Dashboard must select a focused category"
+    );
+    assert!(model.handle_shortcut(Shortcut::Enter));
+    assert!(
+        model.active_category().is_some() || model.category_drilldown().is_some(),
+        "Enter on Dashboard after Tab must open a category list"
+    );
+
+    // Select a requirement and Tab onto Tree; focused_tree_row must be populated.
+    let req_id = find_four_neighbor_req(&model);
+    model.select(&req_id);
+    model.resize(1920.0, 1080.0);
+    model.set_focus(FocusTarget::Search);
+    assert!(model.handle_shortcut(Shortcut::Tab));
+    assert_eq!(model.focus(), FocusTarget::Tree);
+    assert!(
+        model.focused_tree_row().is_some(),
+        "Tab onto Tree must select a focused tree row"
+    );
+}
+
+#[test]
+fn req_0086_resize_to_compact_excludes_hidden_tree_and_inspector_from_tab() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let req_id = find_four_neighbor_req(&model);
+    model.select(&req_id);
+
+    model.resize(800.0, 600.0);
+    assert_eq!(model.layout_mode(), LayoutMode::Compact);
+    let order = model.focus_order();
+    assert!(!order.contains(&FocusTarget::Tree));
+    assert!(!order.contains(&FocusTarget::Inspector));
+
+    model.set_focus(FocusTarget::Search);
+    assert!(model.handle_shortcut(Shortcut::Tab));
+    assert_ne!(model.focus(), FocusTarget::Tree);
+}
+
+#[test]
+fn req_0101_inspector_and_draft_action_buttons_have_accessible_entries() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let req_id = find_four_neighbor_req(&model);
+    model.select(&req_id);
+
+    let controls = model.accessible_controls();
+    assert!(
+        controls
+            .iter()
+            .any(|c| c.id == "inspector-copy-id" && c.region == ControlRegion::Inspector),
+        "inspector Copy ID button must have its own accessible entry"
+    );
+
+    let _ = model.new_id();
+    let draft_controls = model.accessible_controls();
+    for expected_id in ["draft-copy-definition", "draft-discard"] {
+        assert!(
+            draft_controls
+                .iter()
+                .any(|c| c.id == expected_id && c.region == ControlRegion::DraftForm),
+            "draft control {expected_id} must have its own accessible entry"
+        );
+    }
+}
+
+#[test]
+fn req_0102_graph_arrow_uses_current_viewport_layout_size() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let req_id = find_four_neighbor_req(&model);
+    model.select(&req_id);
+    model.resize(1920.0, 1080.0);
+    model.set_focus(FocusTarget::Graph);
+
+    // Ensure graph_layout at the active viewport size yields all expected nodes.
+    let layout = model.graph_layout(1920.0, 1080.0).expect("layout");
+    assert!(layout.nodes.len() >= 5);
+    assert!(model.handle_shortcut(Shortcut::ArrowUp));
+    let focused = model.focused_graph_node().expect("focused node");
+    assert!(layout.nodes.iter().any(|n| n.id == focused));
+}
+
+#[test]
+fn req_0103_no_workspace_header_does_not_duplicate_primary_open() {
+    let model = ViewModel::empty();
+    let header_primaries: Vec<_> = model
+        .header_controls()
+        .into_iter()
+        .filter(|c| c.primary)
+        .collect();
+    let view_primaries = model.primary_actions_for_view(ViewKind::NoWorkspace);
+    assert!(
+        header_primaries.len() + view_primaries.len() <= 1,
+        "no-workspace view must have at most 1 primary action across header ({header_primaries:?}) and body ({view_primaries:?})"
+    );
+}
+
+#[test]
+fn req_0104_discard_draft_is_hidden_behind_menu_within_two_activations() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+    let mut model = ViewModel::open(&manifest);
+    let _ = model.new_id();
+    let rare = model.rare_controls_from(ViewKind::DraftForm);
+    let discard = rare
+        .iter()
+        .find(|p| p.id == "discard-draft")
+        .expect("discard-draft rare path");
+    assert!(discard.hidden_until_needed);
+    assert_eq!(discard.activations, 2);
+}

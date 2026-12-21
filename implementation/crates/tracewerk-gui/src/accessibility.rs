@@ -225,6 +225,45 @@ impl ViewModel {
                     non_color_indicator: insp.verification_state,
                 },
             });
+            out.push(AccessibleControl {
+                id: "inspector-copy-id".into(),
+                name: "Copy ID".into(),
+                region: ControlRegion::Inspector,
+                state: ControlState {
+                    enabled: true,
+                    selected: false,
+                    expanded: None,
+                    focused: false,
+                    requirement_state: None,
+                    non_color_indicator: "action".into(),
+                },
+            });
+            for &role in self.copy_link_roles() {
+                let (id, label) = match role {
+                    tracewerk_core::LinkRole::Ref => ("inspector-copy-link-ref", "Copy REF link"),
+                    tracewerk_core::LinkRole::Arch => {
+                        ("inspector-copy-link-arch", "Copy ARCH link")
+                    }
+                    tracewerk_core::LinkRole::Impl => {
+                        ("inspector-copy-link-impl", "Copy IMPL link")
+                    }
+                    tracewerk_core::LinkRole::Ver => ("inspector-copy-link-ver", "Copy VER link"),
+                    tracewerk_core::LinkRole::Def => ("inspector-copy-link-def", "Copy DEF link"),
+                };
+                out.push(AccessibleControl {
+                    id: id.into(),
+                    name: label.into(),
+                    region: ControlRegion::Inspector,
+                    state: ControlState {
+                        enabled: true,
+                        selected: false,
+                        expanded: None,
+                        focused: false,
+                        requirement_state: None,
+                        non_color_indicator: "action".into(),
+                    },
+                });
+            }
         }
 
         if let Some(draft) = self.active_draft() {
@@ -267,6 +306,46 @@ impl ViewModel {
                     non_color_indicator: "editable".into(),
                 },
             });
+            let can_undo = self.can_undo();
+            let can_redo = self.can_redo();
+            let can_copy_def = self
+                .draft_form()
+                .is_some_and(|form| form.copy_definition_blocked_reason.is_none());
+            for (id, name, enabled, indicator) in [
+                (
+                    "draft-undo",
+                    "Undo",
+                    can_undo,
+                    if can_undo { "enabled" } else { "disabled" },
+                ),
+                (
+                    "draft-redo",
+                    "Redo",
+                    can_redo,
+                    if can_redo { "enabled" } else { "disabled" },
+                ),
+                (
+                    "draft-copy-definition",
+                    "Copy Definition",
+                    can_copy_def,
+                    if can_copy_def { "enabled" } else { "disabled" },
+                ),
+                ("draft-discard", "Discard", true, "action"),
+            ] {
+                out.push(AccessibleControl {
+                    id: id.into(),
+                    name: name.into(),
+                    region: ControlRegion::DraftForm,
+                    state: ControlState {
+                        enabled,
+                        selected: false,
+                        expanded: None,
+                        focused: false,
+                        requirement_state: Some(RequirementBadgeState::Draft),
+                        non_color_indicator: indicator.into(),
+                    },
+                });
+            }
         }
 
         out
@@ -286,14 +365,14 @@ impl ViewModel {
     /// Returns the persistent header controls across all 4 layout modes (`REQ-0104`).
     pub fn header_controls(&self) -> Vec<HeaderControl> {
         let ready = self.workspace_state() == WorkspaceState::Ready;
-        let no_workspace = self.needs_chooser();
         vec![
             HeaderControl {
                 id: "open",
                 label: "Open",
                 visible: true,
                 enabled: self.can_open(),
-                primary: no_workspace,
+                // The no-workspace body renders the single primary Open button (REQ-0103).
+                primary: false,
             },
             HeaderControl {
                 id: "dashboard",
@@ -384,7 +463,8 @@ impl ViewModel {
             paths.push(RareControlPath {
                 id: "discard-draft",
                 label: "Discard",
-                activations: 1,
+                // Reached via Draft header "More" menu -> "Discard" (REQ-0104).
+                activations: 2,
                 hidden_until_needed: true,
             });
         }

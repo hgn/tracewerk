@@ -153,6 +153,7 @@ impl ViewModel {
             None => order[0],
         };
         self.set_focus(next);
+        self.sync_focus_target_item(next);
         true
     }
 
@@ -167,7 +168,29 @@ impl ViewModel {
             Some(idx) => order[idx - 1],
         };
         self.set_focus(prev);
+        self.sync_focus_target_item(prev);
         true
+    }
+
+    /// Ensures region focus lands on an actionable item inside Dashboard, Tree, or Graph (`REQ-0086`).
+    fn sync_focus_target_item(&mut self, target: FocusTarget) {
+        match target {
+            FocusTarget::Dashboard if self.focused_category.is_none() => {
+                self.focused_category = self
+                    .dashboard()
+                    .and_then(|dash| dash.categories.first().map(|entry| entry.category));
+            }
+            FocusTarget::Tree if self.focused_tree_row.is_none() => {
+                self.focused_tree_row = self
+                    .selected_id()
+                    .map(str::to_string)
+                    .or_else(|| self.first_visible_id());
+            }
+            FocusTarget::Graph if self.focused_graph_node.is_none() => {
+                self.focused_graph_node = self.graph().map(|g| g.center);
+            }
+            _ => {}
+        }
     }
 
     /// Activates the currently focused control with Enter (`REQ-0086`, `REQ-0102`, `REQ-0124`).
@@ -258,7 +281,8 @@ impl ViewModel {
             self.focused_graph_node = Some(sibling);
             return true;
         }
-        let Some(layout) = self.graph_layout(2560.0, 1600.0) else {
+        let Some(layout) = self.graph_layout(self.layout.logical_width, self.layout.logical_height)
+        else {
             return false;
         };
         if layout.nodes.is_empty() {
@@ -333,6 +357,7 @@ impl ViewModel {
     }
 
     /// Computes exact logical bounds for every node in the neighbor graph (`REQ-0111`).
+    // shortcut: uses model-derived box geometry, share rendered GPUI bounds with refine-graph.rs in maintain.
     pub fn graph_layout(&self, logical_width: f32, logical_height: f32) -> Option<GraphLayout> {
         let graph = self.graph()?;
         let metrics = compute_layout(logical_width, logical_height);
