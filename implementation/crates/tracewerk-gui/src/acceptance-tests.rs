@@ -119,7 +119,7 @@ fn dispatch_all_14_commands(
     out.push(record_cmd_sample(model, TimedCommand::Resume));
 
     // 11. Open (with optional 500 ms slow hold confirming progress > 100 ms)
-    let open_req = model.begin_open(manifest);
+    let open_req = model.begin_open(manifest).expect("open request");
     if slow_hold_for_open {
         let (release_tx, release_rx) = mpsc::channel::<()>();
         let (done_tx, done_rx) = mpsc::channel();
@@ -183,7 +183,7 @@ fn req_0088_all_14_commands_telemetry_under_400ms_on_northline_with_500ms_slow_h
     let manifest = northline_workspace().join("tracewerk.toml");
     let mut model = ViewModel::empty();
     model.set_clock(Arc::new(MonotonicClock::new()));
-    let init = model.begin_open(&manifest).run();
+    let init = model.begin_open(&manifest).expect("open request").run();
     model.finish_analysis(init);
     let _ = model.record_command_feedback_presented();
     let req_a = model.requirements()[0].id.clone();
@@ -230,7 +230,7 @@ fn req_0088_back_and_async_task_start_preserve_dispatch_identity_and_timestamp()
     let mut model = ViewModel::empty();
     let clock = Arc::new(MonotonicClock::new());
     model.set_clock(clock.clone());
-    let init = model.begin_open(&manifest).run();
+    let init = model.begin_open(&manifest).expect("open request").run();
     model.finish_analysis(init);
     let _ = model.record_command_feedback_presented();
 
@@ -309,7 +309,7 @@ fn req_0107_reduced_motion_reports_zero_animations_and_transitions_for_all_14_co
     let manifest = northline_workspace().join("tracewerk.toml");
     let mut model = ViewModel::empty();
     model.set_clock(Arc::new(MonotonicClock::new()));
-    let init = model.begin_open(&manifest).run();
+    let init = model.begin_open(&manifest).expect("open request").run();
     model.finish_analysis(init);
     let _ = model.record_command_feedback_presented();
     let req_a = model.requirements()[0].id.clone();

@@ -246,8 +246,9 @@ impl TracewerkWindow {
             covered_button_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
             covered_results_rendered: std::rc::Rc::new(std::cell::Cell::new(false)),
         };
-        if let Some(path) = initial_manifest {
-            let request = window.model.begin_open(&path);
+        if let Some(path) = initial_manifest
+            && let Some(request) = window.model.begin_open(&path)
+        {
             window.run_analysis(request, cx);
         }
         window

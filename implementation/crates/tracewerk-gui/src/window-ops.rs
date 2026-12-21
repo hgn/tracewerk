@@ -314,8 +314,9 @@ impl TracewerkWindow {
             };
             if let Some(path) = chosen {
                 this.update(cx, |this, cx| {
-                    let request = this.model.begin_open(&path);
-                    this.run_analysis(request, cx);
+                    if let Some(request) = this.model.begin_open(&path) {
+                        this.run_analysis(request, cx);
+                    }
                     cx.notify();
                 })
                 .ok();
