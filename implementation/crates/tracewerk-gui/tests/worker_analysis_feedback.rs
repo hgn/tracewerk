@@ -416,3 +416,38 @@ fn req_0122_manifest_path_from_args_supports_positional_and_manifest_flags() {
         Some(std::path::PathBuf::from("baz/tracewerk.toml"))
     );
 }
+
+#[test]
+fn first_run_gui_cli_action_handles_help_and_version_flags() {
+    use tracewerk_gui::model::GuiAction;
+
+    assert_eq!(ViewModel::cli_action_from_args(&[]), GuiAction::Open(None));
+    assert_eq!(
+        ViewModel::cli_action_from_args(&["--help".into()]),
+        GuiAction::Help
+    );
+    assert_eq!(
+        ViewModel::cli_action_from_args(&["-h".into()]),
+        GuiAction::Help
+    );
+    assert_eq!(
+        ViewModel::cli_action_from_args(&["foo.toml".into(), "--help".into()]),
+        GuiAction::Help
+    );
+    assert_eq!(
+        ViewModel::cli_action_from_args(&["--version".into()]),
+        GuiAction::Version
+    );
+    assert_eq!(
+        ViewModel::cli_action_from_args(&["-V".into()]),
+        GuiAction::Version
+    );
+    assert_eq!(
+        ViewModel::cli_action_from_args(&["--manifest".into(), "bar.toml".into()]),
+        GuiAction::Open(Some(std::path::PathBuf::from("bar.toml")))
+    );
+    let help = ViewModel::cli_help_text();
+    assert!(help.contains("tracewerk-gui") && help.contains("--manifest"));
+    let version = ViewModel::cli_version_text();
+    assert!(version.starts_with("tracewerk-gui "));
+}
