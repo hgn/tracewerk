@@ -12,15 +12,42 @@ use super::*;
 
 const FOCUS_ID: &str = "0EDC0E932C45A18B";
 const LEAF_ID: &str = "0EDC04B9D2F718AC";
-const APPROVED_LIGHT_CANVAS: u32 = 0x92c9f4;
+const SHOWCASE_DEADLINE_ID: &str = "0EE2923BB5AEF289";
+const SHOWCASE_FLAT_ID: &str = "0EEBB73723D936DE";
+const SHOWCASE_DEEP_ID: &str = "0EEBBF2D5BE49791";
+const SHOWCASE_DEEP_LEAF_ID: &str = "0EEBBD5014F36CE7";
 const EXPECTED_DARK_CANVAS: u32 = 0x06152a;
 const EXPECTED_LIGHT_BG_0: u32 = 0xf4f6fa;
+
+#[derive(Clone, Debug)]
+struct BandRecord {
+    name: String,
+    token: &'static str,
+    bg: Hsla,
+    label: String,
+    label_tone: &'static str,
+    label_color: Hsla,
+    bounds: Bounds<Pixels>,
+}
+
+#[derive(Clone, Debug)]
+struct DividerRecord {
+    bounds: Bounds<Pixels>,
+    token: &'static str,
+    color: Hsla,
+    width_px: f32,
+    dash: (f32, f32),
+    solid: bool,
+}
 
 #[derive(Clone, Default)]
 struct Layout {
     bounds: Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>,
     colors: Rc<RefCell<BTreeMap<&'static str, Hsla>>>,
     evidence_path: Rc<RefCell<Vec<gpui::Point<Pixels>>>>,
+    ver_path: Rc<RefCell<Vec<gpui::Point<Pixels>>>>,
+    bands: Rc<RefCell<Vec<BandRecord>>>,
+    dividers: Rc<RefCell<Vec<DividerRecord>>>,
 }
 
 impl Global for Layout {}
@@ -31,21 +58,6 @@ fn hsla_to_rgb_hex(c: Hsla) -> u32 {
     let g = (rgba.g.clamp(0.0, 1.0) * 255.0).round() as u32;
     let b = (rgba.b.clamp(0.0, 1.0) * 255.0).round() as u32;
     (r << 16) | (g << 8) | b
-}
-
-fn assert_rgb_near(actual: u32, expected: u32, tolerance: i32, label: &str) {
-    let ar = ((actual >> 16) & 0xff) as i32;
-    let ag = ((actual >> 8) & 0xff) as i32;
-    let ab = (actual & 0xff) as i32;
-    let er = ((expected >> 16) & 0xff) as i32;
-    let eg = ((expected >> 8) & 0xff) as i32;
-    let eb = (expected & 0xff) as i32;
-    assert!(
-        (ar - er).abs() <= tolerance
-            && (ag - eg).abs() <= tolerance
-            && (ab - eb).abs() <= tolerance,
-        "{label}: expected #{expected:06x} (±{tolerance}/ch), got #{actual:06x}"
-    );
 }
 
 pub(super) fn stretch_focus_row(row: Div, cx: &Context<TracewerkWindow>) -> Div {
@@ -87,6 +99,64 @@ pub(super) fn observe_evidence_path(points: &[gpui::Point<Pixels>], cx: &gpui::A
     }
 }
 
+#[allow(dead_code)]
+pub(super) fn observe_ver_path(points: &[gpui::Point<Pixels>], cx: &gpui::App) {
+    if let Some(layout) = cx.try_global::<Layout>() {
+        *layout.ver_path.borrow_mut() = points.to_vec();
+    }
+}
+
+#[allow(dead_code)]
+pub(super) fn observe_band(
+    element: Div,
+    name: String,
+    token: &'static str,
+    bg: Hsla,
+    label: String,
+    label_tone: &'static str,
+    label_color: Hsla,
+) -> Div {
+    let record_name = name.clone();
+    div()
+        .w_full()
+        .child(element)
+        .on_children_prepainted(move |children, _, cx| {
+            if let Some(layout) = cx.try_global::<Layout>() {
+                layout.bands.borrow_mut().push(BandRecord {
+                    name: record_name.clone(),
+                    token,
+                    bg,
+                    label: label.clone(),
+                    label_tone,
+                    label_color,
+                    bounds: children[0],
+                });
+            }
+        })
+}
+
+#[allow(dead_code)]
+pub(super) fn record_divider(
+    bounds: Bounds<Pixels>,
+    token: &'static str,
+    color: Hsla,
+    width_px: f32,
+    dash: (f32, f32),
+    solid: bool,
+    cx: &gpui::App,
+) {
+    if let Some(layout) = cx.try_global::<Layout>() {
+        layout.dividers.borrow_mut().push(DividerRecord {
+            bounds,
+            token,
+            color,
+            width_px,
+            dash,
+            solid,
+        });
+    }
+}
+
 struct GraphView {
     window: gpui::Entity<TracewerkWindow>,
     narrow_card: bool,
@@ -114,8 +184,30 @@ fn layout_graph(focus_id: &str, narrow_card: bool) -> Layout {
 }
 
 fn layout_graph_themed(focus_id: &str, narrow_card: bool, theme: Theme) -> Layout {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    layout_scenario_themed(
+        "../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml",
+        focus_id,
+        narrow_card,
+        theme,
+    )
+}
+
+fn layout_showcase_themed(focus_id: &str, theme: Theme) -> Layout {
+    layout_scenario_themed(
+        "../../../tests/scenarios/small-startup-showcase/workspace/tracewerk.toml",
+        focus_id,
+        false,
+        theme,
+    )
+}
+
+fn layout_scenario_themed(
+    manifest_rel: &str,
+    focus_id: &str,
+    narrow_card: bool,
+    theme: Theme,
+) -> Layout {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join(manifest_rel);
     let mut model = ViewModel::open(&manifest);
     model.select(focus_id);
     model.set_session_reduced_motion(true);
@@ -188,7 +280,11 @@ fn evidence_connector_starts_at_focus_without_children() {
     let edge = bounds["evidence edge"];
     assert_eq!(edge.top(), focus.bottom());
     assert!((edge.center().x - focus.center().x).abs() <= px(1.));
-    assert!(bounds["evidence edge end"].bottom() <= bounds["evidence"].top());
+    let target = bounds
+        .get("evidence")
+        .or_else(|| bounds.get("ver"))
+        .expect("leaf focus has an evidence or ver band");
+    assert!(bounds["evidence edge end"].bottom() <= target.top());
 }
 
 #[test] // REQ-0158
@@ -223,9 +319,10 @@ fn subtree_health_stays_inside_narrow_card() {
 }
 
 #[test] // REQ-0158
-fn light_graph_canvas_matches_approved_preview() {
-    let actual = hsla_to_rgb_hex(graph_canvas_bg(Theme::Light));
-    assert_rgb_near(actual, APPROVED_LIGHT_CANVAS, 1, "light graph canvas");
+fn light_graph_canvas_is_normal_surface() {
+    let expected = tokens::color_value("bg-0", Theme::Light).expect("bg-0 light token");
+    assert_eq!(expected, EXPECTED_LIGHT_BG_0);
+    assert_eq!(hsla_to_rgb_hex(graph_canvas_bg(Theme::Light)), expected);
 }
 
 #[test] // REQ-0158
@@ -238,6 +335,29 @@ fn dark_graph_canvas_unchanged() {
         hsla_to_rgb_hex(graph_canvas_bg(Theme::Dark)),
         EXPECTED_DARK_CANVAS
     );
+}
+
+#[test] // REQ-0158, REQ-0089, REQ-0105
+fn connector_token_per_theme() {
+    assert_eq!(graph_connector_token(Theme::Light), "ink-faint");
+    assert_eq!(graph_connector_token(Theme::Dark), "line-strong");
+    for (theme, pairs) in [
+        (Theme::Light, tokens::BAND_CONNECTOR_PAIRS_LIGHT),
+        (Theme::Dark, tokens::BAND_CONNECTOR_PAIRS_DARK),
+    ] {
+        for pair in pairs {
+            let fg = tokens::color_value(pair.fg, theme).expect("connector token");
+            let bg = tokens::color_value(pair.bg, theme).expect("band token");
+            let ratio = tokens::contrast_ratio(fg, bg);
+            assert!(
+                ratio >= 3.0,
+                "{theme:?} {} ({} #{fg:06x}) on {} (#{bg:06x}): {ratio:.2}:1 < 3.0:1",
+                pair.role,
+                pair.fg,
+                pair.bg
+            );
+        }
+    }
 }
 
 #[test] // REQ-0089, REQ-0105
@@ -269,6 +389,19 @@ fn graph_caption_and_connector_contrast_on_canvas() {
             connector_on_card >= 3.0,
             "{theme:?} connector ({connector_tok} #{connector_hex:06x}) on card bg-1 #{card_bg:06x}: {connector_on_card:.2}:1 < 3.0:1"
         );
+        let band_pairs = match theme {
+            Theme::Light => tokens::BAND_CONNECTOR_PAIRS_LIGHT,
+            Theme::Dark => tokens::BAND_CONNECTOR_PAIRS_DARK,
+        };
+        for pair in band_pairs {
+            let bg = tokens::color_value(pair.bg, theme).expect("band token exists");
+            let ratio = tokens::contrast_ratio(connector_hex, bg);
+            assert!(
+                ratio >= 3.0,
+                "{theme:?} connector on {}: {ratio:.2}:1 < 3.0:1",
+                pair.bg
+            );
+        }
     }
 }
 
@@ -283,12 +416,7 @@ fn headless_render_paints_themed_graph_colors() {
     let light_canvas = hsla_to_rgb_hex(light_colors["canvas bg"]);
     let light_caption = hsla_to_rgb_hex(light_colors["caption"]);
     let light_connector = hsla_to_rgb_hex(light_colors["connector"]);
-    assert_rgb_near(
-        light_canvas,
-        APPROVED_LIGHT_CANVAS,
-        1,
-        "rendered light canvas",
-    );
+    assert_eq!(light_canvas, EXPECTED_LIGHT_BG_0);
     assert!(
         tokens::contrast_ratio(light_caption, light_canvas) >= 4.5,
         "rendered light caption #{light_caption:06x} on #{light_canvas:06x}"
@@ -303,7 +431,7 @@ fn headless_render_paints_themed_graph_colors() {
     );
     assert_eq!(
         light_connector,
-        tokens::color_value("ink-muted", Theme::Light).unwrap()
+        tokens::color_value("ink-faint", Theme::Light).unwrap()
     );
 
     let dark_canvas = hsla_to_rgb_hex(dark_colors["canvas bg"]);
@@ -344,4 +472,194 @@ fn headless_render_paints_themed_graph_colors() {
     let dark_bounds = dark.bounds.borrow();
     assert_eq!(light_bounds["focus card"], dark_bounds["focus card"]);
     assert_eq!(light_bounds["evidence"], dark_bounds["evidence"]);
+}
+
+#[test] // REQ-0158, REQ-0105
+fn band_tokens_by_depth() {
+    let expected = [
+        ("band-l0", 0xf6f9fc, 0x0a1b33),
+        ("band-l1", 0xeff4fa, 0x08182e),
+        ("band-l2", 0xe8eff8, 0x071529),
+        ("band-l3", 0xe1eaf5, 0x061224),
+        ("band-l4", 0xdae5f2, 0x050f1f),
+    ];
+    for (depth, (tok, light_hex, dark_hex)) in expected.iter().enumerate() {
+        assert_eq!(band_token(depth), *tok);
+        assert_eq!(tokens::color_value(tok, Theme::Light), Some(*light_hex));
+        assert_eq!(tokens::color_value(tok, Theme::Dark), Some(*dark_hex));
+    }
+    assert_eq!(band_token(5), "band-l4");
+    assert_eq!(band_token(10), "band-l4");
+    assert_eq!(DIVIDER_DASH, (5.0, 4.0));
+}
+
+#[test] // REQ-0158, REQ-0105
+fn bands_render_in_depth_order_without_empty_levels() {
+    let expected_counts = [
+        (SHOWCASE_DEADLINE_ID, 4usize),
+        (SHOWCASE_FLAT_ID, 1usize),
+        (SHOWCASE_DEEP_ID, 3usize),
+        (SHOWCASE_DEEP_LEAF_ID, 5usize),
+    ];
+    for theme in Theme::ALL {
+        for (focus_id, expected_req_bands) in expected_counts {
+            let layout = layout_showcase_themed(focus_id, theme);
+            let bands = layout.bands.borrow();
+            let req_bands: Vec<_> = bands
+                .iter()
+                .filter(|b| b.name.starts_with("band L"))
+                .collect();
+            assert_eq!(
+                req_bands.len(),
+                expected_req_bands,
+                "{theme:?} {focus_id}: expected {expected_req_bands} requirement bands, got {req_bands:?}"
+            );
+            for (ix, band) in req_bands.iter().enumerate() {
+                let expected_name = format!("band L{ix}");
+                assert_eq!(band.name, expected_name);
+                let expected_tok = match ix {
+                    0 => "band-l0",
+                    1 => "band-l1",
+                    2 => "band-l2",
+                    3 => "band-l3",
+                    _ => "band-l4",
+                };
+                assert_eq!(band.token, expected_tok);
+                assert_eq!(
+                    hsla_to_rgb_hex(band.bg),
+                    tokens::color_value(expected_tok, theme).unwrap()
+                );
+                if ix > 0 {
+                    assert!(
+                        band.bounds.top() >= req_bands[ix - 1].bounds.bottom(),
+                        "{theme:?} {focus_id}: {expected_name} overlaps previous band"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test] // REQ-0158, REQ-0105
+fn dividers_between_adjacent_levels() {
+    for theme in Theme::ALL {
+        let layout = layout_showcase_themed(SHOWCASE_DEEP_ID, theme);
+        let bands = layout.bands.borrow();
+        let req_bands: Vec<_> = bands
+            .iter()
+            .filter(|b| b.name.starts_with("band L"))
+            .collect();
+        assert!(
+            req_bands.len() >= 2,
+            "{theme:?}: expected multiple requirement bands"
+        );
+        let dividers = layout.dividers.borrow();
+        assert_eq!(
+            dividers.len(),
+            req_bands.len().saturating_sub(1),
+            "{theme:?}: expected {} dividers, got {}",
+            req_bands.len().saturating_sub(1),
+            dividers.len()
+        );
+        for (ix, d) in dividers.iter().enumerate() {
+            assert_eq!(d.token, "band-divider");
+            assert_eq!(
+                hsla_to_rgb_hex(d.color),
+                tokens::color_value("band-divider", theme).unwrap()
+            );
+            assert_eq!(d.width_px, 1.0);
+            assert_eq!(d.dash, (5.0, 4.0));
+            assert!(!d.solid);
+            assert!(
+                d.bounds.top() >= req_bands[ix].bounds.bottom()
+                    && d.bounds.bottom() <= req_bands[ix + 1].bounds.top(),
+                "{theme:?}: divider {ix} not between band L{ix} and band L{}",
+                ix + 1
+            );
+        }
+    }
+}
+
+#[test] // REQ-0158, REQ-0089, REQ-0105
+fn level_labels_and_evidence_bands_at_showcase_foci() {
+    for theme in Theme::ALL {
+        // Deep branch root has requirement bands L0..L2 and no direct evidence links.
+        let deep = layout_showcase_themed(SHOWCASE_DEEP_ID, theme);
+        let deep_bands = deep.bands.borrow();
+        for b in deep_bands.iter() {
+            if b.name.starts_with("band L") {
+                let level = b.name.trim_start_matches("band ");
+                assert!(
+                    b.label.starts_with(level),
+                    "{theme:?}: label {:?} should start with {level}",
+                    b.label
+                );
+                assert_eq!(b.label_tone, "ink-muted");
+                assert_eq!(
+                    hsla_to_rgb_hex(b.label_color),
+                    tokens::color_value("ink-muted", theme).unwrap()
+                );
+            }
+        }
+        assert!(
+            !deep_bands.iter().any(|b| b.name == "band evidence"),
+            "deep root has no direct ARCH/IMPL evidence"
+        );
+        assert!(
+            !deep_bands.iter().any(|b| b.name == "band ver"),
+            "deep root has no direct VER evidence"
+        );
+
+        // Flat branch REQ has both IMPL (band-evidence) and VER (band-ver).
+        let flat = layout_showcase_themed(SHOWCASE_FLAT_ID, theme);
+        let flat_bands = flat.bands.borrow();
+        let req0 = flat_bands.iter().find(|b| b.name == "band L0").unwrap();
+        let ev = flat_bands
+            .iter()
+            .find(|b| b.name == "band evidence")
+            .expect("flat branch has IMPL band");
+        let ver = flat_bands
+            .iter()
+            .find(|b| b.name == "band ver")
+            .expect("flat branch has VER band");
+        assert_eq!(ev.token, "band-evidence");
+        assert_eq!(
+            hsla_to_rgb_hex(ev.bg),
+            tokens::color_value("band-evidence", theme).unwrap()
+        );
+        assert_eq!(ev.label_tone, "partial");
+        assert_eq!(
+            hsla_to_rgb_hex(ev.label_color),
+            tokens::color_value("partial", theme).unwrap()
+        );
+        assert_eq!(ver.token, "band-ver");
+        assert_eq!(
+            hsla_to_rgb_hex(ver.bg),
+            tokens::color_value("band-ver", theme).unwrap()
+        );
+        assert_eq!(ver.label_tone, "covered");
+        assert_eq!(
+            hsla_to_rgb_hex(ver.label_color),
+            tokens::color_value("covered", theme).unwrap()
+        );
+        assert!(ev.bounds.top() >= req0.bounds.bottom());
+        assert!(ver.bounds.top() >= ev.bounds.bottom());
+
+        // VER links route along a right rail around the ARCH/IMPL band.
+        let ver_path = flat.ver_path.borrow();
+        assert!(
+            ver_path.len() >= 4,
+            "{theme:?}: expected VER right-rail path, got {ver_path:?}"
+        );
+        assert!(
+            ver_path[1].x > ev.bounds.right() - px(16.0),
+            "{theme:?}: VER rail x={} should route near right edge of ARCH/IMPL band {}",
+            ver_path[1].x,
+            ev.bounds.right()
+        );
+        assert_eq!(
+            hsla_to_rgb_hex(flat.colors.borrow()["connector"]),
+            tokens::color_value(graph_connector_token(theme), theme).unwrap()
+        );
+    }
 }
