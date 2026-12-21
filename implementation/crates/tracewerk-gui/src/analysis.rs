@@ -84,6 +84,15 @@ impl WorkspaceAnalysisRequest {
     }
 }
 
+fn resolve_manifest_path(path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        return path.to_path_buf();
+    }
+    std::fs::canonicalize(path)
+        .or_else(|_| std::path::absolute(path))
+        .unwrap_or_else(|_| path.to_path_buf())
+}
+
 fn is_same_manifest(current: &Path, candidate: &Path) -> bool {
     if current == candidate {
         return true;
@@ -251,7 +260,7 @@ impl ViewModel {
     /// Starts an off-thread Open operation with delayed progress tracking (`REQ-0087`).
     ///
     /// When an edited draft exists and a different manifest is chosen, requests confirmation
-    /// via the same confirmation state as `close_workspace` and returns `None` (`REQ-0071`).
+    /// via the same confirmation state as `close_workspace` and returns `None` (`REQ-0100`, `REQ-0113`).
     pub fn begin_open(&mut self, path: &Path) -> Option<WorkspaceAnalysisRequest> {
         let switching_manifest = self
             .manifest_path
@@ -269,7 +278,7 @@ impl ViewModel {
         Some(self.start_open(path, reset_selection))
     }
 
-    /// Confirms switching to the pending manifest and discards active drafts (`REQ-0071`).
+    /// Confirms switching to the pending manifest and discards active drafts (`REQ-0100`, `REQ-0113`).
     pub fn confirm_open_workspace(&mut self) -> Option<WorkspaceAnalysisRequest> {
         self.set_close_confirmation_pending(false);
         let path = self.pending_open_path.take()?;
@@ -377,6 +386,9 @@ impl ViewModel {
         self.draft_can_redo = false;
         self.drafts.clear();
         self.active_draft = None;
+        self.new_id_modal_open = false;
+        self.suspended_revision_draft = None;
+        self.discard_confirmation_pending = false;
         self.id_generation_error = None;
         self.pending_new_ids.clear();
         self.new_id_reload_notice = None;
@@ -402,7 +414,7 @@ impl ViewModel {
         outcome: AnalysisOutcome,
         sources: Vec<SetupSource>,
     ) {
-        self.manifest_path = Some(path.to_path_buf());
+        self.manifest_path = Some(resolve_manifest_path(path));
         self.report = None;
         self.manifest_groups.clear();
         self.manifest_sources = sources;
