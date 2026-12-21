@@ -20,6 +20,9 @@
 # REQ-0158 adds the refinement view in the Specify center panel. REQ-0058 still
 # governs the neighbor graph data set only, not the context cards of REQ-0158.
 
+# Baseline 5.3 starts at REQ-0159 and adds the optional origin system per record
+# and the origin icon on each evidence card (proposal #305, ADR-0016).
+
 requirements:
   - id: REQ-0001
     parent_id: HLR-0001
@@ -457,8 +460,8 @@ requirements:
       Render tracewerk check output in JSON, Markdown matrix, and terminal
       formats conforming strictly to the element schemas, sort keys, and
       layouts in specs/spec.md (including Tracewerk ID, title, status, note,
-      attributes, architecture links, implementation links, and verification
-      links) without modifying any source file.
+      attributes, origin system, architecture links, implementation links, and
+      verification links) without modifying any source file.
     verification: component
     criterion: >-
       Component tests validate check JSON fields and sort keys, Markdown matrix
@@ -1427,12 +1430,16 @@ requirements:
 
   - id: REQ-0108
     parent_id: HLR-0012
-    title: Use one icon family
+    title: Use one icon family for controls and one origin icon set
     statement: >-
-      All icons come from one icon family. No other family and no ad hoc image is used for an icon.
+      All control icons come from the Lucide icon family. Origin icons come from one Tracewerk
+      origin icon set drawn in the same line style as Lucide. No vendor logo, no other family
+      and no ad hoc image is used for an icon.
     verification: unit
     criterion: >-
-      A source inspection finds 1 icon family and 0 icons from another source. Each icon has an accessible name (REQ-0101).
+      A source inspection finds Lucide for control icons, the Tracewerk origin icon set for
+      origin icons, 0 vendor logos and 0 icons from another source. Each icon has an
+      accessible name (REQ-0101).
 
   - id: REQ-0109
     parent_id: HLR-0012
@@ -1739,8 +1746,8 @@ requirements:
       within their icon or text label area. Emphasize the selected card with a visible
       cue distinct from the keyboard focus ring and the active path. Keep the approved radii,
       layout, density, typography, artifact kind colors, status meanings and reference 02 cues.
-      Keep keyboard navigation and selection behavior. Apply REQ-0089, REQ-0101, REQ-0102,
-      REQ-0105, REQ-0123 and REQ-0125.
+      Keep keyboard navigation and selection behavior. Each card shows its origin icon
+      (REQ-0160). Apply REQ-0089, REQ-0101, REQ-0102, REQ-0105, REQ-0123 and REQ-0125.
     verification: component
     criterion: >-
       In the reference 02 state, use arrows to move between lanes and cards. Hover and Space on
@@ -1760,7 +1767,8 @@ requirements:
       to another card. The connectors still identify the active path and Enter moves selection
       to the focused card. Check normal text at 4.5:1 or higher and large text and meaningful
       UI parts, including selection, focus, active path and status marks, at 3:1 or higher
-      against their actual adjacent surfaces in both themes.
+      against their actual adjacent surfaces in both themes. The origin icon of each card
+      matches the origin in the CLI check JSON report.
     domain_ref: [CMD-TraceEvidence, EVT-EvidenceTraced]
 
   - id: REQ-0135
@@ -2044,9 +2052,9 @@ requirements:
       shown child. Each group with more requirements than its limit shows a
       "+N more" card, where N is the hidden count; a click on it shows the
       hidden cards. A click on a context card selects its requirement. Each
-      card shows the artifact kind, Tracewerk ID, verification state, ARCH,
-      IMPL and VER evidence counts, and passed, failed and skipped JUnit
-      testcase counts. A card for a parent requirement also shows subtree
+      card shows the artifact kind, origin icon (REQ-0160), Tracewerk ID,
+      verification state, ARCH, IMPL and VER evidence counts, and passed,
+      failed and skipped JUnit testcase counts. A card for a parent requirement also shows subtree
       health: the count of each verification state in all its refining
       descendants.
     verification: component
@@ -2057,6 +2065,48 @@ requirements:
       and 4 children of that child, and each of these 4 limited groups shows a
       "+1 more" card. 1 click on each "+1 more" card shows the hidden card.
       1 click on a context card makes its ID the selection in the tree, graph
-      and inspector. Each card's kind, ID, state, evidence counts,
+      and inspector. Each card's kind, origin, ID, state, evidence counts,
       testcase counts and subtree health equal the CLI check JSON report. The
       neighbor graph node set still passes the REQ-0058 criterion.
+
+  - id: REQ-0159
+    parent_id: HLR-0001
+    title: Accept an optional origin system per intermediate record
+    statement: >-
+      Each record in requirements[], links[] and test_results[] of the
+      intermediate file has an optional origin key. Its value is a lowercase
+      origin system id that matches ^[a-z][a-z0-9-]*$. An absent key means
+      workspace. Built-in source adapters leave the key out, so their outputs
+      stay bit-identical (REQ-0034). An origin id that is not in the origin
+      icon table is accepted and is no input error.
+    verification: component
+    criterion: >-
+      tracewerk check consumes an intermediate file with origin values doors,
+      jama, unknownx and one record without origin, exits without E_PARSE and
+      reports origin doors, jama, unknownx and workspace in the check JSON
+      report. An origin value that does not match the pattern exits 2 with
+      E_PARSE. tracewerk extract output of the existing fixtures contains 0
+      origin keys and keeps its SHA-256 digest.
+
+  - id: REQ-0160
+    parent_id: HLR-0009
+    title: Show one origin icon on each evidence card
+    statement: >-
+      Every evidence card shows one origin icon from the origin icon table in
+      specs/spec.md. The icon follows the origin system and never the source
+      format. For workspace, the evidence role selects the icon: document for
+      DEF and REF requirement sources, code for ARCH and IMPL text sources,
+      and test for VER links and JUnit testcases. An origin id without a table
+      row uses the default icon and shows the raw id as its name. Draw the
+      icon in ink-muted in Light and Dark with at least 3:1 contrast against
+      the card fill (REQ-0089). Its tooltip and accessible name give the
+      origin system name (REQ-0101). Keep the icon visually separate from the
+      artifact kind cue (REQ-0123).
+    verification: component
+    criterion: >-
+      A fixture intermediate file has records with origin doors (from a ReqIF
+      source format), jama, unknownx and no origin. The evidence cards show
+      the DOORS, Jama and default icons and the workspace icon of their
+      evidence role. Each card's accessible name and tooltip give DOORS, Jama,
+      unknownx and Workspace. The icon contrast against each card fill is at
+      least 3:1 in Light and Dark.
