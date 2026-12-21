@@ -133,3 +133,48 @@ include = ["*.md"]
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn req_0154_cli_new_id_rejects_unknown_json_keys_and_documents_them_in_help() {
+    let unknown = run_cli(&["new-id", "--format", "json"], r#"{"count": 3}"#);
+    assert_eq!(
+        unknown.status.code(),
+        Some(2),
+        "expected exit 2 for unknown key, got {:?}; stdout: {}; stderr: {}",
+        unknown.status.code(),
+        String::from_utf8_lossy(&unknown.stdout),
+        String::from_utf8_lossy(&unknown.stderr),
+    );
+    let stderr = String::from_utf8_lossy(&unknown.stderr);
+    assert!(
+        stderr.contains("unknown field") && stderr.contains("count"),
+        "expected unknown field diagnostic mentioning `count`, got: {stderr}"
+    );
+
+    let help = run_cli(&["new-id", "--help"], "");
+    assert_eq!(
+        help.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&help.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&help.stdout);
+    for key in [
+        "mode",
+        "format",
+        "title",
+        "description",
+        "category",
+        "parent_id",
+        "evidence_target_id",
+        "evidence_role",
+        "batch_count",
+        "draft_ids",
+        "excluded_ids",
+    ] {
+        assert!(
+            stdout.contains(key),
+            "expected --help to document stdin JSON key `{key}`, got:\n{stdout}"
+        );
+    }
+}
