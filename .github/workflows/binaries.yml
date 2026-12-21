@@ -1,0 +1,80 @@
+name: Release Archive (Linux x86_64)
+
+# A human starts this workflow after release.yml created the GitHub release (ADR-0017). On a
+# pull request that touches the packaging it only builds and checks the archive.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag of an existing GitHub release (e.g. v0.1.0)"
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - ".github/workflows/binaries.yml"
+      - "implementation/packaging/**"
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.release_tag || 'v0.1.0' }}
+
+jobs:
+  archive:
+    # Ubuntu 24.04 has the oldest glibc of the supported hosts (REQ-0164).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # The repository uses SHA-256 object names.
+      GIT_DEFAULT_HASH: sha256
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+          persist-credentials: false
+
+      - name: Install build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc g++ pkg-config \
+            libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev
+
+      - name: Install the current stable Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Build both executables
+        working-directory: implementation
+        run: cargo build --release --locked -p tracewerk-cli -p tracewerk-gui
+
+      - name: Package
+        run: |
+          python3 implementation/packaging/package.py --tag "$TAG" \
+            --bin-dir implementation/target/release --out-dir "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/out"
+          sha256sum -c ./*.sha256
+          tar xf ./*.tar.gz
+          python3 "$GITHUB_WORKSPACE/implementation/packaging/hostcheck.py" ./*/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-archive
+          path: |
+            ${{ runner.temp }}/out/*.tar.gz
+            ${{ runner.temp }}/out/*.sha256
+
+  attach:
+    if: github.event_name == 'workflow_dispatch'
+    needs: archive
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-archive
+          path: out
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY"
