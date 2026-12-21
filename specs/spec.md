@@ -52,14 +52,32 @@ and an adaptive layout. It still writes nothing to the workspace. Baseline 4 add
    (up to 4), children (up to 12) and grandchildren (up to 4 per child). Each
    "+N more" card shows its hidden cards on click. A context card selects its
    requirement on click (`REQ-0158`). `REQ-0058` limits only the graph data set.
-   For the first visual change in Baseline 5 (proposal #293), the scrollable
-   canvas of the refinement view uses the approved palette-derived Light tint.
-   The approved preview measured approximately `#92C9F4`. Dark uses the normal
-   canvas surface. Keep card fills, selection, text content, connector geometry,
-   and layout. Normal labels and functional connectors on the tinted canvas may
-   use stronger existing palette colors to meet `REQ-0089` and `REQ-0105`.
-   On the preview surface, `ink-muted` measured about 3.86:1, `line-strong`
-   about 1.89:1, and `ink` about 9.89:1.
+   The scrollable canvas of the refinement view uses the normal canvas surface
+   with one level band per requirement depth level of the shown tree
+   (proposal #302 replaces the Light tint of proposal #293). Bands follow depth
+   only, not the artifact kind: L0 is the top item (HLR, REQ or a source
+   document entry). The band label shows `L<n>` and the artifact kinds at that level.
+   Band colors are the tokens `band-l0` to `band-l4`. Light bands L0 to L4 are
+   `#f6f9fc`, `#eff4fa`, `#e8eff8`, `#e1eaf5` and `#dae5f2`. Dark bands L0 to
+   L4 are `#0a1b33`, `#08182e`, `#071529`, `#061224` and `#050f1f`, so card
+   fills stay on top. Levels below L4 keep the L4 color. A 1 px dashed divider
+   (dash 5/4, token `band-divider`: Light `#a9b6c8`, Dark `#3a5578`) separates
+   L<n> from L<n+1>. The divider is decorative: the band label text carries the
+   level meaning, so the divider has no 3:1 requirement. Connectors stay solid.
+   In Light, refinement graph connectors use `ink-faint` (`#6e7e93`), at least
+   3.25:1 on every Light band. In Dark, they use `line-strong` (`#4f709c`), at
+   least 3.25:1 on every Dark band. Band labels use `ink-muted` (Light at least
+   5.35:1, Dark at least 7.07:1). The ARCH and IMPL band label may use the
+   partial tone and the VER band label the covered tone (Light 5.28:1 and
+   4.8:1, Dark 9.45:1 and 8.94:1).
+   ARCH and IMPL evidence sit in one band below the deepest requirement level
+   (token `band-evidence`: Light `#fbf4e6`, Dark `#221c0f`). VER evidence sits
+   in one band below that (token `band-ver`: Light `#e8f6ef`, Dark `#082320`).
+   VER links leave the leaf requirement on a right rail and go around the ARCH
+   and IMPL band. Band height follows content; a level without cards gets no
+   band. Keep card fills, selection, text content and the other work modes.
+   Text and connectors meet `REQ-0089` against the band below them
+   (`REQ-0105`, `REQ-0158`).
    A search by full Tracewerk ID finds the requirement. Back returns to the
    previous selection and its exact search text. Reload analyzes
    the workspace again. After violations (exit code 1) the tree stays usable.
@@ -513,14 +531,20 @@ Baseline 4.2 fixes the artwork for the app logo and application icons in the
 - Compare matrix rows, group totals, drawer and CSV to fixture evidence (`REQ-0139`, `REQ-0140`).
   Compare all four JSON queries and both scenario contracts headlessly
   (`REQ-0141`, `REQ-0142`, `REQ-0143`).
-- In `small-startup-showcase`, select "Show a pickup deadline" (`0EE2923BB5AEF289`)
-  in Specify. Scroll the refinement view. At this selection, compare the rendered
-  production Light view directly with the approved preview. Compare the Dark canvas
-  to the normal surface. Check card fills, selection, text content, connector
-  geometry, and layout against the prior view. Check palette bindings in both themes.
-  In the rendered Light view, measure contrast against the actual adjacent rendered
-  surfaces. Normal text needs at least 4.5:1. Large text and functional connectors
-  need at least 3:1 (`REQ-0089`, `REQ-0105`, `REQ-0158`).
+- In `small-startup-showcase`, select in Specify "Show a pickup deadline"
+  (`0EE2923BB5AEF289`), the flat branch REQ `0EEBB73723D936DE` (direct IMPL
+  and VER) and the deep branch HLR `0EEBBF2D5BE49791` (four levels down to leaf
+  `0EEBBD5014F36CE7`). Scroll the refinement view. At each selection, compare
+  the rendered production view in Light and Dark with the approved renders
+  `specs/design/mockups/graph-level-bands.svg` and
+  `specs/design/mockups/graph-level-bands-dark.svg`. Check band colors,
+  labels, dividers, the ARCH and IMPL band, the VER band and its right rail,
+  and compact band height. Check card fills, selection, text content and
+  connector routes against the prior view. Measure contrast against the
+  actual rendered band below each item. Normal text needs at least 4.5:1.
+  Large text and functional connectors need at least 3:1; the decorative
+  level divider has no contrast check. Check that band and divider colors
+  come from the `band-*` tokens (`REQ-0089`, `REQ-0105`, `REQ-0158`).
 - **Unit (`implementation/crates/tracewerk-core`)**
   `REQ-0007`, `REQ-0010`, `REQ-0020`, `REQ-0021`, `REQ-0022`, `REQ-0023`,
   `REQ-0024`, `REQ-0025`, `REQ-0028`, `REQ-0037`. Compare output bytes with 1 and

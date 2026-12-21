@@ -206,6 +206,11 @@ terms:
     forbidden_aliases:
       - tree canvas
 
+  - term: level band
+    definition: "Background band of the refinement view canvas for one requirement depth level, or for ARCH and IMPL evidence, or for VER evidence."
+    forbidden_aliases:
+      - level lane
+
   - term: inspector
     definition: Desktop app view of the selected requirement showing its coverage, source locations, and test outcomes.
     forbidden_aliases:
