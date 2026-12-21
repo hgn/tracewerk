@@ -71,7 +71,7 @@ const TITLE_SHARE: f32 = 0.45;
 
 /// Footer hint for grouped matrix pagination.
 const MATRIX_FOOTER_NOTE: &str =
-    "Expanded categories list rows from the current page; collapsed ones show roll-ups.";
+    "Expanded categories list all their rows; collapsed ones show roll-ups.";
 
 fn worse_tone(a: &'static str, b: &'static str) -> &'static str {
     let rank = |t: &str| match t {
@@ -1133,14 +1133,14 @@ mod tests {
     }
 
     #[test]
-    fn matrix_footer_notes_current_page_rows_for_issue_214_f2() {
+    fn matrix_footer_notes_all_rows_for_expanded_categories() {
         assert!(
-            MATRIX_FOOTER_NOTE.contains("current page"),
-            "footer must clarify expanded categories show rows from the current page: {MATRIX_FOOTER_NOTE}"
+            MATRIX_FOOTER_NOTE.contains("all their rows"),
+            "footer must clarify expanded categories list all their rows: {MATRIX_FOOTER_NOTE}"
         );
         assert!(
-            !MATRIX_FOOTER_NOTE.contains("all their rows"),
-            "footer must not claim expanded categories list all their rows: {MATRIX_FOOTER_NOTE}"
+            !MATRIX_FOOTER_NOTE.contains("current page"),
+            "footer must not claim expanded categories only show the current page: {MATRIX_FOOTER_NOTE}"
         );
     }
 }
