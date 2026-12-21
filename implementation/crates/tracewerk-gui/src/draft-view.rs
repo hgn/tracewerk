@@ -312,6 +312,21 @@ impl TracewerkWindow {
                     .child(redo_btn)
                     .child(
                         Self::toolbar_button_at(
+                            "draft-more",
+                            None,
+                            "More",
+                            false,
+                            true,
+                            theme,
+                            scale,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.model.toggle_draft_more();
+                            cx.notify();
+                        })),
+                    )
+                    .children(self.model.draft_more_open().then(|| {
+                        Self::toolbar_button_at(
                             "draft-discard",
                             None,
                             "Discard",
@@ -324,8 +339,8 @@ impl TracewerkWindow {
                             this.model.request_discard_draft();
                             Self::sync_app_menus(&this.model, cx);
                             cx.notify();
-                        })),
-                    ),
+                        }))
+                    })),
             );
 
         let title_input =

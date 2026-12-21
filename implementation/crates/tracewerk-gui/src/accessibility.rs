@@ -74,6 +74,16 @@ pub struct RareControlPath {
 }
 
 impl ViewModel {
+    /// Whether the rare draft actions (such as Discard) are currently revealed (`REQ-0104`).
+    pub fn draft_more_open(&self) -> bool {
+        self.draft_more_open
+    }
+
+    /// Toggles visibility of rare draft actions such as Discard (`REQ-0104`).
+    pub fn toggle_draft_more(&mut self) {
+        self.draft_more_open = !self.draft_more_open;
+    }
+
     /// Returns accessible names and non-color states for all active controls (`REQ-0101`).
     pub fn accessible_controls(&self) -> Vec<AccessibleControl> {
         let mut out = Vec::new();
@@ -225,6 +235,41 @@ impl ViewModel {
                     non_color_indicator: insp.verification_state,
                 },
             });
+            out.push(AccessibleControl {
+                id: "inspector-copy-id".into(),
+                name: "Copy ID".into(),
+                region: ControlRegion::Inspector,
+                state: ControlState {
+                    enabled: true,
+                    selected: false,
+                    expanded: None,
+                    focused: false,
+                    requirement_state: None,
+                    non_color_indicator: "enabled".into(),
+                },
+            });
+            for &role in self.copy_link_roles() {
+                let (id, label) = match role {
+                    tracewerk_core::LinkRole::Ref => ("inspector-copy-link-ref", "REF"),
+                    tracewerk_core::LinkRole::Arch => ("inspector-copy-link-arch", "ARCH"),
+                    tracewerk_core::LinkRole::Impl => ("inspector-copy-link-impl", "IMPL"),
+                    tracewerk_core::LinkRole::Ver => ("inspector-copy-link-ver", "VER"),
+                    tracewerk_core::LinkRole::Def => ("inspector-copy-link-def", "DEF"),
+                };
+                out.push(AccessibleControl {
+                    id: id.into(),
+                    name: format!("Copy link {label}"),
+                    region: ControlRegion::Inspector,
+                    state: ControlState {
+                        enabled: true,
+                        selected: false,
+                        expanded: None,
+                        focused: false,
+                        requirement_state: None,
+                        non_color_indicator: "enabled".into(),
+                    },
+                });
+            }
         }
 
         if let Some(draft) = self.active_draft() {
@@ -267,33 +312,122 @@ impl ViewModel {
                     non_color_indicator: "editable".into(),
                 },
             });
+            if let Some(form) = self.draft_form() {
+                let is_revision = form.id_read_only;
+                let can_copy_def = form.copy_definition_blocked_reason.is_none();
+                let copy_def_label = if is_revision {
+                    "Copy definition"
+                } else {
+                    "Copy Snippet"
+                };
+                for (id, name, enabled) in [
+                    ("draft-copy-id", "Copy ID", form.can_copy_id),
+                    ("draft-copy-definition", copy_def_label, can_copy_def),
+                    ("draft-undo", "Undo", form.can_undo),
+                    ("draft-redo", "Redo", form.can_redo),
+                ] {
+                    out.push(AccessibleControl {
+                        id: id.into(),
+                        name: name.into(),
+                        region: ControlRegion::DraftForm,
+                        state: ControlState {
+                            enabled,
+                            selected: false,
+                            expanded: None,
+                            focused: false,
+                            requirement_state: Some(RequirementBadgeState::Draft),
+                            non_color_indicator: if enabled { "enabled" } else { "disabled" }
+                                .into(),
+                        },
+                    });
+                }
+                if !is_revision {
+                    out.push(AccessibleControl {
+                        id: "draft-copy-and-close".into(),
+                        name: "Copy & Close".into(),
+                        region: ControlRegion::DraftForm,
+                        state: ControlState {
+                            enabled: can_copy_def,
+                            selected: false,
+                            expanded: None,
+                            focused: false,
+                            requirement_state: Some(RequirementBadgeState::Draft),
+                            non_color_indicator: if can_copy_def { "enabled" } else { "disabled" }
+                                .into(),
+                        },
+                    });
+                }
+                out.push(AccessibleControl {
+                    id: "draft-more".into(),
+                    name: "More draft actions".into(),
+                    region: ControlRegion::DraftForm,
+                    state: ControlState {
+                        enabled: true,
+                        selected: false,
+                        expanded: Some(self.draft_more_open),
+                        focused: false,
+                        requirement_state: Some(RequirementBadgeState::Draft),
+                        non_color_indicator: if self.draft_more_open {
+                            "expanded"
+                        } else {
+                            "collapsed"
+                        }
+                        .into(),
+                    },
+                });
+                if self.draft_more_open {
+                    out.push(AccessibleControl {
+                        id: "draft-discard".into(),
+                        name: "Discard".into(),
+                        region: ControlRegion::DraftForm,
+                        state: ControlState {
+                            enabled: true,
+                            selected: false,
+                            expanded: None,
+                            focused: false,
+                            requirement_state: Some(RequirementBadgeState::Draft),
+                            non_color_indicator: "enabled".into(),
+                        },
+                    });
+                }
+            }
         }
 
         out
     }
 
-    /// Returns the primary actions for `view` (at most 1 per view) (`REQ-0103`).
+    /// Returns the primary actions for `view` (at most 1 per view), derived from header
+    /// control definitions and the view body primary action (`REQ-0103`).
     pub fn primary_actions_for_view(&self, view: ViewKind) -> Vec<&'static str> {
-        match view {
-            ViewKind::NoWorkspace => vec!["Open"],
-            ViewKind::Dashboard => vec!["Explore requirements"],
-            ViewKind::Tree => vec!["New ID"],
-            ViewKind::DraftForm => vec!["Copy Definition"],
-            ViewKind::Diagnostics => vec!["Retry"],
+        let mut primaries: Vec<&'static str> = self
+            .header_controls()
+            .into_iter()
+            .filter(|c| c.primary)
+            .map(|c| c.label)
+            .collect();
+        let body_primary = match view {
+            ViewKind::NoWorkspace => Some("Open"),
+            ViewKind::Dashboard => Some("Explore requirements"),
+            ViewKind::Tree => Some("New ID"),
+            ViewKind::DraftForm => Some("Copy Definition"),
+            ViewKind::Diagnostics => Some("Retry"),
+        };
+        if let Some(label) = body_primary {
+            primaries.push(label);
         }
+        primaries
     }
 
     /// Returns the persistent header controls across all 4 layout modes (`REQ-0104`).
     pub fn header_controls(&self) -> Vec<HeaderControl> {
         let ready = self.workspace_state() == WorkspaceState::Ready;
-        let no_workspace = self.needs_chooser();
         vec![
             HeaderControl {
                 id: "open",
                 label: "Open",
                 visible: true,
                 enabled: self.can_open(),
-                primary: no_workspace,
+                primary: false,
             },
             HeaderControl {
                 id: "dashboard",
@@ -384,7 +518,7 @@ impl ViewModel {
             paths.push(RareControlPath {
                 id: "discard-draft",
                 label: "Discard",
-                activations: 1,
+                activations: 2,
                 hidden_until_needed: true,
             });
         }

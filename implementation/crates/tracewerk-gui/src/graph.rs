@@ -27,7 +27,7 @@ impl TracewerkWindow {
             .flex_col()
             .flex_none()
             .w(size("explorer-width"))
-            .min_h(size("rail-width"))
+            .h(size("rail-width"))
             .px(size("space-3"))
             .py(size("space-2"))
             .gap(size("space-1"))

@@ -153,6 +153,7 @@ impl ViewModel {
             None => order[0],
         };
         self.set_focus(next);
+        self.sync_region_subfocus(next);
         true
     }
 
@@ -167,7 +168,35 @@ impl ViewModel {
             Some(idx) => order[idx - 1],
         };
         self.set_focus(prev);
+        self.sync_region_subfocus(prev);
         true
+    }
+
+    fn sync_region_subfocus(&mut self, target: FocusTarget) {
+        match target {
+            FocusTarget::Dashboard => {
+                if self.focused_category.is_none() {
+                    self.focused_category = self
+                        .dashboard()
+                        .and_then(|d| d.categories.first().map(|c| c.category));
+                }
+            }
+            FocusTarget::Tree => {
+                let rows = self.visible_rows();
+                let still_visible = self
+                    .focused_tree_row
+                    .as_deref()
+                    .is_some_and(|id| rows.iter().any(|r| r.id == id));
+                if !still_visible {
+                    self.focused_tree_row = self
+                        .selected_id()
+                        .filter(|id| rows.iter().any(|r| r.id == *id))
+                        .map(str::to_string)
+                        .or_else(|| rows.first().map(|r| r.id.clone()));
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Activates the currently focused control with Enter (`REQ-0086`, `REQ-0102`, `REQ-0124`).
@@ -235,7 +264,7 @@ impl ViewModel {
         }
     }
 
-    /// Routes arrow keys to Settings focus selection when open, otherwise the neighbor graph (`REQ-0102`, `REQ-0124`).
+    /// Routes arrow keys to Settings, Trace, Dashboard, Tree, or the neighbor graph (`REQ-0086`, `REQ-0102`, `REQ-0124`).
     pub fn handle_arrow(&mut self, dir: ArrowDirection) -> bool {
         if self.settings_open() {
             let forward = matches!(dir, ArrowDirection::Down | ArrowDirection::Right);
@@ -249,6 +278,45 @@ impl ViewModel {
         {
             return self.handle_trace_arrow(dir);
         }
+        let forward = matches!(dir, ArrowDirection::Down | ArrowDirection::Right);
+        if self.focus() == FocusTarget::Dashboard && self.dashboard_shown() {
+            let Some(categories) = self
+                .dashboard()
+                .map(|d| d.categories.iter().map(|c| c.category).collect::<Vec<_>>())
+            else {
+                return false;
+            };
+            if categories.is_empty() {
+                return false;
+            }
+            let next = match self
+                .focused_category
+                .and_then(|cur| categories.iter().position(|c| *c == cur))
+            {
+                Some(idx) if forward => (idx + 1) % categories.len(),
+                Some(idx) => (idx + categories.len() - 1) % categories.len(),
+                None => 0,
+            };
+            self.focused_category = Some(categories[next]);
+            return true;
+        }
+        if self.focus() == FocusTarget::Tree && !self.dashboard_shown() {
+            let rows = self.visible_rows();
+            if rows.is_empty() {
+                return false;
+            }
+            let next = match self
+                .focused_tree_row
+                .as_deref()
+                .and_then(|cur| rows.iter().position(|r| r.id == cur))
+            {
+                Some(idx) if forward => (idx + 1) % rows.len(),
+                Some(idx) => (idx + rows.len() - 1) % rows.len(),
+                None => 0,
+            };
+            self.focused_tree_row = Some(rows[next].id.clone());
+            return true;
+        }
         self.handle_graph_arrow(dir)
     }
 
@@ -258,7 +326,8 @@ impl ViewModel {
             self.focused_graph_node = Some(sibling);
             return true;
         }
-        let Some(layout) = self.graph_layout(2560.0, 1600.0) else {
+        let Some(layout) = self.graph_layout(self.layout.logical_width, self.layout.logical_height)
+        else {
             return false;
         };
         if layout.nodes.is_empty() {

@@ -42,8 +42,12 @@ fn req_0086_tab_shift_tab_enter_and_three_esc_presses() {
     assert!(model.handle_shortcut(Shortcut::ShiftTab));
     assert_eq!(model.focus(), FocusTarget::Dashboard);
 
-    // Enter on a focused category opens its drilldown list.
-    model.set_focused_category(Some(HealthCategory::Uncovered));
+    // Enter on a category focused via Tab opens its drilldown list (no direct setter bypass).
+    model.set_focused_category(None);
+    model.set_focus(FocusTarget::Search);
+    assert!(model.handle_shortcut(Shortcut::Tab));
+    assert_eq!(model.focus(), FocusTarget::Dashboard);
+    assert!(model.focused_category().is_some());
     assert!(model.handle_shortcut(Shortcut::Enter));
     assert!(model.category_drilldown().is_some());
 
@@ -64,25 +68,35 @@ fn req_0086_tab_shift_tab_enter_and_three_esc_presses() {
         ]
     );
 
-    // Compact mode hides Tree (explorer) and Inspector, so Tab skips them.
-    model.set_layout_mode(LayoutMode::Compact);
+    // Compact mode via resize() hides Tree (explorer) and Inspector, so Tab skips them.
+    model.resize(1000.0, 800.0);
+    assert_eq!(model.layout_mode(), LayoutMode::Compact);
     let compact_order = model.focus_order();
     assert!(!compact_order.contains(&FocusTarget::Tree));
     assert!(!compact_order.contains(&FocusTarget::Inspector));
+    model.set_focus(FocusTarget::Search);
+    assert!(model.handle_shortcut(Shortcut::Tab));
+    assert_ne!(model.focus(), FocusTarget::Tree);
 
-    // Restore Wide mode and verify Enter on a focused tree row selects it.
-    model.set_layout_mode(LayoutMode::Wide);
-    let other_id = model
-        .visible_rows()
-        .iter()
-        .find(|r| r.id != req_id)
-        .expect("another row")
-        .id
-        .clone();
-    model.set_focus(FocusTarget::Tree);
-    model.set_focused_tree_row(Some(other_id.clone()));
+    // Restore Wide mode via resize() and verify Tab -> ArrowDown -> Enter on Tree selects the focused row.
+    model.resize(2560.0, 1600.0);
+    assert_eq!(model.layout_mode(), LayoutMode::Wide);
+    model.set_focused_tree_row(None);
+    model.set_focus(FocusTarget::Search);
+    assert!(model.handle_shortcut(Shortcut::Tab));
+    assert_eq!(model.focus(), FocusTarget::Tree);
+    let initial_row = model
+        .focused_tree_row()
+        .expect("Tab onto Tree must focus a visible row")
+        .to_string();
+    assert!(model.handle_shortcut(Shortcut::ArrowDown));
+    let moved_row = model
+        .focused_tree_row()
+        .expect("ArrowDown on Tree must keep a focused row")
+        .to_string();
+    assert_ne!(moved_row, initial_row);
     assert!(model.handle_shortcut(Shortcut::Enter));
-    assert_eq!(model.selected_id(), Some(other_id.as_str()));
+    assert_eq!(model.selected_id(), Some(moved_row.as_str()));
 
     // 3. Three Esc presses: close message/dialog -> clear search -> focus tree, draft kept.
     let draft_count_before = model.drafts().len();
@@ -136,9 +150,13 @@ fn req_0101_every_control_named_with_non_color_state() {
             .iter()
             .any(|c| c.region == ControlRegion::Inspector)
     );
+    assert!(
+        controls.iter().any(|c| c.id == "inspector-copy-id"),
+        "inspector Copy ID control must be reported"
+    );
     assert!(controls.iter().any(|c| c.state.selected));
 
-    // Draft form shows Draft badge state
+    // Draft form shows Draft badge state and names its action controls (with Discard hidden initially).
     let draft_id = model.new_id().expect("new id").id.clone();
     let draft_controls = model.accessible_controls();
     assert_eq!(
@@ -148,6 +166,27 @@ fn req_0101_every_control_named_with_non_color_state() {
             .count(),
         0
     );
+    assert!(draft_controls.iter().any(|c| c.id == "draft-copy-id"));
+    assert!(
+        draft_controls
+            .iter()
+            .any(|c| c.id == "draft-copy-definition")
+    );
+    assert!(draft_controls.iter().any(|c| c.id == "draft-undo"));
+    assert!(draft_controls.iter().any(|c| c.id == "draft-redo"));
+    assert!(
+        !draft_controls.iter().any(|c| c.id == "draft-discard"),
+        "rare Discard button must be hidden until requested"
+    );
+    assert!(draft_controls.iter().any(|c| c.id == "draft-more"));
+    model.toggle_draft_more();
+    let expanded_draft_controls = model.accessible_controls();
+    assert!(
+        expanded_draft_controls
+            .iter()
+            .any(|c| c.id == "draft-discard")
+    );
+    model.toggle_draft_more();
     assert!(draft_controls.iter().any(|c| {
         c.id == draft_id
             && c.state.requirement_state == Some(RequirementBadgeState::Draft)
@@ -299,6 +338,22 @@ fn req_0103_at_most_one_primary_action_per_view() {
         );
     }
     assert_eq!(two_or_more, 0);
+
+    // No-workspace header Open is secondary (ghost) so only the body Open is primary.
+    let no_ws = ViewModel::default();
+    let open_hc = no_ws
+        .header_controls()
+        .into_iter()
+        .find(|c| c.id == "open")
+        .expect("open header control");
+    assert!(
+        !open_hc.primary,
+        "header Open must not duplicate the no-workspace body primary Open button"
+    );
+    assert_eq!(
+        no_ws.primary_actions_for_view(ViewKind::NoWorkspace),
+        vec!["Open"]
+    );
 }
 
 #[test]
@@ -339,6 +394,10 @@ fn req_0104_header_controls_and_rare_control_reachability() {
                 path.label,
                 path.activations
             );
+            if path.id == "discard-draft" {
+                assert!(path.hidden_until_needed);
+                assert_eq!(path.activations, 2);
+            }
         }
     }
 }
