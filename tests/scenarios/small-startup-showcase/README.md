@@ -1,11 +1,11 @@
 # Market Bell showcase
 
 This scenario extends the Market Bell story from `small-startup-minimal`. The
-startup now has two product goals, a deeper requirement tree, and a test run
+startup now has three product goals, a deeper requirement tree, and a test run
 that is not clean. It shows every traceability state in one workspace, so it is
 a good file to open in the GUI.
 
-The product lead keeps the two high-level requirements and two small
+The product lead keeps the high-level requirements and several counter
 requirements in `workspace/requirements/pickup.yaml`. The developers keep the
 counter requirements in `workspace/requirements/counter.md`. The design note is
 `workspace/architecture/pickup.md`, the Python modules are in `workspace/src/`,
@@ -25,6 +25,21 @@ the pytest tests are in `workspace/tests/`, and the JUnit report is
   - **Show order status to the customer**
   - **Send a pickup reminder**
 
+## Level-band view (#302)
+
+Use these two branches as the reference example in the Specify refinement graph.
+
+- **Print a receipt for a prepaid order** is a standalone REQ. It links directly
+  to the receipt code and its passing test.
+- **Handle pickup problems** is an HLR with four requirement levels below it.
+  - L1: Resolve missing pickup orders
+    - L2: Report orders missing from the pickup shelf
+      - L3: Show a missing order notice at the counter
+        - L4: Include the order number in the missing order notice
+
+The L4 leaf links to the counter screen design, the notice code, and its passing
+test. Its coverage carries up through all four parents.
+
 ## States on show
 
 | Requirement | State | Why |
@@ -43,7 +58,7 @@ The check exits with code 1 for two deliberate violations. The failing label
 test gives `E_TEST_FAILED`. A leftover `TW:IMPL` marker in `src/reminders.py`
 points to a requirement that no longer exists and gives `E_UNRESOLVED_REF`. Use
 them to try Repair mode. The manifest sets a coverage threshold of 40 percent,
-and four of nine requirements are covered.
+and ten of fifteen requirements are covered.
 
 The impact report starts from the central requirement, Prepare paid orders for
 pickup, and shows its parents, children, and the files that link to them.
