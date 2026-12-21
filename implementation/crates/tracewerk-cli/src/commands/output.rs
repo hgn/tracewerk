@@ -18,27 +18,14 @@ pub(super) fn identity_of(path: &Path) -> Option<FileIdentity> {
 
 fn intermediate_roots(paths: &[PathBuf], root: &Path) -> BTreeSet<PathBuf> {
     let mut roots: BTreeSet<_> = root.canonicalize().into_iter().collect();
-    let invocation = Path::new(".").canonicalize().ok();
     for directory in paths
         .iter()
         .filter_map(|path| workspace_root(Some(path)).canonicalize().ok())
     {
-        // An enclosing manifest can belong to a different workspace, so include
-        // every directory between it and the intermediate file.
-        let manifest_root = directory
-            .ancestors()
-            .find(|ancestor| ancestor.join("tracewerk.toml").is_file());
-        let boundary = manifest_root.map(|workspace| {
-            invocation
-                .as_deref()
-                .filter(|dir| workspace.starts_with(dir))
-                .unwrap_or(workspace)
-        });
+        // An intermediate file may come from a nested or enclosing workspace,
+        // regardless of where `tracewerk.toml` files sit, so include all ancestors.
         for ancestor in directory.ancestors() {
             roots.insert(ancestor.to_path_buf());
-            if boundary == Some(ancestor) {
-                break;
-            }
         }
     }
     roots
