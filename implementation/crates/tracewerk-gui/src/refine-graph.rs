@@ -266,6 +266,12 @@ impl TracewerkWindow {
                             .flex_1()
                             .min_w_0(),
                     )
+                    .child(Self::origin_icon_element(
+                        &req.id,
+                        &tracewerk_gui::origin_icons::refine_card_origin(req),
+                        theme,
+                        scale,
+                    ))
                     .child(
                         Tag::custom(
                             color(soft(tone), theme),

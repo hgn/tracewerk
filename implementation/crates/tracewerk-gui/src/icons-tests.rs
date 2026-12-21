@@ -69,6 +69,8 @@ fn req_0108_single_icon_family_with_accessible_names_and_no_adhoc_images() {
     }
     assert_eq!(families.len(), 1);
     assert_eq!(families, BTreeSet::from([ICON_FAMILY]));
+    assert_eq!(crate::origin_icons::ORIGIN_ICON_FAMILY, "Tracewerk origin");
+    assert_eq!(crate::origin_icons::ORIGIN_ICON_ASSETS.len(), 8);
 
     let mut files = Vec::new();
     collect_src_files(&crate_dir().join("src"), &mut files);
@@ -76,8 +78,9 @@ fn req_0108_single_icon_family_with_accessible_names_and_no_adhoc_images() {
         if path.ends_with("-tests.rs") {
             continue;
         }
-        let is_sanctioned_asset_module =
-            path.ends_with("/icons.rs") || path.ends_with("/widgets.rs");
+        let is_sanctioned_asset_module = path.ends_with("/icons.rs")
+            || path.ends_with("/origin-icons.rs")
+            || path.ends_with("/widgets.rs");
         for (idx, line) in text.lines().enumerate() {
             for forbidden in [
                 "img(",

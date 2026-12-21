@@ -112,6 +112,14 @@ pub struct TraceCardView {
     pub verification_state: Option<&'static str>,
     pub covered: Option<bool>,
     pub primary_location: Option<TraceLocation>,
+    pub origin: String,
+    pub origin_role: crate::origin_icons::EvidenceRole,
+}
+
+impl TraceCardView {
+    pub fn origin_icon(&self) -> crate::origin_icons::OriginIcon {
+        crate::origin_icons::origin_icon(Some(self.origin.as_str()), self.origin_role)
+    }
 }
 
 /// One lane column in the five-lane trace view.
@@ -399,6 +407,39 @@ impl ViewModel {
             .clone()
             .filter(|id| nodes_map.contains_key(id));
 
+        let mut origin_map: BTreeMap<String, (&str, crate::origin_icons::EvidenceRole)> =
+            BTreeMap::new();
+        for req in &report.requirements {
+            let role = if req.parent_ids.is_empty() {
+                crate::origin_icons::EvidenceRole::Def
+            } else {
+                crate::origin_icons::EvidenceRole::Ref
+            };
+            origin_map
+                .entry(req.id.clone())
+                .or_insert((&req.origin, role));
+            for loc in &req.arch_links {
+                origin_map
+                    .entry(format!("ARCH:{}:{}", loc.file, loc.line))
+                    .or_insert((&loc.origin, crate::origin_icons::EvidenceRole::Arch));
+            }
+            for loc in &req.impl_links {
+                origin_map
+                    .entry(format!("IMPL:{}:{}", loc.file, loc.line))
+                    .or_insert((&loc.origin, crate::origin_icons::EvidenceRole::Impl));
+            }
+            for loc in &req.ver_static_links {
+                origin_map
+                    .entry(format!("VER:{}:{}", loc.file, loc.line))
+                    .or_insert((&loc.origin, crate::origin_icons::EvidenceRole::Ver));
+            }
+            for tc in &req.ver_tests {
+                origin_map
+                    .entry(format!("JUNIT:{}::{}", tc.classname, tc.name))
+                    .or_insert((&tc.origin, crate::origin_icons::EvidenceRole::Junit));
+            }
+        }
+
         let mut lane_buckets: BTreeMap<TraceLane, Vec<TraceCardView>> = TraceLane::ALL
             .into_iter()
             .map(|lane| (lane, Vec::new()))
@@ -406,6 +447,12 @@ impl ViewModel {
 
         for node in nodes_map.values() {
             let lane = TraceLane::from_core_lane(&node.lane);
+            let (origin, origin_role) = origin_map.get(&node.id).copied().unwrap_or_else(|| {
+                (
+                    "workspace",
+                    crate::origin_icons::EvidenceRole::from_trace_kind(&node.kind),
+                )
+            });
             let card = TraceCardView {
                 id: node.id.clone(),
                 kind: node.kind.clone(),
@@ -425,6 +472,8 @@ impl ViewModel {
                 verification_state: node.verification_state.map(|s| s.label()),
                 covered: node.covered,
                 primary_location: primary_location_for(node),
+                origin: origin.to_string(),
+                origin_role,
             };
             if let Some(bucket) = lane_buckets.get_mut(&lane) {
                 bucket.push(card);

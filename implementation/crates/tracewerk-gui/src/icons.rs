@@ -131,7 +131,13 @@ impl gpui::AssetSource for TracewerkAssets {
             APP_LOGO_16_PATH => Ok(Some(std::borrow::Cow::Borrowed(APP_LOGO_16_SVG))),
             APP_ICON_LIGHT_PATH => Ok(Some(std::borrow::Cow::Borrowed(APP_ICON_LIGHT_SVG))),
             APP_ICON_DARK_PATH => Ok(Some(std::borrow::Cow::Borrowed(APP_ICON_DARK_SVG))),
-            _ => gpui_kit::assets::AllAssets.load(path),
+            _ => {
+                if let Some(bytes) = crate::origin_icons::load_origin_asset(path) {
+                    Ok(Some(std::borrow::Cow::Borrowed(bytes)))
+                } else {
+                    gpui_kit::assets::AllAssets.load(path)
+                }
+            }
         }
     }
 
@@ -146,6 +152,9 @@ impl gpui::AssetSource for TracewerkAssets {
             if logo_path.starts_with(path) {
                 items.push(logo_path.into());
             }
+        }
+        for origin_path in crate::origin_icons::list_origin_assets(path) {
+            items.push(origin_path.into());
         }
         Ok(items)
     }

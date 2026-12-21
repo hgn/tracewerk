@@ -377,6 +377,12 @@ impl TracewerkWindow {
                             .text_size(size_for("caption", scale))
                             .text_color(color("ink-muted", theme)),
                     )
+                    .child(Self::origin_icon_element(
+                        &card.id,
+                        &card.origin_icon(),
+                        theme,
+                        scale,
+                    ))
                     .child(Self::trace_tag(status, tone, theme)),
             )
             .child(

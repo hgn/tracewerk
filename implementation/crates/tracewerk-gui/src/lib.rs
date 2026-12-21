@@ -6,4 +6,6 @@ pub mod fonts;
 pub mod icons;
 pub mod layout;
 pub mod model;
+#[path = "origin-icons.rs"]
+pub mod origin_icons;
 pub mod tokens;
