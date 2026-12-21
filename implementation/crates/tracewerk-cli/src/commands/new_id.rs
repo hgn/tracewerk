@@ -12,6 +12,19 @@ pub enum NewIdOutputFormat {
 }
 
 #[derive(Debug, Args)]
+#[command(after_help = "\
+Stdin JSON keys (unknown keys are rejected):
+  mode                requirement (default), evidence, or batch
+  format              markdown (default), yaml, or id
+  title               draft title string (default: \"\")
+  description         draft description string (default: \"\")
+  category            group path string or null
+  parent_id           parent Tracewerk ID string or null
+  evidence_target_id  target requirement ID string or null
+  evidence_role       ARCH, IMPL, VER, or null
+  batch_count         integer (2..=20) or null
+  draft_ids           array of previously generated IDs
+  excluded_ids        array of IDs to exclude from generation")]
 pub struct NewIdArgs {
     /// Optional path to `tracewerk.toml`. Omit for a standalone draft without a workspace.
     #[arg(long)]
