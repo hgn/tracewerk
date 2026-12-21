@@ -235,7 +235,7 @@ pub fn query_overview(
 
     let mut priority_queue = Vec::new();
     for req in &report.requirements {
-        if !req.arch_links.is_empty() && !req.impl_links.is_empty() {
+        if !req.arch_links.is_empty() || !req.impl_links.is_empty() {
             arch_impl_count += 1;
             if arch_impl_sample.is_none() {
                 arch_impl_sample = Some(req.id.clone());
