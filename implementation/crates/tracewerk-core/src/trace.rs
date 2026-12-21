@@ -519,7 +519,6 @@ pub fn query_trace_expanded_with_workspace(
                 ) {
                     for parent_id in &branch_req.parent_ids {
                         if let Some(&parent) = by_id.get(parent_id.as_str()) {
-                            let newly_added = !nodes_map.contains_key(&parent.id);
                             nodes_map.entry(parent.id.clone()).or_insert_with(|| {
                                 req_node(parent, next_hop, "upstream", &desc_by_id)
                             });
@@ -540,24 +539,22 @@ pub fn query_trace_expanded_with_workspace(
                                     editability: "editable".to_string(),
                                 }),
                             );
-                            if newly_added {
-                                insert_hidden_upstream_neighbors(
+                            insert_hidden_upstream_neighbors(
+                                parent,
+                                &by_id,
+                                &nodes_map,
+                                &mut hidden_upstream,
+                            );
+                            if matches!(
+                                query.direction,
+                                TraceDirection::Downstream | TraceDirection::Both
+                            ) {
+                                insert_hidden_downstream_neighbors(
                                     parent,
                                     &by_id,
                                     &nodes_map,
-                                    &mut hidden_upstream,
+                                    &mut hidden_downstream,
                                 );
-                                if matches!(
-                                    query.direction,
-                                    TraceDirection::Downstream | TraceDirection::Both
-                                ) {
-                                    insert_hidden_downstream_neighbors(
-                                        parent,
-                                        &by_id,
-                                        &nodes_map,
-                                        &mut hidden_downstream,
-                                    );
-                                }
                             }
                         }
                     }
@@ -569,7 +566,6 @@ pub fn query_trace_expanded_with_workspace(
                 ) {
                     for child_id in &branch_req.child_ids {
                         if let Some(&child) = by_id.get(child_id.as_str()) {
-                            let newly_added = !nodes_map.contains_key(&child.id);
                             nodes_map.entry(child.id.clone()).or_insert_with(|| {
                                 req_node(child, next_hop, "downstream", &desc_by_id)
                             });
@@ -590,24 +586,22 @@ pub fn query_trace_expanded_with_workspace(
                                     editability: "editable".to_string(),
                                 }),
                             );
-                            if newly_added {
-                                insert_hidden_downstream_neighbors(
+                            insert_hidden_downstream_neighbors(
+                                child,
+                                &by_id,
+                                &nodes_map,
+                                &mut hidden_downstream,
+                            );
+                            if matches!(
+                                query.direction,
+                                TraceDirection::Upstream | TraceDirection::Both
+                            ) {
+                                insert_hidden_upstream_neighbors(
                                     child,
                                     &by_id,
                                     &nodes_map,
-                                    &mut hidden_downstream,
+                                    &mut hidden_upstream,
                                 );
-                                if matches!(
-                                    query.direction,
-                                    TraceDirection::Upstream | TraceDirection::Both
-                                ) {
-                                    insert_hidden_upstream_neighbors(
-                                        child,
-                                        &by_id,
-                                        &nodes_map,
-                                        &mut hidden_upstream,
-                                    );
-                                }
                             }
                         }
                     }
@@ -826,6 +820,56 @@ mod tests {
         assert!(!result.nodes.iter().any(|n| n.id == "SIBLING"));
         assert_eq!(result.hidden_upstream, 0);
         // GP has SIBLING (child) and ARCH:arch.md:10 (evidence) omitted from visible nodes.
+        assert_eq!(result.hidden_downstream, 2);
+    }
+
+    #[test]
+    fn expanded_branch_counts_omitted_downstream_neighbors_for_visible_two_hop_parent() {
+        let mut grandparent = req("GP", &[], &["PARENT", "SIBLING"]);
+        grandparent.arch_links.push(Location {
+            file: "arch.md".to_string(),
+            line: 10,
+            origin: "workspace".to_string(),
+        });
+        let parent = req("PARENT", &["GP"], &["FOCUS"]);
+        let sibling = req("SIBLING", &["GP"], &[]);
+        let focus = req("FOCUS", &["PARENT"], &[]);
+
+        let report = CheckReport {
+            schema_version: 1,
+            status: "pass",
+            gate_mode: "strict",
+            coverage_threshold: 100.0,
+            summary: ReportSummary {
+                total: 4,
+                active: 4,
+                waived: 0,
+                deprecated: 0,
+                covered: 4,
+                uncovered: 0,
+                coverage_percent: 100.0,
+            },
+            requirements: vec![grandparent, parent, sibling, focus],
+            violations: Vec::new(),
+            warnings: Vec::new(),
+        };
+
+        let result = query_trace_expanded_with_workspace(
+            &report,
+            None,
+            &TraceQuery {
+                focus_id: "FOCUS".to_string(),
+                depth: TraceDepth::Two,
+                direction: TraceDirection::Both,
+            },
+            &BTreeSet::from(["PARENT".to_string()]),
+        )
+        .expect("expanded trace");
+
+        assert!(result.nodes.iter().any(|n| n.id == "GP"));
+        assert!(!result.nodes.iter().any(|n| n.id == "SIBLING"));
+        assert_eq!(result.hidden_upstream, 0);
+        // GP is already visible at two hops; expanding PARENT must still count SIBLING and ARCH.
         assert_eq!(result.hidden_downstream, 2);
     }
 }
