@@ -26,6 +26,7 @@ const MAX_SIBLINGS: usize = 4;
 const MAX_CHILDREN: usize = 12;
 const MAX_GRANDCHILDREN: usize = 4;
 const SUBTREE_LIMIT: usize = 5000;
+pub(super) const DIVIDER_DASH: (f32, f32) = (5.0, 4.0);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Role {
@@ -40,6 +41,8 @@ enum Role {
 struct EvidenceBranch {
     refinement: Cell<Option<gpui::Bounds<gpui::Pixels>>>,
     evidence: Cell<Option<gpui::Bounds<gpui::Pixels>>>,
+    evidence_band: Cell<Option<gpui::Bounds<gpui::Pixels>>>,
+    ver: Cell<Option<gpui::Bounds<gpui::Pixels>>>,
 }
 
 fn state_tone(state_label: &str) -> &'static str {
@@ -64,18 +67,18 @@ fn kind_of(req: &ReportRequirement) -> ArtifactKind {
     ArtifactKind::from_requirement_kind_attr(req.attributes.get("kind").map(String::as_str))
 }
 
-pub(super) fn graph_canvas_bg(theme: Theme) -> gpui::Hsla {
-    let canvas_bg = color("bg-0", theme);
-    match theme {
-        Theme::Light => {
-            let accent = gpui::Hsla {
-                l: 0.46,
-                ..color("accent", theme)
-            };
-            canvas_bg.blend(accent.opacity(0.40))
-        }
-        Theme::Dark => canvas_bg,
+pub(super) fn band_token(depth: usize) -> &'static str {
+    match depth {
+        0 => "band-l0",
+        1 => "band-l1",
+        2 => "band-l2",
+        3 => "band-l3",
+        _ => "band-l4",
     }
+}
+
+pub(super) fn graph_canvas_bg(theme: Theme) -> gpui::Hsla {
+    color("bg-0", theme)
 }
 
 pub(super) fn graph_caption_token(theme: Theme) -> &'static str {
@@ -87,7 +90,7 @@ pub(super) fn graph_caption_token(theme: Theme) -> &'static str {
 
 pub(super) fn graph_connector_token(theme: Theme) -> &'static str {
     match theme {
-        Theme::Light => "ink-muted",
+        Theme::Light => "ink-faint",
         Theme::Dark => "line-strong",
     }
 }
@@ -502,6 +505,7 @@ impl TracewerkWindow {
         &self,
         items: Vec<gpui::AnyElement>,
         branch: Option<&Rc<EvidenceBranch>>,
+        is_ver: bool,
     ) -> gpui::Div {
         let n = items.len();
         let row = div().flex().items_stretch().children(
@@ -513,51 +517,122 @@ impl TracewerkWindow {
         let branch = branch.cloned();
         row.on_children_prepainted(move |children, _, _cx| {
             if let Some(branch) = &branch {
-                branch.evidence.set(children.first().copied());
+                if is_ver {
+                    branch.ver.set(children.first().copied());
+                } else {
+                    branch.evidence.set(children.first().copied());
+                }
             }
             #[cfg(all(test, target_os = "linux"))]
-            tests::record_bounds("evidence", children[0], _cx);
+            if !is_ver {
+                tests::record_bounds("evidence", children[0], _cx);
+            } else {
+                tests::record_bounds("ver", children[0], _cx);
+            }
         })
     }
 
-    /// A row of the graph: depth caption in the left gutter, the cards in the content area.
-    fn tier(&self, label: Option<gpui::Div>, railed: bool, content: gpui::Div) -> gpui::Div {
+    fn level_band_label(depth: usize, kinds: &BTreeSet<ArtifactKind>) -> String {
+        if kinds.is_empty() {
+            format!("L{depth}")
+        } else {
+            let names = kinds
+                .iter()
+                .map(|k| k.label())
+                .collect::<Vec<_>>()
+                .join(" / ");
+            format!("L{depth} {names}")
+        }
+    }
+
+    fn band(
+        &self,
+        token: &'static str,
+        label_text: String,
+        label_tone: &'static str,
+        extra: Option<gpui::Stateful<gpui::Div>>,
+        _obs_name: String,
+        content: gpui::Div,
+    ) -> gpui::Div {
+        let theme = self.theme;
         let scale = self.display_scale;
-        let lift = size_for("space-3", scale)
-            + if railed {
-                size_for("space-4", scale)
-            } else {
-                gpui::Pixels::ZERO
-            };
-        div()
+        let bg_color = color(token, theme);
+        let label_color = color(label_tone, theme);
+        let label_el = Self::caption_at(label_text.clone(), theme, scale)
+            .text_color(label_color)
+            .flex_none();
+        let el = div()
+            .relative()
             .flex()
+            .flex_col()
             .w_full()
-            .child(
-                div()
-                    .flex_none()
-                    .w(size_for("space-8", scale) * 2.0)
-                    .pt(lift)
-                    .children(label),
-            )
+            .bg(bg_color)
+            .px(size_for("space-3", scale))
+            .py(size_for("space-2", scale))
+            .gap(size_for("space-1", scale))
             .child(
                 div()
                     .flex()
-                    .flex_col()
-                    .flex_grow(1.0)
-                    .flex_shrink_0()
                     .items_center()
-                    .child(content),
+                    .gap(size_for("space-2", scale))
+                    .w_full()
+                    .child(label_el)
+                    .children(extra),
             )
+            .child(content);
+        #[cfg(all(test, target_os = "linux"))]
+        let el = tests::observe_band(
+            el,
+            _obs_name,
+            token,
+            bg_color,
+            label_text,
+            label_tone,
+            label_color,
+        );
+        el
     }
 
-    fn depth_label(&self, depth: usize) -> gpui::Div {
-        let label = if depth == 0 {
-            "L0 HLR".to_string()
-        } else {
-            format!("L{depth}")
-        };
-        Self::caption_at(label, self.theme, self.display_scale)
-            .text_color(graph_caption_color(self.theme))
+    fn divider(&self) -> gpui::Div {
+        let divider_color = color("band-divider", self.theme);
+        let stroke_w = FOCUS_RING_PX * 0.5;
+        let (dash, gap) = DIVIDER_DASH;
+        let line = gpui::canvas(
+            |bounds, _, _| bounds,
+            move |_, bounds, window, _cx| {
+                let y = bounds.center().y;
+                let mut path = gpui::PathBuilder::stroke(gpui::px(stroke_w))
+                    .dash_array(&[gpui::px(dash), gpui::px(gap)]);
+                path.move_to(gpui::point(bounds.left(), y));
+                path.line_to(gpui::point(bounds.right(), y));
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, divider_color);
+                }
+                #[cfg(all(test, target_os = "linux"))]
+                tests::record_divider(
+                    bounds,
+                    "band-divider",
+                    divider_color,
+                    stroke_w,
+                    (dash, gap),
+                    false,
+                    _cx,
+                );
+            },
+        )
+        .w_full()
+        .h(gpui::px(stroke_w));
+        div().w_full().h(gpui::px(stroke_w)).flex_none().child(line)
+    }
+
+    /// A row of the graph centered in the band content area.
+    fn tier(&self, _label: Option<gpui::Div>, _railed: bool, content: gpui::Div) -> gpui::Div {
+        div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .items_center()
+            .child(content)
     }
 
     fn more_note(
@@ -664,13 +739,25 @@ impl TracewerkWindow {
             .iter()
             .filter_map(|id| self.model.requirement_by_id(id).cloned())
             .collect();
-        let links: Vec<_> = graph
+        let arch_impl_links: Vec<_> = graph
             .nodes
             .iter()
-            .filter(|n| n.kind != GraphNodeKind::Requirement)
+            .filter(|n| matches!(n.kind, GraphNodeKind::Arch | GraphNodeKind::Impl))
             .collect();
-        let evidence_branch =
-            (!children.is_empty() && !links.is_empty()).then(|| Rc::new(EvidenceBranch::default()));
+        let ver_links: Vec<_> = graph
+            .nodes
+            .iter()
+            .filter(|n| {
+                n.kind != GraphNodeKind::Requirement
+                    && !matches!(n.kind, GraphNodeKind::Arch | GraphNodeKind::Impl)
+            })
+            .collect();
+        let has_arch_impl = !arch_impl_links.is_empty();
+        let has_ver = !ver_links.is_empty();
+        let need_arch_rail = !children.is_empty() && has_arch_impl;
+        let need_ver_rail = has_ver && (!children.is_empty() || has_arch_impl);
+        let has_right_rail = need_arch_rail || need_ver_rail;
+        let evidence_branch = has_right_rail.then(|| Rc::new(EvidenceBranch::default()));
         let branch_gap = size_for("space-4", scale);
 
         let card_w = size_for("inspector-width", scale);
@@ -685,13 +772,31 @@ impl TracewerkWindow {
             .self_start()
             .min_w_full()
             .flex_none()
-            .when(evidence_branch.is_some(), |d| d.pr(branch_gap));
+            .when(has_right_rail, |d| d.pr(branch_gap));
         #[cfg(all(test, target_os = "linux"))]
         {
             canvas = canvas.on_children_prepainted(move |_, _, cx| {
                 tests::record_color("canvas bg", canvas_bg, cx);
             });
         }
+
+        let mut req_bands: Vec<(usize, gpui::Div)> = Vec::new();
+        let push_band = |req_bands: &mut Vec<(usize, gpui::Div)>,
+                         depth: usize,
+                         kinds: BTreeSet<ArtifactKind>,
+                         extra: Option<gpui::Stateful<gpui::Div>>,
+                         content: gpui::Div| {
+            let label = Self::level_band_label(depth, &kinds);
+            let band_el = self.band(
+                band_token(depth),
+                label,
+                "ink-muted",
+                extra,
+                format!("band L{depth}"),
+                content,
+            );
+            req_bands.push((depth, band_el));
+        };
 
         if let Some(note) =
             self.more_note("refine-more-ancestors", ancestor_overflow, &focus.id, cx)
@@ -700,26 +805,38 @@ impl TracewerkWindow {
         }
         for (ix, a) in ancestors.iter().enumerate() {
             let depth = ancestor_overflow + ix;
-            if ix > 0 {
-                canvas = canvas.child(self.tier(None, false, self.refine_edge("refines")));
-            }
-            canvas = canvas.child(self.tier(
-                Some(self.depth_label(depth)),
+            let mut kinds = BTreeSet::new();
+            kinds.insert(kind_of(a));
+            let content = self.tier(
+                None,
                 false,
-                div().child(self.refine_card(a, Role::Ancestor, cx)),
-            ));
-        }
-        if !ancestors.is_empty() {
-            canvas = canvas.child(self.tier(None, false, self.refine_edge("refines")));
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .child(self.refine_card(a, Role::Ancestor, cx))
+                    .child(self.refine_edge("refines")),
+            );
+            push_band(&mut req_bands, depth, kinds, None, content);
         }
         if !parents.is_empty() {
+            let mut kinds = BTreeSet::new();
             let mut row = div().flex().gap(size_for("space-4", scale));
             for p in &parents {
+                kinds.insert(kind_of(p));
                 row = row.child(self.refine_card(p, Role::Ancestor, cx));
             }
-            canvas = canvas
-                .child(self.tier(Some(self.depth_label(parent_depth)), false, row))
-                .child(self.tier(None, false, self.refine_edge("refines")));
+            let content = self.tier(
+                None,
+                false,
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .child(row)
+                    .child(self.refine_edge("refines")),
+            );
+            push_band(&mut req_bands, parent_depth, kinds, None, content);
         }
 
         // The focus card stays centered: the shorter side is padded with empty slots.
@@ -732,7 +849,7 @@ impl TracewerkWindow {
         }
         let outgoing_edge = if !children.is_empty() {
             Some(self.refine_edge("refined by"))
-        } else if !links.is_empty() {
+        } else if has_arch_impl || has_ver {
             Some(self.refine_edge("evidence"))
         } else {
             None
@@ -744,8 +861,22 @@ impl TracewerkWindow {
             .items_center()
             .child(self.refine_card(&focus, Role::Focus, cx))
             .children(outgoing_edge);
-        #[cfg(all(test, target_os = "linux"))]
-        let focus_body = tests::observe(focus_body, "focus card", 0);
+        let focus_body =
+            if let (true, Some(branch)) = (children.is_empty(), evidence_branch.clone()) {
+                focus_body.on_children_prepainted(move |children, _, _cx| {
+                    #[cfg(all(test, target_os = "linux"))]
+                    if let Some(&first) = children.first() {
+                        tests::record_bounds("focus card", first, _cx);
+                    }
+                    if let Some(last) = children.last() {
+                        branch.refinement.set(Some(*last));
+                    }
+                })
+            } else {
+                #[cfg(all(test, target_os = "linux"))]
+                let focus_body = tests::observe(focus_body, "focus card", 0);
+                focus_body
+            };
         cards.push(focus_body.into_any_element());
         for s in &right {
             cards.push(self.refine_card(s, Role::Sibling, cx).into_any_element());
@@ -770,25 +901,19 @@ impl TracewerkWindow {
             .child(spacer(slots - right.len()));
         #[cfg(all(test, target_os = "linux"))]
         let focus_row = tests::stretch_focus_row(focus_row, cx);
-        let focus_label = self.depth_label(focus_depth).children(self.more_note(
-            "refine-more-siblings",
-            sibling_overflow,
-            &focus.id,
-            cx,
-        ));
-        let focus_tier = self.tier(Some(focus_label), !parents.is_empty(), focus_row);
-        canvas = canvas.child(focus_tier);
-
-        if let Some(branch) = evidence_branch.clone() {
-            let junction = div().child(self.vline("space-4")).on_children_prepainted(
-                move |children, _, _cx| {
-                    branch.refinement.set(children.first().copied());
-                    #[cfg(all(test, target_os = "linux"))]
-                    tests::record_bounds("refinement end", children[0], _cx);
-                },
-            );
-            canvas = canvas.child(self.tier(None, false, junction));
+        let mut focus_kinds = BTreeSet::new();
+        focus_kinds.insert(kind_of(&focus));
+        for s in &siblings {
+            focus_kinds.insert(kind_of(s));
         }
+        let focus_more = self.more_note("refine-more-siblings", sibling_overflow, &focus.id, cx);
+        push_band(
+            &mut req_bands,
+            focus_depth,
+            focus_kinds,
+            focus_more,
+            self.tier(None, !parents.is_empty(), focus_row),
+        );
 
         if !children.is_empty() {
             let shown: Vec<&ReportRequirement> = children.iter().take(max_children).collect();
@@ -807,7 +932,9 @@ impl TracewerkWindow {
                 .collect();
             let count = shown.len();
             let mut child_cells = Vec::new();
+            let mut child_kinds = BTreeSet::new();
             for (i, child) in shown.iter().enumerate() {
+                child_kinds.insert(kind_of(child));
                 let mut body = div()
                     .flex()
                     .flex_col()
@@ -832,18 +959,34 @@ impl TracewerkWindow {
             let child_row = div().flex().items_stretch().children(child_cells);
             #[cfg(all(test, target_os = "linux"))]
             let child_row = tests::observe(child_row, "child rail", 0);
-            canvas =
-                canvas.child(self.tier(Some(self.depth_label(focus_depth + 1)), true, child_row));
-            if let Some(note) = self.more_note(
+            let mut child_tier_body = div().flex().flex_col().items_center();
+            if let Some(branch) = evidence_branch.clone() {
+                let junction = div().child(self.vline("space-4")).on_children_prepainted(
+                    move |children, _, _cx| {
+                        branch.refinement.set(children.first().copied());
+                        #[cfg(all(test, target_os = "linux"))]
+                        tests::record_bounds("refinement end", children[0], _cx);
+                    },
+                );
+                child_tier_body = child_tier_body.child(junction);
+            }
+            child_tier_body = child_tier_body.child(child_row);
+            let child_more = self.more_note(
                 "refine-more-children",
                 children.len().saturating_sub(max_children),
                 &focus.id,
                 cx,
-            ) {
-                canvas = canvas.child(self.tier(None, false, div().child(note)));
-            }
+            );
+            push_band(
+                &mut req_bands,
+                focus_depth + 1,
+                child_kinds,
+                child_more,
+                self.tier(None, true, child_tier_body),
+            );
             if grand.iter().any(|g| !g.is_empty()) {
                 let mut columns = Vec::new();
+                let mut grand_kinds = BTreeSet::new();
                 for (i, g) in grand.iter().enumerate() {
                     let mut column = div()
                         .flex()
@@ -854,6 +997,9 @@ impl TracewerkWindow {
                     if !g.is_empty() {
                         let shown_g: Vec<_> = g.iter().take(max_grandchildren).collect();
                         let m = shown_g.len();
+                        for gc in &shown_g {
+                            grand_kinds.insert(kind_of(gc));
+                        }
                         column = column.child(div().flex().children(
                             shown_g.into_iter().enumerate().map(|(j, gc)| {
                                 self.rail_cell(
@@ -874,39 +1020,84 @@ impl TracewerkWindow {
                     }
                     columns.push(column);
                 }
-                canvas = canvas.child(self.tier(
-                    Some(self.depth_label(focus_depth + 2)),
-                    false,
-                    div().flex().items_start().children(columns),
-                ));
+                push_band(
+                    &mut req_bands,
+                    focus_depth + 2,
+                    grand_kinds,
+                    None,
+                    self.tier(None, false, div().flex().items_start().children(columns)),
+                );
             }
         }
 
-        if !links.is_empty() {
-            let items = links
+        // Stack requirement bands in ascending depth order with a decorative dashed divider between adjacent levels.
+        for (ix, (_, band_el)) in req_bands.into_iter().enumerate() {
+            if ix > 0 {
+                canvas = canvas.child(self.divider());
+            }
+            canvas = canvas.child(band_el);
+        }
+
+        if has_arch_impl {
+            let items = arch_impl_links
                 .into_iter()
                 .map(|n| {
                     let tag = match n.kind {
                         GraphNodeKind::Arch => "architecture",
-                        GraphNodeKind::Impl => "implementation",
-                        _ => "verification",
+                        _ => "implementation",
                     };
                     self.graph_node(n, tag, false, cx).into_any_element()
                 })
                 .collect();
-            if evidence_branch.is_some() {
-                canvas = canvas.child(div().h(branch_gap));
-            }
-            canvas = canvas.child(
+            let ev_band = self.band(
+                "band-evidence",
+                "ARCH / IMPL".to_string(),
+                "partial",
+                None,
+                "band evidence".to_string(),
                 self.tier(
-                    Some(
-                        Self::caption_at("EVIDENCE", theme, scale)
-                            .text_color(graph_caption_color(theme)),
-                    ),
+                    None,
                     true,
-                    self.rail_row(items, evidence_branch.as_ref()),
+                    self.rail_row(items, evidence_branch.as_ref(), false),
                 ),
             );
+            let ev_band = if let Some(branch) = evidence_branch.clone() {
+                div()
+                    .w_full()
+                    .child(ev_band)
+                    .on_children_prepainted(move |children, _, _| {
+                        branch.evidence_band.set(children.first().copied());
+                    })
+            } else {
+                ev_band
+            };
+            canvas = canvas.child(ev_band);
+        }
+
+        if has_ver {
+            let items = ver_links
+                .into_iter()
+                .map(|n| {
+                    self.graph_node(n, "verification", false, cx)
+                        .into_any_element()
+                })
+                .collect();
+            if has_arch_impl {
+                canvas = canvas.child(div().h(branch_gap));
+            }
+            let ver_band = self.band(
+                "band-ver",
+                "VER".to_string(),
+                "covered",
+                None,
+                "band ver".to_string(),
+                self.tier(
+                    None,
+                    true,
+                    self.rail_row(items, evidence_branch.as_ref(), true),
+                ),
+            );
+            canvas = canvas.child(ver_band);
         }
 
         if let Some(branch) = evidence_branch {
@@ -914,22 +1105,52 @@ impl TracewerkWindow {
             canvas = canvas.child(
                 gpui::canvas(
                     move |bounds, _, _| {
-                        let junction = branch.refinement.get()?.center();
-                        let evidence = branch.evidence.get()?;
                         let side = bounds.right() - branch_gap / 2.0;
-                        let turn = evidence.top() - branch_gap / 2.0;
-                        // Branch before the child rail and route around the descendant rows.
-                        Some([
-                            junction,
-                            gpui::point(side, junction.y),
-                            gpui::point(side, turn),
-                            gpui::point(evidence.center().x, turn),
-                            gpui::point(evidence.center().x, evidence.top()),
-                        ])
+                        let junction = branch.refinement.get()?.center();
+                        let arch_route = if need_arch_rail {
+                            let evidence = branch.evidence.get()?;
+                            let turn = evidence.top() - branch_gap / 2.0;
+                            Some([
+                                junction,
+                                gpui::point(side, junction.y),
+                                gpui::point(side, turn),
+                                gpui::point(evidence.center().x, turn),
+                                gpui::point(evidence.center().x, evidence.top()),
+                            ])
+                        } else {
+                            None
+                        };
+                        let ver_route = if need_ver_rail {
+                            let ver = branch.ver.get()?;
+                            let start = if has_arch_impl {
+                                if let Some(ev_band) = branch.evidence_band.get() {
+                                    gpui::point(junction.x, ev_band.top().min(junction.y))
+                                } else {
+                                    junction
+                                }
+                            } else {
+                                junction
+                            };
+                            let turn = ver.top() - branch_gap / 2.0;
+                            Some([
+                                start,
+                                gpui::point(side, start.y),
+                                gpui::point(side, turn),
+                                gpui::point(ver.center().x, turn),
+                                gpui::point(ver.center().x, ver.top()),
+                            ])
+                        } else {
+                            None
+                        };
+                        Some((arch_route, ver_route))
                     },
-                    move |_, points, window, _cx| {
-                        if let Some(points) = points {
-                            let mut path = gpui::PathBuilder::stroke(gpui::px(FOCUS_RING_PX * 0.5));
+                    move |_, routes, window, _cx| {
+                        let Some((arch_route, ver_route)) = routes else {
+                            return;
+                        };
+                        let stroke_w = gpui::px(FOCUS_RING_PX * 0.5);
+                        if let Some(points) = arch_route {
+                            let mut path = gpui::PathBuilder::stroke(stroke_w);
                             path.move_to(points[0]);
                             for &corner in &points[1..] {
                                 path.line_to(corner);
@@ -940,6 +1161,20 @@ impl TracewerkWindow {
                                 tests::record_color("connector", stroke, _cx);
                                 #[cfg(all(test, target_os = "linux"))]
                                 tests::observe_evidence_path(&points, _cx);
+                            }
+                        }
+                        if let Some(points) = ver_route {
+                            let mut path = gpui::PathBuilder::stroke(stroke_w);
+                            path.move_to(points[0]);
+                            for &corner in &points[1..] {
+                                path.line_to(corner);
+                            }
+                            if let Ok(path) = path.build() {
+                                window.paint_path(path, stroke);
+                                #[cfg(all(test, target_os = "linux"))]
+                                tests::record_color("connector", stroke, _cx);
+                                #[cfg(all(test, target_os = "linux"))]
+                                tests::observe_ver_path(&points, _cx);
                             }
                         }
                     },
