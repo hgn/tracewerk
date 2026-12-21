@@ -534,3 +534,57 @@ fn req_0129_req_0101_global_jump_focus_editing_and_clipboard(cx: &mut gpui::Test
         assert_eq!(view.model.inspector().expect("Inspector").id, SECOND);
     });
 }
+
+#[gpui::test]
+fn req_0129_reopening_global_jump_clears_previous_query(cx: &mut gpui::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+
+    const FIRST: &str = "0EDC04B9D2F718AC";
+    const SECOND: &str = "0EDC07A3F0C516DE";
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/scenarios/small-startup-minimal/workspace/tracewerk.toml");
+    cx.update(gpui_kit::init);
+    let mut view = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let model = ViewModel::open(&manifest);
+        let content = cx.new(|cx| TracewerkWindow::new(model, None, std::time::Instant::now(), cx));
+        content.read(cx).root_focus.clone().focus(window, cx);
+        view = Some(content.clone());
+        gpui_kit::base::Root::new(content, window, cx)
+    });
+    let view = view.expect("window content");
+    cx.run_until_parked();
+
+    cx.update(|window, cx| window.render_frame(cx));
+    cx.simulate_keystrokes("ctrl-k");
+    cx.simulate_input(FIRST);
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| {
+        assert!(!view.read(cx).model.global_jump_open());
+        assert_eq!(
+            view.read(cx).model.inspector().expect("Inspector").id,
+            FIRST
+        );
+        window.render_frame(cx);
+    });
+
+    cx.simulate_keystrokes("ctrl-k");
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(view.read(cx).model.global_jump_open());
+        assert_eq!(view.read(cx).model.global_jump_query(), "");
+    });
+    cx.simulate_input(SECOND);
+    cx.update(|window, cx| {
+        assert_eq!(view.read(cx).model.global_jump_query(), SECOND);
+        assert_eq!(view.read(cx).model.global_jump_results()[0].id, SECOND);
+        window.render_frame(cx);
+        assert!(window.try_find(format!("jump-match-{SECOND}")).is_some());
+    });
+    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("ctrl-k");
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        assert_eq!(view.read(cx).model.global_jump_query(), "");
+    });
+}
