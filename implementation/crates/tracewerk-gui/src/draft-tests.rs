@@ -496,6 +496,7 @@ fn req_0085_global_shortcuts_match_buttons_and_work_from_draft_focus() {
     assert_eq!(key_model.focus(), FocusTarget::DraftTitle);
 }
 
+// REQ-0071: switching manifests clears leftover draft session state and ID generation errors.
 #[test]
 fn open_path_clears_draft_session_state_and_id_generation_error() {
     let other_ws = TempDir::new().expect("temp dir");
@@ -530,4 +531,118 @@ fn open_path_clears_draft_session_state_and_id_generation_error() {
     assert!(!model.draft_can_undo);
     assert!(!model.draft_can_redo);
     assert!(model.id_generation_error().is_none());
+}
+
+// REQ-0071: begin_open with dirty draft and different manifest asks for confirmation; cancel keeps state.
+#[test]
+fn req_0071_begin_open_different_manifest_with_dirty_draft_requires_confirmation_and_cancel_keeps_drafts()
+ {
+    let other_ws = TempDir::new().expect("temp dir");
+    copy_dir_all(&market_bell_workspace(), other_ws.path());
+    let first_manifest = market_bell_workspace().join("tracewerk.toml");
+    let second_manifest = other_ws.path().join("tracewerk.toml");
+
+    let mut model = ViewModel::open(&first_manifest);
+    let draft_id = model.new_id().expect("New ID succeeds").id.clone();
+    model.set_draft_title("Unsaved title");
+    assert!(model.has_dirty_draft());
+
+    assert!(model.begin_open(&second_manifest).is_none());
+    assert!(model.close_confirmation_pending());
+    assert_eq!(model.pending_open_path(), Some(second_manifest.as_path()));
+    assert_eq!(model.manifest_path(), Some(first_manifest.as_path()));
+    assert_eq!(model.drafts().len(), 1);
+
+    model.cancel_close_workspace();
+    assert!(!model.close_confirmation_pending());
+    assert!(model.pending_open_path().is_none());
+    assert_eq!(model.manifest_path(), Some(first_manifest.as_path()));
+    assert_eq!(model.drafts().len(), 1);
+    assert_eq!(model.drafts()[0].id, draft_id);
+    assert_eq!(model.drafts()[0].title, "Unsaved title");
+}
+
+// REQ-0071: begin_open + finish_analysis on the same manifest keeps drafts without confirmation.
+#[test]
+fn req_0071_begin_open_same_manifest_keeps_drafts() {
+    let manifest = market_bell_workspace().join("tracewerk.toml");
+
+    let mut model = ViewModel::open(&manifest);
+    let draft_id = model.new_id().expect("New ID succeeds").id.clone();
+    model.set_draft_title("Still editing");
+    assert!(model.has_dirty_draft());
+
+    let request = model
+        .begin_open(&manifest)
+        .expect("opening same manifest should not ask for confirmation");
+    assert!(!model.close_confirmation_pending());
+    let result = request.run();
+    model.finish_analysis(result);
+
+    assert_eq!(model.manifest_path(), Some(manifest.as_path()));
+    assert_eq!(model.drafts().len(), 1);
+    assert_eq!(model.drafts()[0].id, draft_id);
+    assert_eq!(model.drafts()[0].title, "Still editing");
+    assert!(model.has_dirty_draft());
+}
+
+// REQ-0071: switching without edited drafts, or after confirming, clears drafts, ID error, pending IDs, and notice.
+#[test]
+fn req_0071_begin_open_switch_clears_drafts_id_error_pending_ids_and_notice() {
+    let other_ws = TempDir::new().expect("temp dir");
+    copy_dir_all(&market_bell_workspace(), other_ws.path());
+    let first_manifest = market_bell_workspace().join("tracewerk.toml");
+    let second_manifest = other_ws.path().join("tracewerk.toml");
+
+    // Case A: clean draft (no edits) switches immediately and clears state.
+    let mut clean_model = ViewModel::open(&first_manifest);
+    let pending_id = clean_model.new_id().expect("New ID succeeds").id.clone();
+    assert!(!clean_model.has_dirty_draft());
+    let mut failing = ScriptedIdGenerator::new(vec![Err("entropy unavailable".to_string())]);
+    assert!(clean_model.new_id_with(&mut failing).is_err());
+    clean_model.pending_new_ids.push(pending_id.clone());
+    clean_model.new_id_reload_notice = Some(crate::model::NewIdReloadNotice::Pending {
+        id: pending_id.clone(),
+    });
+
+    let request = clean_model
+        .begin_open(&second_manifest)
+        .expect("clean switch should start immediately");
+    assert!(!clean_model.close_confirmation_pending());
+    clean_model.finish_analysis(request.run());
+
+    assert_eq!(clean_model.manifest_path(), Some(second_manifest.as_path()));
+    assert!(clean_model.drafts().is_empty());
+    assert!(clean_model.active_draft().is_none());
+    assert!(clean_model.id_generation_error().is_none());
+    assert!(clean_model.pending_new_ids.is_empty());
+    assert!(clean_model.new_id_reload_notice().is_none());
+
+    // Case B: dirty draft asks for confirmation; after confirm, clears state.
+    let mut dirty_model = ViewModel::open(&first_manifest);
+    let dirty_id = dirty_model.new_id().expect("New ID succeeds").id.clone();
+    dirty_model.set_draft_title("Edited draft");
+    let mut failing = ScriptedIdGenerator::new(vec![Err("entropy unavailable".to_string())]);
+    assert!(dirty_model.new_id_with(&mut failing).is_err());
+    dirty_model.pending_new_ids.push(dirty_id.clone());
+    dirty_model.new_id_reload_notice = Some(crate::model::NewIdReloadNotice::Pending {
+        id: dirty_id.clone(),
+    });
+    assert!(dirty_model.has_dirty_draft());
+
+    assert!(dirty_model.begin_open(&second_manifest).is_none());
+    assert!(dirty_model.close_confirmation_pending());
+    let request = dirty_model
+        .confirm_open_workspace()
+        .expect("confirming should start open");
+    assert!(!dirty_model.close_confirmation_pending());
+    assert!(dirty_model.pending_open_path().is_none());
+    dirty_model.finish_analysis(request.run());
+
+    assert_eq!(dirty_model.manifest_path(), Some(second_manifest.as_path()));
+    assert!(dirty_model.drafts().is_empty());
+    assert!(dirty_model.active_draft().is_none());
+    assert!(dirty_model.id_generation_error().is_none());
+    assert!(dirty_model.pending_new_ids.is_empty());
+    assert!(dirty_model.new_id_reload_notice().is_none());
 }

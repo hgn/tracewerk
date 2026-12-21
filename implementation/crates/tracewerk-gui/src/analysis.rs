@@ -84,6 +84,19 @@ impl WorkspaceAnalysisRequest {
     }
 }
 
+fn is_same_manifest(current: &Path, candidate: &Path) -> bool {
+    if current == candidate {
+        return true;
+    }
+    match (
+        std::fs::canonicalize(current),
+        std::fs::canonicalize(candidate),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
 fn format_utc_hms(now: std::time::SystemTime) -> String {
     let secs = now
         .duration_since(std::time::UNIX_EPOCH)
@@ -191,13 +204,44 @@ impl ViewModel {
     }
 
     /// Starts an off-thread Open operation with delayed progress tracking (`REQ-0087`).
-    pub fn begin_open(&mut self, path: &Path) -> WorkspaceAnalysisRequest {
+    ///
+    /// When an edited draft exists and a different manifest is chosen, requests confirmation
+    /// via the same confirmation state as `close_workspace` and returns `None` (`REQ-0071`).
+    pub fn begin_open(&mut self, path: &Path) -> Option<WorkspaceAnalysisRequest> {
+        let switching_manifest = self
+            .manifest_path
+            .as_deref()
+            .is_some_and(|current| !is_same_manifest(current, path));
+        if switching_manifest && self.has_dirty_draft() {
+            self.set_pending_open_path(Some(path.to_path_buf()));
+            self.set_close_confirmation_pending(true);
+            return None;
+        }
+        let reset_selection = self
+            .manifest_path
+            .as_deref()
+            .is_none_or(|current| !is_same_manifest(current, path));
+        Some(self.start_open(path, reset_selection))
+    }
+
+    /// Confirms switching to the pending manifest and discards active drafts (`REQ-0071`).
+    pub fn confirm_open_workspace(&mut self) -> Option<WorkspaceAnalysisRequest> {
+        self.set_close_confirmation_pending(false);
+        let path = self.pending_open_path.take()?;
+        let reset_selection = self
+            .manifest_path
+            .as_deref()
+            .is_none_or(|current| !is_same_manifest(current, &path));
+        Some(self.start_open(&path, reset_selection))
+    }
+
+    fn start_open(&mut self, path: &Path, reset_selection: bool) -> WorkspaceAnalysisRequest {
         self.record_async_command_dispatch(TimedCommand::Open);
         let progress_id = self.begin_operation(ProgressOperation::Open);
         WorkspaceAnalysisRequest {
             progress_id,
             path: path.to_path_buf(),
-            reset_selection: true,
+            reset_selection,
         }
     }
 
@@ -289,6 +333,8 @@ impl ViewModel {
         self.drafts.clear();
         self.active_draft = None;
         self.id_generation_error = None;
+        self.pending_new_ids.clear();
+        self.new_id_reload_notice = None;
         self.focused_category = None;
         self.focused_tree_row = None;
         self.hovered_tree_row = None;

@@ -326,7 +326,7 @@ fn req_0087_failing_or_replaced_operation_ends_progress_and_reduced_motion_disab
     assert_eq!(model.progress(), None);
     assert_eq!(model.diagnostics(), ["invalid manifest"]);
 
-    let open_req = model.begin_open(&manifest);
+    let open_req = model.begin_open(&manifest).expect("open request");
     clock.advance(Duration::from_millis(120));
     assert_eq!(
         model.progress().map(|p| (p.operation, p.label)),
