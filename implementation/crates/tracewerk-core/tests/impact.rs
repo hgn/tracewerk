@@ -18,6 +18,7 @@ fn refinement(child: &str, parent: &str) -> Link {
         source_id: Some(child.into()),
         file: "requirements.md".into(),
         line: 2,
+        origin: None,
     }
 }
 
@@ -28,6 +29,7 @@ fn artifact(role: LinkRole, target: &str, file: &str, line: u32) -> Link {
         source_id: None,
         file: file.into(),
         line,
+        origin: None,
     }
 }
 
@@ -39,6 +41,7 @@ fn testcase(file: &str, outcome: &str, targets: &[&str]) -> TestResult {
         target_ids: targets.iter().map(|id| (*id).into()).collect(),
         file: file.into(),
         line: 2,
+        origin: None,
     }
 }
 

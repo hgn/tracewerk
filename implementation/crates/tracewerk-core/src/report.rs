@@ -9,6 +9,7 @@ use serde::Serialize;
 use crate::check::CheckOutcome;
 use crate::coverage::{Location, VerTest, first_definitions};
 use crate::manifest::GateMode;
+use crate::model::DEFAULT_ORIGIN;
 use crate::verdict::VerificationState;
 
 pub const REPORT_SCHEMA_VERSION: u32 = 1;
@@ -36,6 +37,7 @@ pub struct ReportRequirement {
     pub attributes: BTreeMap<String, String>,
     pub file: String,
     pub line: u32,
+    pub origin: String,
     pub parent_ids: Vec<String>,
     pub child_ids: Vec<String>,
     pub arch_links: Vec<Location>,
@@ -108,6 +110,10 @@ pub fn build_check_report(outcome: &CheckOutcome) -> Option<CheckReport> {
                 attributes: r.attributes.clone(),
                 file: r.file.clone(),
                 line: r.line,
+                origin: r
+                    .origin
+                    .clone()
+                    .unwrap_or_else(|| DEFAULT_ORIGIN.to_string()),
                 parent_ids: c.parent_ids.clone(),
                 child_ids: c.child_ids.clone(),
                 arch_links: c.arch_links.clone(),

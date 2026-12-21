@@ -169,3 +169,74 @@ fn req_0006_merges_valid_files_and_reports_each_invalid_file() {
         ]
     );
 }
+
+#[test]
+fn req_0159_parse_origin_roundtrip_and_omit_when_absent() {
+    use tracewerk_core::intermediate::parse_intermediate;
+
+    let input = json!({
+        "schema_version": 1,
+        "requirements": [
+            {
+                "id": PARENT, "title": "P", "description": "", "status": "active",
+                "rationale": "", "coverage_rule": "all", "note": "", "attributes": {},
+                "file": "a.md", "line": 1, "origin": "doors"
+            },
+            {
+                "id": CHILD, "title": "C", "description": "", "status": "active",
+                "rationale": "", "coverage_rule": "all", "note": "", "attributes": {},
+                "file": "b.md", "line": 1
+            }
+        ],
+        "links": [
+            {"role": "ARCH", "target_id": PARENT, "source_id": null, "file": "a.txt", "line": 1, "origin": "jama"},
+            {"role": "IMPL", "target_id": CHILD, "source_id": null, "file": "b.txt", "line": 1}
+        ],
+        "test_results": [
+            {"classname": "S", "name": "t1", "outcome": "passed", "target_ids": [PARENT], "file": "r.xml", "line": 1, "origin": "unknownx"},
+            {"classname": "S", "name": "t2", "outcome": "passed", "target_ids": [CHILD], "file": "r.xml", "line": 2}
+        ]
+    });
+    let parsed = parse_intermediate(&input.to_string(), "in.json").expect("valid origin");
+    let canonical: serde_json::Value =
+        serde_json::from_str(&parsed.to_canonical_json()).expect("json");
+    assert_eq!(canonical["requirements"][0]["origin"], "doors");
+    assert!(canonical["requirements"][1].get("origin").is_none());
+    assert_eq!(canonical["links"][0]["origin"], "jama");
+    assert!(canonical["links"][1].get("origin").is_none());
+    assert_eq!(canonical["test_results"][0]["origin"], "unknownx");
+    assert!(canonical["test_results"][1].get("origin").is_none());
+}
+
+#[test]
+fn req_0159_invalid_origin_returns_e_parse() {
+    use tracewerk_core::intermediate::parse_intermediate;
+
+    let bad_values = [
+        json!("DOORS"),
+        json!("1abc"),
+        json!("-x"),
+        json!("a_b"),
+        json!("a b"),
+        json!(""),
+        json!("a.b"),
+        json!(5),
+        json!(null),
+        json!(true),
+        json!(["doors"]),
+    ];
+    for kind in ["requirements", "links", "test_results"] {
+        for value in &bad_values {
+            let mut doc = json!({
+                "schema_version": 1,
+                "requirements": [Requirement::new(PARENT, "a.md", 1)],
+                "links": [{"role": "IMPL", "target_id": PARENT, "source_id": null, "file": "a.txt", "line": 1}],
+                "test_results": [{"classname": "S", "name": "t", "outcome": "passed", "target_ids": [PARENT], "file": "r.xml", "line": 1}],
+            });
+            doc[kind][0]["origin"] = value.clone();
+            let err = parse_intermediate(&doc.to_string(), "bad.json")
+                .expect_err(&format!("expected E_PARSE for {kind}.origin={value}"));
+            assert_eq!(err.code, "E_PARSE", "{kind}.origin={value}");
+        }
+    }
+}

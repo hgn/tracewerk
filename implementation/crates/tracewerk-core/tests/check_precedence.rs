@@ -97,6 +97,7 @@ fn req_0014_malformed_intermediate_outranks_graph_violation() {
         source_id: None,
         file: "src/code.txt".to_string(),
         line: 2,
+        origin: None,
     });
     let good = t.write("graph.json", json(&graph));
     let bad = t.write("bad.json", "{\"schema_version\": 1,\n");
@@ -146,6 +147,7 @@ fn issue29_rejects_duplicate_intermediate_keys() {
         source_id: None,
         file: "src/code.txt".to_string(),
         line: 2,
+        origin: None,
     });
     let good = t.write("graph.json", json(&graph));
     let nested = json(&def_graph(PARENT)).replace(
