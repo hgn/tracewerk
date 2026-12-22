@@ -564,3 +564,46 @@ fn req_0030_req_0031_enclosing_manifest_does_not_hide_intermediate_source_files(
         assert_eq!(component.read(source), before, "{command:?}");
     }
 }
+
+// REQ-0003, REQ-0006, REQ-0029, REQ-0030, REQ-0031
+#[test]
+fn req_0030_req_0031_nested_manifest_does_not_hide_outer_workspace_source_files() {
+    let outer = Workspace::new();
+    outer.write(
+        "tracewerk.toml",
+        "[[sources]]\nname = \"s\"\nkind = \"text\"\nroot = \"src\"\ninclude = [\"*.txt\"]\n",
+    );
+    let source = "src/evidence.txt";
+    outer.write(source, &format!("TW:DEF:{CHILD}\nTW:IMPL:{CHILD}\n"));
+    let component = Workspace {
+        root: outer.root.join("component"),
+    };
+    component.write("tracewerk.toml", "coverage_threshold = 0.0\n");
+    let build = component.root.join("build");
+    fs::create_dir(&build).expect("build directory");
+    extract_snapshot(&outer, "component/build/in.json");
+    let before = outer.read(source);
+    let destination = outer.root.join(source).canonicalize().expect("source");
+    let diagnostic = format!("ERROR: E_IO: {}:", destination.display());
+
+    for command in [&["check"][..], &["impact", CHILD][..]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_tracewerk"))
+            .current_dir(&build)
+            .args(command)
+            .args([
+                "--intermediate",
+                "in.json",
+                "--format",
+                "json",
+                "--out",
+                "../../src/evidence.txt",
+            ])
+            .output()
+            .expect("run tracewerk");
+        let stderr = stderr(&output);
+        assert_eq!(output.status.code(), Some(2), "{command:?}: {stderr}");
+        assert!(output.stdout.is_empty());
+        assert!(stderr.contains(&diagnostic), "{command:?}: {stderr}");
+        assert_eq!(outer.read(source), before, "{command:?}");
+    }
+}
