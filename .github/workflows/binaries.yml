@@ -19,6 +19,7 @@ permissions:
 
 env:
   TAG: ${{ inputs.release_tag || 'v0.1.0' }}
+  CYCLONEDX_VERSION: "0.5.10"
 
 jobs:
   archive:
@@ -56,12 +57,23 @@ jobs:
           tar xf ./*.tar.gz
           python3 "$GITHUB_WORKSPACE/implementation/packaging/hostcheck.py" ./*/
 
+      # release.yml already attaches the SBOM of the CLI.
+      - name: List the parts of the desktop app (SBOM)
+        run: |
+          cargo install --locked --version "$CYCLONEDX_VERSION" cargo-cyclonedx
+          cargo cyclonedx --manifest-path implementation/Cargo.toml --format json \
+            --spec-version 1.5 --target x86_64-unknown-linux-gnu
+          sbom=implementation/crates/tracewerk-gui/tracewerk-gui.cdx.json
+          jq -e '.components | length > 0' "$sbom"
+          cp "$sbom" "$RUNNER_TEMP/out/"
+
       - uses: actions/upload-artifact@v4
         with:
           name: release-archive
           path: |
             ${{ runner.temp }}/out/*.tar.gz
             ${{ runner.temp }}/out/*.sha256
+            ${{ runner.temp }}/out/*.cdx.json
 
   attach:
     if: github.event_name == 'workflow_dispatch'
