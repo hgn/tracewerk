@@ -242,12 +242,12 @@ impl TracewerkWindow {
                 links.push(SankeyLink::new(from, missing_ver, to_missing as f64));
             }
         }
-        // Split each JUnit outcome by whether one of its requirements has a scanned VER link,
-        // deduplicated per testcase like the core totals.
+        // Count each JUnit outcome by whether one of its requirements has verification evidence
+        // (static VER link or linked JUnit testcase), deduplicated per testcase like core totals.
         let mut linked_by_test: std::collections::BTreeMap<(&str, &str), (&str, bool)> =
             std::collections::BTreeMap::new();
         for req in self.model.requirements() {
-            let has_link = !req.ver_static_links.is_empty();
+            let has_link = !req.ver_static_links.is_empty() || !req.ver_tests.is_empty();
             for tc in &req.ver_tests {
                 let entry = linked_by_test
                     .entry((tc.classname.as_str(), tc.name.as_str()))

@@ -7,8 +7,7 @@
 **Trace every requirement to the code and the test that proves it, wherever it lives:
 Word, DOORS, Jira, Git or any other tool.**
 
-Git-native and offline, with an open data format, a CLI, a desktop app and an MCP server for
-AI agents.
+Git-native and offline, with an open data format, a CLI and a desktop app.
 
 [Quick Start](#quick-start) · [How it works](#how-it-works) ·
 [How it compares](#how-tracewerk-compares) · [Documentation](#documentation)
@@ -28,61 +27,136 @@ teams a shared view of how their artifacts relate and where links or evidence ar
 
 ## Highlights
 
-- **Connect every tool to the chain.** One importer per system brings requirements,
-  architecture, code and test results from Word, DOORS, Jira, Confluence, Git or CI into one
-  trace chain. → [Importers](doc/importers.md)
-- **An open format, not a black box.** Everything Tracewerk knows lives in plain, versioned
-  JSON Lines with a published schema. No lock-in: any tool can read it, and you can audit it
-  with a text editor. → [Intermediate format](doc/intermediate-format.md)
-- **Baselines that hold up in an audit.** Freeze the complete chain of a release, pin every
-  source, and prove years later with one command that nothing changed.
-  → [Baselines](doc/baseline.md)
+- **One chain across your files.** Tracewerk reads requirements from Markdown and YAML, trace
+  tokens from any text file and test results from JUnit reports. Other tools can join through
+  the intermediate file.
+- **An open format, not a black box.** Everything Tracewerk knows fits into one plain,
+  versioned JSON file. No lock-in: any tool can read or write it, and you can audit it with a
+  text editor.
 - **Git-native and offline.** No server, no database, no license daemon. Tracewerk runs on
-  your machine and in any CI, and only importers talk to other systems.
-- **CLI, desktop app and AI agents on one core.** The same core powers the CLI for CI gates,
-  a fast desktop app for reviews, and an MCP server so AI agents can ask the chain.
+  your machine and in any CI and opens no network connection.
+- **CLI and desktop app on one core.** The same core powers the CLI for CI gates and a fast
+  desktop app for reviews, so both always show the same result.
 - **Open source and free.** Tracewerk is open source under the MIT license. There is no paid
   edition and no license fee. You can use it in commercial projects.
 
+### Planned
+
+These parts are designed but not in the current release:
+
+- **Importers** for Word, DOORS, Jira, Confluence and other systems.
+  → [Importers](doc/importers.md)
+- **A trace repository in JSON Lines** that collects the data of all systems.
+  → [Intermediate format](doc/intermediate-format.md)
+- **Baselines** that freeze the complete chain of a release and prove years later that nothing
+  changed. → [Baselines](doc/baseline.md)
+- **An MCP server** so that AI agents can ask the chain.
+- **Packages on crates.io**, and executables for Windows and macOS.
+
 ## Quick Start
 
-Install a release binary from the
-[releases page](https://github.com/hgn/tracewerk/releases), or build it with Cargo:
+### Install
+
+Tracewerk runs on Linux x86_64. Ubuntu 24.04, Ubuntu 26.04 and Debian 13 are supported.
+Download the archive and its `.sha256` file from the
+[releases page](https://github.com/hgn/tracewerk/releases) into one directory, then verify and
+unpack it:
 
 ```console
-$ cargo install tracewerk
+$ sha256sum -c tracewerk-v0.1.0-x86_64-unknown-linux-gnu.tar.gz.sha256
+$ tar xf tracewerk-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
+$ export PATH="$PWD/tracewerk-v0.1.0-x86_64-unknown-linux-gnu:$PATH"
+$ tracewerk --version
 ```
 
-Set up the trace repository, give a requirement an ID and check the chain:
+The CLI needs nothing else. The desktop app needs three system packages. A desktop
+installation usually has them already. The names are the same on all three systems:
 
 ```console
-$ tracewerk init --product shop
+$ sudo apt install libxkbcommon-x11-0 libvulkan1 mesa-vulkan-drivers
+```
+
+### Check your first chain
+
+Every requirement gets an ID. This command prints a new one as a token that you can paste in
+front of a requirement:
+
+```console
 $ tracewerk id --role DEF --title "Support prepaid pickup"
-TW:DEF:0EE29784957072DA # Support prepaid pickup
-created    id-data/0E/0EE29784957072DA.md
-$ tracewerk import
-$ tracewerk check
 ```
 
-Put the `TW:DEF:` token in front of the requirement, `TW:IMPL:` in the code that implements
-it, and `TW_VER_` in the name of the test that verifies it. Walk through a complete product in
-the [minimal example](doc/example/minimal.md).
+Now create a small workspace with one requirement, the code that implements it and the report
+of the test that verifies it. The example uses a fixed ID, so you can copy it as it is:
+
+```sh
+mkdir -p pickup/requirements pickup/src pickup/reports && cd pickup
+
+cat > tracewerk.toml <<'END'
+[[sources]]
+name = "requirements"
+kind = "markdown"
+root = "requirements"
+include = ["*.md"]
+
+[[sources]]
+name = "code"
+kind = "text"
+root = "src"
+include = ["*.py"]
+
+[[sources]]
+name = "tests"
+kind = "junit"
+root = "reports"
+include = ["*.xml"]
+END
+
+cat > requirements/pickup.md <<'END'
+## TW:DEF:0EE29784957072DA Support prepaid pickup
+
+A customer pays online and picks the order up at the counter.
+END
+
+cat > src/pickup.py <<'END'
+# TW:IMPL:0EE29784957072DA
+def is_ready(order):
+    return order["paid"]
+END
+
+cat > reports/junit.xml <<'END'
+<testsuite name="pickup">
+  <testcase classname="tests" name="test_paid_order_TW_VER_0EE29784957072DA"/>
+</testsuite>
+END
+```
+
+Check the chain, ask what a change of the requirement affects, and look at it in the desktop
+app:
+
+```console
+$ tracewerk check
+$ tracewerk impact 0EE29784957072DA
+$ tracewerk-gui tracewerk.toml
+```
+
+`tracewerk check` reports a coverage of 100 percent and exits with 0. Remove the `TW:IMPL:`
+line or let the test fail, and it exits with 1. That makes it a gate for any CI.
 
 ## How it works
 
-![Systems such as Word, DOORS, Jira, Confluence, Git and CI feed one importer each. Importers write the intermediate format into the trace repository. tracewerk-core computes the chain for CLI, GUI and MCP server. Baselines freeze the chain of a release.](doc/images/architecture.svg)
+A manifest, `tracewerk.toml`, names the files that belong to the chain. Three kinds of tokens
+connect them: `TW:DEF:` in front of a requirement, `TW:IMPL:` in the code that implements it,
+and `TW_VER_` in the name of the test that verifies it. `TW:REF:` links a requirement to the
+one it refines, and `TW:ARCH:` marks the architecture that covers it.
 
-Each system has one importer. Its connector fetches the data, for example a ReqIF export from
-DOORS or a Word file from SharePoint. Its source adapter converts the data into the
-intermediate format. This is the only step that talks to other systems.
+Tracewerk extracts all of this into one intermediate file and computes the chain from it:
+coverage, gaps, broken references and impact. `tracewerk extract` writes the file, and
+`tracewerk check --intermediate` reads one or more of them, so a team can gather data from
+other systems with a script of its own.
 
-The intermediate format lives in a trace repository, a plain Git repository with one
-directory per system and name, such as `git/shop/` or `doors/pickup-spec/`. The Tracewerk core reads only this format and computes the chain:
-coverage, gaps, suspect links and impact. The CLI, the desktop app and the MCP server all
-show the same result.
+The planned importers and the trace repository build on the same idea:
 
-A baseline freezes the chain of a release. It pins the exact version of every source and
-keeps a copy of every source that has no history of its own.
+![Planned architecture. Systems such as Word, DOORS, Jira, Confluence, Git and CI feed one importer each. Importers write the intermediate format into the trace repository. tracewerk-core computes the chain for CLI, GUI and MCP server. Baselines freeze the chain of a release.](doc/images/architecture.svg)
 
 ## Desktop app
 
@@ -97,7 +171,8 @@ same chain the CLI computes. Click an image to enlarge it.
 | [<img src="doc/images/gui-repair.png" alt="Repair mode: queue of failed tests and missing evidence with a fix hint" width="420">](doc/images/gui-repair.png) | **Repair.** Everything that needs work in one queue: failed tests, missing evidence, broken references. Each item explains what it means for the requirement, how to fix it, and opens the right file. |
 | [<img src="doc/images/gui-release.png" alt="Release mode: coverage matrix of requirements against ARCH, IMPL, VER and JUnit" width="420">](doc/images/gui-release.png) | **Release.** The coverage matrix before a release: every requirement against architecture, implementation, verification links and test runs, with readiness per row and an audit export as CSV. |
 
-> Desktop/GUI application, as well as CLI application, is currently available for Linux. Microsoft Windows/MacOS version are on his way (Rust/GPUI base was intentionally selected to support all major platform).
+> The desktop app and the CLI are available for Linux today. Windows and macOS are planned: we
+> chose Rust and GPUI because they support all major platforms.
 
 ## How Tracewerk compares
 
@@ -108,15 +183,21 @@ from the usual alternatives.
 |---|---|---|---|---|
 | Where requirements live | Where they are today | Where they are today | In the suite's database | In text files in Git |
 | How links are made | A `TW:` token in any text | Parsing rules per document type | Links inside the suite | Tags or directives in the files |
-| Other systems | One importer per system | Many connectors, mature | Integrations to other tools | Few or none |
-| Data format | Open JSON Lines, published schema | Tool project and snapshot files | Database, export through ReqIF or API | Open text, tool-specific |
-| Release baselines | Pins every source, verifiable offline | Snapshot of the analysis result | Strong inside the suite | Git tags |
+| Other systems | Through the open intermediate file, importers planned | Many connectors, mature | Integrations to other tools | Few or none |
+| Data format | Open JSON, published schema | Tool project and snapshot files | Database, export through ReqIF or API | Open text, tool-specific |
+| Release baselines | Git tags today, verifiable baselines planned | Snapshot of the analysis result | Strong inside the suite | Git tags |
 | Runs | Offline, from Git, in any CI | Desktop, batch mode | Server | Offline, from Git |
 | License | MIT, free | Commercial | Commercial | Open source |
 
 *Reqtify, DOORS, Polarion, Jama Connect and codebeamer are trademarks of their owners.*
 
 ## Documentation
+
+`tracewerk help` and `tracewerk <command> --help` describe the current release. A complete
+example workspace is in
+[small-startup-minimal](tests/scenarios/small-startup-minimal/README.md).
+
+The following documents describe the planned design. Their commands do not work yet:
 
 - [Baselines](doc/baseline.md): freeze the complete trace chain of a release, prove it later
   and compare it with any other state, even when sources live in Word, DOORS or Jira.
@@ -131,6 +212,17 @@ from the usual alternatives.
   baseline, with every file of its trace repository.
 
 ## Development
+
+To build from source you need a current stable Rust toolchain and the development packages of
+Fontconfig and xkbcommon. On Debian and Ubuntu, in a checkout of this repository:
+
+```console
+$ sudo apt install gcc g++ pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev
+$ cd implementation
+$ cargo build --release
+```
+
+The executables are then in `implementation/target/release/`.
 
 Tracewerk is built by [Leitwerk](https://github.com/hgn/leitwerk), an agent factory: AI agents
 do the engineering work, from tests to code to review, while people set the goals and make the

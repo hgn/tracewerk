@@ -713,3 +713,79 @@ include = ["reqs.md"]
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn req_0136_repair_category_filter_keeps_unfiltered_category_counts() {
+    let mut model = ViewModel::open(&northline_manifest());
+    assert!(model.open_work_mode(WorkMode::Repair));
+
+    let unfiltered = model.repair_queue_view().expect("unfiltered repair queue");
+    let total = unfiltered.total_items;
+    let failed = unfiltered.category_count("failed");
+    let skipped = unfiltered.category_count("skipped");
+    let missing = unfiltered.category_count("missing_evidence");
+    let findings = unfiltered.category_count("structural_finding");
+    assert_eq!(unfiltered.unfiltered_total, total);
+    assert!(
+        failed >= 1,
+        "northline should have at least one failed test"
+    );
+    assert!(
+        skipped >= 1,
+        "northline should have at least one skipped test"
+    );
+
+    model.set_repair_category_filter(Some("failed"));
+    let filtered = model.repair_queue_view().expect("filtered repair queue");
+    assert_eq!(filtered.total_items, failed);
+    assert_eq!(filtered.unfiltered_total, total);
+    assert_eq!(filtered.category_count("failed"), failed);
+    assert_eq!(filtered.category_count("skipped"), skipped);
+    assert_eq!(filtered.category_count("missing_evidence"), missing);
+    assert_eq!(filtered.category_count("structural_finding"), findings);
+
+    let repair_view_src =
+        fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/repair-view.rs"))
+            .expect("read repair-view.rs");
+    assert!(
+        repair_view_src.contains("view.category_count(")
+            && repair_view_src.contains("view.unfiltered_total"),
+        "repair_header must render counts from unfiltered category_counts and unfiltered_total"
+    );
+}
+
+#[test]
+fn req_0136_repair_detail_opens_target_requirement_in_layered_trace() {
+    let mut model = ViewModel::open(&northline_manifest());
+    assert!(model.open_work_mode(WorkMode::Repair));
+
+    let view = model.repair_queue_view().expect("repair queue view");
+    let with_target = view
+        .items
+        .iter()
+        .find(|item| model.can_inspect_repair_target(item))
+        .expect("repair item with known requirement target")
+        .clone();
+    let target_id = with_target
+        .target_id
+        .clone()
+        .expect("target_id on repair item");
+
+    assert!(model.open_repair_target_in_trace(&with_target));
+    assert_eq!(model.active_work_mode(), Some(WorkMode::Trace));
+    assert_eq!(model.selected_id(), Some(target_id.as_str()));
+
+    let mut without_target = with_target;
+    without_target.target_id = None;
+    assert!(!model.can_inspect_repair_target(&without_target));
+    assert!(!model.open_repair_target_in_trace(&without_target));
+
+    let repair_view_src =
+        fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/repair-view.rs"))
+            .expect("read repair-view.rs");
+    assert!(
+        repair_view_src.contains("Inspect in Layered Trace")
+            && repair_view_src.contains("open_repair_target_in_trace("),
+        "repair_detail must expose Inspect in Layered Trace action wired to open_repair_target_in_trace"
+    );
+}
