@@ -261,6 +261,12 @@ impl ProgressTracker {
         }
     }
 
+    pub(crate) fn cancel_active(&mut self) {
+        self.active = None;
+        self.pending_feedback = None;
+        self.pending_command = None;
+    }
+
     pub(crate) fn enter_command_scope(&mut self) {
         self.command_scope_depth += 1;
     }

@@ -25,7 +25,7 @@ use super::{Format, workspace_root};
 
 #[derive(Debug, Args)]
 pub struct CheckArgs {
-    /// Path to the manifest. Its directory is the workspace root.
+    /// Path to the manifest (default: ./tracewerk.toml). Its directory is the workspace root.
     #[arg(long)]
     manifest: Option<PathBuf>,
     /// Check this intermediate file instead of the workspace. Repeat for more files.

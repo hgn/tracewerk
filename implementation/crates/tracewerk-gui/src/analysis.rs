@@ -84,6 +84,15 @@ impl WorkspaceAnalysisRequest {
     }
 }
 
+fn resolve_manifest_path(path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        return path.to_path_buf();
+    }
+    std::fs::canonicalize(path)
+        .or_else(|_| std::path::absolute(path))
+        .unwrap_or_else(|_| path.to_path_buf())
+}
+
 fn is_same_manifest(current: &Path, candidate: &Path) -> bool {
     if current == candidate {
         return true;
@@ -148,27 +157,72 @@ fn analyze_path(path: &Path) -> (AnalysisOutcome, Vec<SetupSource>) {
     (result, sources)
 }
 
+/// Parsed command-line action for `tracewerk-gui`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GuiAction {
+    /// Print help text on stdout and exit 0.
+    Help,
+    /// Print version text on stdout and exit 0.
+    Version,
+    /// Open the window with an optional initial manifest path.
+    Open(Option<PathBuf>),
+}
+
 impl ViewModel {
     /// The empty state: nothing is open and the file chooser is needed.
     pub fn empty() -> Self {
         Self::default()
     }
 
-    /// Extracts the manifest path from CLI arguments (`<path>`, `--manifest <path>`, or `--manifest=<path>`).
-    pub fn manifest_path_from_args(args: &[String]) -> Option<PathBuf> {
+    /// Parses CLI arguments (without the program name) into a launch action.
+    /// `-h`/`--help` and `-V`/`--version` return without opening a window.
+    pub fn cli_action_from_args(args: &[String]) -> GuiAction {
         let mut iter = args.iter();
+        let mut manifest = None;
         while let Some(arg) = iter.next() {
-            if arg == "--manifest" {
-                return iter.next().map(PathBuf::from);
-            }
-            if let Some(path) = arg.strip_prefix("--manifest=") {
-                return (!path.is_empty()).then(|| PathBuf::from(path));
-            }
-            if !arg.starts_with('-') {
-                return Some(PathBuf::from(arg));
+            match arg.as_str() {
+                "-h" | "--help" => return GuiAction::Help,
+                "-V" | "--version" => return GuiAction::Version,
+                "--manifest" => {
+                    if let Some(path) = iter.next() {
+                        manifest = Some(PathBuf::from(path));
+                    }
+                }
+                other => {
+                    if let Some(path) = other.strip_prefix("--manifest=") {
+                        if !path.is_empty() {
+                            manifest = Some(PathBuf::from(path));
+                        }
+                    } else if !other.starts_with('-') && manifest.is_none() {
+                        manifest = Some(PathBuf::from(other));
+                    }
+                }
             }
         }
-        None
+        GuiAction::Open(manifest)
+    }
+
+    /// Formats the `--help` output for `tracewerk-gui`.
+    pub fn cli_help_text() -> &'static str {
+        "Usage: tracewerk-gui [OPTIONS] [MANIFEST]\n\
+         \n\
+         Options:\n\
+         \x20     --manifest <PATH>  Path to the manifest file\n\
+         \x20 -h, --help             Print help\n\
+         \x20 -V, --version          Print version\n"
+    }
+
+    /// Formats the `--version` output for `tracewerk-gui`.
+    pub fn cli_version_text() -> String {
+        format!("tracewerk-gui {}", env!("CARGO_PKG_VERSION"))
+    }
+
+    /// Extracts the manifest path from CLI arguments (`<path>`, `--manifest <path>`, or `--manifest=<path>`).
+    pub fn manifest_path_from_args(args: &[String]) -> Option<PathBuf> {
+        match Self::cli_action_from_args(args) {
+            GuiAction::Open(path) => path,
+            GuiAction::Help | GuiAction::Version => None,
+        }
     }
 
     /// Opens a workspace from the command-line arguments (without the program name).
@@ -206,7 +260,7 @@ impl ViewModel {
     /// Starts an off-thread Open operation with delayed progress tracking (`REQ-0087`).
     ///
     /// When an edited draft exists and a different manifest is chosen, requests confirmation
-    /// via the same confirmation state as `close_workspace` and returns `None` (`REQ-0071`).
+    /// via the same confirmation state as `close_workspace` and returns `None` (`REQ-0100`, `REQ-0113`).
     pub fn begin_open(&mut self, path: &Path) -> Option<WorkspaceAnalysisRequest> {
         let switching_manifest = self
             .manifest_path
@@ -224,7 +278,7 @@ impl ViewModel {
         Some(self.start_open(path, reset_selection))
     }
 
-    /// Confirms switching to the pending manifest and discards active drafts (`REQ-0071`).
+    /// Confirms switching to the pending manifest and discards active drafts (`REQ-0100`, `REQ-0113`).
     pub fn confirm_open_workspace(&mut self) -> Option<WorkspaceAnalysisRequest> {
         self.set_close_confirmation_pending(false);
         let path = self.pending_open_path.take()?;
@@ -332,6 +386,9 @@ impl ViewModel {
         self.draft_can_redo = false;
         self.drafts.clear();
         self.active_draft = None;
+        self.new_id_modal_open = false;
+        self.suspended_revision_draft = None;
+        self.discard_confirmation_pending = false;
         self.id_generation_error = None;
         self.pending_new_ids.clear();
         self.new_id_reload_notice = None;
@@ -357,7 +414,7 @@ impl ViewModel {
         outcome: AnalysisOutcome,
         sources: Vec<SetupSource>,
     ) {
-        self.manifest_path = Some(path.to_path_buf());
+        self.manifest_path = Some(resolve_manifest_path(path));
         self.report = None;
         self.manifest_groups.clear();
         self.manifest_sources = sources;

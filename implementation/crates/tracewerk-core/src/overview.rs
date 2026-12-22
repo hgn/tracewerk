@@ -241,7 +241,7 @@ pub fn query_overview(
                 arch_impl_sample = Some(req.id.clone());
             }
         }
-        if !req.ver_static_links.is_empty() {
+        if !req.ver_static_links.is_empty() || !req.ver_tests.is_empty() {
             ver_link_count += 1;
             if ver_link_sample.is_none() {
                 ver_link_sample = Some(req.id.clone());

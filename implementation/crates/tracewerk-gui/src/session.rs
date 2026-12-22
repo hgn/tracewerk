@@ -251,6 +251,7 @@ impl ViewModel {
     }
 
     pub(crate) fn clear_workspace(&mut self) {
+        self.progress.cancel_active();
         self.manifest_path = None;
         self.report = None;
         self.revision_workspace = None;
