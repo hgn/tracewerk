@@ -11,7 +11,8 @@ Never edit an accepted ADR (`status: accepted`). Create a new ADR with `supersed
 - [ADR-0004: Manifest Defaults, Intermediate File Schema, and Core Isolation][adr-0004]
 - [ADR-0005: Implementation Directory Name][adr-0005]
 - [ADR-0006: Parallel Engine Architecture][adr-0006]
-  (YAML dependency superseded by ADR-0007)
+  (YAML dependency superseded by ADR-0007; crate name `tracewerk-cli` superseded by
+  ADR-0017 from the crates.io slice on)
 - [ADR-0007: YAML Parser and MSRV][adr-0007]
 - [ADR-0008: Desktop Pilot Architecture][adr-0008]
   (GUI choices of ADR-0006 decision 2 and ADR-0001 superseded;
@@ -32,6 +33,8 @@ Never edit an accepted ADR (`status: accepted`). Create a new ADR with `supersed
   (supersedes only ADR-0013 decision 4)
 - [ADR-0016: Origin System Key and Origin Icon Policy][adr-0016]
   (proposed; adds the optional origin key to ADR-0004 decision 3, supersedes no ADR)
+- [ADR-0017: Public Distribution Channels and Package Names][adr-0017]
+  (proposed; supersedes only the crate name `tracewerk-cli` in ADR-0006 decision 1)
 
 [adr-0001]: 0001-rust-workspace-and-engine-first-architecture.md
 [adr-0002]: 0002-trace-token-grammar-and-hex-ids.md
@@ -48,3 +51,4 @@ Never edit an accepted ADR (`status: accepted`). Create a new ADR with `supersed
 [adr-0013]: 0013-adaptive-layout.md
 [adr-0015]: 0015-content-fitted-side-panes.md
 [adr-0016]: 0016-origin-system-and-origin-icons.md
+[adr-0017]: 0017-public-distribution-channels.md

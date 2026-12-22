@@ -59,7 +59,7 @@ spec = "google:gemini-4-neon@xhigh/agy"
 timeout_seconds = 600
 
 [roles.discovery-auditor]
-spec = "anthropic:claude-sonnet-5-5@high/claude"
+spec = "anthropic:claude-sonnet-5-6@high/claude"
 timeout_seconds = 600
 
 [roles.researcher]

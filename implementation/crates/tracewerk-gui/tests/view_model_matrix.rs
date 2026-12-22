@@ -327,3 +327,70 @@ fn expanded_leaf_group_lists_all_its_rows_beyond_the_current_page() {
         .expect("uncategorized group");
     assert_eq!(uncategorized.rows.len(), uncategorized.total);
 }
+
+#[test]
+fn req_0140_expanded_ancestor_heading_stays_within_active_matrix_scope() {
+    let dir = tempfile::TempDir::new().expect("temp dir");
+    let manifest = dir.path().join("tracewerk.toml");
+    std::fs::write(
+        &manifest,
+        r#"
+coverage_threshold = 0.0
+gate_mode = "advisory"
+
+[[sources]]
+name = "reqs"
+kind = "markdown"
+root = "docs"
+include = ["*.md"]
+"#,
+    )
+    .expect("write manifest");
+    let docs = dir.path().join("docs");
+    std::fs::create_dir_all(&docs).expect("create docs dir");
+    std::fs::write(
+        docs.join("requirements.md"),
+        "\
+# TW:DEF:A000000000000001 Parent delivery requirement
+attr.group: delivery
+
+# TW:DEF:A000000000000002 Airport delivery requirement
+attr.group: delivery:airport
+",
+    )
+    .expect("write requirements");
+
+    let mut model = ViewModel::open(&manifest);
+    assert_eq!(model.error(), None);
+    assert!(model.open_work_mode(WorkMode::Release));
+
+    model.set_matrix_group(Some("delivery:airport".to_string()), true);
+    model.expand_matrix_group("delivery");
+    model.expand_matrix_group("delivery:airport");
+
+    let view = model.coverage_matrix_view().expect("matrix view");
+    assert_eq!(view.scoped_count, 1);
+
+    let parent = view
+        .groups
+        .iter()
+        .find(|g| g.path == "delivery")
+        .expect("ancestor delivery heading");
+    assert!(parent.expanded);
+    assert!(
+        parent.rows.is_empty(),
+        "expanding ancestor 'delivery' while scoped to 'delivery:airport' must not show direct parent rows, got: {:?}",
+        parent.rows.iter().map(|r| &r.id).collect::<Vec<_>>()
+    );
+
+    let child = view
+        .groups
+        .iter()
+        .find(|g| g.path == "delivery:airport")
+        .expect("scoped delivery:airport heading");
+    assert!(child.expanded);
+    assert_eq!(
+        child.rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+        vec!["A000000000000002"]
+    );
+}

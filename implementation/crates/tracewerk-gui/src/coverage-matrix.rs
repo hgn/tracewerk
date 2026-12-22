@@ -10,6 +10,7 @@ use tracewerk_core::MatrixOrder;
 use tracewerk_core::MatrixQuery;
 use tracewerk_core::MatrixResult;
 use tracewerk_core::MatrixRow;
+use tracewerk_core::UNCATEGORIZED_PATH;
 use tracewerk_core::available_matrix_sites;
 use tracewerk_core::format_matrix_citation;
 use tracewerk_core::query_matrix_with_workspace;
@@ -180,22 +181,35 @@ impl ViewModel {
             result.scoped_count.div_ceil(result.page_size.max(1))
         };
 
+        let mut rows_by_category: BTreeMap<String, Vec<MatrixRow>> = BTreeMap::new();
+        if result
+            .category_rollups
+            .iter()
+            .any(|r| self.coverage_matrix.expanded_groups.contains(&r.path))
+        {
+            let unpaged_query = self.coverage_matrix.to_unpaged_query();
+            let unpaged = query_matrix_with_workspace(
+                report,
+                self.revision_workspace.as_ref(),
+                &unpaged_query,
+            );
+            for row in unpaged.rows {
+                let category = row
+                    .group
+                    .clone()
+                    .unwrap_or_else(|| UNCATEGORIZED_PATH.to_string());
+                rows_by_category.entry(category).or_default().push(row);
+            }
+        }
+
         let groups = result
             .category_rollups
             .iter()
             .map(|rollup| {
                 let expanded = self.coverage_matrix.expanded_groups.contains(&rollup.path);
-                // An expanded group lists all of its own rows, not only those on the current page.
+                // An expanded group lists all matching rows in scope for its exact category.
                 let group_rows = if expanded {
-                    let mut group_query = self.coverage_matrix.to_unpaged_query();
-                    group_query.group = Some(rollup.path.clone());
-                    group_query.descendants = false;
-                    query_matrix_with_workspace(
-                        report,
-                        self.revision_workspace.as_ref(),
-                        &group_query,
-                    )
-                    .rows
+                    rows_by_category.remove(&rollup.path).unwrap_or_default()
                 } else {
                     Vec::new()
                 };
