@@ -181,6 +181,31 @@ fn close_workspace_returns_to_no_workspace_and_protects_dirty_draft() {
 }
 
 #[test]
+fn close_workspace_cancels_pending_reload_and_ignores_result() {
+    let mut model = ViewModel::open(&market_bell_manifest());
+    assert_eq!(model.workspace_state(), WorkspaceState::Ready);
+
+    let request = model.begin_reload().expect("reload request");
+    let op_id = request.progress_id();
+    assert!(model.is_operation_active(op_id));
+
+    assert_eq!(model.close_workspace(), CloseWorkspaceOutcome::Closed);
+    assert_eq!(model.workspace_state(), WorkspaceState::NoWorkspace);
+    assert!(!model.is_operation_active(op_id));
+    assert_eq!(model.progress(), None);
+
+    let result = request.run();
+    model.finish_analysis(result);
+
+    assert_eq!(model.workspace_state(), WorkspaceState::NoWorkspace);
+    assert!(model.manifest_path().is_none());
+    assert!(model.report().is_none());
+    assert!(model.needs_chooser());
+    assert!(model.diagnostics().is_empty());
+    assert_eq!(model.progress(), None);
+}
+
+#[test]
 fn enabled_menu_actions_dispatch_same_commands_as_toolbar_and_shortcuts() {
     let mut via_menu = ViewModel::open(&market_bell_manifest());
     let mut via_shortcut = ViewModel::open(&market_bell_manifest());
