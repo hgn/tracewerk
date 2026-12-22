@@ -472,6 +472,7 @@ fn req_0112_gui_public_facade_only_and_cli_help_and_exit_codes_unchanged() {
         "tracewerk_core::MatrixCategoryRollup",
         "tracewerk_core::DEFAULT_MATRIX_COLUMNS",
         "tracewerk_core::UNCATEGORIZED_PATH",
+        "tracewerk_core::available_matrix_sites",
         "tracewerk_core::query_matrix",
         "tracewerk_core::query_matrix_with_workspace",
         "tracewerk_core::render_matrix_csv",

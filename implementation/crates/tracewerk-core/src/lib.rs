@@ -23,8 +23,9 @@ pub mod manifest;
 pub mod matrix;
 pub use matrix::{
     DEFAULT_MATRIX_COLUMNS, MatrixCategoryRollup, MatrixCell, MatrixLocation, MatrixOrder,
-    MatrixQuery, MatrixResult, MatrixRow, format_matrix_citation, is_valid_matrix_column,
-    query_matrix, query_matrix_with_workspace, query_matrix_workspace, render_matrix_csv,
+    MatrixQuery, MatrixResult, MatrixRow, available_matrix_sites, format_matrix_citation,
+    is_valid_matrix_column, query_matrix, query_matrix_with_workspace, query_matrix_workspace,
+    render_matrix_csv, site_segment,
 };
 pub mod model;
 pub use model::LinkRole;

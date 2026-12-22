@@ -172,14 +172,14 @@ fn req_0141_cli_query_matrix_site_gaps_order_and_ungrouped_parity() {
     let market_bell = workspace_manifest("small-startup-minimal");
     let market_bell_str = market_bell.to_str().expect("utf8 path");
 
-    // Northline with --site, --gaps-only, and --order gaps-first.
+    // Northline with a valid --site, --gaps-only, and --order gaps-first.
     let out_nl = run_cli(&[
         "query",
         "matrix",
         "--manifest",
         northline_str,
         "--site",
-        "delivery",
+        "airport-hub",
         "--gaps-only",
         "--order",
         "gaps-first",
@@ -195,7 +195,7 @@ fn req_0141_cli_query_matrix_site_gaps_order_and_ungrouped_parity() {
     let core_nl = query_matrix_workspace(
         &northline,
         &MatrixQuery {
-            site: Some("delivery".to_string()),
+            site: Some("airport-hub".to_string()),
             gaps_only: true,
             order: MatrixOrder::GapsFirst,
             ..Default::default()
@@ -203,6 +203,33 @@ fn req_0141_cli_query_matrix_site_gaps_order_and_ungrouped_parity() {
     )
     .expect("core northline site query");
     assert_eq!(cli_nl, serde_json::to_value(&core_nl).expect("core json"));
+    assert!(
+        core_nl.scoped_count > 0,
+        "valid Northline site 'airport-hub' must return rows"
+    );
+
+    // A category name used as --site must yield no rows.
+    let out_cat = run_cli(&[
+        "query",
+        "matrix",
+        "--manifest",
+        northline_str,
+        "--site",
+        "delivery",
+        "--gaps-only",
+        "--format",
+        "json",
+    ]);
+    assert!(
+        out_cat.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out_cat.stderr)
+    );
+    let cli_cat: Value = serde_json::from_slice(&out_cat.stdout).expect("valid JSON");
+    assert_eq!(
+        cli_cat["scoped_count"], 0,
+        "category segment 'delivery' must not match as a site"
+    );
 
     // Market Bell (ungrouped) must emit empty category_rollups.
     let out_mb = run_cli(&[

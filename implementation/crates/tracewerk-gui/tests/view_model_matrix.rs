@@ -288,9 +288,7 @@ fn req_0140_matrix_view_exposes_available_sites_for_selection_and_clearing() {
     assert_eq!(scoped.site_filter.as_deref(), Some("river-terminal"));
     assert_eq!(scoped.available_sites, view.available_sites);
     assert!(scoped.rows.iter().all(|r| {
-        r.group
-            .as_deref()
-            .is_some_and(|g| g.split(':').any(|seg| seg == "river-terminal"))
+        r.group.as_deref().and_then(tracewerk_core::site_segment) == Some("river-terminal")
     }));
 
     model.set_matrix_site(None);

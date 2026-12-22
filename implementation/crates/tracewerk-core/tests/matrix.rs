@@ -380,3 +380,36 @@ fn req_0139_failed_junit_with_complete_direct_links_is_blocked_not_gap() {
     assert_eq!(ops_100.readiness, "blocked");
     assert!(!ops_100.has_gap);
 }
+
+#[test]
+fn req_0139_site_filter_matches_only_the_third_group_segment() {
+    let manifest = scenario_manifest("northline");
+
+    let valid_site = query_matrix_workspace(
+        &manifest,
+        &MatrixQuery {
+            site: Some("airport-hub".to_string()),
+            ..Default::default()
+        },
+    )
+    .expect("valid site query");
+    assert!(valid_site.scoped_count > 0);
+    assert!(valid_site.rows.iter().all(|row| {
+        row.group.as_deref().and_then(|g| g.split(':').nth(2)) == Some("airport-hub")
+    }));
+
+    let category_as_site = query_matrix_workspace(
+        &manifest,
+        &MatrixQuery {
+            site: Some("delivery".to_string()),
+            gaps_only: true,
+            ..Default::default()
+        },
+    )
+    .expect("category name used as site query");
+    assert_eq!(
+        category_as_site.scoped_count, 0,
+        "category segment 'delivery' must not match as a site"
+    );
+    assert!(category_as_site.rows.is_empty());
+}

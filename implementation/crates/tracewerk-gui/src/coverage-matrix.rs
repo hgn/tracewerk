@@ -11,6 +11,7 @@ use tracewerk_core::MatrixQuery;
 use tracewerk_core::MatrixResult;
 use tracewerk_core::MatrixRow;
 use tracewerk_core::UNCATEGORIZED_PATH;
+use tracewerk_core::available_matrix_sites;
 use tracewerk_core::format_matrix_citation;
 use tracewerk_core::query_matrix_with_workspace;
 use tracewerk_core::render_matrix_csv;
@@ -173,22 +174,7 @@ impl ViewModel {
         let header_totals =
             query_matrix_with_workspace(report, self.revision_workspace.as_ref(), &header_query)
                 .column_totals;
-        let mut available_sites = BTreeSet::new();
-        for req in &report.requirements {
-            if let Some(group) = req
-                .attributes
-                .get("group")
-                .map(|s| s.trim())
-                .filter(|s| !s.is_empty())
-                && let Some(site) = group
-                    .split(':')
-                    .nth(2)
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-            {
-                available_sites.insert(site.to_string());
-            }
-        }
+        let available_sites = available_matrix_sites(report);
         let total_pages = if result.scoped_count == 0 {
             1
         } else {
@@ -254,7 +240,7 @@ impl ViewModel {
             rows: result.rows,
             drawer: self.coverage_matrix.drawer.clone(),
             has_categories: self.has_categories(),
-            available_sites: available_sites.into_iter().collect(),
+            available_sites,
             group_filter: self.coverage_matrix.group.clone(),
             descendants: self.coverage_matrix.descendants,
             site_filter: self.coverage_matrix.site.clone(),
